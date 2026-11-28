@@ -94,6 +94,7 @@ import { Route as AppMmcastEpisodeIdRouteImport } from './routes/_app.mmcast_.$e
 import { Route as AuthenticatedComercialIndexRouteImport } from './routes/_authenticated/comercial.index'
 import { Route as AuthenticatedComercialAoVivoRouteImport } from './routes/_authenticated/comercial.ao-vivo'
 import { Route as AuthenticatedComercialAplicacoesRouteImport } from './routes/_authenticated/comercial.aplicacoes'
+import { Route as AuthenticatedComercialDesempenhoRouteImport } from './routes/_authenticated/comercial.desempenho'
 import { Route as AuthenticatedComercialEquipaRouteImport } from './routes/_authenticated/comercial.equipa'
 import { Route as AuthenticatedComercialMetasRouteImport } from './routes/_authenticated/comercial.metas'
 import { Route as AuthenticatedComercialMmpayRouteImport } from './routes/_authenticated/comercial.mmpay'
@@ -595,6 +596,12 @@ const AuthenticatedComercialAplicacoesRoute =
     path: '/aplicacoes',
     getParentRoute: () => AuthenticatedComercialRoute,
   } as any)
+const AuthenticatedComercialDesempenhoRoute =
+  AuthenticatedComercialDesempenhoRouteImport.update({
+    id: '/desempenho',
+    path: '/desempenho',
+    getParentRoute: () => AuthenticatedComercialRoute,
+  } as any)
 const AuthenticatedComercialEquipaRoute =
   AuthenticatedComercialEquipaRouteImport.update({
     id: '/equipa',
@@ -1091,6 +1098,7 @@ export interface FileRoutesByFullPath {
   '/mmcast/$episodeId': typeof AppMmcastEpisodeIdRoute
   '/comercial/ao-vivo': typeof AuthenticatedComercialAoVivoRoute
   '/comercial/aplicacoes': typeof AuthenticatedComercialAplicacoesRoute
+  '/comercial/desempenho': typeof AuthenticatedComercialDesempenhoRoute
   '/comercial/equipa': typeof AuthenticatedComercialEquipaRoute
   '/comercial/metas': typeof AuthenticatedComercialMetasRoute
   '/comercial/mmpay': typeof AuthenticatedComercialMmpayRoute
@@ -1239,6 +1247,7 @@ export interface FileRoutesByTo {
   '/mmcast/$episodeId': typeof AppMmcastEpisodeIdRoute
   '/comercial/ao-vivo': typeof AuthenticatedComercialAoVivoRoute
   '/comercial/aplicacoes': typeof AuthenticatedComercialAplicacoesRoute
+  '/comercial/desempenho': typeof AuthenticatedComercialDesempenhoRoute
   '/comercial/equipa': typeof AuthenticatedComercialEquipaRoute
   '/comercial/metas': typeof AuthenticatedComercialMetasRoute
   '/comercial/mmpay': typeof AuthenticatedComercialMmpayRoute
@@ -1399,6 +1408,7 @@ export interface FileRoutesById {
   '/_app/mmcast_/$episodeId': typeof AppMmcastEpisodeIdRoute
   '/_authenticated/comercial/ao-vivo': typeof AuthenticatedComercialAoVivoRoute
   '/_authenticated/comercial/aplicacoes': typeof AuthenticatedComercialAplicacoesRoute
+  '/_authenticated/comercial/desempenho': typeof AuthenticatedComercialDesempenhoRoute
   '/_authenticated/comercial/equipa': typeof AuthenticatedComercialEquipaRoute
   '/_authenticated/comercial/metas': typeof AuthenticatedComercialMetasRoute
   '/_authenticated/comercial/mmpay': typeof AuthenticatedComercialMmpayRoute
@@ -1558,6 +1568,7 @@ export interface FileRouteTypes {
     | '/mmcast/$episodeId'
     | '/comercial/ao-vivo'
     | '/comercial/aplicacoes'
+    | '/comercial/desempenho'
     | '/comercial/equipa'
     | '/comercial/metas'
     | '/comercial/mmpay'
@@ -1706,6 +1717,7 @@ export interface FileRouteTypes {
     | '/mmcast/$episodeId'
     | '/comercial/ao-vivo'
     | '/comercial/aplicacoes'
+    | '/comercial/desempenho'
     | '/comercial/equipa'
     | '/comercial/metas'
     | '/comercial/mmpay'
@@ -1865,6 +1877,7 @@ export interface FileRouteTypes {
     | '/_app/mmcast_/$episodeId'
     | '/_authenticated/comercial/ao-vivo'
     | '/_authenticated/comercial/aplicacoes'
+    | '/_authenticated/comercial/desempenho'
     | '/_authenticated/comercial/equipa'
     | '/_authenticated/comercial/metas'
     | '/_authenticated/comercial/mmpay'
@@ -2609,6 +2622,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedComercialAplicacoesRouteImport
       parentRoute: typeof AuthenticatedComercialRoute
     }
+    '/_authenticated/comercial/desempenho': {
+      id: '/_authenticated/comercial/desempenho'
+      path: '/desempenho'
+      fullPath: '/comercial/desempenho'
+      preLoaderRoute: typeof AuthenticatedComercialDesempenhoRouteImport
+      parentRoute: typeof AuthenticatedComercialRoute
+    }
     '/_authenticated/comercial/equipa': {
       id: '/_authenticated/comercial/equipa'
       path: '/equipa'
@@ -3119,6 +3139,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedComercialRouteChildren {
   AuthenticatedComercialAoVivoRoute: typeof AuthenticatedComercialAoVivoRoute
   AuthenticatedComercialAplicacoesRoute: typeof AuthenticatedComercialAplicacoesRoute
+  AuthenticatedComercialDesempenhoRoute: typeof AuthenticatedComercialDesempenhoRoute
   AuthenticatedComercialEquipaRoute: typeof AuthenticatedComercialEquipaRoute
   AuthenticatedComercialMetasRoute: typeof AuthenticatedComercialMetasRoute
   AuthenticatedComercialMmpayRoute: typeof AuthenticatedComercialMmpayRoute
@@ -3134,6 +3155,8 @@ const AuthenticatedComercialRouteChildren: AuthenticatedComercialRouteChildren =
     AuthenticatedComercialAoVivoRoute: AuthenticatedComercialAoVivoRoute,
     AuthenticatedComercialAplicacoesRoute:
       AuthenticatedComercialAplicacoesRoute,
+    AuthenticatedComercialDesempenhoRoute:
+      AuthenticatedComercialDesempenhoRoute,
     AuthenticatedComercialEquipaRoute: AuthenticatedComercialEquipaRoute,
     AuthenticatedComercialMetasRoute: AuthenticatedComercialMetasRoute,
     AuthenticatedComercialMmpayRoute: AuthenticatedComercialMmpayRoute,

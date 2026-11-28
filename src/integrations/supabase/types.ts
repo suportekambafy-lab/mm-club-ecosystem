@@ -2087,6 +2087,9 @@ export type Database = {
       leads: {
         Row: {
           call_booked_at: string | null
+          call_outcome: string | null
+          call_outcome_at: string | null
+          call_outcome_by: string | null
           call_reminder_day_sent_at: string | null
           call_reminder_hour_sent_at: string | null
           call_scheduled_at: string | null
@@ -2102,6 +2105,7 @@ export type Database = {
           instagram: string | null
           investimento: string | null
           last_contact_at: string | null
+          lost_reason: string | null
           nome: string | null
           o_que_travou: string | null
           ocupacao: string | null
@@ -2130,6 +2134,9 @@ export type Database = {
         }
         Insert: {
           call_booked_at?: string | null
+          call_outcome?: string | null
+          call_outcome_at?: string | null
+          call_outcome_by?: string | null
           call_reminder_day_sent_at?: string | null
           call_reminder_hour_sent_at?: string | null
           call_scheduled_at?: string | null
@@ -2145,6 +2152,7 @@ export type Database = {
           instagram?: string | null
           investimento?: string | null
           last_contact_at?: string | null
+          lost_reason?: string | null
           nome?: string | null
           o_que_travou?: string | null
           ocupacao?: string | null
@@ -2173,6 +2181,9 @@ export type Database = {
         }
         Update: {
           call_booked_at?: string | null
+          call_outcome?: string | null
+          call_outcome_at?: string | null
+          call_outcome_by?: string | null
           call_reminder_day_sent_at?: string | null
           call_reminder_hour_sent_at?: string | null
           call_scheduled_at?: string | null
@@ -2188,6 +2199,7 @@ export type Database = {
           instagram?: string | null
           investimento?: string | null
           last_contact_at?: string | null
+          lost_reason?: string | null
           nome?: string | null
           o_que_travou?: string | null
           ocupacao?: string | null

@@ -8,6 +8,7 @@ export const leadUpdateSchema = z.object({
   saleAmountCents: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
   callScheduledAt: z.string().datetime().optional(),
   closerId: z.string().uuid().optional(),
+  lostReason: z.string().trim().min(2).max(300).optional(),
 }).superRefine((value, ctx) => {
   if (value.contactOutcome !== undefined && (value.status !== undefined || value.assumir !== undefined || value.saleAmountCents !== undefined || value.callScheduledAt !== undefined || value.closerId !== undefined))
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["contactOutcome"], message: "O resultado do contacto é registado sozinho." });
@@ -21,6 +22,8 @@ export const leadUpdateSchema = z.object({
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["callScheduledAt"], message: "A data só pode ser registada ao marcar a call." });
   if (value.status === "fechou" && value.saleAmountCents === undefined)
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["saleAmountCents"], message: "Indica o valor da venda." });
+  if (value.status !== "perdido" && value.lostReason !== undefined)
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["lostReason"], message: "O motivo só é registado ao perder o lead." });
   if (value.status !== "fechou" && value.saleAmountCents !== undefined)
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["saleAmountCents"], message: "O valor só pode ser registado ao fechar a venda." });
 });
@@ -41,3 +44,7 @@ export function contactOutcomeStatusPatch(currentStatus: string | null | undefin
   if (!outcome) return undefined;
   return (currentStatus ?? "novo") === "novo" ? "em_contato" : undefined;
 }
+
+export type CallOutcome = "realizada" | "faltou" | "remarcada";
+export const CALL_OUTCOME_LABEL: Record<CallOutcome, string> = { realizada: "Call realizada", faltou: "Cliente faltou", remarcada: "Remarcada" };
+export const LOST_REASONS = ["Sem dinheiro agora", "Vai pensar / deixou de responder", "Não é o momento", "Escolheu outra solução", "Não era o perfil", "Faltou à call e não remarcou"] as const;

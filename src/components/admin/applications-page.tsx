@@ -5,7 +5,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Download, Loader2, MessageCircle, Phone, X } from "lucide-react";
 import { toast } from "sonner";
-import { addLeadNote, listLeadNotes } from "@/lib/aplicacao/aplicacao.functions";
+import { addLeadNote, listLeadNotes, setCallOutcome } from "@/lib/aplicacao/aplicacao.functions";
 import { cn } from "@/lib/utils";
 import { listLeads, updateLead, saveSettings } from "@/lib/aplicacao/aplicacao.functions";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { SaleCelebration, useSaleBell } from "./sale-celebration";
 import { broadcastSale } from "./sale-broadcast";
 import { parseCallDateTime } from "@/lib/aplicacao/call-rules";
-import { formatSaleAmount, parseSaleAmount, type ContactOutcome } from "@/lib/aplicacao/sale-rules";
+import { CALL_OUTCOME_LABEL, LOST_REASONS, formatSaleAmount, parseSaleAmount, type CallOutcome, type ContactOutcome } from "@/lib/aplicacao/sale-rules";
 import { canScheduleCall, isLeadLocked, leadAttribution } from "@/lib/aplicacao/lead-presentation";
 import { supabase } from "@/integrations/supabase/client";
 import { csvCell } from "@/lib/security/input-boundaries";
@@ -267,6 +267,17 @@ function Detail({ lead, actorNames, me, canSchedule, isAdmin = false, closers, a
   const [callTime, setCallTime] = useState("");
   const [closerId, setCloserId] = useState("");
   const [amount, setAmount] = useState("");
+  const [losing, setLosing] = useState(false);
+  const [lostReason, setLostReason] = useState("");
+  const [lostOther, setLostOther] = useState("");
+  const outcomeFn = useServerFn(setCallOutcome);
+  async function recordOutcome(outcome: CallOutcome) {
+    if (busy) return;
+    setBusy(true);
+    try { const r = await outcomeFn({ data: { id: lead.id, outcome } }); onChanged(r.lead); toast.success(`Registado: ${CALL_OUTCOME_LABEL[outcome]}`); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Erro."); }
+    finally { setBusy(false); }
+  }
   const [celebration, setCelebration] = useState<{ amount: number; closer?: string } | null>(null);
   const dismissCelebration = useCallback(() => setCelebration(null), []);
   const bell = useSaleBell();
@@ -274,13 +285,14 @@ function Detail({ lead, actorNames, me, canSchedule, isAdmin = false, closers, a
   const canReschedule = canSchedule && lead.status === "call_marcada" && (!locked || lead.call_scheduled_by === me);
   const first = String(lead.nome ?? "").split(" ")[0];
   const wa = `https://wa.me/${String(lead.whatsapp ?? "").replace(/\D/g, "")}?text=${encodeURIComponent(`Olá ${first}, tudo bem? Aqui é da equipa do MM Club, vi a tua aplicação.`)}`;
-  async function run(patch: { status?: "novo" | "incompleto" | "em_contato" | "call_marcada" | "fechou" | "perdido"; contactOutcome?: ContactOutcome; assumir?: boolean; saleAmountCents?: number; callScheduledAt?: string; closerId?: string }) {
+  async function run(patch: { status?: "novo" | "incompleto" | "em_contato" | "call_marcada" | "fechou" | "perdido"; contactOutcome?: ContactOutcome; assumir?: boolean; saleAmountCents?: number; callScheduledAt?: string; closerId?: string; lostReason?: string }) {
     if ((locked && !(patch.status === "call_marcada" && canReschedule)) || busy) return;
     setBusy(true);
     try {
       const result = await upd({ data: { id: lead.id, ...patch } });
       onChanged(result.lead);
       setScheduling(false);
+      setLosing(false);
       void qc.invalidateQueries({ queryKey: ["commercial-my-calls"] });
       void qc.invalidateQueries({ queryKey: ["commercial-my-sales"] });
       if (patch.status === "fechou" && patch.saleAmountCents !== undefined) {
@@ -293,7 +305,7 @@ function Detail({ lead, actorNames, me, canSchedule, isAdmin = false, closers, a
   }
   const rows: [string, string][] = [["Email","email"],["Instagram","instagram"],["País","pais"],["Idade","idade"],["Ocupação","ocupacao"],["Experiência","experiencia"],["Tempo por dia","tempo_dia"],["Verba 90 dias","verba_anuncios"],["Investimento","investimento"],["Decisão","decisao"],["Origem","utm_source"],["Campanha","utm_campaign"],["Meio","utm_medium"],["Conteúdo","utm_content"]];
   return (
-    <><div className="fixed inset-0 z-50 flex justify-end bg-background/70" onClick={() => { if (!busy && !closing && !scheduling) onClose(); }}>
+    <><div className="fixed inset-0 z-50 flex justify-end bg-background/70" onClick={() => { if (!busy && !closing && !scheduling && !losing) onClose(); }}>
       <aside className="h-full w-full max-w-lg overflow-y-auto bg-background p-6 ring-1 ring-border" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -323,11 +335,17 @@ function Detail({ lead, actorNames, me, canSchedule, isAdmin = false, closers, a
         <LeadNotes leadId={lead.id} />
         {lead.responsavel && <p className="mt-3 text-xs text-muted-foreground">Responsável: {lead.responsavel}{locked && " · bloqueado para ti"}</p>}
         <label className="mt-4 block text-xs text-muted-foreground">Estado
-          <select key={`${lead.status}-${closing}-${scheduling}-${busy}`} aria-label="Estado" disabled={busy || locked} value={lead.status} onChange={(e) => { const status = e.target.value as Parameters<typeof run>[0]["status"]; if (status === "call_marcada") { setCallTime(""); setCloserId(""); setScheduling(true); } else if (status === "fechou") { setAmount(lead.sale_amount_cents != null ? String(lead.sale_amount_cents / 100) : ""); setClosing(true); } else void run({status}); }} className="mt-1 block w-full rounded-lg bg-surface-1 px-3 py-2 text-sm text-foreground ring-1 ring-border disabled:cursor-not-allowed disabled:opacity-50">
+          <select key={`${lead.status}-${closing}-${scheduling}-${busy}`} aria-label="Estado" disabled={busy || locked} value={lead.status} onChange={(e) => { const status = e.target.value as Parameters<typeof run>[0]["status"]; if (status === "call_marcada") { setCallTime(""); setCloserId(""); setScheduling(true); } else if (status === "fechou") { setAmount(lead.sale_amount_cents != null ? String(lead.sale_amount_cents / 100) : ""); setClosing(true); } else if (status === "perdido") { setLostReason(""); setLostOther(""); setLosing(true); } else void run({status}); }} className="mt-1 block w-full rounded-lg bg-surface-1 px-3 py-2 text-sm text-foreground ring-1 ring-border disabled:cursor-not-allowed disabled:opacity-50">
             {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k} disabled={k === "call_marcada" && !canSchedule && lead.status !== "call_marcada"}>{v}{k === "call_marcada" && !canSchedule ? " (só SDR)" : ""}</option>)}
           </select>
         </label>
         {lead.status === "call_marcada" && lead.responsavel && <p className="mt-2 text-xs text-muted-foreground">Closer da call: {lead.responsavel}</p>}
+        {lead.call_booked_at && <div className="mt-4 rounded-xl p-4 ring-1 ring-border">
+          <p className="text-sm font-semibold">Resultado da call</p>
+          <div className="mt-2 flex flex-wrap gap-2">{(Object.keys(CALL_OUTCOME_LABEL) as CallOutcome[]).map(o => <Button key={o} size="sm" variant={lead.call_outcome === o ? "default" : "outline"} disabled={busy || (locked && !isAdmin)} onClick={() => recordOutcome(o)}>{CALL_OUTCOME_LABEL[o]}</Button>)}</div>
+          {lead.call_outcome_at && <p className="mt-2 text-xs text-muted-foreground">Registado a {new Date(lead.call_outcome_at).toLocaleString("pt-PT", { timeZone: "Europe/Lisbon" })}</p>}
+        </div>}
+        {lead.status === "perdido" && lead.lost_reason && <p className="mt-3 text-sm text-muted-foreground">Motivo da perda: {lead.lost_reason}</p>}
         <Attribution lead={lead} names={actorNames} />
         {lead.status === "fechou" && lead.sale_amount_cents != null && <p className="mt-3 text-sm font-medium text-primary">Valor fechado: {formatSaleAmount(lead.sale_amount_cents)}</p>}
         <div className="mt-6 rounded-xl p-4 ring-1 ring-primary/60">
@@ -351,6 +369,13 @@ function Detail({ lead, actorNames, me, canSchedule, isAdmin = false, closers, a
       <form className="mt-4 space-y-5" onSubmit={e => { e.preventDefault(); const cents = parseSaleAmount(amount); if (cents === null) return toast.error("Indica um valor superior a zero, com até duas casas decimais."); bell.prepare(); void run({status:"fechou",saleAmountCents:cents}); }}>
         <label className="block text-sm">Valor da venda (€)<input autoFocus required inputMode="decimal" aria-label="Valor da venda (€)" value={amount} disabled={busy} onChange={e=>setAmount(e.target.value)} placeholder="0,00" className="mt-2 h-12 w-full rounded-md border border-border bg-muted px-3 text-lg tabular-nums" /></label>
         <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={()=>setClosing(false)} className="btn-dialog-ghost">Cancelar</Button><Button type="submit" disabled={busy}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}Confirmar venda</Button></div>
+      </form>
+    </DialogContent></Dialog>
+    <Dialog open={losing} onOpenChange={value => { if (!busy) setLosing(value); }}><DialogContent className={cn("admin-shell max-w-md text-foreground", commercial && "commercial-shell sale-dialog-dark")}><DialogTitle>Porque se perdeu?</DialogTitle><DialogDescription>Marcar {lead.nome || "este lead"} como perdido.</DialogDescription>
+      <form className="mt-4 space-y-4" onSubmit={e => { e.preventDefault(); const reason = lostReason === "outro" ? lostOther.trim() : lostReason; if (reason.length < 2) return toast.error("Escolhe o motivo."); void run({ status: "perdido", lostReason: reason }); }}>
+        <div className="space-y-2">{LOST_REASONS.map(r => <label key={r} className="flex items-center gap-2 text-sm"><input type="radio" name="lost" value={r} checked={lostReason === r} onChange={() => setLostReason(r)} />{r}</label>)}<label className="flex items-center gap-2 text-sm"><input type="radio" name="lost" value="outro" checked={lostReason === "outro"} onChange={() => setLostReason("outro")} />Outro</label></div>
+        {lostReason === "outro" && <input autoFocus maxLength={300} value={lostOther} onChange={e => setLostOther(e.target.value)} placeholder="Escreve o motivo" className="h-11 w-full rounded-md border border-border bg-muted px-3 text-sm" />}
+        <div className="flex justify-end gap-2"><Button type="button" variant="outline" className="btn-dialog-ghost" disabled={busy} onClick={() => setLosing(false)}>Cancelar</Button><Button type="submit" disabled={busy}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}Marcar como perdido</Button></div>
       </form>
     </DialogContent></Dialog>
     {celebration !== null && <SaleCelebration amount={celebration.amount} closer={celebration.closer} strike={bell.strike} isRinging={bell.isRinging} onDismiss={dismissCelebration} />}</>
@@ -410,7 +435,7 @@ function Kanban({ leads, dupIds, names, onOpen, onMoved }: { leads: Lead[]; dupI
     const lead = leads.find(l => l.id === id);
     if (!lead || lead.status === stage) return;
     // Call e fecho precisam de data/closer ou valor: abrem os detalhes.
-    if (stage === "call_marcada" || stage === "fechou") { onOpen(lead); toast.info(stage === "fechou" ? "Indica o valor para marcar como fechado." : "Escolhe a data e o closer para marcar a call."); return; }
+    if (stage === "call_marcada" || stage === "fechou" || stage === "perdido") { onOpen(lead); toast.info(stage === "fechou" ? "Indica o valor para marcar como fechado." : stage === "perdido" ? "Escolhe Perdido no estado e indica o motivo." : "Escolhe a data e o closer para marcar a call."); return; }
     setBusy(id);
     try { await upd({ data: { id, status: stage as "novo" | "em_contato" | "perdido" } }); toast.success(`Movido para ${STATUS[stage]}`); onMoved(); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível mover."); }

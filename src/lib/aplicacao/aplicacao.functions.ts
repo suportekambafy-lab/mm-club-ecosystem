@@ -108,7 +108,7 @@ export const updateLead = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     await assertCommercial(context);
     const db = await admin();
-    const { data: lead } = await db.from("leads").select("responsavel_id, status, sale_closed_by, sale_closed_at, call_scheduled_by").eq("id", data.id).maybeSingle();
+    const { data: lead } = await db.from("leads").select("responsavel_id, status, sale_closed_by, sale_closed_at, call_scheduled_by, call_booked_at, call_outcome").eq("id", data.id).maybeSingle();
     if (!lead) throw new Error("Lead não encontrado.");
     const effectiveStatus = data.status ?? contactOutcomeStatusPatch(lead.status, data.contactOutcome);
     const reschedulingOwnCall = data.status === "call_marcada" && lead.status === "call_marcada" && lead.call_scheduled_by === context.userId;
@@ -138,6 +138,13 @@ export const updateLead = createServerFn({ method: "POST" })
       patch.responsavel_id = data.closerId;
       patch.responsavel = closerProfileName;
     } else if (effectiveStatus) patch.call_scheduled_at = null;
+    if (data.status === "perdido") patch.lost_reason = data.lostReason ?? null;
+    else if (effectiveStatus) patch.lost_reason = null;
+    if (data.status === "fechou" && lead.call_booked_at && !lead.call_outcome) {
+      patch.call_outcome = "realizada";
+      patch.call_outcome_at = new Date().toISOString();
+      patch.call_outcome_by = context.userId;
+    }
     if (data.status === "fechou") {
       patch.sale_amount_cents = data.saleAmountCents;
       patch.sale_closed_by = lead.status === "fechou" && lead.sale_closed_by ? lead.sale_closed_by : context.userId;
@@ -218,4 +225,24 @@ export const addLeadNote = createServerFn({ method: "POST" })
     const { error } = await context.supabase.from("lead_notes").insert({ lead_id: data.leadId, body: data.body, author_id: context.userId });
     if (error) throw new Error("Não foi possível guardar a nota.");
     return { ok: true };
+  });
+
+
+/** O closer (ou admin) regista o resultado da call: realizada, cliente faltou ou remarcada. */
+export const setCallOutcome = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid(), outcome: z.enum(["realizada", "faltou", "remarcada"]) }).parse(i))
+  .handler(async ({ context, data }) => {
+    await assertCommercial(context);
+    const db = await admin();
+    const { data: lead } = await db.from("leads").select("id, responsavel_id, call_booked_at").eq("id", data.id).maybeSingle();
+    if (!lead) throw new Error("Lead não encontrado.");
+    if (!lead.call_booked_at) throw new Error("Este lead ainda não teve call marcada.");
+    if (lead.responsavel_id && lead.responsavel_id !== context.userId) {
+      const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+      if (!isAdmin) throw new Error("Só o closer da call pode registar o resultado.");
+    }
+    const { data: updated, error } = await db.from("leads").update({ call_outcome: data.outcome, call_outcome_at: new Date().toISOString(), call_outcome_by: context.userId, updated_at: new Date().toISOString() }).eq("id", data.id).select("*").maybeSingle();
+    if (error || !updated) throw new Error("Não foi possível registar o resultado.");
+    return { ok: true, lead: updated };
   });
