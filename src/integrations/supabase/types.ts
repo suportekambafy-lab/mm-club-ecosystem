@@ -5231,6 +5231,7 @@ export type Database = {
           created_at: string
           id: string
           role: string
+          sender_id: string | null
           seq: number
           thread_id: string
           user_id: string
@@ -5241,6 +5242,7 @@ export type Database = {
           created_at?: string
           id?: string
           role: string
+          sender_id?: string | null
           seq?: number
           thread_id: string
           user_id: string
@@ -5251,6 +5253,7 @@ export type Database = {
           created_at?: string
           id?: string
           role?: string
+          sender_id?: string | null
           seq?: number
           thread_id?: string
           user_id?: string
@@ -5265,37 +5268,85 @@ export type Database = {
           },
         ]
       }
+      support_agents: {
+        Row: {
+          active: boolean
+          added_by: string | null
+          created_at: string
+          is_available: boolean
+          last_seen_at: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          active?: boolean
+          added_by?: string | null
+          created_at?: string
+          is_available?: boolean
+          last_seen_at?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          active?: boolean
+          added_by?: string | null
+          created_at?: string
+          is_available?: boolean
+          last_seen_at?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       support_threads: {
         Row: {
+          agent_read_at: string | null
+          ai_fallback_at: string | null
+          assigned_agent_id: string | null
           created_at: string
           email: string | null
           escalated: boolean
           handled: boolean
           id: string
+          last_member_message_at: string | null
           last_message_at: string
           message_count: number
+          queued_at: string | null
+          status: string
           updated_at: string
           user_id: string
         }
         Insert: {
+          agent_read_at?: string | null
+          ai_fallback_at?: string | null
+          assigned_agent_id?: string | null
           created_at?: string
           email?: string | null
           escalated?: boolean
           handled?: boolean
           id?: string
+          last_member_message_at?: string | null
           last_message_at?: string
           message_count?: number
+          queued_at?: string | null
+          status?: string
           updated_at?: string
           user_id: string
         }
         Update: {
+          agent_read_at?: string | null
+          ai_fallback_at?: string | null
+          assigned_agent_id?: string | null
           created_at?: string
           email?: string | null
           escalated?: boolean
           handled?: boolean
           id?: string
+          last_member_message_at?: string | null
           last_message_at?: string
           message_count?: number
+          queued_at?: string | null
+          status?: string
           updated_at?: string
           user_id?: string
         }

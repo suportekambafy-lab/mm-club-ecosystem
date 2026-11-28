@@ -42,6 +42,7 @@ import { Route as AppPerfilRouteImport } from './routes/_app.perfil'
 import { Route as AppServicosRouteImport } from './routes/_app.servicos'
 import { Route as AppShortsRouteImport } from './routes/_app.shorts'
 import { Route as AppSubscricaoRouteImport } from './routes/_app.subscricao'
+import { Route as AuthenticatedAtendimentoRouteImport } from './routes/_authenticated/atendimento'
 import { Route as AuthenticatedComercialRouteImport } from './routes/_authenticated/comercial'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAplicacoesRouteImport } from './routes/admin.aplicacoes'
@@ -330,6 +331,12 @@ const AppSubscricaoRoute = AppSubscricaoRouteImport.update({
   path: '/subscricao',
   getParentRoute: () => AppRoute,
 } as any)
+const AuthenticatedAtendimentoRoute =
+  AuthenticatedAtendimentoRouteImport.update({
+    id: '/atendimento',
+    path: '/atendimento',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedComercialRoute = AuthenticatedComercialRouteImport.update({
   id: '/comercial',
   path: '/comercial',
@@ -1044,6 +1051,7 @@ export interface FileRoutesByFullPath {
   '/servicos': typeof AppServicosRoute
   '/shorts': typeof AppShortsRoute
   '/subscricao': typeof AppSubscricaoRoute
+  '/atendimento': typeof AuthenticatedAtendimentoRoute
   '/comercial': typeof AuthenticatedComercialRouteWithChildren
   '/admin/aplicacoes': typeof AdminAplicacoesRoute
   '/admin/ativacoes': typeof AdminAtivacoesRoute
@@ -1197,6 +1205,7 @@ export interface FileRoutesByTo {
   '/servicos': typeof AppServicosRoute
   '/shorts': typeof AppShortsRoute
   '/subscricao': typeof AppSubscricaoRoute
+  '/atendimento': typeof AuthenticatedAtendimentoRoute
   '/admin/aplicacoes': typeof AdminAplicacoesRoute
   '/admin/ativacoes': typeof AdminAtivacoesRoute
   '/admin/aulas': typeof AdminAulasRoute
@@ -1352,6 +1361,7 @@ export interface FileRoutesById {
   '/_app/servicos': typeof AppServicosRoute
   '/_app/shorts': typeof AppShortsRoute
   '/_app/subscricao': typeof AppSubscricaoRoute
+  '/_authenticated/atendimento': typeof AuthenticatedAtendimentoRoute
   '/_authenticated/comercial': typeof AuthenticatedComercialRouteWithChildren
   '/admin/aplicacoes': typeof AdminAplicacoesRoute
   '/admin/ativacoes': typeof AdminAtivacoesRoute
@@ -1511,6 +1521,7 @@ export interface FileRouteTypes {
     | '/servicos'
     | '/shorts'
     | '/subscricao'
+    | '/atendimento'
     | '/comercial'
     | '/admin/aplicacoes'
     | '/admin/ativacoes'
@@ -1664,6 +1675,7 @@ export interface FileRouteTypes {
     | '/servicos'
     | '/shorts'
     | '/subscricao'
+    | '/atendimento'
     | '/admin/aplicacoes'
     | '/admin/ativacoes'
     | '/admin/aulas'
@@ -1818,6 +1830,7 @@ export interface FileRouteTypes {
     | '/_app/servicos'
     | '/_app/shorts'
     | '/_app/subscricao'
+    | '/_authenticated/atendimento'
     | '/_authenticated/comercial'
     | '/admin/aplicacoes'
     | '/admin/ativacoes'
@@ -2244,6 +2257,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/subscricao'
       preLoaderRoute: typeof AppSubscricaoRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/_authenticated/atendimento': {
+      id: '/_authenticated/atendimento'
+      path: '/atendimento'
+      fullPath: '/atendimento'
+      preLoaderRoute: typeof AuthenticatedAtendimentoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/comercial': {
       id: '/_authenticated/comercial'
@@ -3152,10 +3172,12 @@ const AuthenticatedComercialRouteWithChildren =
   )
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAtendimentoRoute: typeof AuthenticatedAtendimentoRoute
   AuthenticatedComercialRoute: typeof AuthenticatedComercialRouteWithChildren
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAtendimentoRoute: AuthenticatedAtendimentoRoute,
   AuthenticatedComercialRoute: AuthenticatedComercialRouteWithChildren,
 }
 

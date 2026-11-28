@@ -1,36 +1,112 @@
 /**
- * MM Suporte — leitura da própria conversa do membro, para poder continuar
- * onde ficou quando volta a abrir o widget.
+ * MM Suporte — conversa do próprio membro: histórico, estado (IA ou equipa) e
+ * mensagens novas dos atendentes. O widget chama isto a cada poucos segundos
+ * enquanto o chat está aberto.
+ *
+ * Se a conversa está na fila e nenhum atendente pegou a tempo, é aqui que a IA
+ * entra a responder (uma vez, com reserva atómica na base).
  */
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export type MySupportMessage = {
+  /** Id estável (o mesmo que o chat do browser usa). */
   id: string;
   role: "user" | "assistant";
+  /** De onde veio uma resposta: IA, atendente ou aviso automático. */
+  kind: "member" | "ai" | "agent" | "system";
+  agentName: string | null;
   content: string;
   created_at: string;
 };
 
-export const getMySupportConversation = createServerFn({ method: "GET" })
+export type MySupportState = {
+  messages: MySupportMessage[];
+  status: "bot" | "queued" | "active" | "closed" | "new";
+  agentName: string | null;
+  agentAvatar: string | null;
+  teamOnline: boolean;
+};
+
+async function readState(
+  userId: string,
+  email: string | null,
+  origin: string,
+): Promise<MySupportState> {
+  const store = await import("@/lib/support-store.server");
+  const { isAgentOnline, shouldAiCoverQueue, AI_FALLBACK_SECONDS } =
+    await import("@/lib/support-routing");
+  const [thread, agents] = await Promise.all([
+    store.getThreadByUser(userId),
+    store.listAgentPresence(),
+  ]);
+  const teamOnline = agents.some((a) => isAgentOnline(a));
+  if (!thread) {
+    return { messages: [], status: "new", agentName: null, agentAvatar: null, teamOnline };
+  }
+
+  let history = await store.loadMessages(thread.id, 200);
+  // O aviso automático "a ligar-te à equipa" não conta como resposta.
+  const lastRole = history.filter((m) => m.role !== "system").at(-1)?.role ?? null;
+  if (shouldAiCoverQueue(thread, lastRole)) {
+    const cutoff = new Date(Date.now() - AI_FALLBACK_SECONDS * 1000).toISOString();
+    if (await store.claimAiCover(thread.id, cutoff)) {
+      try {
+        const { generateSupportReply } = await import("@/lib/support-ai.server");
+        const { HUMAN_MARKER } = await import("@/lib/support-messages");
+        const reply = await generateSupportReply({ id: userId, email }, history, origin);
+        if (reply) {
+          await store.insertMessage({
+            threadId: thread.id,
+            userId,
+            clientId: `ai-${crypto.randomUUID()}`,
+            role: "assistant",
+            content: reply.replace(HUMAN_MARKER, ""),
+          });
+          await store.updateThread(thread.id, { last_message_at: new Date().toISOString() });
+          await store.refreshMessageCount(thread.id);
+          history = await store.loadMessages(thread.id, 200);
+        }
+      } catch (err) {
+        console.error("[support] AI cover failed", err);
+      }
+    }
+  }
+
+  const senderIds = history
+    .filter((m) => m.role === "agent" && m.sender_id)
+    .map((m) => m.sender_id as string);
+  if (thread.assigned_agent_id) senderIds.push(thread.assigned_agent_id);
+  const profiles = await store.profilesById(senderIds);
+  const assigned = thread.assigned_agent_id ? profiles.get(thread.assigned_agent_id) : undefined;
+
+  return {
+    messages: history
+      .filter((m) => m.content)
+      .map((m) => ({
+        id: m.client_id,
+        role: m.role === "user" ? "user" : "assistant",
+        kind: m.role === "user" ? "member" : m.role === "assistant" ? "ai" : m.role,
+        agentName:
+          m.role === "agent"
+            ? store.firstName(profiles.get(m.sender_id ?? "")?.display_name)
+            : null,
+        content: m.content,
+        created_at: m.created_at,
+      })),
+    status: thread.status,
+    agentName:
+      thread.status === "active" && assigned ? store.firstName(assigned.display_name) : null,
+    agentAvatar: thread.status === "active" ? (assigned?.avatar_url ?? null) : null,
+    teamOnline,
+  };
+}
+
+export const getMySupportState = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<MySupportMessage[]> => {
-    const { data: thread } = await context.supabase
-      .from("support_threads")
-      .select("id")
-      .eq("user_id", context.userId)
-      .maybeSingle();
-    if (!thread) return [];
-
-    const { data, error } = await context.supabase
-      .from("support_messages")
-      .select("id, role, content, created_at")
-      .eq("thread_id", (thread as { id: string }).id)
-      .order("created_at", { ascending: true })
-      .limit(200);
-    if (error) throw error;
-
-    return ((data ?? []) as MySupportMessage[]).filter(
-      (m) => (m.role === "user" || m.role === "assistant") && !!m.content,
-    );
+  .handler(async ({ context }): Promise<MySupportState> => {
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const origin = new URL(getRequest().url).origin;
+    const email = typeof context.claims.email === "string" ? context.claims.email : null;
+    return readState(context.userId, email, origin);
   });
