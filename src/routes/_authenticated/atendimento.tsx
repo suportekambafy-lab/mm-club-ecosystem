@@ -10,6 +10,8 @@ import { formatDistanceToNow } from "date-fns";
 import { pt } from "date-fns/locale";
 import { toast } from "sonner";
 import {
+  Moon,
+  Sun,
   ArrowLeft,
   ArrowUp,
   Bot,
@@ -126,6 +128,25 @@ function AtendimentoPage() {
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [teamOpen, setTeamOpen] = useState(false);
+  // Modo claro/escuro: o mesmo do painel admin (fica guardado neste browser).
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("mm-admin-theme") === "light") setTheme("light");
+    } catch {
+      /* sem armazenamento */
+    }
+  }, []);
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    try {
+      localStorage.setItem("mm-admin-theme", next);
+    } catch {
+      /* sem armazenamento */
+    }
+  }
+  const shell = cn("admin-shell", theme === "light" && "admin-light");
 
   const heartbeatFn = useServerFn(agentHeartbeat);
   const listFn = useServerFn(listAgentThreads);
@@ -197,7 +218,7 @@ function AtendimentoPage() {
   }
 
   return (
-    <div className="admin-shell flex h-dvh flex-col bg-background text-foreground">
+    <div className={cn(shell, "flex h-dvh flex-col bg-background text-foreground")}>
       <header className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border px-4 py-3 md:px-6">
         <Link to="/atendimento" className="flex items-center gap-3">
           <img src={mmIcon.url} alt="MM Club" className="h-8 w-8" />
@@ -220,7 +241,7 @@ function AtendimentoPage() {
             className={cn(
               "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition",
               available
-                ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-500"
                 : "border-border bg-surface-1 text-muted-foreground hover:text-foreground",
             )}
           >
@@ -232,6 +253,15 @@ function AtendimentoPage() {
             />
             {available ? "Disponível" : "Indisponível"}
           </button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={toggleTheme}
+            title={theme === "dark" ? "Modo claro" : "Modo escuro"}
+            aria-label={theme === "dark" ? "Modo claro" : "Modo escuro"}
+          >
+            {theme === "dark" ? <Sun /> : <Moon />}
+          </Button>
           <Button variant="ghost" size="sm" onClick={() => setTeamOpen(true)}>
             <Users />
             Equipa
@@ -340,7 +370,12 @@ function AtendimentoPage() {
         </section>
       </div>
 
-      <TeamDialog open={teamOpen} onOpenChange={setTeamOpen} isAdmin={agent.isAdmin} />
+      <TeamDialog
+        open={teamOpen}
+        onOpenChange={setTeamOpen}
+        isAdmin={agent.isAdmin}
+        shellClass={shell}
+      />
     </div>
   );
 }
@@ -389,7 +424,7 @@ function ThreadItem({
           </span>
           <span className="mt-1 flex flex-wrap gap-1 text-[10px]">
             {t.status === "queued" && (
-              <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-medium text-amber-600 dark:text-amber-400">
+              <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-medium text-amber-500">
                 À espera {waitingSince}
               </span>
             )}
@@ -399,7 +434,7 @@ function ThreadItem({
               </span>
             )}
             {t.status === "active" && (
-              <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-emerald-600 dark:text-emerald-400">
+              <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-emerald-500">
                 {t.assignedAgentId === me ? "Contigo" : `Com ${t.assignedAgentName ?? "atendente"}`}
               </span>
             )}
@@ -586,7 +621,10 @@ function Conversation({
           }
           const fromMember = m.role === "user";
           return (
-            <div key={m.id} className={cn("flex", fromMember ? "justify-start" : "justify-end")}>
+            <div
+              key={m.id}
+              className={cn("flex gap-2", fromMember ? "justify-start" : "justify-end")}
+            >
               <div
                 className={cn(
                   "max-w-[80%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm",
@@ -608,6 +646,15 @@ function Conversation({
                 {plain(m.content)}
                 <span className="mt-1 block text-[10px] opacity-60">{when(m.createdAt)}</span>
               </div>
+              {m.role === "agent" && (
+                <MemberAvatar
+                  userId={m.senderId}
+                  name={m.senderName}
+                  avatarUrl={m.senderAvatar}
+                  size={28}
+                  className="mt-0.5"
+                />
+              )}
             </div>
           );
         })}
@@ -665,10 +712,12 @@ function TeamDialog({
   open,
   onOpenChange,
   isAdmin,
+  shellClass,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   isAdmin: boolean;
+  shellClass: string;
 }) {
   const qc = useQueryClient();
   const listFn = useServerFn(listSupportTeam);
@@ -701,7 +750,7 @@ function TeamDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="admin-shell">
+      <DialogContent className={shellClass}>
         <DialogHeader>
           <DialogTitle>Equipa de atendimento</DialogTitle>
           <DialogDescription>

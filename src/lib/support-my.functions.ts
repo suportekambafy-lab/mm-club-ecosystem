@@ -16,6 +16,9 @@ export type MySupportMessage = {
   /** De onde veio uma resposta: IA, atendente ou aviso automático. */
   kind: "member" | "ai" | "agent" | "system";
   agentName: string | null;
+  /** Quem da equipa escreveu (ou entrou na conversa), para mostrar a foto. */
+  agentId: string | null;
+  agentAvatar: string | null;
   content: string;
   created_at: string;
 };
@@ -24,6 +27,7 @@ export type MySupportState = {
   messages: MySupportMessage[];
   status: "bot" | "queued" | "active" | "closed" | "new";
   agentName: string | null;
+  agentId: string | null;
   agentAvatar: string | null;
   teamOnline: boolean;
 };
@@ -42,7 +46,14 @@ async function readState(
   ]);
   const teamOnline = agents.some((a) => isAgentOnline(a));
   if (!thread) {
-    return { messages: [], status: "new", agentName: null, agentAvatar: null, teamOnline };
+    return {
+      messages: [],
+      status: "new",
+      agentName: null,
+      agentId: null,
+      agentAvatar: null,
+      teamOnline,
+    };
   }
 
   let history = await store.loadMessages(thread.id, 200);
@@ -74,7 +85,7 @@ async function readState(
   }
 
   const senderIds = history
-    .filter((m) => m.role === "agent" && m.sender_id)
+    .filter((m) => (m.role === "agent" || m.role === "system") && m.sender_id)
     .map((m) => m.sender_id as string);
   if (thread.assigned_agent_id) senderIds.push(thread.assigned_agent_id);
   const profiles = await store.profilesById(senderIds);
@@ -88,8 +99,13 @@ async function readState(
         role: m.role === "user" ? "user" : "assistant",
         kind: m.role === "user" ? "member" : m.role === "assistant" ? "ai" : m.role,
         agentName:
-          m.role === "agent"
-            ? store.firstName(profiles.get(m.sender_id ?? "")?.display_name)
+          m.sender_id && (m.role === "agent" || m.role === "system")
+            ? store.firstName(profiles.get(m.sender_id)?.display_name)
+            : null,
+        agentId: m.sender_id && (m.role === "agent" || m.role === "system") ? m.sender_id : null,
+        agentAvatar:
+          m.sender_id && (m.role === "agent" || m.role === "system")
+            ? (profiles.get(m.sender_id)?.avatar_url ?? null)
             : null,
         content: m.content,
         created_at: m.created_at,
@@ -97,6 +113,7 @@ async function readState(
     status: thread.status,
     agentName:
       thread.status === "active" && assigned ? store.firstName(assigned.display_name) : null,
+    agentId: thread.status === "active" ? thread.assigned_agent_id : null,
     agentAvatar: thread.status === "active" ? (assigned?.avatar_url ?? null) : null,
     teamOnline,
   };

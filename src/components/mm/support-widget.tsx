@@ -23,6 +23,7 @@ import { authHeaders } from "@/lib/auth-headers";
 import { SUPPORT_TOPICS, whatsappLink } from "@/lib/support-config";
 import { subscribe, getQuizModalOpen } from "@/lib/quiz-visibility";
 import { VerifiedBadge } from "@/components/mm/verified-badge";
+import { MemberAvatar } from "@/components/mm/member-avatar";
 
 const HUMAN_MARKER = "[[HUMANO]]";
 
@@ -48,13 +49,23 @@ function messageText(m: UIMessage): string {
 
 const SUPPORT_STATE_KEY = ["support", "my-state"] as const;
 
-type SupportMeta = { kind?: "member" | "ai" | "agent" | "system"; agentName?: string | null };
+type SupportMeta = {
+  kind?: "member" | "ai" | "agent" | "system";
+  agentName?: string | null;
+  agentId?: string | null;
+  agentAvatar?: string | null;
+};
 
 function toUiMessage(m: MySupportState["messages"][number]): UIMessage {
   return {
     id: m.id,
     role: m.role,
-    metadata: { kind: m.kind, agentName: m.agentName } satisfies SupportMeta,
+    metadata: {
+      kind: m.kind,
+      agentName: m.agentName,
+      agentId: m.agentId,
+      agentAvatar: m.agentAvatar,
+    } satisfies SupportMeta,
     parts: [{ type: "text" as const, text: m.content }],
   };
 }
@@ -379,11 +390,24 @@ function SupportChat({
         >
           Voltar
         </button>
-        <div className="min-w-0 flex-1 text-center">
-          <p className="font-display text-sm inline-flex items-center justify-center gap-1">
-            MM Suporte
-            <VerifiedBadge size={13} className="align-[-2px]" />
-          </p>
+        <div className="flex min-w-0 flex-1 flex-col items-center text-center">
+          {agentName ? (
+            <p className="inline-flex items-center justify-center gap-2 font-display text-sm">
+              <MemberAvatar
+                userId={state?.agentId ?? null}
+                name={agentName}
+                avatarUrl={state?.agentAvatar ?? null}
+                size={24}
+              />
+              {agentName}
+              <VerifiedBadge size={13} className="align-[-2px]" />
+            </p>
+          ) : (
+            <p className="font-display text-sm inline-flex items-center justify-center gap-1">
+              MM Suporte
+              <VerifiedBadge size={13} className="align-[-2px]" />
+            </p>
+          )}
           <p className="text-[11px] opacity-60">
             {agentName
               ? `A falar com ${agentName} · Equipa MM Club`
@@ -416,17 +440,35 @@ function SupportChat({
             return (
               <p
                 key={m.id}
-                className="mx-auto max-w-[90%] rounded-full bg-surface-2 px-3 py-1.5 text-center text-xs text-muted-foreground"
+                className="mx-auto flex w-fit max-w-[90%] items-center gap-2 rounded-full bg-surface-2 px-3 py-1.5 text-center text-xs text-muted-foreground"
               >
+                {meta.agentName && (
+                  <MemberAvatar
+                    userId={meta.agentId ?? null}
+                    name={meta.agentName}
+                    avatarUrl={meta.agentAvatar ?? null}
+                    size={20}
+                  />
+                )}
                 {text}
               </p>
             );
           }
+          const fromAgent = m.role === "assistant" && meta.kind === "agent";
           return (
             <div
               key={m.id}
-              className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}
+              className={cn("flex gap-2", m.role === "user" ? "justify-end" : "justify-start")}
             >
+              {fromAgent && (
+                <MemberAvatar
+                  userId={meta.agentId ?? null}
+                  name={meta.agentName ?? "Equipa"}
+                  avatarUrl={meta.agentAvatar ?? null}
+                  size={28}
+                  className="mt-0.5 shrink-0"
+                />
+              )}
               <div
                 className={cn(
                   "max-w-[88%] text-sm leading-relaxed sm:max-w-[85%]",
@@ -462,10 +504,10 @@ function SupportChat({
                   </>
                 ) : (
                   <div className="prose prose-sm max-w-none dark:prose-invert [&_p]:my-1">
-                    {meta.kind === "agent" && (
-                      <p className="!mb-1 !mt-0 flex items-center gap-1.5 text-[11px] font-medium text-primary not-prose">
-                        <Headset className="h-3 w-3" />
-                        {meta.agentName ?? "Equipa"} · Equipa MM Club
+                    {fromAgent && (
+                      <p className="!mb-1 !mt-0 flex items-center gap-1 text-[11px] font-medium text-primary not-prose">
+                        {meta.agentName ?? "Equipa"}
+                        <span className="font-normal text-muted-foreground">· Equipa MM Club</span>
                       </p>
                     )}
                     <ReactMarkdown

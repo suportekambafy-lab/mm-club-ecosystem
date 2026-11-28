@@ -239,6 +239,8 @@ export type AgentMessage = {
   content: string;
   createdAt: string;
   senderName: string | null;
+  senderId: string | null;
+  senderAvatar: string | null;
 };
 
 export const getAgentThread = createServerFn({ method: "GET" })
@@ -294,6 +296,9 @@ export const getAgentThread = createServerFn({ method: "GET" })
           m.role === "agent"
             ? (profiles.get(m.sender_id ?? "")?.display_name ?? "Atendente")
             : null,
+        senderId: m.role === "agent" ? m.sender_id : null,
+        senderAvatar:
+          m.role === "agent" ? (profiles.get(m.sender_id ?? "")?.avatar_url ?? null) : null,
       })),
     };
   });
@@ -326,6 +331,16 @@ async function claim(threadId: string, agentId: string, force: boolean) {
       assigned_agent_id: agentId,
       handled: false,
       agent_read_at: new Date().toISOString(),
+    });
+    // O aluno vê quem entrou na conversa (nome e foto vêm do perfil).
+    const me = (await store.profilesById([agentId])).get(agentId);
+    await store.insertMessage({
+      threadId: thread.id,
+      userId: thread.user_id,
+      clientId: `system-${crypto.randomUUID()}`,
+      role: "system",
+      content: `${store.firstName(me?.display_name)} da equipa MM Club entrou na conversa.`,
+      senderId: agentId,
     });
   }
   return thread;
@@ -457,19 +472,15 @@ export const addSupportAgent = createServerFn({ method: "POST" })
       throw new Error(
         "Não existe nenhuma conta com esse email. A pessoa tem de criar conta primeiro.",
       );
-    const { error } = await (
-      await admin()
-    )
-      .from("support_agents")
-      .upsert(
-        {
-          user_id: userId,
-          active: true,
-          added_by: context.userId,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "user_id" },
-      );
+    const { error } = await (await admin()).from("support_agents").upsert(
+      {
+        user_id: userId,
+        active: true,
+        added_by: context.userId,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "user_id" },
+    );
     if (error) throw new Error("Não foi possível adicionar à equipa.");
     return { ok: true };
   });
