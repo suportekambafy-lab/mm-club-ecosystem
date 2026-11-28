@@ -2,22 +2,30 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { summarizeSales, type OwnSale } from "./sales-rules";
 
+const COLS = "id, nome, sale_amount_cents, sale_closed_at, sale_closed_by, call_scheduled_by, sale_commission_cents, sale_commission_currency, sdr_commission_cents, sdr_commission_currency";
+
+/** As minhas vendas: como closer (fechei) e como SDR (marquei a call de um lead que fechou), com a comissão na minha moeda. */
 export const listMySales = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { data: allowed, error: permissionError } = await context.supabase.rpc("has_commercial_access", { _user_id: context.userId });
     if (permissionError || !allowed) throw new Error("Sem permissão para consultar vendas.");
-    const sales: OwnSale[] = [];
+    const rows: any[] = [];
     const batchSize = 500;
     for (let offset = 0; ; offset += batchSize) {
       const { data, error } = await context.supabase.from("leads")
-        .select("id, nome, sale_amount_cents, sale_commission_brl_cents, sale_closed_at")
-        .eq("sale_closed_by", context.userId).eq("status", "fechou")
+        .select(COLS)
+        .eq("status", "fechou").or(`sale_closed_by.eq.${context.userId},call_scheduled_by.eq.${context.userId}`)
         .order("sale_closed_at", { ascending: false }).order("id")
         .range(offset, offset + batchSize - 1);
       if (error) throw new Error("Não foi possível consultar as tuas vendas.");
-      sales.push(...(data ?? []));
+      rows.push(...(data ?? []));
       if (!data || data.length < batchSize) break;
     }
+    const sales: OwnSale[] = rows.flatMap((r): OwnSale[] => {
+      if (r.sale_closed_by === context.userId) return [{ id: r.id, nome: r.nome, sale_amount_cents: r.sale_amount_cents, sale_closed_at: r.sale_closed_at, role: "closer", commission_cents: r.sale_commission_cents, commission_currency: r.sale_commission_currency }];
+      if (r.call_scheduled_by === context.userId) return [{ id: r.id, nome: r.nome, sale_amount_cents: r.sale_amount_cents, sale_closed_at: r.sale_closed_at, role: "sdr", commission_cents: r.sdr_commission_cents, commission_currency: r.sdr_commission_currency }];
+      return [];
+    });
     return { sales, totals: summarizeSales(sales) };
   });

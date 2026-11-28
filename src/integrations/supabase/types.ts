@@ -1317,6 +1317,36 @@ export type Database = {
         }
         Relationships: []
       }
+      commercial_commissions: {
+        Row: {
+          currency: string
+          fixed_cents: number | null
+          kind: string
+          percent_bp: number | null
+          updated_at: string
+          updated_by: string | null
+          user_id: string
+        }
+        Insert: {
+          currency?: string
+          fixed_cents?: number | null
+          kind: string
+          percent_bp?: number | null
+          updated_at?: string
+          updated_by?: string | null
+          user_id: string
+        }
+        Update: {
+          currency?: string
+          fixed_cents?: number | null
+          kind?: string
+          percent_bp?: number | null
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       commercial_goals: {
         Row: {
           closer_daily_closes: number
@@ -1339,6 +1369,27 @@ export type Database = {
           month_key?: string
           revenue_goal_cents?: number
           sdr_daily_calls?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      commercial_settings: {
+        Row: {
+          eur_brl_rate: number
+          id: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          eur_brl_rate?: number
+          id?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          eur_brl_rate?: number
+          id?: number
           updated_at?: string
           updated_by?: string | null
         }
@@ -2061,7 +2112,11 @@ export type Database = {
           sale_closed_at: string | null
           sale_closed_by: string | null
           sale_commission_brl_cents: number | null
+          sale_commission_cents: number | null
+          sale_commission_currency: string | null
           sale_payment_id: string | null
+          sdr_commission_cents: number | null
+          sdr_commission_currency: string | null
           status: string
           submission_count: number
           tempo_dia: string | null
@@ -2100,7 +2155,11 @@ export type Database = {
           sale_closed_at?: string | null
           sale_closed_by?: string | null
           sale_commission_brl_cents?: number | null
+          sale_commission_cents?: number | null
+          sale_commission_currency?: string | null
           sale_payment_id?: string | null
+          sdr_commission_cents?: number | null
+          sdr_commission_currency?: string | null
           status?: string
           submission_count?: number
           tempo_dia?: string | null
@@ -2139,7 +2198,11 @@ export type Database = {
           sale_closed_at?: string | null
           sale_closed_by?: string | null
           sale_commission_brl_cents?: number | null
+          sale_commission_cents?: number | null
+          sale_commission_currency?: string | null
           sale_payment_id?: string | null
+          sdr_commission_cents?: number | null
+          sdr_commission_currency?: string | null
           status?: string
           submission_count?: number
           tempo_dia?: string | null
@@ -5339,6 +5402,10 @@ export type Database = {
       }
     }
     Functions: {
+      recompute_lead_commissions: {
+        Args: { _user: string | null; _from: string }
+        Returns: number
+      }
       can_access_live: {
         Args: { _live_id: string; _user_id: string }
         Returns: boolean

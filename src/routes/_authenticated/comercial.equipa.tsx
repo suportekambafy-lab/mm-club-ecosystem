@@ -1,14 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2, Wallet } from "lucide-react";
 import { FEATURED_TEAM } from "@/components/commercial/team-profile";
 import { TeamSkeleton } from "@/components/ui/page-skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { listCommissions, saveCommission, saveEurBrlRate } from "@/lib/commercial/commission.functions";
+import { describeRule, parsePercent, type CommissionRule } from "@/lib/commercial/commission-rules";
 import { listCommercialTeam, addCommercialTeamMember, updateCommercialTeamMember, removeCommercialTeamMember } from "@/lib/commercial/team.functions";
 
 const teamOptions = queryOptions({ queryKey: ["commercial-team"], queryFn: () => listCommercialTeam() });
@@ -34,6 +36,8 @@ function CommercialTeam() {
   const qc = useQueryClient();
   const [editing, setEditing] = useState<Member | null>(null);
   const [adding, setAdding] = useState(false);
+  const [commissionFor, setCommissionFor] = useState<Member | null>(null);
+  const commissions = useQuery({ queryKey: ["commercial-commissions"], queryFn: () => listCommissions(), enabled: Boolean(isAdmin) });
   const refresh = () => qc.invalidateQueries({ queryKey: ["commercial-team"] });
 
   async function remove(m: Member) {
@@ -46,14 +50,16 @@ function CommercialTeam() {
     <div className="commercial-team-layout">
       <header className="commercial-team-intro"><p className="mb-5 text-xs font-medium text-commercial-accent">EQUIPA COMERCIAL</p><h1 className="commercial-page-heading">A nossa equipa</h1><p className="mt-5 max-w-xs text-sm leading-7 text-muted-foreground">SDR e closers do MM Club.</p><div className="mt-8 h-px w-12 bg-commercial-accent" />
         {isAdmin && <Button className="mt-8" onClick={() => setAdding(true)}><Plus /> Adicionar colaborador</Button>}
+        {isAdmin && commissions.data && <RateEditor rate={commissions.data.eurBrlRate} onDone={() => qc.invalidateQueries({ queryKey: ["commercial-commissions"] })} />}
       </header>
       <div className="commercial-stagger grid gap-6 sm:grid-cols-2">{data.map(m => { const photo = m.photo ?? fallbackPhoto(m.name); return <article key={m.id} className="commercial-person overflow-hidden rounded-lg border border-border bg-card">
         <div className="commercial-person-photo flex items-center justify-center overflow-hidden bg-muted">{photo ? <img src={photo} alt={m.name || "Membro da equipa"} className="h-full w-full object-cover" /> : <span className="text-6xl font-semibold text-muted-foreground">{(m.name || "M").slice(0, 1)}</span>}</div>
-        <div className="flex items-center justify-between gap-3 p-6"><div><p className="mb-2 text-xs font-medium text-commercial-accent">{roleLabel(m.role)}</p><h2 className="text-lg font-semibold">{m.name || "Membro MM"}</h2>{isAdmin && <p className="text-xs text-muted-foreground">{m.email}</p>}</div>
+        <div className="flex items-center justify-between gap-3 p-6"><div><p className="mb-2 text-xs font-medium text-commercial-accent">{roleLabel(m.role)}</p><h2 className="text-lg font-semibold">{m.name || "Membro MM"}</h2>{isAdmin && <p className="text-xs text-muted-foreground">{m.email}</p>}{isAdmin && <button type="button" onClick={() => setCommissionFor(m)} className="mt-2 flex items-center gap-1 text-left text-xs text-commercial-accent hover:underline"><Wallet className="h-3.5 w-3.5" />{commissions.data ? describeRule(commissions.data.rules[m.id] ?? null) : "Comissão…"}</button>}</div>
           {isAdmin && <div className="flex gap-1"><Button size="icon" variant="ghost" aria-label="Editar" onClick={() => setEditing(m)}><Pencil /></Button><Button size="icon" variant="ghost" aria-label="Remover" onClick={() => remove(m)}><Trash2 /></Button></div>}
         </div></article>; })}</div>
     </div>
     {isAdmin && <AddDialog open={adding} onClose={() => setAdding(false)} onDone={refresh} />}
+    {isAdmin && commissionFor && commissions.data && <CommissionDialog member={commissionFor} rule={commissions.data.rules[commissionFor.id] ?? null} onClose={() => setCommissionFor(null)} onDone={() => qc.invalidateQueries({ queryKey: ["commercial-commissions"] })} />}
     {isAdmin && editing && <EditDialog member={editing} onClose={() => setEditing(null)} onDone={refresh} />}
   </div>;
 }
@@ -84,4 +90,44 @@ function EditDialog({ member, onClose, onDone }: { member: Member; onClose: () =
   return <Dialog open onOpenChange={o => !o && onClose()}><DialogContent><DialogHeader><DialogTitle>Editar colaborador</DialogTitle></DialogHeader>
     <div className="space-y-4"><div className="space-y-2"><Label>Nome</Label><Input value={name} onChange={e => setName(e.target.value)} /></div><div className="space-y-2"><Label>Cargo</Label><RoleSelect value={role} onChange={setRole} /></div><div className="space-y-2"><Label>Foto (JPG, PNG ou WEBP, até 3 MB)</Label><Input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => setFile(e.target.files?.[0] ?? null)} /></div></div>
     <DialogFooter><Button variant="ghost" onClick={onClose}>Cancelar</Button><Button disabled={busy || name.trim().length < 2} onClick={save}>{busy ? "A guardar…" : "Guardar"}</Button></DialogFooter></DialogContent></Dialog>;
+}
+
+
+function RateEditor({ rate, onDone }: { rate: number; onDone: () => void }) {
+  const [value, setValue] = useState(String(rate).replace(".", ","));
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    const n = Number(value.trim().replace(",", "."));
+    if (!Number.isFinite(n) || n <= 0) return toast.error("Indica um câmbio válido, ex.: 6,20");
+    setBusy(true);
+    try { await saveEurBrlRate({ data: { rate: n } }); toast.success("Câmbio guardado. Comissões deste mês recalculadas."); onDone(); } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
+  }
+  return <div className="mt-8 max-w-xs space-y-2"><Label>Câmbio 1 € = R$</Label><div className="flex gap-2"><Input inputMode="decimal" value={value} onChange={e => setValue(e.target.value)} /><Button variant="outline" disabled={busy} onClick={save}>Guardar</Button></div><p className="text-xs text-muted-foreground">Usado nas comissões em % pagas em reais.</p></div>;
+}
+
+function CommissionDialog({ member, rule, onClose, onDone }: { member: Member; rule: CommissionRule | null; onClose: () => void; onDone: () => void }) {
+  const [kind, setKind] = useState<"percent" | "fixed">(rule?.kind ?? "percent");
+  const [value, setValue] = useState(rule ? (rule.kind === "percent" ? String((rule.percentBp ?? 0) / 100) : String((rule.fixedCents ?? 0) / 100)).replace(".", ",") : "");
+  const [currency, setCurrency] = useState<"EUR" | "BRL">(rule?.currency ?? "EUR");
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    let percentBp: number | null = null, fixedCents: number | null = null;
+    if (kind === "percent") { percentBp = parsePercent(value); if (percentBp === null) return toast.error("Indica uma percentagem entre 0 e 100."); }
+    else { const n = Number(value.trim().replace(",", ".")); if (!Number.isFinite(n) || n < 0) return toast.error("Indica um valor válido."); fixedCents = Math.round(n * 100); }
+    setBusy(true);
+    try {
+      const r = await saveCommission({ data: { userId: member.id, kind, percentBp, fixedCents, currency } });
+      toast.success(r.recomputed ? `Comissão guardada. ${r.recomputed} venda(s) deste mês recalculada(s).` : "Comissão guardada.");
+      onDone(); onClose();
+    } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
+  }
+  const select = "h-9 w-full rounded-md border border-input bg-background px-3 text-sm";
+  return <Dialog open onOpenChange={o => !o && onClose()}><DialogContent><DialogHeader><DialogTitle>Comissão de {member.name ?? member.email}</DialogTitle></DialogHeader>
+    <div className="space-y-4">
+      <div className="space-y-2"><Label>Tipo</Label><select className={select} value={kind} onChange={e => setKind(e.target.value as "percent" | "fixed")}><option value="percent">Percentagem da venda</option><option value="fixed">Valor fixo por venda</option></select></div>
+      <div className="space-y-2"><Label>{kind === "percent" ? "Percentagem (%)" : "Valor por venda"}</Label><Input inputMode="decimal" value={value} onChange={e => setValue(e.target.value)} placeholder={kind === "percent" ? "10" : "150,00"} /></div>
+      <div className="space-y-2"><Label>Moeda em que recebe</Label><select className={select} value={currency} onChange={e => setCurrency(e.target.value as "EUR" | "BRL")}><option value="EUR">Euro (€)</option><option value="BRL">Real (R$)</option></select></div>
+      <p className="text-xs text-muted-foreground">{member.role === "sdr" ? "SDR: recebe nas vendas dos leads em que marcou a call." : "Closer: recebe nas vendas que fechou."} As vendas deste mês são recalculadas; as dos meses anteriores ficam como estavam.</p>
+    </div>
+    <DialogFooter><Button variant="ghost" onClick={onClose}>Cancelar</Button><Button disabled={busy || !value.trim()} onClick={save}>{busy ? "A guardar…" : "Guardar"}</Button></DialogFooter></DialogContent></Dialog>;
 }

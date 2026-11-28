@@ -1,3 +1,6 @@
+import { totalsByCurrency } from "./commission-rules";
+
+/** Regra antiga (sem comissão definida para a pessoa): 997 € → R$150, 497 € → R$70. */
 export function saleCommissionBrlCents(amountEurCents: number): number | null {
   if (amountEurCents === 99700) return 15000;
   if (amountEurCents === 49700) return 7000;
@@ -8,17 +11,19 @@ export type OwnSale = {
   id: string;
   nome: string | null;
   sale_amount_cents: number | null;
-  sale_commission_brl_cents: number | null;
   sale_closed_at: string | null;
+  role: "closer" | "sdr";
+  commission_cents: number | null;
+  commission_currency: string | null;
 };
 
 export function summarizeSales(sales: OwnSale[]) {
-  return sales.reduce((total, sale) => ({
-    count: total.count + 1,
-    revenueEurCents: total.revenueEurCents + (sale.sale_amount_cents ?? 0),
-    commissionBrlCents: total.commissionBrlCents + (sale.sale_commission_brl_cents ?? 0),
-    undefinedCommissionCount: total.undefinedCommissionCount + (sale.sale_commission_brl_cents === null ? 1 : 0),
-  }), { count: 0, revenueEurCents: 0, commissionBrlCents: 0, undefinedCommissionCount: 0 });
+  return {
+    count: sales.length,
+    revenueEurCents: sales.reduce((t, s) => t + (s.sale_amount_cents ?? 0), 0),
+    commissionByCurrency: totalsByCurrency(sales.map(s => ({ cents: s.commission_cents, currency: s.commission_currency }))),
+    undefinedCommissionCount: sales.filter(s => s.commission_cents === null).length,
+  };
 }
 
 export const formatCommission = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
