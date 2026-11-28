@@ -200,7 +200,7 @@ export function AplicacoesPage({ commercial = false }: { commercial?: boolean })
         </table>
       </div>}
       </>}
-      {open && <Detail commercial={commercial} lead={open} actorNames={actorNames} me={data?.me ?? ""} canSchedule={canScheduleCall((data as any)?.myRoles ?? [])} closers={((data as any)?.closers ?? []) as { id: string; name: string }[]} agenda={agByLead.get(open.id) as string | undefined} onClose={closeDetail} onChanged={(l) => { setOpen(l); refresh(); qc.invalidateQueries({queryKey:["commercial-home-applications"]}); }} />}
+      {open && <Detail commercial={commercial} lead={open} actorNames={actorNames} me={data?.me ?? ""} canSchedule={canScheduleCall((data as any)?.myRoles ?? [])} isAdmin={((data as any)?.myRoles ?? []).includes("admin")} closers={((data as any)?.closers ?? []) as { id: string; name: string }[]} agenda={agByLead.get(open.id) as string | undefined} onClose={closeDetail} onChanged={(l) => { setOpen(l); refresh(); qc.invalidateQueries({queryKey:["commercial-home-applications"]}); }} />}
     </div>
   );
 }
@@ -258,7 +258,7 @@ function Attribution({ lead, names }: { lead: Lead; names: Record<string, string
   return <p className="mt-1 text-xs text-muted-foreground">{attribution.kind === "sale" ? "Fechado por" : "Marcado por"}: {attribution.name}</p>;
 }
 
-function Detail({ lead, actorNames, me, canSchedule, closers, agenda, onClose, onChanged, commercial }: { lead: Lead; actorNames: Record<string, string>; me: string; canSchedule: boolean; closers: { id: string; name: string }[]; agenda?: string; onClose: () => void; onChanged: (l: Lead) => void; commercial: boolean }) {
+function Detail({ lead, actorNames, me, canSchedule, isAdmin = false, closers, agenda, onClose, onChanged, commercial }: { lead: Lead; actorNames: Record<string, string>; me: string; canSchedule: boolean; isAdmin?: boolean; closers: { id: string; name: string }[]; agenda?: string; onClose: () => void; onChanged: (l: Lead) => void; commercial: boolean }) {
   const upd = useServerFn(updateLead);
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -319,7 +319,7 @@ function Detail({ lead, actorNames, me, canSchedule, closers, agenda, onClose, o
           ))}
         </div>
         {lead.contact_outcome && <p className="mt-2 text-xs text-muted-foreground">Último contacto: {OUTCOME[lead.contact_outcome] ?? lead.contact_outcome} · {lead.last_contact_at ? new Date(lead.last_contact_at).toLocaleString("pt-PT") : "—"}</p>}
-        <LeadPaymentLinks lead={{ id: String(lead.id), nome: lead.nome, whatsapp: lead.whatsapp, sale_payment_id: lead.sale_payment_id }} disabled={locked} />
+        <LeadPaymentLinks lead={{ id: String(lead.id), nome: lead.nome, whatsapp: lead.whatsapp, sale_payment_id: lead.sale_payment_id }} disabled={locked && !isAdmin} />
         <LeadNotes leadId={lead.id} />
         {lead.responsavel && <p className="mt-3 text-xs text-muted-foreground">Responsável: {lead.responsavel}{locked && " · bloqueado para ti"}</p>}
         <label className="mt-4 block text-xs text-muted-foreground">Estado
