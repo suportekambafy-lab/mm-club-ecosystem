@@ -179,8 +179,11 @@ export async function profilesById(
   );
 }
 
-export function firstName(name: string | null | undefined): string {
-  return (name ?? "").trim().split(/\s+/)[0] || "Equipa";
+/** Nome e apelido (primeiro e último nome), como o aluno deve ver o atendente. */
+export function shortName(name: string | null | undefined): string {
+  const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "Equipa";
+  return parts.length === 1 ? parts[0] : `${parts[0]} ${parts[parts.length - 1]}`;
 }
 
 export type { SupportStatus };

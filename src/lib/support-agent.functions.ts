@@ -306,7 +306,7 @@ export const getAgentThread = createServerFn({ method: "GET" })
 /** Assume a conversa (se ninguém a tiver, ou se o atendente anterior saiu). */
 async function claim(threadId: string, agentId: string, force: boolean) {
   const store = await import("@/lib/support-store.server");
-  const { isAgentOnline } = await import("@/lib/support-routing");
+  const { isAgentPresent } = await import("@/lib/support-routing");
   const thread = await store.getThreadById(threadId);
   if (!thread) throw new Error("Conversa não encontrada.");
   if (
@@ -318,7 +318,7 @@ async function claim(threadId: string, agentId: string, force: boolean) {
     const owner = (await store.listAgentPresence()).find(
       (a) => a.user_id === thread.assigned_agent_id,
     );
-    if (owner && isAgentOnline(owner)) {
+    if (owner && isAgentPresent(owner)) {
       const name =
         (await store.profilesById([owner.user_id])).get(owner.user_id)?.display_name ??
         "outro atendente";
@@ -332,16 +332,20 @@ async function claim(threadId: string, agentId: string, force: boolean) {
       handled: false,
       agent_read_at: new Date().toISOString(),
     });
-    // O aluno vê quem entrou na conversa (nome e foto vêm do perfil).
+    // O aluno vê quem entrou na conversa (nome e foto vêm do perfil) — só
+    // quando é uma pessoa diferente da última que entrou.
+    const history = await store.loadMessages(thread.id, 200);
+    const lastJoin = [...history].reverse().find((m) => m.role === "system" && m.sender_id);
     const me = (await store.profilesById([agentId])).get(agentId);
-    await store.insertMessage({
-      threadId: thread.id,
-      userId: thread.user_id,
-      clientId: `system-${crypto.randomUUID()}`,
-      role: "system",
-      content: `${store.firstName(me?.display_name)} da equipa MM Club entrou na conversa.`,
-      senderId: agentId,
-    });
+    if (lastJoin?.sender_id !== agentId)
+      await store.insertMessage({
+        threadId: thread.id,
+        userId: thread.user_id,
+        clientId: `system-${crypto.randomUUID()}`,
+        role: "system",
+        content: `${store.shortName(me?.display_name)} da equipa MM Club entrou na conversa.`,
+        senderId: agentId,
+      });
   }
   return thread;
 }

@@ -343,25 +343,26 @@ function SupportChat({
   const lastIsUser = messages.length > 0 && messages[messages.length - 1]?.role === "user";
 
   /**
-   * Re-tentativa idempotente: se a última pergunta ficou sem resposta (falha
-   * transitória do gateway ou aba fechada a meio), pedimos a resposta de novo.
+   * Re-tentativa idempotente: só quando o envio falhou (erro de rede ou do
+   * servidor). Com a equipa a atender, a resposta não vem no mesmo pedido —
+   * chega depois pela atualização automática — por isso não se re-envia.
    * `regenerate()` reenvia o mesmo histórico e o servidor grava com ids estáveis,
    * portanto nada é duplicado. Máximo 2 tentativas automáticas por pergunta.
    */
   const retries = useRef<Record<string, number>>({});
   useEffect(() => {
-    if (isBusy || !lastIsUser || !lastUserMessage) return;
+    if (isBusy || !error || !lastIsUser || !lastUserMessage) return;
     const id = lastUserMessage.id;
     const count = retries.current[id] ?? 0;
     if (count >= 2) return;
     retries.current[id] = count + 1;
-    const delay = error ? 1500 * 2 ** count : 400;
+    const delay = 1500 * 2 ** count;
     const timer = setTimeout(() => void regenerate(), delay);
     return () => clearTimeout(timer);
   }, [isBusy, lastIsUser, lastUserMessage, error, regenerate]);
 
   const autoRetrying =
-    !isBusy && lastIsUser && (retries.current[lastUserMessage?.id ?? ""] ?? 0) < 2;
+    !isBusy && !!error && lastIsUser && (retries.current[lastUserMessage?.id ?? ""] ?? 0) < 2;
 
   /** Estado de entrega da última mensagem enviada pelo utilizador. */
   const deliveryState: "sending" | "sent" | "failed" | null = !lastUserMessage
@@ -545,7 +546,9 @@ function SupportChat({
             </div>
           );
         })}
-        {status === "submitted" && <p className="text-sm text-muted-foreground">A escrever…</p>}
+        {status === "submitted" && !agentName && !(waitingForAgent && teamOnline) && (
+          <p className="text-sm text-muted-foreground">A escrever…</p>
+        )}
         {waitingForAgent && teamOnline && !isBusy && (
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
             <Loader2 className="h-3 w-3 animate-spin" />

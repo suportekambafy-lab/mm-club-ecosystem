@@ -34,6 +34,15 @@ export function isAgentOnline(agent: AgentPresence, now: number = Date.now()): b
   return now - Date.parse(agent.last_seen_at) <= AGENT_ONLINE_SECONDS * 1000;
 }
 
+/**
+ * O atendente tem o portal aberto (batimento recente), mesmo que se tenha
+ * marcado indisponível: continua a ser ele a responder às conversas que assumiu.
+ */
+export function isAgentPresent(agent: AgentPresence, now: number = Date.now()): boolean {
+  if (!agent.active || !agent.last_seen_at) return false;
+  return now - Date.parse(agent.last_seen_at) <= AGENT_ONLINE_SECONDS * 1000;
+}
+
 export type MemberMessageRoute =
   /** O atendente responsável continua online: a IA fica calada. */
   | { kind: "agent" }
@@ -51,7 +60,8 @@ export function routeMemberMessage(
   const status = thread?.status ?? "bot";
 
   if (status === "active" && thread?.assigned_agent_id) {
-    if (online.some((a) => a.user_id === thread.assigned_agent_id)) return { kind: "agent" };
+    const owner = agents.find((a) => a.user_id === thread.assigned_agent_id);
+    if (owner && isAgentPresent(owner, now)) return { kind: "agent" };
   }
 
   if (online.length === 0) {

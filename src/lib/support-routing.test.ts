@@ -85,9 +85,16 @@ describe("routeMemberMessage", () => {
     expect(routeMemberMessage(t, [agent("a")], NOW)).toEqual({ kind: "agent" });
   });
 
+  it("stays with the assigned agent while the portal is open, even if marked unavailable", () => {
+    const t = thread({ status: "active", assigned_agent_id: "a" });
+    expect(routeMemberMessage(t, [agent("a", { is_available: false })], NOW)).toEqual({
+      kind: "agent",
+    });
+  });
+
   it("goes back to the queue when the assigned agent left but others are online", () => {
     const t = thread({ status: "active", assigned_agent_id: "a" });
-    const r = routeMemberMessage(t, [agent("a", { is_available: false }), agent("b")], NOW);
+    const r = routeMemberMessage(t, [agent("a", { last_seen_at: ago(600) }), agent("b")], NOW);
     expect(r).toEqual({ kind: "queue", announce: true, resetQueue: true });
   });
 

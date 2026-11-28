@@ -100,7 +100,7 @@ async function readState(
         kind: m.role === "user" ? "member" : m.role === "assistant" ? "ai" : m.role,
         agentName:
           m.sender_id && (m.role === "agent" || m.role === "system")
-            ? store.firstName(profiles.get(m.sender_id)?.display_name)
+            ? store.shortName(profiles.get(m.sender_id)?.display_name)
             : null,
         agentId: m.sender_id && (m.role === "agent" || m.role === "system") ? m.sender_id : null,
         agentAvatar:
@@ -112,7 +112,7 @@ async function readState(
       })),
     status: thread.status,
     agentName:
-      thread.status === "active" && assigned ? store.firstName(assigned.display_name) : null,
+      thread.status === "active" && assigned ? store.shortName(assigned.display_name) : null,
     agentId: thread.status === "active" ? thread.assigned_agent_id : null,
     agentAvatar: thread.status === "active" ? (assigned?.avatar_url ?? null) : null,
     teamOnline,

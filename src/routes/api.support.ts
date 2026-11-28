@@ -60,43 +60,52 @@ export const Route = createFileRoute("/api/support")({
         // Guarda logo a pergunta (id estável: re-tentativas não duplicam).
         // Só a última mensagem do membro vem do browser; o resto do histórico
         // é lido da base.
-        await store.insertMessage({
-          threadId: thread.id,
-          userId: user.id,
-          clientId: String(lastUser.id || `user-${Date.now()}`),
-          role: "user",
-          content: lastUserText,
-        });
+        // Gravar a mensagem e ler a presença da equipa ao mesmo tempo (mais rápido).
+        const [, agents] = await Promise.all([
+          store.insertMessage({
+            threadId: thread.id,
+            userId: user.id,
+            clientId: String(lastUser.id || `user-${Date.now()}`),
+            role: "user",
+            content: lastUserText,
+          }),
+          store.listAgentPresence(),
+        ]);
         const now = new Date().toISOString();
         const basePatch = { last_message_at: now, last_member_message_at: now, email: user.email };
 
-        const route = routeMemberMessage(thread, await store.listAgentPresence());
+        const route = routeMemberMessage(thread, agents);
 
         if (route.kind === "agent") {
-          await store.updateThread(thread.id, basePatch);
-          await store.refreshMessageCount(thread.id);
+          await Promise.all([
+            store.updateThread(thread.id, basePatch),
+            store.refreshMessageCount(thread.id),
+          ]);
           return noticeResponse(null);
         }
 
         if (route.kind === "queue") {
-          await store.updateThread(thread.id, {
-            ...basePatch,
-            status: "queued",
-            assigned_agent_id: null,
-            ...(route.resetQueue ? { queued_at: now, ai_fallback_at: null, handled: false } : {}),
-          });
-          let notice: { id: string; text: string } | null = null;
-          if (route.announce) {
-            notice = { id: `system-${crypto.randomUUID()}`, text: QUEUE_NOTICE };
-            await store.insertMessage({
-              threadId: thread.id,
-              userId: user.id,
-              clientId: notice.id,
-              role: "system",
-              content: notice.text,
-            });
-          }
-          await store.refreshMessageCount(thread.id);
+          const notice = route.announce
+            ? { id: `system-${crypto.randomUUID()}`, text: QUEUE_NOTICE }
+            : null;
+          await Promise.all([
+            store.updateThread(thread.id, {
+              ...basePatch,
+              status: "queued",
+              assigned_agent_id: null,
+              ...(route.resetQueue ? { queued_at: now, ai_fallback_at: null, handled: false } : {}),
+            }),
+            notice
+              ? store.insertMessage({
+                  threadId: thread.id,
+                  userId: user.id,
+                  clientId: notice.id,
+                  role: "system",
+                  content: notice.text,
+                })
+              : Promise.resolve(),
+          ]);
+          void store.refreshMessageCount(thread.id);
           return noticeResponse(notice);
         }
 
