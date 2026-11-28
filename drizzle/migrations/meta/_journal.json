@@ -295,6 +295,13 @@
       "when": 1795872000000,
       "tag": "0041_call_outcome_lost_reason",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1795873000000,
+      "tag": "0042_checkout_recovery",
+      "breakpoints": true
     }
   ]
 }

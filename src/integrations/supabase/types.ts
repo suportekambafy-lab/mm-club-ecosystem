@@ -1317,6 +1317,30 @@ export type Database = {
         }
         Relationships: []
       }
+      checkout_recovery: {
+        Row: {
+          contacted_at: string
+          contacted_by: string
+          email: string
+          note: string | null
+          outcome: string
+        }
+        Insert: {
+          contacted_at?: string
+          contacted_by: string
+          email: string
+          note?: string | null
+          outcome: string
+        }
+        Update: {
+          contacted_at?: string
+          contacted_by?: string
+          email?: string
+          note?: string | null
+          outcome?: string
+        }
+        Relationships: []
+      }
       commercial_commissions: {
         Row: {
           currency: string

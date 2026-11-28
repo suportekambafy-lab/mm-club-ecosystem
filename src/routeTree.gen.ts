@@ -98,6 +98,7 @@ import { Route as AuthenticatedComercialDesempenhoRouteImport } from './routes/_
 import { Route as AuthenticatedComercialEquipaRouteImport } from './routes/_authenticated/comercial.equipa'
 import { Route as AuthenticatedComercialMetasRouteImport } from './routes/_authenticated/comercial.metas'
 import { Route as AuthenticatedComercialMmpayRouteImport } from './routes/_authenticated/comercial.mmpay'
+import { Route as AuthenticatedComercialRecuperacaoRouteImport } from './routes/_authenticated/comercial.recuperacao'
 import { Route as AuthenticatedComercialServicosRouteImport } from './routes/_authenticated/comercial.servicos'
 import { Route as AuthenticatedComercialTransacoesRouteImport } from './routes/_authenticated/comercial.transacoes'
 import { Route as AuthenticatedComercialUtilizadoresRouteImport } from './routes/_authenticated/comercial.utilizadores'
@@ -620,6 +621,12 @@ const AuthenticatedComercialMmpayRoute =
     path: '/mmpay',
     getParentRoute: () => AuthenticatedComercialRoute,
   } as any)
+const AuthenticatedComercialRecuperacaoRoute =
+  AuthenticatedComercialRecuperacaoRouteImport.update({
+    id: '/recuperacao',
+    path: '/recuperacao',
+    getParentRoute: () => AuthenticatedComercialRoute,
+  } as any)
 const AuthenticatedComercialServicosRoute =
   AuthenticatedComercialServicosRouteImport.update({
     id: '/servicos',
@@ -1102,6 +1109,7 @@ export interface FileRoutesByFullPath {
   '/comercial/equipa': typeof AuthenticatedComercialEquipaRoute
   '/comercial/metas': typeof AuthenticatedComercialMetasRoute
   '/comercial/mmpay': typeof AuthenticatedComercialMmpayRoute
+  '/comercial/recuperacao': typeof AuthenticatedComercialRecuperacaoRoute
   '/comercial/servicos': typeof AuthenticatedComercialServicosRoute
   '/comercial/transacoes': typeof AuthenticatedComercialTransacoesRoute
   '/comercial/utilizadores': typeof AuthenticatedComercialUtilizadoresRoute
@@ -1251,6 +1259,7 @@ export interface FileRoutesByTo {
   '/comercial/equipa': typeof AuthenticatedComercialEquipaRoute
   '/comercial/metas': typeof AuthenticatedComercialMetasRoute
   '/comercial/mmpay': typeof AuthenticatedComercialMmpayRoute
+  '/comercial/recuperacao': typeof AuthenticatedComercialRecuperacaoRoute
   '/comercial/servicos': typeof AuthenticatedComercialServicosRoute
   '/comercial/transacoes': typeof AuthenticatedComercialTransacoesRoute
   '/comercial/utilizadores': typeof AuthenticatedComercialUtilizadoresRoute
@@ -1412,6 +1421,7 @@ export interface FileRoutesById {
   '/_authenticated/comercial/equipa': typeof AuthenticatedComercialEquipaRoute
   '/_authenticated/comercial/metas': typeof AuthenticatedComercialMetasRoute
   '/_authenticated/comercial/mmpay': typeof AuthenticatedComercialMmpayRoute
+  '/_authenticated/comercial/recuperacao': typeof AuthenticatedComercialRecuperacaoRoute
   '/_authenticated/comercial/servicos': typeof AuthenticatedComercialServicosRoute
   '/_authenticated/comercial/transacoes': typeof AuthenticatedComercialTransacoesRoute
   '/_authenticated/comercial/utilizadores': typeof AuthenticatedComercialUtilizadoresRoute
@@ -1572,6 +1582,7 @@ export interface FileRouteTypes {
     | '/comercial/equipa'
     | '/comercial/metas'
     | '/comercial/mmpay'
+    | '/comercial/recuperacao'
     | '/comercial/servicos'
     | '/comercial/transacoes'
     | '/comercial/utilizadores'
@@ -1721,6 +1732,7 @@ export interface FileRouteTypes {
     | '/comercial/equipa'
     | '/comercial/metas'
     | '/comercial/mmpay'
+    | '/comercial/recuperacao'
     | '/comercial/servicos'
     | '/comercial/transacoes'
     | '/comercial/utilizadores'
@@ -1881,6 +1893,7 @@ export interface FileRouteTypes {
     | '/_authenticated/comercial/equipa'
     | '/_authenticated/comercial/metas'
     | '/_authenticated/comercial/mmpay'
+    | '/_authenticated/comercial/recuperacao'
     | '/_authenticated/comercial/servicos'
     | '/_authenticated/comercial/transacoes'
     | '/_authenticated/comercial/utilizadores'
@@ -2650,6 +2663,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedComercialMmpayRouteImport
       parentRoute: typeof AuthenticatedComercialRoute
     }
+    '/_authenticated/comercial/recuperacao': {
+      id: '/_authenticated/comercial/recuperacao'
+      path: '/recuperacao'
+      fullPath: '/comercial/recuperacao'
+      preLoaderRoute: typeof AuthenticatedComercialRecuperacaoRouteImport
+      parentRoute: typeof AuthenticatedComercialRoute
+    }
     '/_authenticated/comercial/servicos': {
       id: '/_authenticated/comercial/servicos'
       path: '/servicos'
@@ -3143,6 +3163,7 @@ interface AuthenticatedComercialRouteChildren {
   AuthenticatedComercialEquipaRoute: typeof AuthenticatedComercialEquipaRoute
   AuthenticatedComercialMetasRoute: typeof AuthenticatedComercialMetasRoute
   AuthenticatedComercialMmpayRoute: typeof AuthenticatedComercialMmpayRoute
+  AuthenticatedComercialRecuperacaoRoute: typeof AuthenticatedComercialRecuperacaoRoute
   AuthenticatedComercialServicosRoute: typeof AuthenticatedComercialServicosRoute
   AuthenticatedComercialTransacoesRoute: typeof AuthenticatedComercialTransacoesRoute
   AuthenticatedComercialUtilizadoresRoute: typeof AuthenticatedComercialUtilizadoresRoute
@@ -3160,6 +3181,8 @@ const AuthenticatedComercialRouteChildren: AuthenticatedComercialRouteChildren =
     AuthenticatedComercialEquipaRoute: AuthenticatedComercialEquipaRoute,
     AuthenticatedComercialMetasRoute: AuthenticatedComercialMetasRoute,
     AuthenticatedComercialMmpayRoute: AuthenticatedComercialMmpayRoute,
+    AuthenticatedComercialRecuperacaoRoute:
+      AuthenticatedComercialRecuperacaoRoute,
     AuthenticatedComercialServicosRoute: AuthenticatedComercialServicosRoute,
     AuthenticatedComercialTransacoesRoute:
       AuthenticatedComercialTransacoesRoute,
