@@ -144,6 +144,7 @@ export const startMmpayCheckout = createServerFn({ method: "POST" })
       phone: data.phone,
       origin: data.origin,
       method: data.method,
+      ref: data.ref,
     });
   });
 
@@ -160,7 +161,7 @@ export const startKlarnaMmpayPayment = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => startKlarnaPaymentSchema.parse(input))
   .handler(async ({ data }) => {
     const { startKlarnaMmpayPayment: start } = await import("@/lib/billing/mmpay.server");
-    return start({ code: data.code, email: data.email, name: data.name, phone: data.phone });
+    return start({ code: data.code, email: data.email, name: data.name, phone: data.phone, ref: data.ref });
   });
 
 /** Conclui o pagamento Klarna com o authorization_token do widget. */

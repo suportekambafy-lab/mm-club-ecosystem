@@ -271,6 +271,14 @@ export async function getPublicMmpayLink(code: string): Promise<MmpayLinkView | 
   return row ? (await toView([row]))[0] : null;
 }
 
+/** Canal e vendedor de um pagamento: um ?ref= válido para este link torna a venda do closer. */
+async function attributionFor(linkId: string, ref?: string | null): Promise<{ lead_id: string | null; seller_id: string | null; sale_channel: "direta" | "closer" }> {
+  const direct = { lead_id: null, seller_id: null, sale_channel: "direta" as const };
+  if (!ref) return direct;
+  const { data } = await supabaseAdmin.from("mmpay_lead_refs").select("lead_id, seller_id").eq("token", ref).eq("link_id", linkId).maybeSingle();
+  return data ? { lead_id: data.lead_id, seller_id: data.seller_id, sale_channel: "closer" } : direct;
+}
+
 /** Abre o checkout Viva.com (cartão, MB WAY, Apple Pay e Google Pay). */
 export async function startMmpayCheckout(input: {
   code: string;
@@ -279,6 +287,7 @@ export async function startMmpayCheckout(input: {
   phone?: string | null;
   origin: string;
   method?: "card" | "mb_way";
+  ref?: string | null;
 }): Promise<{ checkoutUrl: string }> {
   const link = await getRow(input.code);
   if (!link || !link.active) throw new Error("Este link de pagamento já não está disponível.");
@@ -306,6 +315,7 @@ export async function startMmpayCheckout(input: {
     phone: input.phone ?? null,
     amount_cents: view.amountCents,
     status: "pending",
+    ...(await attributionFor(link.id, input.ref)),
   });
   return { checkoutUrl: order.checkoutUrl };
 }
@@ -456,6 +466,7 @@ export async function startKlarnaMmpayPayment(input: {
   email: string;
   name?: string | null;
   phone?: string | null;
+  ref?: string | null;
 }): Promise<{ clientToken: string; sessionRef: string }> {
   const link = await getRow(input.code);
   if (!link || !link.active) throw new Error("Este link de pagamento já não está disponível.");
@@ -483,6 +494,7 @@ export async function startKlarnaMmpayPayment(input: {
     amount_cents: view.amountCents,
     status: "pending",
     payment_method: "klarna",
+    ...(await attributionFor(link.id, input.ref)),
   });
   return { clientToken: session.clientToken, sessionRef };
 }

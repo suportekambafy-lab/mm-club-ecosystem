@@ -1,8 +1,8 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { revenueInRange } from "@/lib/commercial/goal.functions";
+import { revenueInRange, salesByChannel } from "@/lib/commercial/goal.functions";
 import { dailyTeamGoalsOptions, monthlyGoalOptions } from "@/lib/commercial/queries";
 import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
-import { CalendarCheck, Handshake } from "lucide-react";
+import { CalendarCheck, Handshake, Link2, UserRound } from "lucide-react";
 
 export function RevenuePeriods({ range, label, pickDates }: { range?: { fromIso: string; toIso: string } | null; label?: string; pickDates?: boolean }) {
   const { data } = useSuspenseQuery(monthlyGoalOptions);
@@ -37,5 +37,34 @@ export function DailyTeamGoals() {
       <div className="mb-2 flex items-center justify-between gap-3"><p className="flex items-center gap-2 text-sm font-semibold"><Icon className="h-4 w-4 text-primary" />{title}</p><span className="text-xs text-muted-foreground">Meta: {target}/dia</span></div>
       <ul className="divide-y divide-border">{people.map(p => <Row key={p.id} name={p.name} done={p.done} target={target} />)}{!people.length && <li className="py-3 text-sm text-muted-foreground">Sem membros nesta função.</li>}</ul>
     </div>)}
+  </section>;
+}
+
+
+/** Vendas diretas vs. de closer no período escolhido, e quanto vendeu cada closer. */
+export function SalesByChannel({ range, label }: { range?: { fromIso: string; toIso: string } | null; label?: string }) {
+  const q = useQuery({ queryKey: ["commercial-sales-by-channel", range?.fromIso, range?.toIso], queryFn: () => salesByChannel({ data: range! }), enabled: Boolean(range), refetchInterval: 60_000, retry: 2 });
+  if (!range) return null;
+  const r = q.data;
+  const value = (cents?: number) => q.isError ? "Erro" : r ? formatSaleAmount(cents ?? 0) : "…";
+  const sub = (count?: number) => r ? `${count ?? 0} ${count === 1 ? "venda" : "vendas"}` : "";
+  return <section aria-label="Vendas por canal" className="grid gap-4 md:grid-cols-3">
+    <div className="card-soft bg-card p-5">
+      <p className="flex items-center gap-2 text-xs text-muted-foreground"><Link2 className="h-4 w-4" />Vendas diretas · {label ?? ""}</p>
+      <p className="mt-3 text-2xl font-semibold tabular-nums">{value(r?.direct.cents)}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{sub(r?.direct.count)} · link MMpay sem closer</p>
+    </div>
+    <div className="card-soft bg-card p-5">
+      <p className="flex items-center gap-2 text-xs text-muted-foreground"><Handshake className="h-4 w-4" />Vendas de closer · {label ?? ""}</p>
+      <p className="mt-3 text-2xl font-semibold tabular-nums">{value(r?.closer.cents)}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{sub(r?.closer.count)}{r && r.closer.manual.count > 0 ? ` · ${r.closer.manual.count} registada${r.closer.manual.count === 1 ? "" : "s"} à mão` : ""}</p>
+    </div>
+    <div className="card-soft bg-card p-5">
+      <p className="flex items-center gap-2 text-xs text-muted-foreground"><UserRound className="h-4 w-4" />Por closer</p>
+      <ul className="mt-2 divide-y divide-border text-sm">
+        {(r?.sellers ?? []).map(s => <li key={s.id ?? "none"} className="flex items-center justify-between gap-3 py-2"><span className="truncate">{s.name}</span><span className="tabular-nums text-muted-foreground">{s.count} · {formatSaleAmount(s.cents)}</span></li>)}
+        {r && !r.sellers.length && <li className="py-2 text-muted-foreground">Ainda sem vendas de closer.</li>}
+      </ul>
+    </div>
   </section>;
 }

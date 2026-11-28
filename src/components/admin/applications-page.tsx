@@ -18,6 +18,7 @@ import { formatSaleAmount, parseSaleAmount, type ContactOutcome } from "@/lib/ap
 import { canScheduleCall, isLeadLocked, leadAttribution } from "@/lib/aplicacao/lead-presentation";
 import { supabase } from "@/integrations/supabase/client";
 import { csvCell } from "@/lib/security/input-boundaries";
+import { LeadPaymentLinks } from "@/components/commercial/lead-payment-links";
 
 const STATUS: Record<string, string> = {
   novo: "Novo", incompleto: "Incompleto", em_contato: "Em contacto",
@@ -318,6 +319,7 @@ function Detail({ lead, actorNames, me, canSchedule, closers, agenda, onClose, o
           ))}
         </div>
         {lead.contact_outcome && <p className="mt-2 text-xs text-muted-foreground">Último contacto: {OUTCOME[lead.contact_outcome] ?? lead.contact_outcome} · {lead.last_contact_at ? new Date(lead.last_contact_at).toLocaleString("pt-PT") : "—"}</p>}
+        <LeadPaymentLinks lead={{ id: String(lead.id), nome: lead.nome, whatsapp: lead.whatsapp, sale_payment_id: lead.sale_payment_id }} disabled={locked} />
         <LeadNotes leadId={lead.id} />
         {lead.responsavel && <p className="mt-3 text-xs text-muted-foreground">Responsável: {lead.responsavel}{locked && " · bloqueado para ti"}</p>}
         <label className="mt-4 block text-xs text-muted-foreground">Estado

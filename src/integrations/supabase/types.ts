@@ -2061,6 +2061,7 @@ export type Database = {
           sale_closed_at: string | null
           sale_closed_by: string | null
           sale_commission_brl_cents: number | null
+          sale_payment_id: string | null
           status: string
           submission_count: number
           tempo_dia: string | null
@@ -2099,6 +2100,7 @@ export type Database = {
           sale_closed_at?: string | null
           sale_closed_by?: string | null
           sale_commission_brl_cents?: number | null
+          sale_payment_id?: string | null
           status?: string
           submission_count?: number
           tempo_dia?: string | null
@@ -2137,6 +2139,7 @@ export type Database = {
           sale_closed_at?: string | null
           sale_closed_by?: string | null
           sale_commission_brl_cents?: number | null
+          sale_payment_id?: string | null
           status?: string
           submission_count?: number
           tempo_dia?: string | null
@@ -3502,6 +3505,33 @@ export type Database = {
         }
         Relationships: []
       }
+      mmpay_lead_refs: {
+        Row: {
+          created_at: string
+          created_by: string
+          lead_id: string
+          link_id: string
+          seller_id: string | null
+          token: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          lead_id: string
+          link_id: string
+          seller_id?: string | null
+          token: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          lead_id?: string
+          link_id?: string
+          seller_id?: string | null
+          token?: string
+        }
+        Relationships: []
+      }
       mmpay_links: {
         Row: {
           active: boolean
@@ -3599,11 +3629,14 @@ export type Database = {
           currency: string
           email: string | null
           id: string
+          lead_id: string | null
           link_id: string
           name: string | null
           paid_at: string | null
           payment_method: string | null
           phone: string | null
+          sale_channel: string
+          seller_id: string | null
           status: string
           stripe_session_id: string
         }
@@ -3613,11 +3646,14 @@ export type Database = {
           currency?: string
           email?: string | null
           id?: string
+          lead_id?: string | null
           link_id: string
           name?: string | null
           paid_at?: string | null
           payment_method?: string | null
           phone?: string | null
+          sale_channel?: string
+          seller_id?: string | null
           status?: string
           stripe_session_id: string
         }
@@ -3627,11 +3663,14 @@ export type Database = {
           currency?: string
           email?: string | null
           id?: string
+          lead_id?: string | null
           link_id?: string
           name?: string | null
           paid_at?: string | null
           payment_method?: string | null
           phone?: string | null
+          sale_channel?: string
+          seller_id?: string | null
           status?: string
           stripe_session_id?: string
         }

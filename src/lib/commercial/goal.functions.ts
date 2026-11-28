@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { summarizeByChannel, type ChannelPayment, type ManualLeadSale } from "./sales-channel-rules";
 import { bucketRevenue, dayWindow, monthlyGoalEurCents, monthlyWindow, previousMonthWindow, summarizeGoal } from "./goal-rules";
 
 const BATCH = 500;
@@ -43,7 +44,7 @@ export const monthlyGoalProgress = createServerFn({ method: "GET" })
 
     const [closed, payments, charges, goals] = await Promise.all([
       collect<{ sale_amount_cents: number | null; sale_closed_at: string }>((o, l) => db.from("leads")
-        .select("sale_amount_cents, sale_closed_at").eq("status", "fechou")
+        .select("sale_amount_cents, sale_closed_at").eq("status", "fechou").is("sale_payment_id", null)
         .gte("sale_closed_at", from).lt("sale_closed_at", to).order("id").range(o, o + l - 1)),
       collect<{ amount_cents: number; paid_at: string }>((o, l) => db.from("mmpay_payments")
         .select("amount_cents, paid_at").eq("status", "paid")
@@ -133,7 +134,7 @@ export const revenueInRange = createServerFn({ method: "GET" })
     await assertCommercial(context);
     const db = context.supabase;
     const [closed, payments, charges] = await Promise.all([
-      collect<{ sale_amount_cents: number | null }>((o, l) => db.from("leads").select("sale_amount_cents").eq("status", "fechou").gte("sale_closed_at", from).lt("sale_closed_at", to).order("id").range(o, o + l - 1)),
+      collect<{ sale_amount_cents: number | null }>((o, l) => db.from("leads").select("sale_amount_cents").eq("status", "fechou").is("sale_payment_id", null).gte("sale_closed_at", from).lt("sale_closed_at", to).order("id").range(o, o + l - 1)),
       collect<{ amount_cents: number }>((o, l) => db.from("mmpay_payments").select("amount_cents").eq("status", "paid").gte("paid_at", from).lt("paid_at", to).order("id").range(o, o + l - 1)),
       collect<{ amount_cents: number }>((o, l) => db.from("mmpay_subscription_charges").select("amount_cents").eq("status", "paid").gt("cycle_number", 1).gte("finished_at", from).lt("finished_at", to).order("id").range(o, o + l - 1)),
     ]);
@@ -141,4 +142,27 @@ export const revenueInRange = createServerFn({ method: "GET" })
     const mmpayCents = payments.reduce((t, r) => t + r.amount_cents, 0);
     const recurringCents = charges.reduce((t, r) => t + r.amount_cents, 0);
     return { totalCents: applicationsCents + mmpayCents + recurringCents, applicationsCents, mmpayCents, recurringCents, sales: closed.length + payments.length + charges.length };
+  });
+
+
+/**
+ * Vendas por canal num intervalo: diretas (link MMpay genérico) e de closer
+ * (link gerado no lead, ou lead fechado à mão sem pagamento ligado). Cada venda conta uma vez.
+ * As prestações seguintes de assinaturas ficam de fora (não são vendas novas).
+ */
+export const salesByChannel = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ fromIso: z.string().datetime(), toIso: z.string().datetime() }).parse(d))
+  .handler(async ({ context, data: { fromIso: from, toIso: to } }) => {
+    await assertCommercial(context);
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const [payments, manual] = await Promise.all([
+      collect<ChannelPayment>((o, l) => db.from("mmpay_payments").select("amount_cents, sale_channel, seller_id").eq("status", "paid").gte("paid_at", from).lt("paid_at", to).order("id").range(o, o + l - 1)),
+      collect<ManualLeadSale>((o, l) => db.from("leads").select("sale_amount_cents, sale_closed_by").eq("status", "fechou").is("sale_payment_id", null).gte("sale_closed_at", from).lt("sale_closed_at", to).order("id").range(o, o + l - 1)),
+    ]);
+    const summary = summarizeByChannel(payments, manual);
+    const ids = summary.sellers.map(s => s.id).filter((v): v is string => Boolean(v));
+    const { data: profiles } = ids.length ? await db.from("profiles").select("id, display_name").in("id", ids) : { data: [] as { id: string; display_name: string | null }[] };
+    const sellers = summary.sellers.map(s => ({ ...s, name: s.id ? (profiles ?? []).find(p => p.id === s.id)?.display_name ?? "Membro" : "Sem vendedor" }));
+    return { ...summary, sellers };
   });

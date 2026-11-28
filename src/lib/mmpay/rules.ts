@@ -92,6 +92,9 @@ const phoneSchema = z
   .trim()
   .regex(/^\+?[0-9\s().-]{7,20}$/, "Indica um número de telefone válido.");
 
+/** Referência de lead (?ref=) acrescentada a um link MMpay pelo closer. */
+export const leadRefSchema = z.string().regex(/^[A-Za-z0-9]{10}$/);
+
 export const startMmpayCheckoutSchema = z
   .object({
     code: codeSchema,
@@ -100,6 +103,7 @@ export const startMmpayCheckoutSchema = z
     phone: phoneSchema,
     origin: z.string().url(),
     method: z.enum(["card", "mb_way"]).default("card"),
+    ref: leadRefSchema.optional(),
   })
   .strict();
 
@@ -109,6 +113,7 @@ export const startKlarnaPaymentSchema = z
     email: z.string().email().max(200),
     name: nameSchema,
     phone: phoneSchema,
+    ref: leadRefSchema.optional(),
   })
   .strict();
 

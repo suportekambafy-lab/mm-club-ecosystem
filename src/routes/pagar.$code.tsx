@@ -19,7 +19,7 @@ import { MMLogo } from "@/components/mm/logo";
 import { CardBrandsLogo, KlarnaLogo, MbWayLogo } from "@/components/mmpay/payment-logos";
 
 export const Route = createFileRoute("/pagar/$code")({
-  validateSearch: z.object({ session_id: z.string().optional() }),
+  validateSearch: z.object({ session_id: z.string().optional(), ref: z.string().regex(/^[A-Za-z0-9]{10}$/).optional().catch(undefined) }),
   head: () => ({
     meta: [
       { title: "Pagamento seguro — MM Club" },
@@ -62,7 +62,7 @@ async function loadKlarnaSdk(): Promise<any> {
 
 function MmpayPage() {
   const { code } = useParams({ from: "/pagar/$code" });
-  const { session_id } = Route.useSearch();
+  const { session_id, ref } = Route.useSearch();
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -110,7 +110,7 @@ function MmpayPage() {
     try {
       if (method === "klarna") {
         const res = await startKlarnaMmpayPayment({
-          data: { code, email: email.trim(), name: name.trim(), phone: phone.trim() },
+          data: { code, email: email.trim(), name: name.trim(), phone: phone.trim(), ref },
         });
         const Klarna = await loadKlarnaSdk();
         Klarna.Payments.init({ client_token: res.clientToken });
@@ -130,7 +130,7 @@ function MmpayPage() {
         return;
       }
       const res = await startMmpayCheckout({
-        data: { code, email: email.trim(), name: name.trim(), phone: phone.trim(), origin: window.location.origin, method },
+        data: { code, email: email.trim(), name: name.trim(), phone: phone.trim(), origin: window.location.origin, method, ref },
       });
       window.location.href = res.checkoutUrl;
     } catch (err) {
