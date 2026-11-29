@@ -1,7 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-
-const EMBEDDING_MODEL = "openai/text-embedding-3-small";
-const GATEWAY = "https://ai.gateway.lovable.dev/v1";
+import { MM_EMBEDDING_MODEL, OPENAI_BASE_URL } from "@/lib/mm-inteligence-openai.server";
 
 export const Route = createFileRoute("/api/knowledge/search")({
   server: {
@@ -19,13 +17,13 @@ export const Route = createFileRoute("/api/knowledge/search")({
           const q = (query ?? "").trim();
           if (!q) return Response.json({ results: [] });
 
-          const key = process.env.LOVABLE_API_KEY;
-          if (!key) return new Response("Missing LOVABLE_API_KEY", { status: 500 });
+          const key = process.env['OPENAI_API_KEY'];
+          if (!key) return new Response("A pesquisa está temporariamente indisponível.", { status: 503 });
 
-          const embRes = await fetch(`${GATEWAY}/embeddings`, {
+          const embRes = await fetch(`${OPENAI_BASE_URL}/embeddings`, {
             method: "POST",
-            headers: { "Content-Type": "application/json", "Lovable-API-Key": key },
-            body: JSON.stringify({ model: EMBEDDING_MODEL, input: q }),
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+            body: JSON.stringify({ model: MM_EMBEDDING_MODEL, input: q }),
           });
           if (!embRes.ok) return Response.json({ results: [] });
           const embJson = (await embRes.json()) as { data: Array<{ embedding: number[] }> };

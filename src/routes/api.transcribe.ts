@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { MM_TRANSCRIPTION_MODEL, OPENAI_BASE_URL } from "@/lib/mm-inteligence-openai.server";
 
-const GATEWAY = "https://ai.gateway.lovable.dev/v1";
-const MODEL = "openai/gpt-4o-mini-transcribe";
 const MAX_BYTES = 25 * 1024 * 1024;
 
 export const Route = createFileRoute("/api/transcribe")({
@@ -12,8 +11,8 @@ export const Route = createFileRoute("/api/transcribe")({
         const auth = await requireRequestUser(request);
         if ("denied" in auth) return auth.denied;
 
-        const key = process.env.LOVABLE_API_KEY;
-        if (!key) return new Response("Missing LOVABLE_API_KEY", { status: 500 });
+        const key = process.env['OPENAI_API_KEY'];
+        if (!key) return new Response("A transcrição está temporariamente indisponível.", { status: 503 });
 
         const form = await request.formData();
         const file = form.get("file");
@@ -38,19 +37,18 @@ export const Route = createFileRoute("/api/transcribe")({
         const ext = extMap[mime] ?? "webm";
 
         const upstream = new FormData();
-        upstream.append("model", MODEL);
+        upstream.append("model", MM_TRANSCRIPTION_MODEL);
         upstream.append("file", file, `recording.${ext}`);
 
-        const res = await fetch(`${GATEWAY}/audio/transcriptions`, {
+        const res = await fetch(`${OPENAI_BASE_URL}/audio/transcriptions`, {
           method: "POST",
           headers: { Authorization: `Bearer ${key}` },
           body: upstream,
         });
 
         if (!res.ok) {
-          const body = await res.text().catch(() => "");
-          console.error(`Transcription failed [${res.status}]: ${body}`);
-          return new Response(body || `Transcription failed: ${res.status}`, {
+          console.error(`Transcription failed [${res.status}]`);
+          return new Response("Não foi possível transcrever o áudio. Tenta novamente.", {
             status: res.status,
           });
         }
