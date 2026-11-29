@@ -1,4 +1,4 @@
-import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
+import { createMMOpenAIProvider, MM_CHAT_MODEL, MM_EMBEDDING_MODEL, OPENAI_BASE_URL } from "@/lib/mm-inteligence-openai.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { convertToModelMessages, streamText, type UIMessage } from "ai";
 import { parseChatMessages } from "@/lib/security/chat-input";
@@ -62,8 +62,6 @@ async function persistMessages(
 }
 
 
-const EMBEDDING_MODEL = "openai/text-embedding-3-small";
-const GATEWAY = "https://ai.gateway.lovable.dev/v1";
 
 const BASE_SYSTEM = `És o MM Inteligence, o assistente do MM Club (Marca Milionária) — uma plataforma de formação e comunidade sobre marca pessoal, marketing, vendas, COD/dropshipping, social media e escala de negócio.
 
@@ -99,10 +97,10 @@ Catálogo real da Academia (usa para desambiguar e para localizar aulas; a numer
 
 async function buildKnowledgeContext(query: string, apiKey: string): Promise<string> {
   try {
-    const embRes = await fetch(`${GATEWAY}/embeddings`, {
+    const embRes = await fetch(`${OPENAI_BASE_URL}/embeddings`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Lovable-API-Key": apiKey },
-      body: JSON.stringify({ model: EMBEDDING_MODEL, input: query }),
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({ model: MM_EMBEDDING_MODEL, input: query }),
     });
     if (!embRes.ok) return "";
     const embJson = (await embRes.json()) as { data: Array<{ embedding: number[] }> };
@@ -177,9 +175,9 @@ export const Route = createFileRoute("/api/chat")({
         catch { return new Response("Mensagem inválida.", { status: 400 }); }
         const thread = typeof threadId === "string" && threadId ? threadId : null;
 
-        const key = process.env.LOVABLE_API_KEY;
+        const key = process.env['OPENAI_API_KEY'];
         if (!key) {
-          return new Response("Missing LOVABLE_API_KEY", { status: 500 });
+          return new Response("O assistente está temporariamente indisponível.", { status: 503 });
         }
 
         const lastUser = extractLastUserText(messages as UIMessage[]);
@@ -194,17 +192,20 @@ export const Route = createFileRoute("/api/chat")({
           : "";
         const system = BASE_SYSTEM + buildCatalogOutline(catalog) + context + disambiguation;
 
-        const gateway = createLovableAiGatewayProvider(key);
-        const model = gateway("google/gemini-2.5-flash");
+        const openai = createMMOpenAIProvider(key);
+        const model = openai(MM_CHAT_MODEL);
 
         const result = streamText({
           model,
           system,
           messages: await convertToModelMessages(messages as UIMessage[]),
+          maxRetries: 0,
+          onError: () => { console.error("[api.chat] OpenAI request failed"); },
         });
 
         return result.toUIMessageStreamResponse({
           originalMessages: messages as UIMessage[],
+          onError: () => "O assistente está temporariamente indisponível. Tenta novamente mais tarde.",
           onFinish: async ({ messages: finalMessages }) => {
             if (!thread) return;
             await persistMessages(thread, auth.user.id, finalMessages as UIMessage[]);
