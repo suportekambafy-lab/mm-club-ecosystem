@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -15,13 +15,13 @@ import { AccessDurationPicker } from "@/components/commercial/access-duration-pi
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 
 export const Route = createFileRoute("/_authenticated/comercial/utilizadores")({
-  loader: ({ context }) => context.queryClient.ensureQueryData(commercialMembersOptions),
+  loader: ({ context }) => { void context.queryClient.prefetchQuery(commercialMembersOptions); },
   pendingComponent: PageSkeleton,
   head: () => ({ meta: [
     { title:"Utilizadores — Comercial MM Club" }, {name:"description",content:"Utilizadores e acessos manuais da equipa comercial MM Club."},
     {property:"og:title",content:"Utilizadores — Comercial MM Club"},{property:"og:description",content:"Utilizadores e acessos da equipa SDR e closer."},
     {property:"og:type",content:"website"},{name:"twitter:card",content:"summary"},{name:"robots",content:"noindex,nofollow"},
-  ] }), component: CommercialMembers,
+  ] }), component: () => <Suspense fallback={<PageSkeleton />}><CommercialMembers /></Suspense>,
 });
 type Member = Awaited<ReturnType<typeof commercialMembers>>[number];
 const date = (value: string) => new Date(value).toLocaleDateString("pt-PT");

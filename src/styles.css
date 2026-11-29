@@ -629,8 +629,8 @@ html[data-live-immersive="1"] [data-mobile-tabbar] { display: none !important; }
 .commercial-lead { transition: background 180ms ease; }
 .commercial-lead:hover { background: var(--accent); }
 @keyframes commercial-reveal { from { opacity: 0; } to { opacity: 1; } }
-.commercial-enter { animation: commercial-reveal 250ms ease both; }
-.commercial-stagger > * { animation: commercial-reveal 300ms ease both; }
+.commercial-enter { animation: commercial-reveal 120ms ease-out both; }
+.commercial-stagger > * { animation: commercial-reveal 140ms ease-out both; }
 @media (max-width: 767px) {
   .commercial-sidebar, .commercial-collapsed .commercial-sidebar { position: static; width: 100%; padding: 12px 16px; border-right: 0; border-bottom: 1px solid var(--border); }
   .commercial-sidebar > p, .commercial-sidebar-bottom { display: none; }

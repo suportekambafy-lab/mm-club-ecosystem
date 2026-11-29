@@ -5,7 +5,7 @@ import { DailyTeamGoals, RevenuePeriods, SalesByChannel } from "@/components/com
 import { UpcomingCalls } from "@/components/commercial/scheduled-calls";
 import { Button } from "@/components/ui/button";
 import { HomeSkeleton } from "@/components/ui/page-skeleton";
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { dayWindow } from "@/lib/commercial/goal-rules";
 import { revenueDaily, salesByChannel } from "@/lib/commercial/goal.functions";
 import { deltaPercent, leadFunnel, previousRange } from "@/lib/commercial/dashboard-rules";
@@ -16,13 +16,14 @@ import { cn } from "@/lib/utils";
 import { ArrowRight, ArrowUpRight, Kanban } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/comercial/")({
-  loader: ({ context }) => Promise.all([
-    context.queryClient.ensureQueryData(commercialApplicationsOptions),
-    context.queryClient.ensureQueryData(monthlyGoalOptions),
-    context.queryClient.ensureQueryData(dailyTeamGoalsOptions),
-  ]),
+  loader: ({ context }) => {
+    void context.queryClient.prefetchQuery(commercialApplicationsOptions);
+    void context.queryClient.prefetchQuery(monthlyGoalOptions);
+    void context.queryClient.prefetchQuery(dailyTeamGoalsOptions);
+  },
   head: () => ({ meta: [{ title: "Painel — Comercial MM Club" }, { name: "description", content: "Painel da equipa comercial MM Club: faturamento, funil, tarefas e ranking." }, { property: "og:title", content: "Painel — Comercial MM Club" }, { property: "og:description", content: "Faturamento, funil, tarefas e equipa comercial num só lugar." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex,nofollow" }] }),
-  component: CommercialHome,
+  // Mostra o esqueleto logo e carrega os dados por trás, em vez de prender a página anterior.
+  component: () => <Suspense fallback={<HomeSkeleton />}><CommercialHome /></Suspense>,
   pendingComponent: HomeSkeleton,
 });
 

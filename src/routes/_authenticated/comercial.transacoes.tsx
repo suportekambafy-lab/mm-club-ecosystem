@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { listCommercialTransactions } from "@/lib/commercial/transactions.functions";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -10,9 +10,10 @@ const txOptions = queryOptions({ queryKey: ["commercial-transactions"], queryFn:
 const STATUS: Record<string, string> = { paid: "Pago", pending: "Pendente", failed: "Falhou", expired: "Expirado", canceled: "Cancelado", cancelled: "Cancelado", refunded: "Reembolsado", partially_refunded: "Reemb. parcial", chargeback: "Chargeback", authorized: "Autorizado", processing: "Em processamento" };
 
 export const Route = createFileRoute("/_authenticated/comercial/transacoes")({
-  loader: ({ context }) => context.queryClient.ensureQueryData(txOptions),
+  loader: ({ context }) => { void context.queryClient.prefetchQuery(txOptions); },
   head: () => ({ meta: [{ title: "Transações — Comercial MM Club" }, { name: "description", content: "Todas as transações MMpay e assinaturas do MM Club." }, { property: "og:title", content: "Transações — Comercial MM Club" }, { property: "og:description", content: "Todas as transações do MM Club." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex,nofollow" }] }),
-  component: Transactions,
+  // Mostra o esqueleto logo e carrega os dados por trás, em vez de prender a página anterior.
+  component: () => <Suspense fallback={<TeamSkeleton />}><Transactions /></Suspense>,
   pendingComponent: TeamSkeleton,
 });
 

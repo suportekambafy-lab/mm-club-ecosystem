@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowUpRight, Receipt, TrendingUp, Wallet } from "lucide-react";
@@ -8,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { SalesSkeleton } from "@/components/ui/page-skeleton";
 
 export const Route = createFileRoute("/_authenticated/comercial/vendas")({
-  loader: ({ context }) => context.queryClient.ensureQueryData(mySalesOptions),
+  loader: ({ context }) => { void context.queryClient.prefetchQuery(mySalesOptions); },
   head: () => ({ meta: [
     { title: "Minhas vendas — Comercial MM Club" },
     { name: "description", content: "Vendas fechadas, faturamento gerado para o MM Club e comissões pessoais." },
@@ -18,7 +19,7 @@ export const Route = createFileRoute("/_authenticated/comercial/vendas")({
     { name: "twitter:card", content: "summary" },
     { name: "robots", content: "noindex,nofollow" },
   ] }),
-  component: MySales,
+  component: () => <Suspense fallback={<SalesSkeleton />}><MySales /></Suspense>,
   pendingComponent: SalesSkeleton,
 });
 
