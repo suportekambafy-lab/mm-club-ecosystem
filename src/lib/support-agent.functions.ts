@@ -268,6 +268,7 @@ export const getAgentThread = createServerFn({ method: "GET" })
       .split(/(?<=\.)\s+(?=Diz-lhe|Se ele diz|Se não consegue|Explica|Só escalas)/)[0]
       .trim();
     const member = profiles.get(thread.user_id);
+    const extra = await memberExtras(thread.user_id, thread.email);
     return {
       thread: {
         id: thread.id,
@@ -285,6 +286,9 @@ export const getAgentThread = createServerFn({ method: "GET" })
         avatarUrl: member?.avatar_url ?? null,
         email: thread.email,
         account,
+        memberSince: extra.memberSince,
+        messageCount: messages.filter((m) => m.role === "user").length,
+        lastPayment: extra.lastPayment,
       },
       isAdmin,
       messages: messages.map((m): AgentMessage => ({
@@ -302,6 +306,41 @@ export const getAgentThread = createServerFn({ method: "GET" })
       })),
     };
   });
+
+/** Dados da ficha do membro: desde quando é membro e o último pagamento MMpay. */
+async function memberExtras(
+  userId: string,
+  email: string | null,
+): Promise<{
+  memberSince: string | null;
+  lastPayment: { amountCents: number; currency: string; paidAt: string } | null;
+}> {
+  try {
+    const db = await admin();
+    const [profile, payment] = await Promise.all([
+      db.from("profiles").select("created_at").eq("id", userId).maybeSingle(),
+      email
+        ? db
+            .from("mmpay_payments")
+            .select("amount_cents, currency, paid_at")
+            .eq("status", "paid")
+            .ilike("email", email.replace(/[%_]/g, ""))
+            .order("paid_at", { ascending: false })
+            .limit(1)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
+    const p = payment.data as { amount_cents: number; currency: string | null; paid_at: string | null } | null;
+    return {
+      memberSince: (profile.data?.created_at as string | undefined) ?? null,
+      lastPayment: p?.paid_at
+        ? { amountCents: p.amount_cents, currency: p.currency ?? "EUR", paidAt: p.paid_at }
+        : null,
+    };
+  } catch {
+    return { memberSince: null, lastPayment: null };
+  }
+}
 
 /** Assume a conversa (se ninguém a tiver, ou se o atendente anterior saiu). */
 async function claim(threadId: string, agentId: string, force: boolean) {
@@ -511,4 +550,90 @@ export const removeSupportAgent = createServerFn({ method: "POST" })
       .eq("status", "active")
       .eq("assigned_agent_id", data.userId);
     return { ok: true };
+  });
+
+/* ---------- Painel do atendimento ---------- */
+
+export type SupportDashboardResult = import("@/lib/support-dashboard").SupportDashboard & {
+  queueNow: number;
+  activeNow: number;
+  team: Array<AgentTeamMember & { conversations: number; messages: number; avgFirstReplySec: number | null }>;
+  truncated: boolean;
+};
+
+export const agentDashboard = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        fromIso: z.string().datetime(),
+        toIso: z.string().datetime(),
+        by: z.enum(["hour", "day"]),
+      })
+      .parse(input),
+  )
+  .handler(async ({ context, data }): Promise<SupportDashboardResult> => {
+    await assertAgent(context as Ctx);
+    const db = await admin();
+    const { buildDashboard } = await import("@/lib/support-dashboard");
+
+    // O Supabase devolve no máximo 1000 linhas por pedido: lê às páginas.
+    const PAGE = 1000;
+    const MAX_PAGES = 40;
+    const rows: any[] = [];
+    let truncated = false;
+    for (let page = 0; page < MAX_PAGES; page += 1) {
+      const { data: chunk, error } = await db
+        .from("support_messages")
+        .select("thread_id, role, created_at, sender_id")
+        .gte("created_at", data.fromIso)
+        .lt("created_at", data.toIso)
+        .order("created_at", { ascending: true })
+        .range(page * PAGE, page * PAGE + PAGE - 1);
+      if (error) throw new Error("Não foi possível carregar o painel.");
+      rows.push(...(chunk ?? []));
+      if ((chunk ?? []).length < PAGE) break;
+      if (page === MAX_PAGES - 1) truncated = true;
+    }
+
+    const [queued, active, members] = await Promise.all([
+      db.from("support_threads").select("id", { count: "exact", head: true }).eq("status", "queued"),
+      db.from("support_threads").select("id", { count: "exact", head: true }).eq("status", "active"),
+      team(),
+    ]);
+    const dash = buildDashboard(rows, data, data.by);
+    const stats = new Map(dash.agents.map((a) => [a.agentId, a]));
+    // Quem respondeu no período mas já não está na equipa também aparece.
+    const missing = dash.agents.filter((a) => !members.some((m) => m.userId === a.agentId));
+    const store = await import("@/lib/support-store.server");
+    const extraProfiles = await store.profilesById(missing.map((a) => a.agentId));
+    const everyone: AgentTeamMember[] = [
+      ...members,
+      ...missing.map((a) => ({
+        userId: a.agentId,
+        name: extraProfiles.get(a.agentId)?.display_name ?? "Atendente",
+        avatarUrl: extraProfiles.get(a.agentId)?.avatar_url ?? null,
+        online: false,
+        available: false,
+      })),
+    ];
+    return {
+      ...dash,
+      queueNow: queued.count ?? 0,
+      activeNow: active.count ?? 0,
+      truncated,
+      team: everyone
+        .map((m) => ({
+          ...m,
+          conversations: stats.get(m.userId)?.conversations ?? 0,
+          messages: stats.get(m.userId)?.messages ?? 0,
+          avgFirstReplySec: stats.get(m.userId)?.avgFirstReplySec ?? null,
+        }))
+        .sort(
+          (x, y) =>
+            Number(y.online) - Number(x.online) ||
+            y.conversations - x.conversations ||
+            x.name.localeCompare(y.name),
+        ),
+    };
   });

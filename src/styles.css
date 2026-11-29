@@ -731,3 +731,39 @@ html[data-live-immersive="1"] [data-mobile-tabbar] { display: none !important; }
 .crm-grid-stats { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @container (min-width: 46rem) { .crm-grid-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
+
+/* Portal de atendimento: mesma base do Comercial, ocupa o ecrã inteiro e tem modo escuro. */
+.support-shell { height: 100dvh; overflow: hidden; }
+.support-workspace { height: 100dvh; display: flex; flex-direction: column; min-width: 0; }
+.commercial-shell.support-dark {
+  color-scheme: dark;
+  --commercial-accent: oklch(0.57 0.17 262);
+  --commercial-nav-background: oklch(0.15 0.03 262);
+  --commercial-nav-active: oklch(0.27 0.06 262);
+  --admin-bg: oklch(0.17 0.02 262);
+  --admin-panel: oklch(0.205 0.024 262);
+  --admin-panel-2: oklch(0.245 0.028 262);
+  --admin-hover: oklch(0.28 0.032 262);
+  --admin-border: oklch(1 0 0 / 10%);
+  --admin-fg: oklch(0.95 0.005 262);
+  --admin-muted: oklch(0.74 0.02 262);
+  --admin-faint: oklch(0.64 0.02 262);
+  --input: oklch(1 0 0 / 14%);
+}
+.support-dark .commercial-sidebar { border-right: 1px solid oklch(1 0 0 / 6%); }
+.sp-tag { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
+.sp-wait { background: oklch(0.96 0.04 75); color: oklch(0.48 0.12 55); }
+.sp-ok { background: oklch(0.95 0.04 155); color: oklch(0.45 0.11 155); }
+.sp-neutral { background: var(--muted); color: var(--muted-foreground); font-weight: 500; }
+.support-dark .sp-wait { background: oklch(0.32 0.06 65 / 0.6); color: oklch(0.85 0.12 75); }
+.support-dark .sp-ok { background: oklch(0.32 0.06 155 / 0.6); color: oklch(0.85 0.12 155); }
+.sp-online-dot { position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 999px; border: 2px solid var(--commercial-nav-background); }
+.sp-bubble-ai { border: 1px dashed color-mix(in oklab, var(--primary) 45%, var(--border)); background: var(--card); }
+.sp-thread[data-active] { background: color-mix(in oklab, var(--primary) 9%, var(--card)); box-shadow: inset 3px 0 0 var(--primary); }
+@media (max-width: 767px) {
+  .support-shell { display: flex; flex-direction: column; }
+  .support-workspace { height: auto; flex: 1; min-height: 0; }
+  .support-shell[data-chat-open] .commercial-sidebar { display: none; }
+}
+.sp-ok-text { color: oklch(0.48 0.12 155); }
+.support-dark .sp-ok-text { color: oklch(0.82 0.13 155); }
