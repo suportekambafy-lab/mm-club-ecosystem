@@ -17,12 +17,13 @@ import ReactMarkdown from "react-markdown";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { getMySupportConversation } from "@/lib/support-my.functions";
+import { getMySupportState, type MySupportState } from "@/lib/support-my.functions";
 import { cn } from "@/lib/utils";
 import { authHeaders } from "@/lib/auth-headers";
 import { SUPPORT_TOPICS, whatsappLink } from "@/lib/support-config";
 import { subscribe, getQuizModalOpen } from "@/lib/quiz-visibility";
 import { VerifiedBadge } from "@/components/mm/verified-badge";
+import { MemberAvatar } from "@/components/mm/member-avatar";
 
 const HUMAN_MARKER = "[[HUMANO]]";
 
@@ -46,6 +47,33 @@ function messageText(m: UIMessage): string {
     .join("");
 }
 
+const SUPPORT_STATE_KEY = ["support", "my-state"] as const;
+
+type SupportMeta = {
+  kind?: "member" | "ai" | "agent" | "system";
+  agentName?: string | null;
+  agentId?: string | null;
+  agentAvatar?: string | null;
+};
+
+function toUiMessage(m: MySupportState["messages"][number]): UIMessage {
+  return {
+    id: m.id,
+    role: m.role,
+    metadata: {
+      kind: m.kind,
+      agentName: m.agentName,
+      agentId: m.agentId,
+      agentAvatar: m.agentAvatar,
+    } satisfies SupportMeta,
+    parts: [{ type: "text" as const, text: m.content }],
+  };
+}
+
+function metaOf(m: UIMessage): SupportMeta {
+  return (m.metadata ?? {}) as SupportMeta;
+}
+
 export function SupportWidget({ userName }: { userName?: string }) {
   const [open, setOpen] = useState(false);
   const quizActive = useSyncExternalStore(subscribe, getQuizModalOpen);
@@ -61,23 +89,20 @@ export function SupportWidget({ userName }: { userName?: string }) {
 
   const [pending, setPending] = useState<string | null>(null);
 
-  const historyFn = useServerFn(getMySupportConversation);
+  const stateFn = useServerFn(getMySupportState);
   const history = useQuery({
-    queryKey: ["support", "my-conversation"],
-    queryFn: () => historyFn(),
+    queryKey: SUPPORT_STATE_KEY,
+    queryFn: () => stateFn(),
     enabled: open,
     staleTime: 0,
+    // Com o chat aberto, procura respostas novas da equipa a cada 4 segundos.
+    refetchInterval: open && view === "chat" ? 4000 : false,
   });
   const savedMessages: UIMessage[] = useMemo(
-    () =>
-      (history.data ?? []).map((m) => ({
-        id: m.id,
-        role: m.role,
-        parts: [{ type: "text" as const, text: m.content }],
-      })),
+    () => (history.data?.messages ?? []).map(toUiMessage),
     [history.data],
   );
-  const lastSavedRaw = (history.data ?? []).at(-1)?.content ?? null;
+  const lastSavedRaw = (history.data?.messages ?? []).at(-1)?.content ?? null;
   const lastSaved = lastSavedRaw
     ? lastSavedRaw
         .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
@@ -101,7 +126,6 @@ export function SupportWidget({ userName }: { userName?: string }) {
     window.addEventListener("mm-support:open", onOpen);
     return () => window.removeEventListener("mm-support:open", onOpen);
   }, []);
-
 
   return (
     <>
@@ -161,8 +185,15 @@ export function SupportWidget({ userName }: { userName?: string }) {
                       <span className="block font-display text-base text-foreground">
                         Converse connosco
                       </span>
-                      <span className="block text-xs text-muted-foreground">
-                        Resposta imediata da IA do MM Club
+                      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        {history.data?.teamOnline ? (
+                          <>
+                            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                            Equipa online agora
+                          </>
+                        ) : (
+                          "Resposta imediata da IA do MM Club"
+                        )}
                       </span>
                     </span>
                     <span className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-primary text-primary-foreground">
@@ -203,8 +234,8 @@ export function SupportWidget({ userName }: { userName?: string }) {
               </div>
             ) : (
               <SupportChat
-                key={`suporte-${savedMessages.length}`}
                 savedMessages={savedMessages}
+                state={history.data ?? null}
                 initialPrompt={pending}
                 onConsumePrompt={() => setPending(null)}
                 onBack={() => setView("home")}
@@ -232,12 +263,14 @@ export function SupportWidget({ userName }: { userName?: string }) {
 
 function SupportChat({
   savedMessages,
+  state,
   initialPrompt,
   onConsumePrompt,
   onBack,
   onClose,
 }: {
   savedMessages: UIMessage[];
+  state: MySupportState | null;
   initialPrompt: string | null;
   onConsumePrompt: () => void;
   onBack: () => void;
@@ -249,15 +282,40 @@ function SupportChat({
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const transport = useMemo(
-    () => new DefaultChatTransport({ api: "/api/support", headers: () => authHeaders() }),
+    () =>
+      new DefaultChatTransport({
+        api: "/api/support",
+        headers: () => authHeaders(),
+        // O servidor lê o histórico da base: só precisa da última mensagem.
+        prepareSendMessagesRequest: ({ messages: all, body }) => ({
+          body: { ...body, messages: all.slice(-1) },
+        }),
+      }),
     [],
   );
-  const { messages, sendMessage, status, error, regenerate } = useChat({
+  const { messages, sendMessage, status, error, regenerate, setMessages } = useChat({
     id: "mm-suporte",
     messages: savedMessages,
     transport,
   });
   const isBusy = status === "submitted" || status === "streaming";
+
+  // Junta as mensagens novas da base (respostas da equipa, avisos, IA da fila)
+  // sem perder o que ainda só existe neste browser.
+  useEffect(() => {
+    if (isBusy || savedMessages.length === 0) return;
+    setMessages((prev) => {
+      const known = new Set(prev.map((m) => m.id));
+      if (savedMessages.every((m) => known.has(m.id))) return prev;
+      const serverIds = new Set(savedMessages.map((m) => m.id));
+      const localOnly = prev.filter((m) => !serverIds.has(m.id) && messageText(m).trim());
+      return [...savedMessages, ...localOnly];
+    });
+  }, [savedMessages, isBusy, setMessages]);
+
+  const teamOnline = state?.teamOnline ?? false;
+  const waitingForAgent = state?.status === "queued";
+  const agentName = state?.status === "active" ? state.agentName : null;
 
   const sent = useRef(false);
   useEffect(() => {
@@ -276,31 +334,35 @@ function SupportChat({
   }, []);
 
   const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
-  const needsHuman = lastAssistant ? messageText(lastAssistant).includes(HUMAN_MARKER) : false;
+  const needsHuman =
+    !teamOnline && !agentName && lastAssistant
+      ? messageText(lastAssistant).includes(HUMAN_MARKER)
+      : false;
   const lastUserMessage = [...messages].reverse().find((m) => m.role === "user");
   const lastUserText = lastUserMessage;
   const lastIsUser = messages.length > 0 && messages[messages.length - 1]?.role === "user";
 
   /**
-   * Re-tentativa idempotente: se a última pergunta ficou sem resposta (falha
-   * transitória do gateway ou aba fechada a meio), pedimos a resposta de novo.
+   * Re-tentativa idempotente: só quando o envio falhou (erro de rede ou do
+   * servidor). Com a equipa a atender, a resposta não vem no mesmo pedido —
+   * chega depois pela atualização automática — por isso não se re-envia.
    * `regenerate()` reenvia o mesmo histórico e o servidor grava com ids estáveis,
    * portanto nada é duplicado. Máximo 2 tentativas automáticas por pergunta.
    */
   const retries = useRef<Record<string, number>>({});
   useEffect(() => {
-    if (isBusy || !lastIsUser || !lastUserMessage) return;
+    if (isBusy || !error || !lastIsUser || !lastUserMessage) return;
     const id = lastUserMessage.id;
     const count = retries.current[id] ?? 0;
     if (count >= 2) return;
     retries.current[id] = count + 1;
-    const delay = error ? 1500 * 2 ** count : 400;
+    const delay = 1500 * 2 ** count;
     const timer = setTimeout(() => void regenerate(), delay);
     return () => clearTimeout(timer);
   }, [isBusy, lastIsUser, lastUserMessage, error, regenerate]);
 
   const autoRetrying =
-    !isBusy && lastIsUser && (retries.current[lastUserMessage?.id ?? ""] ?? 0) < 2;
+    !isBusy && !!error && lastIsUser && (retries.current[lastUserMessage?.id ?? ""] ?? 0) < 2;
 
   /** Estado de entrega da última mensagem enviada pelo utilizador. */
   const deliveryState: "sending" | "sent" | "failed" | null = !lastUserMessage
@@ -310,7 +372,6 @@ function SupportChat({
       : status === "submitted" || status === "streaming" || autoRetrying
         ? "sending"
         : "sent";
-
 
   function send(text: string) {
     const trimmed = text.trim();
@@ -330,32 +391,85 @@ function SupportChat({
         >
           Voltar
         </button>
-        <div className="min-w-0 flex-1 text-center">
-          <p className="font-display text-sm inline-flex items-center justify-center gap-1">
-            MM Suporte
-            <VerifiedBadge size={13} className="align-[-2px]" />
+        <div className="flex min-w-0 flex-1 flex-col items-center text-center">
+          {agentName ? (
+            <p className="inline-flex items-center justify-center gap-2 font-display text-sm">
+              <MemberAvatar
+                userId={state?.agentId ?? null}
+                name={agentName}
+                avatarUrl={state?.agentAvatar ?? null}
+                size={24}
+              />
+              {agentName}
+              <VerifiedBadge size={13} className="align-[-2px]" />
+            </p>
+          ) : (
+            <p className="font-display text-sm inline-flex items-center justify-center gap-1">
+              MM Suporte
+              <VerifiedBadge size={13} className="align-[-2px]" />
+            </p>
+          )}
+          <p className="text-[11px] opacity-60">
+            {agentName
+              ? `A falar com ${agentName} · Equipa MM Club`
+              : waitingForAgent && teamOnline
+                ? "À espera de um atendente"
+                : "Chat individual e privado"}
           </p>
-          <p className="text-[11px] opacity-60">Chat individual e privado</p>
         </div>
         <button onClick={onClose} aria-label="Fechar" className="opacity-70 hover:opacity-100">
           <X className="h-4 w-4" />
         </button>
       </header>
 
-      <div ref={scrollRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-4 sm:px-5 sm:py-5">
+      <div
+        ref={scrollRef}
+        className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-4 sm:px-5 sm:py-5"
+      >
         {messages.length === 0 && !isBusy && (
           <p className="py-6 text-center text-sm text-muted-foreground">
-            Diz-nos o que se passa. Se não conseguirmos resolver, passamos para a equipa no WhatsApp.
+            {teamOnline
+              ? "Diz-nos o que se passa. A equipa está online e responde aqui."
+              : "Diz-nos o que se passa. Se a IA não conseguir resolver, passamos para a equipa."}
           </p>
         )}
         {messages.map((m) => {
           const text = messageText(m).replace(HUMAN_MARKER, "").trim();
           if (!text) return null;
+          const meta = metaOf(m);
+          if (m.role === "assistant" && meta.kind === "system") {
+            return (
+              <p
+                key={m.id}
+                className="mx-auto flex w-fit max-w-[90%] items-center gap-2 rounded-full bg-surface-2 px-3 py-1.5 text-center text-xs text-muted-foreground"
+              >
+                {meta.agentName && (
+                  <MemberAvatar
+                    userId={meta.agentId ?? null}
+                    name={meta.agentName}
+                    avatarUrl={meta.agentAvatar ?? null}
+                    size={20}
+                  />
+                )}
+                {text}
+              </p>
+            );
+          }
+          const fromAgent = m.role === "assistant" && meta.kind === "agent";
           return (
             <div
               key={m.id}
-              className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}
+              className={cn("flex gap-2", m.role === "user" ? "justify-end" : "justify-start")}
             >
+              {fromAgent && (
+                <MemberAvatar
+                  userId={meta.agentId ?? null}
+                  name={meta.agentName ?? "Equipa"}
+                  avatarUrl={meta.agentAvatar ?? null}
+                  size={28}
+                  className="mt-0.5 shrink-0"
+                />
+              )}
               <div
                 className={cn(
                   "max-w-[88%] text-sm leading-relaxed sm:max-w-[85%]",
@@ -371,8 +485,7 @@ function SupportChat({
                       <span className="mt-1 flex items-center justify-end gap-1 text-[11px] opacity-80">
                         {deliveryState === "sending" && (
                           <>
-                            <Loader2 className="h-3 w-3 animate-spin" />
-                            A enviar…
+                            <Loader2 className="h-3 w-3 animate-spin" />A enviar…
                           </>
                         )}
                         {deliveryState === "sent" && (
@@ -392,6 +505,12 @@ function SupportChat({
                   </>
                 ) : (
                   <div className="prose prose-sm max-w-none dark:prose-invert [&_p]:my-1">
+                    {fromAgent && (
+                      <p className="!mb-1 !mt-0 flex items-center gap-1 text-[11px] font-medium text-primary not-prose">
+                        {meta.agentName ?? "Equipa"}
+                        <span className="font-normal text-muted-foreground">· Equipa MM Club</span>
+                      </p>
+                    )}
                     <ReactMarkdown
                       components={{
                         a: ({ href, children }) => {
@@ -427,8 +546,14 @@ function SupportChat({
             </div>
           );
         })}
-        {status === "submitted" && (
+        {status === "submitted" && !agentName && !(waitingForAgent && teamOnline) && (
           <p className="text-sm text-muted-foreground">A escrever…</p>
+        )}
+        {waitingForAgent && teamOnline && !isBusy && (
+          <p className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Loader2 className="h-3 w-3 animate-spin" />
+            Um atendente vai responder aqui. Podes continuar a escrever.
+          </p>
         )}
         {error && (
           <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">

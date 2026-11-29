@@ -36,6 +36,8 @@
 - [ ] MMpay Klarna: código pronto; falta ativar Klarna no painel Stripe (utilizador)
 
 ## Em curso
+- [x] Repor OpenAI direta no MM Inteligence (chat, pesquisa e transcrição) com a chave existente; oito testes passaram. Teste autenticado com conta temporária chegou à OpenAI; dados temporários removidos. Não publicado.
+- [ ] Confirmar resposta real do MM Inteligence após carregar saldo OpenAI: teste recusado com 429 credit_balance_exhausted; depende de saldo na conta do utilizador.
 - [x] Marcar/reagendar calls dos serviços com um closer, ligadas ao CRM, agenda e metas; 13 testes e fluxo autenticado passaram, dados temporários removidos. Confirmação por email falhou no destinatário de teste e lembretes automáticos não executados; tarefas existentes não reativadas. Não publicado.
 - [x] Corrigir 24 dos 29 problemas de segurança selecionados: cinco logs, dois filtros, dois retornos de pagamentos, sessões, saída de convidados, exportação, dois assistentes, testes, certificados e oito leituras. 39 testes e navegador autenticado confirmaram rejeições, certificado válido e isolamento dos convidados; certificados de teste removidos. Não publicado.
 - [ ] Cinco problemas selecionados pendentes: associação de compras existentes, URLs dos vídeos e duas capas privadas aguardam confirmação para alterar compras/reprodução/emails; bloqueio definitivo de convidados depende de revogação efetiva no serviço das lives (identidade e reconexão já mitigadas). Não alterar restantes findings.

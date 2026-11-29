@@ -1,0 +1,514 @@
+/**
+ * Portal do atendente — funções de servidor.
+ *
+ * Quem pode atender: administradores, moderadores e as pessoas que um
+ * administrador adicionou à equipa de atendimento (tabela support_agents).
+ * Tudo corre com a service role depois de confirmar a permissão.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+type Ctx = { supabase: any; userId: string; claims: Record<string, unknown> };
+
+async function admin(): Promise<any> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+async function roles(ctx: Ctx): Promise<{ isAdmin: boolean; isMod: boolean }> {
+  const [{ data: isAdmin }, { data: isMod }] = await Promise.all([
+    ctx.supabase.rpc("has_role", { _user_id: ctx.userId, _role: "admin" }),
+    ctx.supabase.rpc("has_role", { _user_id: ctx.userId, _role: "moderator" }),
+  ]);
+  return { isAdmin: Boolean(isAdmin), isMod: Boolean(isMod) };
+}
+
+/** Confirma que é atendente; devolve se é admin. */
+async function assertAgent(ctx: Ctx): Promise<{ isAdmin: boolean }> {
+  const r = await roles(ctx);
+  if (r.isAdmin || r.isMod) return { isAdmin: r.isAdmin };
+  const { data } = await (
+    await admin()
+  )
+    .from("support_agents")
+    .select("active")
+    .eq("user_id", ctx.userId)
+    .maybeSingle();
+  if (!data?.active) throw new Error("Sem acesso ao portal de atendimento.");
+  return { isAdmin: false };
+}
+
+async function assertAdmin(ctx: Ctx): Promise<void> {
+  const r = await roles(ctx);
+  if (!r.isAdmin) throw new Error("Só um administrador pode gerir a equipa de atendimento.");
+}
+
+/** Atualiza a presença do atendente (cria a linha para admins e moderadores). */
+async function touchAgent(userId: string, available?: boolean): Promise<boolean> {
+  const db = await admin();
+  const now = new Date().toISOString();
+  const { data: row } = await db
+    .from("support_agents")
+    .select("is_available")
+    .eq("user_id", userId)
+    .maybeSingle();
+  const next = available ?? Boolean(row?.is_available);
+  if (row) {
+    await db
+      .from("support_agents")
+      .update({ last_seen_at: now, is_available: next, updated_at: now })
+      .eq("user_id", userId);
+  } else {
+    await db
+      .from("support_agents")
+      .insert({ user_id: userId, is_available: next, last_seen_at: now, added_by: userId });
+  }
+  return next;
+}
+
+export type AgentTeamMember = {
+  userId: string;
+  name: string;
+  avatarUrl: string | null;
+  online: boolean;
+  available: boolean;
+};
+
+async function team(): Promise<AgentTeamMember[]> {
+  const store = await import("@/lib/support-store.server");
+  const { isAgentOnline } = await import("@/lib/support-routing");
+  const agents = (await store.listAgentPresence()).filter((a) => a.active);
+  const profiles = await store.profilesById(agents.map((a) => a.user_id));
+  return agents
+    .map((a) => ({
+      userId: a.user_id,
+      name: profiles.get(a.user_id)?.display_name ?? "Atendente",
+      avatarUrl: profiles.get(a.user_id)?.avatar_url ?? null,
+      online: isAgentOnline(a),
+      available: a.is_available,
+    }))
+    .sort((x, y) => Number(y.online) - Number(x.online) || x.name.localeCompare(y.name));
+}
+
+export const agentSession = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { isAdmin } = await assertAgent(context as Ctx);
+    const store = await import("@/lib/support-store.server");
+    const profile = (await store.profilesById([context.userId])).get(context.userId);
+    return {
+      userId: context.userId,
+      isAdmin,
+      name: profile?.display_name ?? "Atendente",
+      avatarUrl: profile?.avatar_url ?? null,
+    };
+  });
+
+/** Batimento a cada 30 s enquanto o portal está aberto; opcionalmente muda a disponibilidade. */
+export const agentHeartbeat = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ available: z.boolean().optional() }).parse(input ?? {}),
+  )
+  .handler(async ({ context, data }) => {
+    await assertAgent(context as Ctx);
+    const available = await touchAgent(context.userId, data.available);
+    return { available, team: await team() };
+  });
+
+export type AgentThreadRow = {
+  id: string;
+  userId: string;
+  name: string;
+  avatarUrl: string | null;
+  email: string | null;
+  status: "bot" | "queued" | "active" | "closed";
+  assignedAgentId: string | null;
+  assignedAgentName: string | null;
+  queuedAt: string | null;
+  aiCovering: boolean;
+  lastMessageAt: string;
+  lastMessage: string | null;
+  lastRole: string | null;
+  unread: boolean;
+};
+
+export const listAgentThreads = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        view: z.enum(["fila", "minhas", "ativas", "ia", "fechadas"]),
+        search: z.string().max(120).default(""),
+      })
+      .parse(input),
+  )
+  .handler(
+    async ({
+      context,
+      data,
+    }): Promise<{ rows: AgentThreadRow[]; counts: Record<string, number> }> => {
+      await assertAgent(context as Ctx);
+      const db = await admin();
+      const store = await import("@/lib/support-store.server");
+
+      let query = db
+        .from("support_threads")
+        .select(
+          "id, user_id, email, status, assigned_agent_id, queued_at, ai_fallback_at, last_message_at, last_member_message_at, agent_read_at",
+        )
+        .order("last_message_at", { ascending: false })
+        .limit(150);
+      if (data.view === "fila") query = query.eq("status", "queued");
+      else if (data.view === "minhas")
+        query = query.eq("status", "active").eq("assigned_agent_id", context.userId);
+      else if (data.view === "ativas") query = query.eq("status", "active");
+      else if (data.view === "ia") query = query.eq("status", "bot");
+      else query = query.eq("status", "closed");
+      const term = data.search.trim();
+      if (term) query = query.ilike("email", `%${term.replace(/[%_,()]/g, "")}%`);
+
+      const [{ data: rows, error }, queued, mine] = await Promise.all([
+        query,
+        db
+          .from("support_threads")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "queued"),
+        db
+          .from("support_threads")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "active")
+          .eq("assigned_agent_id", context.userId),
+      ]);
+      if (error) throw new Error("Não foi possível carregar as conversas.");
+      const list = (rows ?? []) as any[];
+
+      const ids = list.map((r) => r.id);
+      const { data: lastMessages } = ids.length
+        ? await db
+            .from("support_messages")
+            .select("thread_id, content, role, created_at")
+            .in("thread_id", ids)
+            .order("created_at", { ascending: false })
+            .limit(Math.min(ids.length * 6, 900))
+        : { data: [] };
+      const lastByThread = new Map<string, { content: string; role: string }>();
+      for (const m of (lastMessages ?? []) as any[]) {
+        if (!lastByThread.has(m.thread_id)) lastByThread.set(m.thread_id, m);
+      }
+      const profiles = await store.profilesById([
+        ...list.map((r) => r.user_id),
+        ...list.map((r) => r.assigned_agent_id).filter(Boolean),
+      ]);
+
+      return {
+        rows: list.map((r) => {
+          const last = lastByThread.get(r.id);
+          const unread =
+            !!r.last_member_message_at &&
+            (!r.agent_read_at ||
+              Date.parse(r.last_member_message_at) > Date.parse(r.agent_read_at));
+          return {
+            id: r.id,
+            userId: r.user_id,
+            name: profiles.get(r.user_id)?.display_name ?? r.email ?? "Membro",
+            avatarUrl: profiles.get(r.user_id)?.avatar_url ?? null,
+            email: r.email,
+            status: r.status,
+            assignedAgentId: r.assigned_agent_id,
+            assignedAgentName: r.assigned_agent_id
+              ? (profiles.get(r.assigned_agent_id)?.display_name ?? "Atendente")
+              : null,
+            queuedAt: r.queued_at,
+            aiCovering: r.status === "queued" && !!r.ai_fallback_at,
+            lastMessageAt: r.last_message_at,
+            lastMessage: last?.content ?? null,
+            lastRole: last?.role ?? null,
+            unread,
+          };
+        }),
+        counts: { fila: queued.count ?? 0, minhas: mine.count ?? 0 },
+      };
+    },
+  );
+
+export type AgentMessage = {
+  id: string;
+  role: "user" | "assistant" | "agent" | "system";
+  content: string;
+  createdAt: string;
+  senderName: string | null;
+  senderId: string | null;
+  senderAvatar: string | null;
+};
+
+export const getAgentThread = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ threadId: z.string().uuid() }).parse(input))
+  .handler(async ({ context, data }) => {
+    const { isAdmin } = await assertAgent(context as Ctx);
+    const store = await import("@/lib/support-store.server");
+    const thread = await store.getThreadById(data.threadId);
+    if (!thread) throw new Error("Conversa não encontrada.");
+    const messages = await store.loadMessages(thread.id, 300);
+    const profiles = await store.profilesById([
+      thread.user_id,
+      ...(thread.assigned_agent_id ? [thread.assigned_agent_id] : []),
+      ...messages.map((m) => m.sender_id ?? ""),
+    ]);
+    // Quem está a tratar (ou quem abre uma conversa sem dono) marca como lida.
+    if (!thread.assigned_agent_id || thread.assigned_agent_id === context.userId) {
+      await store.updateThread(thread.id, { agent_read_at: new Date().toISOString() });
+    }
+    const { supportAccountContext } = await import("@/lib/support-account.server");
+    const account = (await supportAccountContext(thread.user_id))
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+      .replace(/^\s*Conta do membro:\s*/i, "")
+      .split(/(?<=\.)\s+(?=Diz-lhe|Se ele diz|Se não consegue|Explica|Só escalas)/)[0]
+      .trim();
+    const member = profiles.get(thread.user_id);
+    return {
+      thread: {
+        id: thread.id,
+        status: thread.status,
+        assignedAgentId: thread.assigned_agent_id,
+        assignedAgentName: thread.assigned_agent_id
+          ? (profiles.get(thread.assigned_agent_id)?.display_name ?? "Atendente")
+          : null,
+        aiCovering: thread.status === "queued" && !!thread.ai_fallback_at,
+        queuedAt: thread.queued_at,
+      },
+      member: {
+        userId: thread.user_id,
+        name: member?.display_name ?? thread.email ?? "Membro",
+        avatarUrl: member?.avatar_url ?? null,
+        email: thread.email,
+        account,
+      },
+      isAdmin,
+      messages: messages.map((m): AgentMessage => ({
+        id: m.id,
+        role: m.role,
+        content: m.content,
+        createdAt: m.created_at,
+        senderName:
+          m.role === "agent"
+            ? (profiles.get(m.sender_id ?? "")?.display_name ?? "Atendente")
+            : null,
+        senderId: m.role === "agent" ? m.sender_id : null,
+        senderAvatar:
+          m.role === "agent" ? (profiles.get(m.sender_id ?? "")?.avatar_url ?? null) : null,
+      })),
+    };
+  });
+
+/** Assume a conversa (se ninguém a tiver, ou se o atendente anterior saiu). */
+async function claim(threadId: string, agentId: string, force: boolean) {
+  const store = await import("@/lib/support-store.server");
+  const { isAgentPresent } = await import("@/lib/support-routing");
+  const thread = await store.getThreadById(threadId);
+  if (!thread) throw new Error("Conversa não encontrada.");
+  if (
+    thread.status === "active" &&
+    thread.assigned_agent_id &&
+    thread.assigned_agent_id !== agentId &&
+    !force
+  ) {
+    const owner = (await store.listAgentPresence()).find(
+      (a) => a.user_id === thread.assigned_agent_id,
+    );
+    if (owner && isAgentPresent(owner)) {
+      const name =
+        (await store.profilesById([owner.user_id])).get(owner.user_id)?.display_name ??
+        "outro atendente";
+      throw new Error(`Esta conversa está com ${name}.`);
+    }
+  }
+  if (thread.status !== "active" || thread.assigned_agent_id !== agentId) {
+    await store.updateThread(threadId, {
+      status: "active",
+      assigned_agent_id: agentId,
+      handled: false,
+      agent_read_at: new Date().toISOString(),
+    });
+    // O aluno vê quem entrou na conversa (nome e foto vêm do perfil) — só
+    // quando é uma pessoa diferente da última que entrou.
+    const history = await store.loadMessages(thread.id, 200);
+    const lastJoin = [...history].reverse().find((m) => m.role === "system" && m.sender_id);
+    const me = (await store.profilesById([agentId])).get(agentId);
+    if (lastJoin?.sender_id !== agentId)
+      await store.insertMessage({
+        threadId: thread.id,
+        userId: thread.user_id,
+        clientId: `system-${crypto.randomUUID()}`,
+        role: "system",
+        content: `${store.shortName(me?.display_name)} da equipa MM Club entrou na conversa.`,
+        senderId: agentId,
+      });
+  }
+  return thread;
+}
+
+export const agentClaimThread = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ threadId: z.string().uuid(), force: z.boolean().default(false) }).parse(input),
+  )
+  .handler(async ({ context, data }) => {
+    await assertAgent(context as Ctx);
+    await touchAgent(context.userId);
+    await claim(data.threadId, context.userId, data.force);
+    return { ok: true };
+  });
+
+export const agentSendMessage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        threadId: z.string().uuid(),
+        text: z.string().trim().min(1).max(4000),
+        clientId: z.string().max(80),
+      })
+      .parse(input),
+  )
+  .handler(async ({ context, data }) => {
+    await assertAgent(context as Ctx);
+    await touchAgent(context.userId);
+    const thread = await claim(data.threadId, context.userId, false);
+    const store = await import("@/lib/support-store.server");
+    await store.insertMessage({
+      threadId: thread.id,
+      userId: thread.user_id,
+      clientId: `agent-${data.clientId}`,
+      role: "agent",
+      content: data.text,
+      senderId: context.userId,
+    });
+    await store.updateThread(thread.id, { last_message_at: new Date().toISOString() });
+    await store.refreshMessageCount(thread.id);
+    return { ok: true };
+  });
+
+/** Devolve a conversa à fila (outro atendente pode pegar). */
+export const agentReleaseThread = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ threadId: z.string().uuid() }).parse(input))
+  .handler(async ({ context, data }) => {
+    await assertAgent(context as Ctx);
+    const store = await import("@/lib/support-store.server");
+    const now = new Date().toISOString();
+    await store.updateThread(data.threadId, {
+      status: "queued",
+      assigned_agent_id: null,
+      queued_at: now,
+      ai_fallback_at: null,
+    });
+    return { ok: true };
+  });
+
+/** Encerra a conversa; o membro recebe um aviso e pode voltar a escrever. */
+export const agentCloseThread = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ threadId: z.string().uuid() }).parse(input))
+  .handler(async ({ context, data }) => {
+    await assertAgent(context as Ctx);
+    const store = await import("@/lib/support-store.server");
+    const { CLOSED_NOTICE } = await import("@/lib/support-routing");
+    const thread = await store.getThreadById(data.threadId);
+    if (!thread) throw new Error("Conversa não encontrada.");
+    const now = new Date().toISOString();
+    await store.insertMessage({
+      threadId: thread.id,
+      userId: thread.user_id,
+      clientId: `system-${crypto.randomUUID()}`,
+      role: "system",
+      content: CLOSED_NOTICE,
+    });
+    await store.updateThread(thread.id, {
+      status: "closed",
+      assigned_agent_id: null,
+      queued_at: null,
+      ai_fallback_at: null,
+      handled: true,
+      escalated: false,
+      last_message_at: now,
+      agent_read_at: now,
+    });
+    await store.refreshMessageCount(thread.id);
+    return { ok: true };
+  });
+
+/* ---------- Equipa de atendimento (só admin) ---------- */
+
+export const listSupportTeam = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAgent(context as Ctx);
+    return team();
+  });
+
+async function findUserIdByEmail(email: string): Promise<string | null> {
+  const db = await admin();
+  const target = email.trim().toLowerCase();
+  for (let page = 1; page <= 20; page += 1) {
+    const { data, error } = await db.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) throw new Error("Não foi possível procurar a conta.");
+    const found = data.users.find(
+      (u: { email?: string }) => (u.email ?? "").toLowerCase() === target,
+    );
+    if (found) return found.id as string;
+    if (data.users.length < 1000) break;
+  }
+  return null;
+}
+
+export const addSupportAgent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ email: z.string().trim().email().max(200) }).parse(input),
+  )
+  .handler(async ({ context, data }) => {
+    await assertAdmin(context as Ctx);
+    const userId = await findUserIdByEmail(data.email);
+    if (!userId)
+      throw new Error(
+        "Não existe nenhuma conta com esse email. A pessoa tem de criar conta primeiro.",
+      );
+    const { error } = await (await admin()).from("support_agents").upsert(
+      {
+        user_id: userId,
+        active: true,
+        added_by: context.userId,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "user_id" },
+    );
+    if (error) throw new Error("Não foi possível adicionar à equipa.");
+    return { ok: true };
+  });
+
+export const removeSupportAgent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ userId: z.string().uuid() }).parse(input))
+  .handler(async ({ context, data }) => {
+    await assertAdmin(context as Ctx);
+    const db = await admin();
+    await db
+      .from("support_agents")
+      .update({ active: false, is_available: false, updated_at: new Date().toISOString() })
+      .eq("user_id", data.userId);
+    // As conversas que estavam com esta pessoa voltam para a fila.
+    await db
+      .from("support_threads")
+      .update({
+        status: "queued",
+        assigned_agent_id: null,
+        queued_at: new Date().toISOString(),
+        ai_fallback_at: null,
+      })
+      .eq("status", "active")
+      .eq("assigned_agent_id", data.userId);
+    return { ok: true };
+  });

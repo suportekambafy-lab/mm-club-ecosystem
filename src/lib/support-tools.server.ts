@@ -255,6 +255,14 @@ export function buildSupportTools(actor: Actor, origin: string) {
           .from("support_threads")
           .update({ escalated: true, handled: false })
           .eq("user_id", actor.id);
+        // Entra na fila do portal do atendente (se ainda não está com alguém).
+        // A IA continua a responder até um atendente pegar na conversa.
+        const now = new Date().toISOString();
+        await db
+          .from("support_threads")
+          .update({ status: "queued", queued_at: now, ai_fallback_at: now, assigned_agent_id: null })
+          .eq("user_id", actor.id)
+          .in("status", ["bot", "closed"]);
         await logAction(actor.id, "escalated", { motivo });
         return {
           ok: true,

@@ -3,7 +3,7 @@
  * assistente, para a equipa acompanhar e marcar como tratadas.
  */
 import { useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, Headset, Loader2, MessageSquare, Search, UserRound } from "lucide-react";
@@ -110,6 +110,13 @@ function AdminSuportePage() {
             Conversas do MM Suporte com os membros. Atualiza automaticamente.
           </p>
         </div>
+        <Link
+          to="/atendimento"
+          className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90"
+        >
+          <Headset className="h-4 w-4" />
+          Abrir portal de atendimento
+        </Link>
       </header>
 
       <div className="flex flex-wrap items-center gap-2">
