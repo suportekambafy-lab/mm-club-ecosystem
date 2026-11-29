@@ -1,25 +1,22 @@
 import { useEffect, useRef } from "react";
-import DottedMap from "dotted-map";
+import landFlat from "./land-dots.json";
 
 export type GlobePin = { lat: number; lng: number; kind: "sale" | "visitor"; label?: string; sub?: string; highlight?: boolean };
 
 type LandDot = { lat: number; lng: number };
 let land: LandDot[] | null = null;
 
-/** Pontos de terra (lat/lng) a partir do mapa às bolinhas, calibrado com dois pontos conhecidos. */
+/**
+ * Pontos de terra (lat/lng), já calculados de antemão em land-dots.json.
+ * Antes eram calculados no browser com o dotted-map, o que prendia a página
+ * uns 2 a 4 segundos ao abrir o Live View.
+ */
 function landDots(): LandDot[] {
   if (land) return land;
-  const map = new DottedMap({ height: 150, grid: "vertical" } as never) as unknown as {
-    getPoints(): { x: number; y: number }[];
-    getPin(p: { lat: number; lng: number }): { x: number; y: number };
-  };
-  const a = map.getPin({ lat: 0, lng: 0 }), b = map.getPin({ lat: 0, lng: 90 }), c = map.getPin({ lat: 60, lng: 0 });
-  const lngPerX = 90 / (b.x - a.x);
-  const mercPerY = Math.log(Math.tan(Math.PI / 4 + Math.PI / 6)) / (a.y - c.y);
-  land = map.getPoints().map(p => {
-    const merc = (a.y - p.y) * mercPerY;
-    return { lat: (2 * Math.atan(Math.exp(merc)) - Math.PI / 2) * 180 / Math.PI, lng: (p.x - a.x) * lngPerX };
-  });
+  const flat = landFlat as number[];
+  const dots: LandDot[] = new Array(flat.length / 2);
+  for (let i = 0; i < dots.length; i++) dots[i] = { lat: flat[2 * i], lng: flat[2 * i + 1] };
+  land = dots;
   return land;
 }
 
