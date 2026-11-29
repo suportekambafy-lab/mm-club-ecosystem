@@ -34,6 +34,25 @@ export const listCommercialTeam = createServerFn({ method: "GET" }).middleware([
   return out.sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""));
 });
 
+/** Fotos da equipa comercial (admin, SDR e closer) para mostrar ao lado dos nomes. */
+export const commercialStaffPhotos = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  await assertAccess(context as Ctx);
+  const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+  const { data: roles, error } = await db.from("user_roles").select("user_id").in("role", ["admin", "sdr", "closer"]);
+  if (error) throw new Error("Não foi possível carregar a equipa.");
+  const ids = [...new Set((roles ?? []).map(r => r.user_id))];
+  if (!ids.length) return [] as { id: string; name: string | null; photo: string | null }[];
+  const { data: profiles } = await db.from("profiles").select("id, display_name, avatar_url").in("id", ids);
+  return Promise.all((profiles ?? []).map(async p => {
+    let photo: string | null = p.avatar_url ?? null;
+    if (photo && !/^https?:/.test(photo)) {
+      const { data } = await db.storage.from("avatars").createSignedUrl(photo, 6 * 3600);
+      photo = data?.signedUrl ?? null;
+    }
+    return { id: p.id as string, name: (p.display_name as string | null) ?? null, photo };
+  }));
+});
+
 export const addCommercialTeamMember = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ email: z.string().trim().email(), role: z.enum(["sdr", "closer"]) }).parse(i))
   .handler(async ({ context, data }) => {

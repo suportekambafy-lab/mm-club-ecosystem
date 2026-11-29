@@ -11,6 +11,7 @@ import { revenueDaily, salesByChannel } from "@/lib/commercial/goal.functions";
 import { deltaPercent, leadFunnel, previousRange } from "@/lib/commercial/dashboard-rules";
 import { initials, nextAction, pipelineStage, type LeadProposal, type PipelineLead } from "@/lib/commercial/pipeline-rules";
 import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
+import { StaffAvatar } from "@/components/commercial/staff-avatar";
 import { cn } from "@/lib/utils";
 import { ArrowRight, ArrowUpRight, Kanban } from "lucide-react";
 
@@ -150,7 +151,7 @@ function CommercialHome() {
           <ol className="mt-3 space-y-3">
             {ranking.map((s, i) => <li key={s.id} className="grid grid-cols-[18px_32px_minmax(0,1fr)_auto] items-center gap-2.5 text-sm">
               <span className="font-semibold text-muted-foreground">{i + 1}</span>
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{initials(s.name)}</span>
+              <StaffAvatar id={s.id} name={s.name} size={32} />
               <span className="min-w-0"><span className="block truncate font-medium">{s.name}</span><span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-muted"><span className="block h-full bg-primary" style={{ width: `${(s.cents / topCents) * 100}%` }} /></span></span>
               <span className="text-right font-semibold tabular-nums">{formatSaleAmount(s.cents)}<span className="block text-[11px] font-normal text-muted-foreground">{s.count} {s.count === 1 ? "venda" : "vendas"}</span></span>
             </li>)}

@@ -3,6 +3,7 @@ import { revenueInRange, salesByChannel } from "@/lib/commercial/goal.functions"
 import { dailyTeamGoalsOptions, monthlyGoalOptions } from "@/lib/commercial/queries";
 import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
 import { CalendarCheck, Handshake, Link2, UserRound } from "lucide-react";
+import { StaffAvatar } from "@/components/commercial/staff-avatar";
 
 export function RevenuePeriods({ range, label, pickDates }: { range?: { fromIso: string; toIso: string } | null; label?: string; pickDates?: boolean }) {
   const { data } = useSuspenseQuery(monthlyGoalOptions);
@@ -18,10 +19,10 @@ export function RevenuePeriods({ range, label, pickDates }: { range?: { fromIso:
   </section>;
 }
 
-function Row({ name, done, target }: { name: string; done: number; target: number }) {
+function Row({ id, name, done, target }: { id: string; name: string; done: number; target: number }) {
   const pct = target > 0 ? Math.min(100, Math.round((done / target) * 100)) : 0;
   return <li className="py-3">
-    <div className="flex items-center justify-between gap-3 text-sm"><span className="truncate">{name}</span><span className="tabular-nums text-muted-foreground">{done} / {target}</span></div>
+    <div className="flex items-center justify-between gap-3 text-sm"><span className="flex min-w-0 items-center gap-2.5"><StaffAvatar id={id} name={name} size={30} /><span className="truncate">{name}</span></span><span className="tabular-nums text-muted-foreground">{done} / {target}</span></div>
     <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`Meta diária de ${name}`}><div className="h-full rounded-full bg-gradient-to-r from-primary to-commercial-success transition-[width] duration-700" style={{ width: `${pct}%` }} /></div>
   </li>;
 }
@@ -35,7 +36,7 @@ export function DailyTeamGoals() {
   return <section aria-label="Metas diárias" className="grid gap-4 md:grid-cols-2">
     {blocks.map(({ title, icon: Icon, people, target }) => <div key={title} className="card-soft bg-card p-5">
       <div className="mb-2 flex items-center justify-between gap-3"><p className="flex items-center gap-2 text-sm font-semibold"><Icon className="h-4 w-4 text-primary" />{title}</p><span className="text-xs text-muted-foreground">Meta: {target}/dia</span></div>
-      <ul className="divide-y divide-border">{people.map(p => <Row key={p.id} name={p.name} done={p.done} target={target} />)}{!people.length && <li className="py-3 text-sm text-muted-foreground">Sem membros nesta função.</li>}</ul>
+      <ul className="divide-y divide-border">{people.map(p => <Row key={p.id} id={p.id} name={p.name} done={p.done} target={target} />)}{!people.length && <li className="py-3 text-sm text-muted-foreground">Sem membros nesta função.</li>}</ul>
     </div>)}
   </section>;
 }
@@ -62,7 +63,7 @@ export function SalesByChannel({ range, label }: { range?: { fromIso: string; to
     <div className="card-soft bg-card p-5">
       <p className="flex items-center gap-2 text-xs text-muted-foreground"><UserRound className="h-4 w-4" />Por closer</p>
       <ul className="mt-2 divide-y divide-border text-sm">
-        {(r?.sellers ?? []).map(s => <li key={s.id ?? "none"} className="flex items-center justify-between gap-3 py-2"><span className="truncate">{s.name}</span><span className="tabular-nums text-muted-foreground">{s.count} · {formatSaleAmount(s.cents)}</span></li>)}
+        {(r?.sellers ?? []).map(s => <li key={s.id ?? "none"} className="flex items-center justify-between gap-3 py-2"><span className="flex min-w-0 items-center gap-2"><StaffAvatar id={s.id} name={s.name} size={24} /><span className="truncate">{s.name}</span></span><span className="tabular-nums text-muted-foreground">{s.count} · {formatSaleAmount(s.cents)}</span></li>)}
         {r && !r.sellers.length && <li className="py-2 text-muted-foreground">Ainda sem vendas de closer.</li>}
       </ul>
     </div>

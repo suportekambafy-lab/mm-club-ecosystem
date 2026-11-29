@@ -173,7 +173,6 @@ function LiveView() {
             {visible.length + extraPaying.length > 8 && <li className="text-[11.5px] text-[#9aa6cc]">+{visible.length + extraPaying.length - 8} visitantes</li>}
             {!visible.length && !extraPaying.length && <li className="text-[12.5px] text-[#9aa6cc]">Ninguém no checkout nos últimos 5 minutos.</li>}
           </ul>
-          <p className="mt-2 text-[11px] text-[#6f7aa3]">Conta quem esteve no checkout nos últimos {CHECKOUT_IDLE_MS / 60_000} minutos, como no Shopify.</p>
         </div>
       </section>
 

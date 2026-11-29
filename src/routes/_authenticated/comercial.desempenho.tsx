@@ -1,3 +1,4 @@
+import { StaffAvatar } from "@/components/commercial/staff-avatar";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -30,7 +31,7 @@ const peopleCells = (r: Row) => [r.name, r.calls, r.held, r.noShow, r.reschedule
 function PeopleTable({ title, rows, hint }: { title: string; rows: Row[]; hint: string }) {
   return <section className="space-y-3"><div><h2 className="text-xl font-semibold">{title}</h2><p className="text-xs text-muted-foreground">{hint}</p></div>
     <div className="overflow-x-auto border-y border-border"><table className="w-full text-left text-sm"><thead><tr className="border-b border-border">{PEOPLE_HEAD.map((h, i) => <th key={h} className={`whitespace-nowrap px-3 py-3 ${i ? "text-right" : ""}`}>{h}</th>)}</tr></thead>
-      <tbody>{rows.map(r => <tr key={r.id ?? "none"} className="border-b border-border last:border-b-0">{peopleCells(r).map((c, i) => <td key={i} className={`whitespace-nowrap px-3 py-3 tabular-nums ${i ? "text-right" : "font-medium"}`}>{c}</td>)}</tr>)}
+      <tbody>{rows.map(r => <tr key={r.id ?? "none"} className="border-b border-border last:border-b-0">{peopleCells(r).map((c, i) => <td key={i} className={`whitespace-nowrap px-3 py-3 tabular-nums ${i ? "text-right" : "font-medium"}`}>{i ? c : <span className="flex items-center gap-2"><StaffAvatar id={r.id} name={r.name} size={26} />{c}</span>}</td>)}</tr>)}
         {!rows.length && <tr><td colSpan={PEOPLE_HEAD.length} className="px-3 py-8 text-center text-muted-foreground">Sem calls marcadas neste período.</td></tr>}</tbody></table></div></section>;
 }
 

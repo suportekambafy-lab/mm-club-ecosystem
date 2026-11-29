@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { StaffAvatar } from "@/components/commercial/staff-avatar";
 import { duplicateIds, type DupLead } from "@/lib/aplicacao/duplicate-rules";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
@@ -210,7 +211,7 @@ export function AplicacoesPage({ commercial = false }: { commercial?: boolean })
               <tr key={l.id} onClick={() => setOpen(l)} className="cursor-pointer border-t border-border hover:bg-surface-1">
                 <td className="p-3">{l.classificacao ? <span className={cn("rounded px-2 py-0.5 text-xs font-semibold", CLS_STYLE[l.classificacao])}>{l.classificacao}</span> : "—"}</td>
                 <td className="p-3">{l.nome ?? "—"}{((l as any).submission_count ?? 1) > 1 && <DupBadge n={(l as any).submission_count} />}</td><td className="p-3">{l.whatsapp}</td>
-                <td className="p-3">{STATUS[l.status] ?? l.status}<Attribution lead={l} names={actorNames} />{l.contact_outcome && <p className="mt-1 text-xs text-muted-foreground">{OUTCOME[l.contact_outcome] ?? l.contact_outcome}{l.last_contact_at ? ` · ${new Date(l.last_contact_at).toLocaleDateString("pt-PT")}` : ""}</p>}{l.status === "fechou" && l.sale_amount_cents != null && <p className="mt-1 text-xs text-primary">{formatSaleAmount(l.sale_amount_cents)}</p>}</td><td className="p-3" onClick={(e) => e.stopPropagation()}><QuickOutcome lead={l} me={data?.me ?? ""} onDone={() => { refresh(); qc.invalidateQueries({queryKey:["commercial-home-applications"]}); }} /></td><td className="p-3">{l.responsavel ?? "—"}</td>
+                <td className="p-3">{STATUS[l.status] ?? l.status}<Attribution lead={l} names={actorNames} />{l.contact_outcome && <p className="mt-1 text-xs text-muted-foreground">{OUTCOME[l.contact_outcome] ?? l.contact_outcome}{l.last_contact_at ? ` · ${new Date(l.last_contact_at).toLocaleDateString("pt-PT")}` : ""}</p>}{l.status === "fechou" && l.sale_amount_cents != null && <p className="mt-1 text-xs text-primary">{formatSaleAmount(l.sale_amount_cents)}</p>}</td><td className="p-3" onClick={(e) => e.stopPropagation()}><QuickOutcome lead={l} me={data?.me ?? ""} onDone={() => { refresh(); qc.invalidateQueries({queryKey:["commercial-home-applications"]}); }} /></td><td className="p-3"><span className="flex items-center gap-2">{l.responsavel_id && <StaffAvatar id={String(l.responsavel_id)} name={l.responsavel} size={22} />}{l.responsavel ?? "—"}</span></td>
                 <td className="p-3 text-muted-foreground">{new Date(l.created_at).toLocaleString("pt-PT")}{l.status === "novo" && <DaysBadge createdAt={l.created_at} />}</td>
               </tr>
             ))}
@@ -248,7 +249,7 @@ function QuickOutcome({ lead, me, onDone }: { lead: Lead; me: string; onDone: ()
 function Attribution({ lead, names }: { lead: Lead; names: Record<string, string> }) {
   const attribution = leadAttribution(lead, names);
   if (!attribution) return null;
-  return <p className="mt-1 text-xs text-muted-foreground">{attribution.kind === "sale" ? "Fechado por" : "Marcado por"}: {attribution.name}</p>;
+  return <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">{attribution.kind === "sale" ? "Fechado por" : "Marcado por"}: <StaffAvatar name={attribution.name} size={16} />{attribution.name}</p>;
 }
 
 function Detail({ lead, actorNames, me, canSchedule, isAdmin = false, closers, agenda, onClose, onChanged, commercial }: { lead: Lead; actorNames: Record<string, string>; me: string; canSchedule: boolean; isAdmin?: boolean; closers: { id: string; name: string }[]; agenda?: string; onClose: () => void; onChanged: (l: Lead) => void; commercial: boolean }) {
@@ -355,7 +356,7 @@ function Detail({ lead, actorNames, me, canSchedule, isAdmin = false, closers, a
             </section>
             <section className="crm-card p-4 text-sm" aria-label="Equipa no lead">
               <p className="text-xs font-medium text-muted-foreground">Equipa no lead</p>
-              <p className="mt-2 flex justify-between gap-2"><span className="text-muted-foreground">Responsável</span><span className="truncate font-medium">{lead.responsavel ?? "—"}</span></p>
+              <p className="mt-2 flex justify-between gap-2"><span className="text-muted-foreground">Responsável</span><span className="flex min-w-0 items-center gap-1.5 font-medium">{lead.responsavel_id && <StaffAvatar id={String(lead.responsavel_id)} name={lead.responsavel} size={20} />}<span className="truncate">{lead.responsavel ?? "—"}</span></span></p>
               {locked && <p className="mt-1 text-xs text-muted-foreground">Bloqueado para ti</p>}
               <Attribution lead={lead} names={actorNames} />
             </section>
@@ -490,7 +491,7 @@ function Kanban({ leads, dupIds, names, proposals, onOpen, onMoved }: { leads: L
             <div className="mt-2 flex items-center justify-between gap-2 text-xs"><span className="truncate text-muted-foreground">{leadSource(l as PipelineLead)}</span>{value != null && <span className="shrink-0 font-semibold tabular-nums">{formatSaleAmount(value)}</span>}</div>
             {((l as any).submission_count ?? 1) > 1 && <p className="mt-1"><DupBadge n={(l as any).submission_count} /></p>}
             <p className={cn("mt-2 rounded-md px-2 py-1 text-[11.5px]", act.late ? "bg-destructive/10 font-medium text-destructive" : "bg-muted/70 text-muted-foreground")}>{act.label}</p>
-            <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-muted-foreground"><span className="truncate">{l.responsavel ?? "Sem responsável"}</span>{stage !== "fechou" && stage !== "perdido" && <span className={cn("tabular-nums", idle >= 3 && "font-semibold text-destructive")} title="Dias sem atividade">{idle === 0 ? "hoje" : `${idle} d`}</span>}</div>
+            <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-muted-foreground"><span className="flex min-w-0 items-center gap-1.5">{l.responsavel_id && <StaffAvatar id={String(l.responsavel_id)} name={l.responsavel} size={18} />}<span className="truncate">{l.responsavel ?? "Sem responsável"}</span></span>{stage !== "fechou" && stage !== "perdido" && <span className={cn("tabular-nums", idle >= 3 && "font-semibold text-destructive")} title="Dias sem atividade">{idle === 0 ? "hoje" : `${idle} d`}</span>}</div>
             <Attribution lead={l} names={names} />
           </button>; })}
           {!items.length && <p className="px-1 py-6 text-center text-xs text-muted-foreground">Arrasta leads para aqui</p>}
