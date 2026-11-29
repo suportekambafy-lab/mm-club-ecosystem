@@ -24,6 +24,9 @@ export const listCommercialTransactions = createServerFn({ method: "GET" }).midd
   return rows.sort((a, b) => b.date.localeCompare(a.date));
 });
 
+/** Quem foi para a página de pagamento (Viva ou Klarna) nos últimos 5 minutos: o checkout sai do site, por isso conta-se pelo servidor. */
+export type PayingNow = { id: string; status: string; at: string; amountCents: number; currency: string; product: string; city: string | null; country: string | null; lat: number | null; lng: number | null };
+
 export type LiveSale = { id: string; amountCents: number; currency: string; at: string; product: string; buyer: string | null; city: string | null; country: string | null; lat: number | null; lng: number | null };
 
 /** Live View: vendas pagas do mês (MMpay e prestações), mais recentes primeiro, com a cidade quando existe. */
@@ -43,5 +46,11 @@ export const listLiveSales = createServerFn({ method: "GET" }).middleware([requi
     ...((mm.data ?? []) as any[]).map(r => ({ id: `mmpay:${r.id}`, amountCents: r.amount_cents, currency: r.currency ?? "eur", at: r.paid_at, product: r.mmpay_links?.title ?? "MMpay", buyer: r.name ?? null, city: r.buyer_city ?? null, country: r.buyer_country ?? null, lat: r.buyer_lat ?? null, lng: r.buyer_lng ?? null })),
     ...((charges.data ?? []) as any[]).map(r => ({ id: `charge:${r.id}`, amountCents: r.amount_cents, currency: "eur", at: r.finished_at, product: `${r.mmpay_subscriptions?.product_title ?? "Assinatura"} · prestação ${r.cycle_number}`, buyer: r.mmpay_subscriptions?.customer_name ?? null, city: null, country: null, lat: null, lng: null })),
   ];
-  return { sales: sales.sort((a, b) => b.at.localeCompare(a.at)), monthStartIso: w.startIso, monthEndIso: w.endIso };
+  const since = new Date(Date.now() - 5 * 60_000).toISOString();
+  const payBase = "id, status, created_at, amount_cents, currency, mmpay_links(title)";
+  const payQuery = (cols: string) => db.from("mmpay_payments").select(cols).gte("created_at", since).order("created_at", { ascending: false }).limit(50);
+  let pay: any = await payQuery(`${payBase}, buyer_city, buyer_country, buyer_lat, buyer_lng`);
+  if (pay.error) pay = await payQuery(payBase);
+  const payingNow: PayingNow[] = ((pay.data ?? []) as any[]).map(r => ({ id: r.id, status: String(r.status), at: r.created_at, amountCents: r.amount_cents, currency: r.currency ?? "eur", product: r.mmpay_links?.title ?? "MMpay", city: r.buyer_city ?? null, country: r.buyer_country ?? null, lat: r.buyer_lat ?? null, lng: r.buyer_lng ?? null }));
+  return { sales: sales.sort((a, b) => b.at.localeCompare(a.at)), payingNow, monthStartIso: w.startIso, monthEndIso: w.endIso };
 });

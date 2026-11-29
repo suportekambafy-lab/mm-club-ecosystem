@@ -28,14 +28,30 @@ const ago = (iso: string, now: number) => {
 };
 const place = (city?: string | null, country?: string | null) => [city, country].filter(Boolean).join(", ");
 
+const STORE_KEY = "mm.live.checkout-visitors";
+/** Lembra quem esteve no checkout mesmo depois de recarregar o Live View (só neste navegador). */
+function loadVisitors(): Record<string, CheckoutVisitor> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORE_KEY) ?? "null") as { savedAt: number; visitors: Record<string, CheckoutVisitor> } | null;
+    if (!raw?.visitors) return {};
+    const out: Record<string, CheckoutVisitor> = {};
+    for (const [k, v] of Object.entries(raw.visitors)) {
+      const gone = v.online ? { ...v, online: false, lastSeen: Math.min(raw.savedAt, Date.now() - v.activeAt >= CHECKOUT_IDLE_MS ? v.activeAt : raw.savedAt) } : v;
+      if (Date.now() - gone.lastSeen < CHECKOUT_IDLE_MS || Object.values(gone.stageAt).some(t => t != null && Date.now() - t < CHECKOUT_IDLE_MS)) out[k] = gone;
+    }
+    return out;
+  } catch { return {}; }
+}
+
 function useCheckoutVisitors(now: number) {
-  const [visitors, setVisitors] = useState<Record<string, CheckoutVisitor>>({});
+  const [visitors, setVisitors] = useState<Record<string, CheckoutVisitor>>(loadVisitors);
   useEffect(() => {
     const ch = supabase.channel(CHECKOUT_LIVE_CHANNEL);
     const sync = () => setVisitors(prev => mergeVisitors(prev, ch.presenceState() as Record<string, CheckoutPresence[]>, Date.now()));
     ch.on("presence", { event: "sync" }, sync).on("presence", { event: "join" }, sync).on("presence", { event: "leave" }, sync).subscribe();
     return () => { void supabase.removeChannel(ch); };
   }, []);
+  useEffect(() => { try { localStorage.setItem(STORE_KEY, JSON.stringify({ savedAt: Date.now(), visitors })); } catch { /* sem armazenamento */ } }, [visitors, now]);
   return useMemo(() => Object.values(visitors).filter(v => visitorVisible(v, now) || Object.values(v.stageAt).some(t => t != null && now - t < CHECKOUT_IDLE_MS)), [visitors, now]);
 }
 
@@ -49,16 +65,20 @@ const STAGE_PT: Record<string, string> = { viewing: "A ver", filling: "A preench
 
 function LiveView() {
   const now = useNow(15_000);
+  const live = useQuery({ queryKey: ["commercial-live-sales"], queryFn: () => listLiveSales(), refetchInterval: 10_000 });
   const tracked = useCheckoutVisitors(now);
   // Como no Shopify: conta quem esteve no checkout nos últimos 5 minutos, mesmo que já tenha saído.
   const visible = useMemo(() => tracked.filter(v => visitorVisible(v, now)).sort((a, b) => Number(b.online) - Number(a.online) || Date.parse(a.p.since) - Date.parse(b.p.since)), [tracked, now]);
   const people = useMemo(() => visible.map(v => v.p), [visible]);
-  const stages = useMemo(() => stageCounts(tracked, now), [tracked, now]);
+  const presenceStages = useMemo(() => stageCounts(tracked, now), [tracked, now]);
+  // "A pagar" também vem do servidor: na Viva ou na Klarna a pessoa já não está no site.
+  const payingServer = useMemo(() => (live.data?.payingNow ?? []).filter(r => now - Date.parse(r.at) < CHECKOUT_IDLE_MS), [live.data, now]);
+  const stages = { ...presenceStages, paying: Math.max(presenceStages.paying, payingServer.length) };
+  const extraPaying = payingServer.slice(0, Math.max(0, payingServer.length - visible.filter(v => v.p.stage === "paying").length));
   const rootRef = useRef<HTMLDivElement>(null);
   const [full, setFull] = useState(false);
   useEffect(() => { const on = () => setFull(Boolean(document.fullscreenElement)); document.addEventListener("fullscreenchange", on); return () => document.removeEventListener("fullscreenchange", on); }, []);
 
-  const live = useQuery({ queryKey: ["commercial-live-sales"], queryFn: () => listLiveSales(), refetchInterval: 20_000 });
   const goal = useQuery({ ...monthlyGoalOptions, refetchInterval: 20_000 });
   const range = live.data ? { fromIso: live.data.monthStartIso, toIso: live.data.monthEndIso } : null;
   const daily = useQuery({ queryKey: ["commercial-revenue-daily", range?.fromIso, range?.toIso], queryFn: () => revenueDaily({ data: range! }), enabled: Boolean(range), refetchInterval: 60_000 });
@@ -77,8 +97,9 @@ function LiveView() {
 
   const pins = useMemo<GlobePin[]>(() => [
     ...sales.filter(s => s.lat != null && s.lng != null).slice(0, 150).map((s, i) => ({ lat: s.lat!, lng: s.lng!, kind: "sale" as const, highlight: i === 0 && now - Date.parse(s.at) < 3_600_000, label: place(s.city, s.country) || "Venda", sub: `${fmt(s.amountCents, s.currency)} · ${ago(s.at, now)}` })),
+    ...extraPaying.filter(r => r.lat != null && r.lng != null).map(r => ({ lat: r.lat!, lng: r.lng!, kind: "visitor" as const, highlight: true, label: place(r.city, r.country) || "Visitante", sub: "a pagar agora" })),
     ...people.filter(p => p.lat != null && p.lng != null).map(p => ({ lat: p.lat!, lng: p.lng!, kind: "visitor" as const, highlight: p.stage === "paying", label: place(p.city, p.country) || "Visitante", sub: p.stage === "paying" ? "a pagar agora" : "no checkout" })),
-  ], [sales, people, now]);
+  ], [sales, people, extraPaying, now]);
 
   const byLocation = useMemo(() => tally(people.map(p => place(p.city, p.country) || "Desconhecido")), [people]);
   const byCheckout = useMemo(() => tally(people.map(p => p.title)), [people]);
@@ -121,7 +142,7 @@ function LiveView() {
         <div className="grid grid-cols-2 gap-3">
           <Stat label="Vendas no mês" value={String(sales.length)} sub={sales.length ? `ticket médio ${fmt(Math.round(sales.reduce((t, s) => t + s.amountCents, 0) / sales.length))}` : "—"} />
           <Stat label="Vendas hoje" value={fmt(todayCents)} sub={`${salesToday.length} ${salesToday.length === 1 ? "venda" : "vendas"}`} />
-          <Stat label="Visitantes agora" value={String(people.length)} sub={`${count("paying")} a pagar`} />
+          <Stat label="Visitantes agora" value={String(people.length + extraPaying.length)} sub={`${count("paying")} a pagar`} />
           <Stat label="Última venda" value={latest ? ago(latest.at, now) : "—"} sub={latest ? fmt(latest.amountCents, latest.currency) : "ainda sem vendas"} />
         </div>
         <div className="rounded-2xl border border-[#1f2a5c] bg-[rgba(18,28,70,0.55)] p-4">
@@ -143,8 +164,14 @@ function LiveView() {
               <span className={cn("shrink-0", online && p.stage === "paying" ? "font-semibold text-[#ffd27a]" : "text-[#9aa6cc]")}>{online ? STAGE_PT[p.stage] ?? p.stage : `Saiu há ${Math.max(0, Math.floor((now - lastSeen) / 60_000))} min`}</span>
               {online && <span className="w-12 shrink-0 text-right tabular-nums text-[#6f7aa3]">{ago(p.since, now)}</span>}
             </li>)}
-            {visible.length > 8 && <li className="text-[11.5px] text-[#9aa6cc]">+{visible.length - 8} visitantes</li>}
-            {!visible.length && <li className="text-[12.5px] text-[#9aa6cc]">Ninguém no checkout nos últimos 5 minutos.</li>}
+            {extraPaying.slice(0, Math.max(0, 8 - visible.length)).map(r => <li key={r.id} className="flex items-center gap-2 text-[12.5px]">
+              <span className={cn("h-2 w-2 shrink-0 rounded-full", r.status === "paid" ? "bg-[#ffc44d]" : "animate-pulse bg-[#ffc44d]")} />
+              <span className="min-w-0 flex-1 truncate">{place(r.city, r.country) || "Localização desconhecida"} <span className="text-[#9aa6cc]">· {r.product}</span></span>
+              <span className="shrink-0 font-semibold text-[#ffd27a]">{r.status === "paid" ? "Pagou" : "A pagar"}</span>
+              <span className="w-12 shrink-0 text-right tabular-nums text-[#6f7aa3]">{ago(r.at, now)}</span>
+            </li>)}
+            {visible.length + extraPaying.length > 8 && <li className="text-[11.5px] text-[#9aa6cc]">+{visible.length + extraPaying.length - 8} visitantes</li>}
+            {!visible.length && !extraPaying.length && <li className="text-[12.5px] text-[#9aa6cc]">Ninguém no checkout nos últimos 5 minutos.</li>}
           </ul>
           <p className="mt-2 text-[11px] text-[#6f7aa3]">Conta quem esteve no checkout nos últimos {CHECKOUT_IDLE_MS / 60_000} minutos, como no Shopify.</p>
         </div>
