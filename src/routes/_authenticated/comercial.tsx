@@ -14,8 +14,9 @@ import { Button } from "@/components/ui/button";
 import { CommercialShellSkeleton } from "@/components/ui/page-skeleton";
 
 export const Route = createFileRoute("/_authenticated/comercial")({
-  beforeLoad: async () => {
-    try { return await commercialSession(); }
+  // A sessão comercial fica em cache 5 minutos: antes era pedida ao servidor em cada mudança de página.
+  beforeLoad: async ({ context }) => {
+    try { return await context.queryClient.ensureQueryData({ queryKey: ["commercial-session"], queryFn: () => commercialSession(), staleTime: 5 * 60_000, revalidateIfStale: true }); }
     catch { throw redirect({ to: "/", replace: true }); }
   },
   component: CommercialLayout,

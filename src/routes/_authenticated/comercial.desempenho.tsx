@@ -1,3 +1,4 @@
+import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { StaffAvatar } from "@/components/commercial/staff-avatar";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -57,7 +58,7 @@ function Performance() {
       <Button variant="outline" disabled={!q.data} onClick={exportExcel}><Download />Exportar para Excel</Button>
     </section>
     <section className="flex flex-wrap items-center gap-2"><span className="mr-1 text-xs text-muted-foreground">Período:</span>{PERIODS.map(([k, l]) => <Button key={k} size="sm" variant={period === k ? "default" : "outline"} onClick={() => setPeriod(k)}>{l}</Button>)}</section>
-    {q.isLoading && <p className="text-sm text-muted-foreground">A carregar…</p>}
+    {q.isLoading && <PageSkeleton />}
     {q.isError && <p className="text-sm text-destructive">{(q.error as Error).message}</p>}
     {q.data && <>
       <PeopleTable title="Closers" rows={q.data.closers} hint="Comparência = realizadas ÷ (realizadas + faltou). Taxa de fecho = vendas ÷ calls realizadas." />

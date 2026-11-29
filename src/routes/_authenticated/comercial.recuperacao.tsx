@@ -1,3 +1,4 @@
+import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -36,7 +37,7 @@ function Recovery() {
       <label className="ml-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={onlyOpen} onChange={e => setOnlyOpen(e.target.checked)} />Só por contactar</label>
       <span className="ml-auto text-sm text-muted-foreground">{q.data ? `${rows.length} pessoas` : ""}</span>
     </section>
-    {q.isLoading && <p className="text-sm text-muted-foreground">A carregar…</p>}
+    {q.isLoading && <PageSkeleton />}
     {q.isError && <p className="text-sm text-destructive">{(q.error as Error).message}</p>}
     <ul className="divide-y divide-border border-y border-border">
       {rows.map(r => {
