@@ -7,6 +7,7 @@ import { listLiveSales } from "@/lib/commercial/transactions.functions";
 import { revenueDaily } from "@/lib/commercial/goal.functions";
 import { monthlyGoalOptions } from "@/lib/commercial/queries";
 import { CHECKOUT_IDLE_MS, CHECKOUT_LIVE_CHANNEL, mergeVisitors, stageCounts, visitorVisible, type CheckoutPresence, type CheckoutVisitor } from "@/lib/mmpay/checkout-live";
+import { DayBars } from "@/components/commercial/day-bars";
 import { LiveGlobe, type GlobePin } from "@/components/commercial/live-globe";
 import mmIcon from "@/assets/mm-icon.png.asset.json";
 import { cn } from "@/lib/utils";
@@ -147,9 +148,7 @@ function LiveView() {
         </div>
         <div className="rounded-2xl border border-[#1f2a5c] bg-[rgba(18,28,70,0.55)] p-4">
           <div className="flex flex-wrap justify-between gap-2 text-xs text-[#9aa6cc]"><span>Vendas por dia</span>{best && best.cents > 0 && <span className="text-[#ffd27a]">Melhor dia {best.day.slice(8)}/{best.day.slice(5, 7)} · {fmt(best.cents)}</span>}</div>
-          <div className="mt-3 flex h-28 items-end gap-[3px]">
-            {days.map((d, i) => <div key={d.day} title={`${d.day.slice(8)}/${d.day.slice(5, 7)}: ${fmt(d.cents)}`} className={cn("flex-1 rounded-t-[3px]", best && d.day === best.day && d.cents > 0 ? "bg-[#ffc44d]" : i === days.length - 1 ? "bg-[#7fb2ff]" : "bg-[#3b5fd0]")} style={{ height: `${Math.max((d.cents / maxDay) * 100, 2)}%` }} />)}
-          </div>
+          <DayBars dark className="mt-3 h-28" days={days} max={maxDay} minPct={2} format={c => fmt(c)} barClass={(d, i, on) => on ? "bg-white" : best && d.day === best.day && d.cents > 0 ? "bg-[#ffc44d]" : i === days.length - 1 ? "bg-[#7fb2ff]" : "bg-[#3b5fd0]"} />
           <div className="mt-1.5 flex justify-between text-[11px] text-[#6f7aa3]"><span>1</span><span>Hoje</span></div>
         </div>
         <div className="rounded-2xl border border-[#1f2a5c] bg-[rgba(18,28,70,0.55)] p-4">

@@ -39,6 +39,7 @@ describe("dashboard", () => {
     expect(days.map(d => d.day)).toEqual(["2026-11-01", "2026-11-02", "2026-11-03"]);
     expect(days[1].cents).toBe(100);
     expect(days[2].cents).toBe(50);
+    expect(days.map(d => d.n)).toEqual([0, 1, 1]);
     expect(previousRange({ fromIso: "2026-11-10T00:00:00.000Z", toIso: "2026-11-20T00:00:00.000Z" })).toEqual({ fromIso: "2026-10-31T00:00:00.000Z", toIso: "2026-11-10T00:00:00.000Z" });
     expect(deltaPercent(120, 100)).toBe(20);
     expect(deltaPercent(5, 0)).toBeNull();

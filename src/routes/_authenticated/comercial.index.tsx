@@ -11,6 +11,7 @@ import { revenueDaily, salesByChannel } from "@/lib/commercial/goal.functions";
 import { deltaPercent, leadFunnel, previousRange } from "@/lib/commercial/dashboard-rules";
 import { initials, nextAction, pipelineStage, type LeadProposal, type PipelineLead } from "@/lib/commercial/pipeline-rules";
 import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
+import { DayBars } from "@/components/commercial/day-bars";
 import { StaffAvatar } from "@/components/commercial/staff-avatar";
 import { cn } from "@/lib/utils";
 import { ArrowRight, ArrowUpRight, Kanban } from "lucide-react";
@@ -126,10 +127,9 @@ function CommercialHome() {
         <section className="crm-card p-4 sm:p-5" aria-label="Faturamento por dia">
           <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-[15px] font-semibold">Faturamento por dia · {label}</h2><span className="text-xs text-muted-foreground">Meta do mês: {formatSaleAmount(goal.revenueCents)} de {formatSaleAmount(goal.goalCents)} · {goal.percent}%</span></div>
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={goal.percent} aria-valuemin={0} aria-valuemax={100} aria-label="Meta do mês"><div className="h-full rounded-full bg-primary transition-[width] duration-700" style={{ width: `${goal.percent}%` }} /></div>
-          <div className="mt-4 flex h-40 items-end gap-[3px] border-b border-border">
-            {(r?.days ?? []).map((d, i, all) => <div key={d.day} title={`${d.day.split("-").reverse().join("/")}: ${formatSaleAmount(d.cents)}`} className={cn("flex-1 rounded-t-[3px]", i === all.length - 1 ? "bg-primary" : "bg-primary/35 hover:bg-primary/60")} style={{ height: `${Math.max((d.cents / maxDay) * 100, d.cents ? 3 : 1)}%` }} />)}
+          <DayBars className="mt-4 h-40 border-b border-border" days={r?.days ?? []} max={maxDay} format={formatSaleAmount} barClass={(_, i, on) => on ? "bg-primary" : i === (r?.days.length ?? 0) - 1 ? "bg-primary" : "bg-primary/35"}>
             {!r && <p className="m-auto text-xs text-muted-foreground">{revenue.isError ? "Não foi possível carregar." : range ? "A carregar…" : "Escolhe as datas."}</p>}
-          </div>
+          </DayBars>
           {r && r.days.length > 1 && <div className="mt-1.5 flex justify-between text-[11px] text-muted-foreground"><span>{shortDay(r.days[0].day)}</span><span>{shortDay(r.days[r.days.length - 1].day)}</span></div>}
         </section>
       </div>

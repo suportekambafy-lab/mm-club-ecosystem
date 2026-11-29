@@ -3,18 +3,18 @@
 const lisbonDay = (iso: string | Date) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Europe/Lisbon" });
 
 /** Lista de dias (AAAA-MM-DD, Lisboa) entre dois instantes, com o valor de cada um. */
-export function bucketByDay(rows: { at: string; cents: number }[], fromIso: string, toIso: string): { day: string; cents: number }[] {
-  const days: { day: string; cents: number }[] = [];
+export function bucketByDay(rows: { at: string; cents: number }[], fromIso: string, toIso: string): { day: string; cents: number; n: number }[] {
+  const days: { day: string; cents: number; n: number }[] = [];
   const end = lisbonDay(new Date(Date.parse(toIso) - 1));
   for (let t = Date.parse(fromIso) + 12 * 3_600_000; ; t += 86_400_000) {
     const d = lisbonDay(new Date(t));
-    if (!days.length || days[days.length - 1].day !== d) days.push({ day: d, cents: 0 });
+    if (!days.length || days[days.length - 1].day !== d) days.push({ day: d, cents: 0, n: 0 });
     if (d >= end || days.length > 400) break;
   }
   const idx = new Map(days.map((d, i) => [d.day, i]));
   for (const r of rows) {
     const i = idx.get(lisbonDay(r.at));
-    if (i !== undefined) days[i].cents += r.cents;
+    if (i !== undefined) { days[i].cents += r.cents; days[i].n += 1; }
   }
   return days;
 }
