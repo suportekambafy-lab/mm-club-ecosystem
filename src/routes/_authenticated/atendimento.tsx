@@ -239,8 +239,10 @@ function AtendimentoPage() {
     placeholderData: keepPreviousData,
   });
   const counts = threads.data?.counts ?? { fila: 0, minhas: 0 };
-  // A lista que aparece é da vista pedida (ao mudar de vista mostra o esqueleto).
-  const listReady = threads.data && !(threads.isPlaceholderData && threads.isFetching);
+  // Ao mudar de vista mostra o esqueleto; ao escrever na pesquisa mantém a lista anterior.
+  const shownView = useRef<View | null>(null);
+  if (threads.data && !threads.isPlaceholderData) shownView.current = view;
+  const listReady = Boolean(threads.data) && shownView.current === view;
 
   // Aviso sonoro + título do separador quando a fila cresce.
   const lastQueue = useRef<number | null>(null);
