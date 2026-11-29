@@ -73,7 +73,7 @@ function CommercialHome() {
   const now = Date.now();
   const today = lisbonDay(new Date());
   const tasks = allLeads
-    .map(l => ({ lead: l, stage: pipelineStage(l, proposals[l.id], now), action: nextAction(l, proposals[l.id], now) }))
+    .map(l => ({ lead: l, stage: pipelineStage(l), action: nextAction(l, proposals[l.id], now) }))
     .filter(t => t.stage && t.stage !== "fechou" && t.stage !== "perdido" && (t.action.late || (t.lead.call_scheduled_at && lisbonDay(new Date(t.lead.call_scheduled_at as string)) === today)))
     .sort((a, b) => Number(b.action.late) - Number(a.action.late) || (a.lead.classificacao === "A" ? -1 : 0) - (b.lead.classificacao === "A" ? -1 : 0))
     .slice(0, 7);
@@ -85,23 +85,23 @@ function CommercialHome() {
   const maxDay = Math.max(1, ...(r?.days.map(d => d.cents) ?? [1]));
 
   return <div className="commercial-enter space-y-5">
-    <section className="flex flex-wrap items-end justify-between gap-4">
+    <section className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-4">
       <div>
-        <h1 className="text-2xl font-semibold">{greeting}{firstName ? `, ${firstName}` : ""}</h1>
+        <h1 className="text-xl font-semibold sm:text-2xl">{greeting}{firstName ? `, ${firstName}` : ""}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{tasks.length ? `Tens ${tasks.length} ${tasks.length === 1 ? "tarefa" : "tarefas"} em destaque.` : "Está tudo em dia."}</p>
       </div>
-      <div className="flex flex-wrap items-center gap-1.5" aria-label="Filtrar período">
-        {PERIODS.map(([k, l]) => <Button key={k} size="sm" variant={period === k ? "default" : "outline"} className="h-8 rounded-lg px-3 text-xs" onClick={() => setPeriod(k)}>{l}</Button>)}
-        {period === "custom" && <span className="flex items-center gap-2 text-xs"><input type="date" aria-label="Desde" value={from} onChange={e => setFrom(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2" />até<input type="date" aria-label="Até" value={to} onChange={e => setTo(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2" /></span>}
+      <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" aria-label="Filtrar período">
+        {PERIODS.map(([k, l]) => <Button key={k} size="sm" variant={period === k ? "default" : "outline"} className="h-8 shrink-0 rounded-lg px-3 text-xs" onClick={() => setPeriod(k)}>{l}</Button>)}
+        {period === "custom" && <span className="flex shrink-0 items-center gap-2 text-xs"><input type="date" aria-label="Desde" value={from} onChange={e => setFrom(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2" />até<input type="date" aria-label="Até" value={to} onChange={e => setTo(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2" /></span>}
       </div>
     </section>
 
-    <section aria-label="Indicadores" className="commercial-stagger grid grid-cols-2 gap-3 lg:grid-cols-5">
-      {kpis.map(k => <div key={k.label} className="crm-card p-4">
+    <section aria-label="Indicadores" className="commercial-stagger grid grid-cols-2 gap-3 lg:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
+      {kpis.map(k => <div key={k.label} className="crm-card min-w-0 p-3.5 sm:p-4">
         <p className="truncate text-xs text-muted-foreground">{k.label}</p>
-        <p className="mt-2 text-2xl font-semibold tabular-nums">{range ? k.value : "—"}</p>
+        <p className="mt-2 truncate text-xl font-semibold tabular-nums sm:text-2xl">{range ? k.value : "—"}</p>
         <div className="mt-2 flex h-6 items-center justify-between gap-2">
-          {k.delta != null ? <span className={cn("text-xs font-semibold", k.delta >= 0 ? "text-primary" : "text-[oklch(0.55_0.16_40)]")}>{k.delta >= 0 ? "▲" : "▼"} {Math.abs(k.delta)}% <span className="font-normal text-muted-foreground">vs anterior</span></span> : <span className="text-xs text-muted-foreground">{k.hint ?? ""}</span>}
+          {k.delta != null ? <span className={cn("text-xs font-semibold", k.delta >= 0 ? "text-primary" : "text-[oklch(0.55_0.16_40)]")}>{k.delta >= 0 ? "▲" : "▼"} {Math.abs(k.delta)}% <span className="hidden font-normal text-muted-foreground sm:inline">vs anterior</span></span> : <span className="text-xs text-muted-foreground">{k.hint ?? ""}</span>}
           {k.spark && k.spark.length > 1 && <Sparkline values={k.spark} />}
         </div>
       </div>)}
@@ -109,10 +109,10 @@ function CommercialHome() {
 
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-4">
-        <section className="crm-card p-5" aria-label="Funil de vendas">
+        <section className="crm-card p-4 sm:p-5" aria-label="Funil de vendas">
           <div className="flex items-center justify-between gap-3"><h2 className="text-[15px] font-semibold">Funil de vendas</h2><span className="text-xs text-muted-foreground">{funnel[0].n ? `Conversão total ${((won / funnel[0].n) * 100).toLocaleString("pt-PT", { maximumFractionDigits: 1 })}%` : label}</span></div>
           <ol className="mt-4 space-y-2.5">
-            {funnel.map((s, i) => { const pct = funnel[0].n ? (s.n / funnel[0].n) * 100 : 0; const step = i && funnel[i - 1].n ? Math.round((s.n / funnel[i - 1].n) * 100) : null; return <li key={s.label} className="grid grid-cols-[110px_minmax(0,1fr)_48px_44px] items-center gap-3 text-sm">
+            {funnel.map((s, i) => { const pct = funnel[0].n ? (s.n / funnel[0].n) * 100 : 0; const step = i && funnel[i - 1].n ? Math.round((s.n / funnel[i - 1].n) * 100) : null; return <li key={s.label} className="grid grid-cols-[84px_minmax(0,1fr)_36px_34px] items-center gap-2 text-xs sm:grid-cols-[110px_minmax(0,1fr)_48px_44px] sm:gap-3 sm:text-sm">
               <span className="truncate">{s.label}</span>
               <span className="h-6 overflow-hidden rounded-md bg-muted"><span className="block h-full rounded-md bg-primary transition-[width] duration-700" style={{ width: `${Math.max(pct, s.n ? 2 : 0)}%`, opacity: 0.4 + pct / 170 }} /></span>
               <span className="text-right font-semibold tabular-nums">{s.n}</span>
@@ -121,7 +121,7 @@ function CommercialHome() {
           </ol>
         </section>
 
-        <section className="crm-card p-5" aria-label="Faturamento por dia">
+        <section className="crm-card p-4 sm:p-5" aria-label="Faturamento por dia">
           <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-[15px] font-semibold">Faturamento por dia · {label}</h2><span className="text-xs text-muted-foreground">Meta do mês: {formatSaleAmount(goal.revenueCents)} de {formatSaleAmount(goal.goalCents)} · {goal.percent}%</span></div>
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={goal.percent} aria-valuemin={0} aria-valuemax={100} aria-label="Meta do mês"><div className="h-full rounded-full bg-primary transition-[width] duration-700" style={{ width: `${goal.percent}%` }} /></div>
           <div className="mt-4 flex h-40 items-end gap-[3px] border-b border-border">
@@ -133,7 +133,7 @@ function CommercialHome() {
       </div>
 
       <div className="min-w-0 space-y-4">
-        <section className="crm-card p-5" aria-label="Tarefas em destaque">
+        <section className="crm-card p-4 sm:p-5" aria-label="Tarefas em destaque">
           <div className="flex items-center justify-between gap-3"><h2 className="text-[15px] font-semibold">Tarefas em destaque</h2><Link to="/comercial/aplicacoes" className="text-xs text-primary hover:underline">Abrir pipeline</Link></div>
           <ul className="mt-2">
             {tasks.map(({ lead, action }) => <li key={lead.id}><Link to="/comercial/aplicacoes" search={{ lead: lead.id }} className="flex items-center gap-3 border-b border-border/60 py-2.5 text-sm last:border-0 hover:bg-muted/40">
@@ -145,7 +145,7 @@ function CommercialHome() {
           </ul>
         </section>
 
-        <section className="crm-card p-5" aria-label="Ranking da equipa">
+        <section className="crm-card p-4 sm:p-5" aria-label="Ranking da equipa">
           <div className="flex items-center justify-between gap-3"><h2 className="text-[15px] font-semibold">Ranking de closers</h2><span className="text-xs text-muted-foreground">{label}</span></div>
           <ol className="mt-3 space-y-3">
             {ranking.map((s, i) => <li key={s.id} className="grid grid-cols-[18px_32px_minmax(0,1fr)_auto] items-center gap-2.5 text-sm">

@@ -8,13 +8,12 @@ const lead = (o: Partial<PipelineLead> = {}): PipelineLead => ({ id: "1", nome: 
 const proposal = { amountCents: 70000, title: "Mentoria", createdAt: "2026-11-28T10:00:00Z" };
 
 describe("pipeline", () => {
-  it("shows open leads with an unpaid lead link as proposta", () => {
-    expect(pipelineStage(lead({ status: "em_contato" }), proposal, now)).toBe("proposta");
-    expect(pipelineStage(lead({ status: "em_contato", sale_payment_id: "p" }), proposal, now)).toBe("em_contato");
-    expect(pipelineStage(lead({ status: "call_marcada", call_scheduled_at: "2026-11-30T10:00:00Z" }), proposal, now)).toBe("call_marcada");
-    expect(pipelineStage(lead({ status: "call_marcada", call_scheduled_at: "2026-11-28T10:00:00Z" }), proposal, now)).toBe("proposta");
-    expect(pipelineStage(lead({ status: "incompleto" }), null, now)).toBeNull();
-    expect(pipelineStage(lead({ status: "fechou" }), proposal, now)).toBe("fechou");
+  it("uses the lead status as the column and flags unpaid links in the next action", () => {
+    expect(pipelineStage(lead({ status: "em_contato" }))).toBe("em_contato");
+    expect(pipelineStage(lead({ status: "incompleto" }))).toBeNull();
+    expect(nextAction(lead({ status: "em_contato", updated_at: "2026-11-29T11:00:00Z" }), proposal, now)).toEqual({ label: "Link enviado · aguarda pagamento", late: false });
+    expect(nextAction(lead({ status: "em_contato", created_at: "2026-11-25T10:00:00Z" }), proposal, now).late).toBe(true);
+    expect(nextAction(lead({ status: "call_marcada", call_scheduled_at: "2026-11-30T10:00:00Z" }), proposal, now).label).toMatch(/^Call/);
   });
 
   it("flags leads without contact as late after a day", () => {

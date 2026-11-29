@@ -109,7 +109,7 @@ export function AplicacoesPage({ commercial = false }: { commercial?: boolean })
     (!fOwner || (fOwner === "none" ? !l.responsavel_id : l.responsavel_id === fOwner)) &&
     matchesView(savedView, l as PipelineLead, data?.me ?? "", proposals[l.id]));
   const owners = [...new Map(leads.filter(l => l.responsavel_id).map(l => [String(l.responsavel_id), String(l.responsavel ?? "Equipa")])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
-  const openLeads = filtered.filter(l => { const st = pipelineStage(l as PipelineLead, proposals[l.id]); return st && st !== "fechou" && st !== "perdido"; });
+  const openLeads = filtered.filter(l => { const st = pipelineStage(l as PipelineLead); return st && st !== "fechou" && st !== "perdido"; });
   const openValue = openLeads.reduce((t, l) => t + (dealValueCents(l as PipelineLead, proposals[l.id]) ?? 0), 0);
 
   const today = dayKey(new Date());
@@ -128,12 +128,12 @@ export function AplicacoesPage({ commercial = false }: { commercial?: boolean })
 
   if (isLoading) return <PageSkeleton />;
   const max = Math.max(1, ...stats.days.map((d) => d.n));
-  const sel = "rounded-lg bg-surface-1 px-3 py-2 text-sm ring-1 ring-border";
+  const sel = "h-9 min-w-0 rounded-lg bg-surface-1 px-3 text-sm ring-1 ring-border";
 
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {commercial ? <div><h1 className="text-2xl font-semibold">Pipeline</h1><p className="mt-1 text-sm text-muted-foreground">{openLeads.length} {openLeads.length === 1 ? "lead aberto" : "leads abertos"}{openValue > 0 ? ` · ${formatSaleAmount(openValue)} em propostas enviadas` : ""}</p></div> : <h1 className="font-display text-2xl">Aplicações</h1>}
+        {commercial ? <div><h1 className="text-2xl font-semibold">Pipeline</h1><p className="mt-1 text-sm text-muted-foreground">{openLeads.length} {openLeads.length === 1 ? "lead aberto" : "leads abertos"}{openValue > 0 ? ` · ${formatSaleAmount(openValue)} em links por pagar` : ""}</p></div> : <h1 className="font-display text-2xl">Aplicações</h1>}
         {!commercial && <div className="flex gap-2">
           {(["leads", "config"] as const).map((t) => (
             <button key={t} onClick={() => setTab(t)} className={cn("rounded-full px-4 py-2 text-sm ring-1", tab === t ? "bg-primary text-primary-foreground ring-primary" : "ring-border")}>
@@ -184,17 +184,19 @@ export function AplicacoesPage({ commercial = false }: { commercial?: boolean })
 
       </>}
 
-      <div role="group" aria-label="Vistas guardadas" className="-mb-4 flex flex-wrap gap-1.5">
-        {SAVED_VIEWS.map(([k, label]) => { const n = leads.filter(l => l.status !== "incompleto" && matchesView(k, l as PipelineLead, data?.me ?? "", proposals[l.id])).length; return <button key={k} type="button" onClick={() => setSavedView(k)} aria-pressed={savedView === k} className={cn("h-8 rounded-lg px-3 text-xs ring-1 transition", savedView === k ? "bg-primary/10 font-semibold text-primary ring-primary/50" : "text-muted-foreground ring-transparent hover:bg-muted")}>{label}<span className="ml-1.5 tabular-nums opacity-70">{n}</span></button>; })}
+      <div className="space-y-3">
+      <div role="group" aria-label="Vistas guardadas" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+        {SAVED_VIEWS.map(([k, label]) => { const n = leads.filter(l => l.status !== "incompleto" && matchesView(k, l as PipelineLead, data?.me ?? "", proposals[l.id])).length; return <button key={k} type="button" onClick={() => setSavedView(k)} aria-pressed={savedView === k} className={cn("h-8 shrink-0 whitespace-nowrap rounded-full px-3 text-xs ring-1 transition", savedView === k ? "bg-primary font-semibold text-primary-foreground ring-primary" : "bg-surface-1 text-muted-foreground ring-border hover:text-foreground")}>{label}<span className="ml-1.5 tabular-nums opacity-70">{n}</span></button>; })}
       </div>
-      <div className="flex flex-wrap gap-2">
-        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Pesquisar nome, telefone ou email" className={cn(sel, "min-w-48 flex-1")} />
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Pesquisar nome, telefone ou email" className={cn(sel, "col-span-2 sm:min-w-56 sm:flex-1")} />
         <select value={fCls} onChange={(e) => setFCls(e.target.value)} className={sel} aria-label="Perfil"><option value="">Todos os perfis</option><option>A</option><option>B</option><option>C</option></select>
         <select value={fStatus} onChange={(e) => setFStatus(e.target.value)} className={sel}><option value="">Completas (sem incompletas)</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}{k === "incompleto" ? ` · ${leads.filter(l => l.status === "incompleto").length}` : ""}</option>)}</select>
         <select value={fOwner} onChange={(e) => setFOwner(e.target.value)} className={sel} aria-label="Responsável"><option value="">Todos os responsáveis</option><option value="none">Sem responsável</option>{owners.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
         <input type="date" value={fFrom} onChange={(e) => setFFrom(e.target.value)} className={sel} aria-label="Desde" />
-        <div className="flex rounded-lg p-0.5 ring-1 ring-border">{(["kanban", "lista"] as const).map(v => <button key={v} onClick={() => setView(v)} className={cn("rounded-md px-3 py-1.5 text-sm", view === v ? "bg-primary text-primary-foreground" : "text-muted-foreground")}>{v === "kanban" ? "Kanban" : "Lista"}</button>)}</div>
-        <button onClick={exportCsv} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm ring-1 ring-border hover:ring-primary"><Download className="h-4 w-4" /> Exportar CSV</button>
+        <div className="flex h-9 rounded-lg bg-surface-1 p-0.5 ring-1 ring-border">{(["kanban", "lista"] as const).map(v => <button key={v} onClick={() => setView(v)} className={cn("flex-1 rounded-md px-3 text-sm", view === v ? "bg-primary text-primary-foreground" : "text-muted-foreground")}>{v === "kanban" ? "Kanban" : "Lista"}</button>)}</div>
+        <button onClick={exportCsv} className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-surface-1 px-3 text-sm ring-1 ring-border hover:ring-primary"><Download className="h-4 w-4" /> Exportar CSV</button>
+      </div>
       </div>
 
       {view === "kanban" ? <Kanban leads={filtered} dupIds={dupIds} names={actorNames} proposals={proposals} onOpen={setOpen} onMoved={() => { refresh(); qc.invalidateQueries({queryKey:["commercial-home-applications"]}); }} /> :
@@ -298,18 +300,18 @@ function Detail({ lead, actorNames, me, canSchedule, isAdmin = false, closers, a
   return (
     <><div className="fixed inset-0 z-50 flex justify-end bg-background/70" onClick={() => { if (!busy && !closing && !scheduling && !losing) onClose(); }}>
       <aside className="h-full w-full max-w-4xl overflow-y-auto bg-background ring-1 ring-border" onClick={(e) => e.stopPropagation()}>
-        <header className="sticky top-0 z-10 border-b border-border bg-card px-6 pb-0 pt-5">
+        <header className="sticky top-0 z-10 border-b border-border bg-card px-4 pb-0 pt-4 sm:px-6 sm:pt-5">
           <div className="flex items-start gap-3">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-primary/10 text-base font-semibold text-primary">{initials(lead.nome)}</span>
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-sm sm:h-12 sm:w-12 sm:text-base font-semibold text-primary">{initials(lead.nome)}</span>
             <div className="min-w-0 flex-1">
-              <h2 className="truncate text-xl font-semibold">{lead.nome ?? "Sem nome"}</h2>
-              <p className="mt-0.5 text-sm text-muted-foreground">{[lead.classificacao ? `Perfil ${lead.classificacao}` : null, leadSource(lead as PipelineLead), `entrou a ${new Date(lead.created_at).toLocaleDateString("pt-PT")}`].filter(Boolean).join(" · ")}</p>
+              <h2 className="truncate text-lg font-semibold sm:text-xl">{lead.nome ?? "Sem nome"}</h2>
+              <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground sm:text-sm">{[lead.classificacao ? `Perfil ${lead.classificacao}` : null, leadSource(lead as PipelineLead), `entrou a ${new Date(lead.created_at).toLocaleDateString("pt-PT")}`].filter(Boolean).join(" · ")}</p>
             </div>
             <Button variant="ghost" size="icon" disabled={busy} onClick={onClose} aria-label="Fechar"><X className="h-5 w-5" /></Button>
           </div>
           <StageStepper lead={lead} />
         </header>
-        <div className="grid gap-5 p-6 md:grid-cols-[minmax(0,1fr)_260px]">
+        <div className="grid gap-5 p-4 pb-10 sm:p-6 md:grid-cols-[minmax(0,1fr)_260px]">
           <div className="min-w-0">
             <NextActionCard lead={lead} agenda={agenda} />
             {(lead.call_scheduled_at || agenda) && lead.status === "call_marcada" && <p className="mt-3 rounded-lg p-3 text-sm ring-1 ring-primary/50">Call: {new Date(lead.call_scheduled_at || agenda).toLocaleString("pt-PT", { timeZone: "Europe/Lisbon" })} (Lisboa) <Button variant="ghost" size="sm" disabled={!canReschedule || busy} onClick={() => { setCallTime(""); setCloserId(String(lead.responsavel_id ?? "")); setScheduling(true); }}>Alterar</Button></p>}
@@ -440,7 +442,7 @@ function DupBadge({ n }: { n: number }) {
   return <span className="ml-2 inline-block rounded bg-destructive/15 px-1.5 py-0.5 text-[10px] font-semibold text-destructive">Duplicado · inscreveu-se {n}x</span>;
 }
 
-const STAGE_DOT: Record<PipelineStage, string> = { novo: "bg-muted-foreground/60", em_contato: "bg-[oklch(0.7_0.13_75)]", call_marcada: "bg-[oklch(0.55_0.13_250)]", proposta: "bg-[oklch(0.52_0.14_300)]", fechou: "bg-primary", perdido: "bg-destructive/70" };
+const STAGE_DOT: Record<PipelineStage, string> = { novo: "bg-muted-foreground/60", em_contato: "bg-[oklch(0.7_0.13_75)]", call_marcada: "bg-[oklch(0.6_0.16_300)]", fechou: "bg-primary", perdido: "bg-destructive/70" };
 
 function Kanban({ leads, dupIds, names, proposals, onOpen, onMoved }: { leads: Lead[]; dupIds: Set<string>; names: Record<string, string>; proposals: Record<string, LeadProposal>; onOpen: (l: Lead) => void; onMoved: () => void }) {
   const upd = useServerFn(updateLead);
@@ -450,11 +452,11 @@ function Kanban({ leads, dupIds, names, proposals, onOpen, onMoved }: { leads: L
   async function drop(stage: PipelineStage, id: string) {
     setOver(null);
     const lead = leads.find(l => l.id === id);
-    if (!lead || pipelineStage(lead as PipelineLead, proposals[lead.id], now) === stage) return;
-    // Call, proposta, fecho e perda precisam de dados: abrem a ficha do lead.
-    if (stage === "call_marcada" || stage === "fechou" || stage === "perdido" || stage === "proposta") {
+    if (!lead || pipelineStage(lead as PipelineLead) === stage) return;
+    // Call, fecho e perda precisam de dados: abrem a ficha do lead.
+    if (stage === "call_marcada" || stage === "fechou" || stage === "perdido") {
       onOpen(lead);
-      toast.info(stage === "fechou" ? "Indica o valor para marcar como fechado." : stage === "perdido" ? "Escolhe Perdido no estado e indica o motivo." : stage === "proposta" ? "Cria o link de pagamento na ficha do lead." : "Escolhe a data e o closer para marcar a call.");
+      toast.info(stage === "fechou" ? "Indica o valor para marcar como fechado." : stage === "perdido" ? "Escolhe Perdido no estado e indica o motivo." : "Escolhe a data e o closer para marcar a call.");
       return;
     }
     setBusy(id);
@@ -463,15 +465,15 @@ function Kanban({ leads, dupIds, names, proposals, onOpen, onMoved }: { leads: L
     finally { setBusy(null); }
   }
   const byStage = new Map<PipelineStage, Lead[]>(PIPELINE_STAGES.map(s => [s, []]));
-  for (const l of leads) { const st = pipelineStage(l as PipelineLead, proposals[l.id], now); if (st) byStage.get(st)!.push(l); }
+  for (const l of leads) { const st = pipelineStage(l as PipelineLead); if (st) byStage.get(st)!.push(l); }
   const maxCount = Math.max(1, ...[...byStage.values()].map(v => v.length));
-  return <div className="flex gap-3 overflow-x-auto pb-3">
+  return <div className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-3 sm:-mx-5 sm:scroll-px-5 sm:px-5 md:mx-0 md:snap-none md:px-0">
     {PIPELINE_STAGES.map(stage => {
       const items = byStage.get(stage)!;
       const total = items.reduce((t, l) => t + (dealValueCents(l as PipelineLead, proposals[l.id]) ?? 0), 0);
       const late = items.filter(l => nextAction(l as PipelineLead, proposals[l.id], now).late).length;
       return <section key={stage} aria-label={STAGE_LABEL[stage]} onDragOver={e => { e.preventDefault(); setOver(stage); }} onDragLeave={() => setOver(o => o === stage ? null : o)} onDrop={e => { e.preventDefault(); void drop(stage, e.dataTransfer.getData("text/plain")); }}
-        className={cn("flex w-[264px] shrink-0 flex-col rounded-2xl bg-muted/60 p-2.5 ring-1 ring-transparent transition-colors", over === stage && "ring-primary")}>
+        className={cn("flex w-[80vw] max-w-[300px] shrink-0 snap-start flex-col rounded-2xl sm:w-[264px] bg-muted/60 p-2.5 ring-1 ring-transparent transition-colors", over === stage && "ring-primary")}>
         <div className="px-1.5 pb-2 pt-1">
           <div className="flex items-center gap-2"><span className={cn("h-2 w-2 rounded-full", STAGE_DOT[stage])} /><h3 className="text-[13px] font-semibold">{STAGE_LABEL[stage]}</h3><span className="ml-auto rounded-full bg-card px-2 py-0.5 text-[11px] font-semibold tabular-nums">{items.length}</span></div>
           <p className="mt-1 text-xs text-muted-foreground">{total > 0 ? formatSaleAmount(total) : "—"}{late > 0 && <span className="ml-2 font-medium text-destructive">{late} {late === 1 ? "atrasado" : "atrasados"}</span>}</p>
@@ -504,15 +506,15 @@ function StageStepper({ lead }: { lead: Lead }) {
   const lost = lead.status === "perdido";
   const idx = lost ? -1 : Math.max(0, steps.indexOf(lead.status as (typeof steps)[number]));
   return <ol aria-label="Etapa do lead" className="mt-4 grid grid-cols-4 gap-1 pb-4">
-    {steps.map((st, i) => <li key={st} aria-current={i === idx ? "step" : undefined} className={cn("truncate px-2 py-1.5 text-center text-xs font-medium first:rounded-l-lg last:rounded-r-lg", lost ? "bg-destructive/10 text-destructive" : i < idx ? "bg-primary/15 text-primary" : i === idx ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>{lost && i === 0 ? "Perdido" : STAGE_LABEL[st]}</li>)}
+    {steps.map((st, i) => <li key={st} aria-current={i === idx ? "step" : undefined} className={cn("truncate px-1 py-1.5 text-center text-[11px] font-medium sm:px-2 sm:text-xs first:rounded-l-lg last:rounded-r-lg", lost ? "bg-destructive/10 text-destructive" : i < idx ? "bg-primary/15 text-primary" : i === idx ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>{lost && i === 0 ? "Perdido" : STAGE_LABEL[st]}</li>)}
   </ol>;
 }
 
 /** Cartão escuro com a próxima ação sugerida. */
 function NextActionCard({ lead, agenda }: { lead: Lead; agenda?: string }) {
   const act = nextAction({ ...(lead as PipelineLead), call_scheduled_at: lead.call_scheduled_at || agenda || null }, null);
-  return <div className={cn("rounded-xl p-4", act.late ? "bg-destructive/10 ring-1 ring-destructive/40" : "bg-[oklch(0.24_0.03_165)] text-[oklch(0.96_0.005_165)]")}>
-    <p className={cn("text-xs", act.late ? "text-destructive" : "text-[oklch(0.8_0.04_165)]")}>Próxima ação</p>
+  return <div className={cn("rounded-xl p-4", act.late ? "bg-destructive/10 ring-1 ring-destructive/40" : "bg-[oklch(0.25_0.06_262)] text-[oklch(0.97_0.005_262)]")}>
+    <p className={cn("text-xs", act.late ? "text-destructive" : "text-[oklch(0.82_0.06_262)]")}>Próxima ação</p>
     <p className="mt-1 text-base font-semibold">{act.label}</p>
   </div>;
 }

@@ -93,25 +93,25 @@ function LiveView() {
 
   const dateLabel = new Date(now).toLocaleDateString("pt-PT", { timeZone: "Europe/Lisbon", weekday: "short", day: "numeric", month: "short" });
 
-  return <div ref={rootRef} className="live-space min-h-[calc(100vh-4rem)] overflow-y-auto px-5 pb-10 pt-6 text-[#eef2ff] md:px-10">
+  return <div ref={rootRef} className="live-space min-h-[calc(100vh-4rem)] overflow-y-auto px-4 pb-10 pt-5 text-[#eef2ff] sm:px-5 sm:pt-6 md:px-10">
     <header className="flex flex-wrap items-center gap-3">
       <img src={mmIcon.url} alt="" className="h-8 w-8" />
       <span className="text-[13px] font-bold tracking-[0.18em]">MM CLUB</span>
-      <span className="text-[13px] text-[#9aa6cc]">Comercial · Live View</span>
+      <span className="hidden text-[13px] text-[#9aa6cc] sm:inline">Comercial · Live View</span>
       <div className="ml-auto flex items-center gap-3">
-        <span className="flex h-7 items-center gap-2 rounded-full border border-[rgba(34,197,130,0.55)] bg-[rgba(34,197,130,0.14)] px-3 text-[13px] font-semibold text-[#5fe0a8]"><span className="h-[7px] w-[7px] animate-pulse rounded-full bg-[#3ddc97]" />Ao vivo</span>
-        <span className="text-sm font-semibold first-letter:uppercase">{dateLabel}</span>
+        <span className="flex h-7 items-center gap-2 rounded-full border border-[rgba(127,178,255,0.6)] bg-[rgba(127,178,255,0.14)] px-3 text-[13px] font-semibold text-[#a9c8ff]"><span className="h-[7px] w-[7px] animate-pulse rounded-full bg-[#7fb2ff]" />Ao vivo</span>
+        <span className="hidden text-sm font-semibold first-letter:uppercase sm:inline">{dateLabel}</span>
         <button type="button" onClick={toggleFull} aria-label={full ? "Sair do ecrã inteiro" : "Ecrã inteiro"} className="grid h-9 w-9 place-items-center rounded-lg border border-[#26305a] bg-white/5 text-[#c3cbe6] hover:bg-white/10">{full ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}</button>
       </div>
     </header>
 
-    <div className="mt-6 grid gap-6 xl:grid-cols-[360px_minmax(0,1fr)_300px]">
+    <div className="mt-5 grid gap-5 sm:mt-6 sm:gap-6 xl:grid-cols-[360px_minmax(0,1fr)_300px]">
       <section aria-label="Resumo do mês" className="flex min-w-0 flex-col gap-4">
         <div>
           <p className="text-[13px] text-[#9aa6cc]">Vendas totais · {new Date(now).toLocaleDateString("pt-PT", { timeZone: "Europe/Lisbon", month: "long" })}</p>
           <div className="mt-1 flex flex-wrap items-start gap-x-3">
-            <span className="text-5xl font-bold tabular-nums tracking-tight md:text-6xl">{goal.data || live.data ? fmt(monthCents) : "…"}</span>
-            {fresh && <span className="mt-2 text-lg font-bold text-[#4ee59b]">+{fmt(fresh.amountCents, fresh.currency)}</span>}
+            <span className="text-4xl font-bold tabular-nums tracking-tight sm:text-5xl md:text-6xl">{goal.data || live.data ? fmt(monthCents) : "…"}</span>
+            {fresh && <span className="mt-2 text-lg font-bold text-[#ffd27a]">+{fmt(fresh.amountCents, fresh.currency)}</span>}
           </div>
           {goal.data && <p className="mt-2 text-[13px] text-[#9aa6cc]">{goal.data.percent}% da meta de {fmt(goal.data.goalCents)}</p>}
         </div>
@@ -137,7 +137,7 @@ function LiveView() {
       </section>
 
       <section aria-label="Mapa ao vivo" className="flex min-w-0 flex-col items-center justify-center">
-        <div className="w-full max-w-[640px]"><LiveGlobe pins={pins} /></div>
+        <div className="w-full max-w-[min(640px,92vw)]"><LiveGlobe pins={pins} /></div>
         <div className="mt-3 flex flex-wrap justify-center gap-5 text-xs text-[#9aa6cc]">
           <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-[#ffc44d]" />Vendas do mês</span>
           <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-[#7fb2ff]" />Visitantes agora</span>
@@ -145,11 +145,11 @@ function LiveView() {
         {sales.length > withCity && <p className="mt-2 text-center text-[11px] text-[#6f7aa3]">{withCity ? `${withCity} de ${sales.length} vendas com cidade.` : "As vendas passam a aparecer no globo a partir de agora."} As anteriores não guardaram a cidade.</p>}
       </section>
 
-      <section aria-label="Vendas ao vivo" className="flex max-h-[760px] min-w-0 flex-col gap-2 overflow-hidden rounded-2xl border border-[#22306a] bg-[rgba(12,20,56,0.72)] p-3.5">
+      <section aria-label="Vendas ao vivo" className="flex max-h-[440px] min-w-0 flex-col xl:max-h-[760px] gap-2 overflow-hidden rounded-2xl border border-[#22306a] bg-[rgba(12,20,56,0.72)] p-3.5">
         <h2 className="mb-1 text-sm font-semibold">Vendas ao vivo</h2>
         <div className="flex flex-col gap-2 overflow-y-auto pr-0.5">
           {sales.slice(0, 30).map((s, i) => <div key={s.id} className={cn("flex items-center gap-2.5 rounded-xl border px-2.5 py-2", i === 0 && now - Date.parse(s.at) < 3_600_000 ? "border-[#ffc44d] bg-[rgba(255,196,77,0.12)]" : "border-[#1f2a5c] bg-[rgba(20,30,74,0.55)]")}>
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#1f6b55] text-[13px] font-bold text-[#d8f5e9]">€</span>
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#2f5bd3] text-[13px] font-bold text-[#e3ecff]">€</span>
             <div className="min-w-0 flex-1">
               <div className="flex justify-between gap-2"><span className="text-sm font-bold tabular-nums">{fmt(s.amountCents, s.currency)}</span><span className="truncate text-[11.5px] text-[#c3cbe6]">{place(s.city, s.country) || s.buyer || ""}</span></div>
               <div className="flex justify-between gap-2 text-[11.5px] text-[#9aa6cc]"><span className="truncate">{s.product}</span><span className="shrink-0">{ago(s.at, now)}</span></div>
@@ -173,7 +173,7 @@ function LiveView() {
 
 function tally(xs: string[]) { const m = new Map<string, number>(); xs.forEach(x => m.set(x, (m.get(x) ?? 0) + 1)); return [...m.entries()].sort((a, b) => b[1] - a[1]); }
 function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
-  return <div className="rounded-2xl border border-[#1f2a5c] bg-[rgba(18,28,70,0.55)] px-4 py-3"><p className="text-xs text-[#9aa6cc]">{label}</p><p className="mt-1 truncate text-2xl font-bold tabular-nums">{value}</p><p className="mt-0.5 truncate text-xs text-[#9aa6cc]">{sub}</p></div>;
+  return <div className="rounded-2xl border border-[#1f2a5c] bg-[rgba(18,28,70,0.55)] px-4 py-3"><p className="text-xs text-[#9aa6cc]">{label}</p><p className="mt-1 truncate text-xl font-bold tabular-nums sm:text-2xl">{value}</p><p className="mt-0.5 truncate text-xs text-[#9aa6cc]">{sub}</p></div>;
 }
 function DarkList({ title, rows, empty }: { title: string; rows: string[][]; empty: string }) {
   return <div className="rounded-2xl border border-[#1f2a5c] bg-[rgba(18,28,70,0.55)] p-4"><p className="mb-3 text-sm font-medium">{title}</p>

@@ -24,14 +24,13 @@ export type PipelineLead = {
 /** Link de pagamento enviado a partir do lead (o mais recente). */
 export type LeadProposal = { amountCents: number | null; title: string; createdAt: string };
 
-export const PIPELINE_STAGES = ["novo", "em_contato", "call_marcada", "proposta", "fechou", "perdido"] as const;
+export const PIPELINE_STAGES = ["novo", "em_contato", "call_marcada", "fechou", "perdido"] as const;
 export type PipelineStage = (typeof PIPELINE_STAGES)[number];
 
 export const STAGE_LABEL: Record<PipelineStage, string> = {
   novo: "Novo",
   em_contato: "Em contacto",
   call_marcada: "Call marcada",
-  proposta: "Proposta enviada",
   fechou: "Fechou",
   perdido: "Perdido",
 };
@@ -40,17 +39,9 @@ const DAY = 86_400_000;
 const LISBON_DATE = new Intl.DateTimeFormat("pt-PT", { timeZone: "Europe/Lisbon", day: "2-digit", month: "2-digit" });
 const LISBON_TIME = new Intl.DateTimeFormat("pt-PT", { timeZone: "Europe/Lisbon", hour: "2-digit", minute: "2-digit" });
 
-/** "Proposta enviada" = há um link MMpay do lead por pagar e o lead ainda está aberto. */
-export function pipelineStage(lead: PipelineLead, proposal?: LeadProposal | null, now = Date.now()): PipelineStage | null {
-  if (lead.status === "incompleto") return null;
-  if (lead.status === "fechou" || lead.status === "perdido" || lead.status === "novo") return lead.status;
-  if (proposal && !lead.sale_payment_id && (lead.status === "em_contato" || lead.status === "call_marcada")) {
-    // Uma call ainda por acontecer continua a ser a etapa principal.
-    if (lead.status === "call_marcada" && lead.call_scheduled_at && Date.parse(lead.call_scheduled_at) > now) return "call_marcada";
-    return "proposta";
-  }
-  if (lead.status === "em_contato" || lead.status === "call_marcada") return lead.status;
-  return null;
+/** Coluna do pipeline: o estado do lead (incompletos ficam de fora). */
+export function pipelineStage(lead: PipelineLead): PipelineStage | null {
+  return (PIPELINE_STAGES as readonly string[]).includes(lead.status) ? (lead.status as PipelineStage) : null;
 }
 
 /** Última atividade conhecida do lead. */
@@ -73,11 +64,12 @@ export type NextAction = { label: string; late: boolean };
 
 /** O que a equipa deve fazer a seguir com este lead. */
 export function nextAction(lead: PipelineLead, proposal: LeadProposal | null | undefined, now = Date.now()): NextAction {
-  const stage = pipelineStage(lead, proposal, now);
+  const stage = pipelineStage(lead);
   const idle = idleDays(lead, now);
   if (stage === "fechou") return { label: lead.sale_closed_at ? `Pago a ${LISBON_DATE.format(new Date(lead.sale_closed_at))}` : "Venda fechada", late: false };
   if (stage === "perdido") return { label: "Lead perdido", late: false };
-  if (stage === "proposta") return idle >= 2 ? { label: `Link sem pagamento há ${idle} dias`, late: true } : { label: "Link enviado · aguarda pagamento", late: false };
+  const callAhead = stage === "call_marcada" && lead.call_scheduled_at && Date.parse(lead.call_scheduled_at) > now;
+  if (proposal && !lead.sale_payment_id && !callAhead) return idle >= 2 ? { label: `Link sem pagamento há ${idle} dias`, late: true } : { label: "Link enviado · aguarda pagamento", late: false };
   if (stage === "call_marcada" && lead.call_scheduled_at) {
     const at = new Date(lead.call_scheduled_at);
     if (at.getTime() < now && !lead.call_outcome) return { label: "Registar resultado da call", late: true };
@@ -110,8 +102,8 @@ export function matchesView(view: SavedView, lead: PipelineLead, me: string, pro
       return t >= now - DAY && t <= now + 7 * DAY;
     }
     case "parados": {
-      const stage = pipelineStage(lead, proposal, now);
-      return (stage === "novo" || stage === "em_contato" || stage === "proposta") && nextAction(lead, proposal, now).late;
+      const stage = pipelineStage(lead);
+      return (stage === "novo" || stage === "em_contato" || stage === "call_marcada") && nextAction(lead, proposal, now).late;
     }
   }
 }
