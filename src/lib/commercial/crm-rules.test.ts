@@ -57,3 +57,14 @@ describe("timeline", () => {
     expect(t[3].title).toBe("Aplicação recebida · Perfil A");
   });
 });
+
+describe("checkout presence", () => {
+  it("drops visitors idle for 5 minutes", async () => {
+    const { isActivePresence } = await import("@/lib/mmpay/checkout-live");
+    const t = Date.parse("2026-11-29T22:00:00Z");
+    expect(isActivePresence({ since: "2026-11-29T21:30:00Z", active: "2026-11-29T21:57:00Z" }, t)).toBe(true);
+    expect(isActivePresence({ since: "2026-11-29T21:30:00Z", active: "2026-11-29T21:54:59Z" }, t)).toBe(false);
+    expect(isActivePresence({ since: "2026-11-29T21:58:00Z" }, t)).toBe(true);
+    expect(isActivePresence({ since: "bad" }, t)).toBe(false);
+  });
+});

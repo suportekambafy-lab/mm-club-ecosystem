@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { listLiveSales } from "@/lib/commercial/transactions.functions";
 import { revenueDaily } from "@/lib/commercial/goal.functions";
 import { monthlyGoalOptions } from "@/lib/commercial/queries";
-import { CHECKOUT_LIVE_CHANNEL, type CheckoutPresence } from "@/lib/mmpay/checkout-live";
+import { CHECKOUT_LIVE_CHANNEL, isActivePresence, type CheckoutPresence } from "@/lib/mmpay/checkout-live";
 import { LiveGlobe, type GlobePin } from "@/components/commercial/live-globe";
 import mmIcon from "@/assets/mm-icon.png.asset.json";
 import { cn } from "@/lib/utils";
@@ -48,9 +48,13 @@ function useNow(ms = 30_000) {
   return now;
 }
 
+const STAGE_PT: Record<string, string> = { viewing: "A ver", filling: "A preencher", paying: "A pagar" };
+
 function LiveView() {
-  const people = usePresence();
-  const now = useNow();
+  const now = useNow(15_000);
+  const present = usePresence();
+  // Só quem mexeu no checkout nos últimos 5 minutos (os parados desaparecem, como no Shopify).
+  const people = useMemo(() => present.filter(p => isActivePresence(p, now)).sort((a, b) => Date.parse(a.since) - Date.parse(b.since)), [present, now]);
   const rootRef = useRef<HTMLDivElement>(null);
   const [full, setFull] = useState(false);
   useEffect(() => { const on = () => setFull(Boolean(document.fullscreenElement)); document.addEventListener("fullscreenchange", on); return () => document.removeEventListener("fullscreenchange", on); }, []);
@@ -133,6 +137,17 @@ function LiveView() {
           <div className="mt-2 grid grid-cols-3 gap-2">
             {([["A ver", count("viewing")], ["A preencher", count("filling")], ["A pagar", count("paying")]] as const).map(([l, n]) => <div key={l}><p className="text-2xl font-bold tabular-nums">{n}</p><p className="text-[11px] text-[#9aa6cc]">{l}</p></div>)}
           </div>
+          <ul aria-label="Quem está agora no checkout" className="mt-3 space-y-1.5 border-t border-[#1f2a5c] pt-3">
+            {people.slice(0, 8).map((p, i) => <li key={`${p.since}-${i}`} className="flex items-center gap-2 text-[12.5px]">
+              <span className={cn("h-2 w-2 shrink-0 rounded-full", p.stage === "paying" ? "animate-pulse bg-[#ffc44d]" : p.stage === "filling" ? "bg-[#a9c8ff]" : "bg-[#5d74b8]")} />
+              <span className="min-w-0 flex-1 truncate">{place(p.city, p.country) || "Localização desconhecida"} <span className="text-[#9aa6cc]">· {p.title}</span></span>
+              <span className={cn("shrink-0", p.stage === "paying" ? "font-semibold text-[#ffd27a]" : "text-[#9aa6cc]")}>{STAGE_PT[p.stage] ?? p.stage}</span>
+              <span className="w-12 shrink-0 text-right tabular-nums text-[#6f7aa3]">{ago(p.since, now)}</span>
+            </li>)}
+            {people.length > 8 && <li className="text-[11.5px] text-[#9aa6cc]">+{people.length - 8} visitantes</li>}
+            {!people.length && <li className="text-[12.5px] text-[#9aa6cc]">Ninguém no checkout agora.</li>}
+          </ul>
+          <p className="mt-2 text-[11px] text-[#6f7aa3]">Quem fica 5 minutos sem mexer sai da lista.</p>
         </div>
       </section>
 
