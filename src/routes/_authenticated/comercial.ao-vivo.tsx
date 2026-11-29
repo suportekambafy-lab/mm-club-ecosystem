@@ -130,11 +130,11 @@ function LiveView() {
     </header>
 
     <div className="mt-5 grid gap-5 sm:mt-6 sm:gap-6 xl:grid-cols-[360px_minmax(0,1fr)_300px]">
-      <section aria-label="Resumo do mês" className="flex min-w-0 flex-col gap-4">
+      <section aria-label="Resumo do mês" className="crm-numbox flex flex-col gap-4">
         <div>
           <p className="text-[13px] text-[#9aa6cc]">Vendas totais · {new Date(now).toLocaleDateString("pt-PT", { timeZone: "Europe/Lisbon", month: "long" })}</p>
           <div className="mt-1 flex flex-wrap items-start gap-x-3">
-            <span className="text-4xl font-bold tabular-nums tracking-tight sm:text-5xl md:text-6xl">{goal.data || live.data ? fmt(monthCents) : "…"}</span>
+            <span className="whitespace-nowrap text-[clamp(2rem,14cqi,3.75rem)] font-bold leading-none tabular-nums tracking-tight">{goal.data || live.data ? fmt(monthCents) : "…"}</span>
             {fresh && <span className="mt-2 text-lg font-bold text-[#ffd27a]">+{fmt(fresh.amountCents, fresh.currency)}</span>}
           </div>
           {goal.data && <p className="mt-2 text-[13px] text-[#9aa6cc]">{goal.data.percent}% da meta de {fmt(goal.data.goalCents)}</p>}
@@ -213,7 +213,7 @@ function LiveView() {
 
 function tally(xs: string[]) { const m = new Map<string, number>(); xs.forEach(x => m.set(x, (m.get(x) ?? 0) + 1)); return [...m.entries()].sort((a, b) => b[1] - a[1]); }
 function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
-  return <div className="rounded-2xl border border-[#1f2a5c] bg-[rgba(18,28,70,0.55)] px-4 py-3"><p className="text-xs text-[#9aa6cc]">{label}</p><p className="mt-1 truncate text-xl font-bold tabular-nums sm:text-2xl">{value}</p><p className="mt-0.5 truncate text-xs text-[#9aa6cc]">{sub}</p></div>;
+  return <div className="crm-numbox rounded-2xl border border-[#1f2a5c] bg-[rgba(18,28,70,0.55)] px-4 py-3"><p className="text-xs text-[#9aa6cc]">{label}</p><p className="crm-num mt-1 font-bold">{value}</p><p className="mt-0.5 truncate text-xs text-[#9aa6cc]">{sub}</p></div>;
 }
 function DarkList({ title, rows, empty }: { title: string; rows: string[][]; empty: string }) {
   return <div className="rounded-2xl border border-[#1f2a5c] bg-[rgba(18,28,70,0.55)] p-4"><p className="mb-3 text-sm font-medium">{title}</p>

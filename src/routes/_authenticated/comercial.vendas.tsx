@@ -35,7 +35,7 @@ function MySales() {
       <Button asChild variant="outline"><Link to="/comercial/aplicacoes">Ver aplicações<ArrowUpRight /></Link></Button>
     </section>
     <section aria-label="Resumo das minhas vendas" className="commercial-stagger grid gap-6 border-b border-border pb-8 md:grid-cols-3">
-      {stats.map(({ label, value, icon: Icon }) => <div key={label} className="commercial-stat min-w-0"><div className="mb-4 flex items-center gap-2 text-muted-foreground"><Icon className="h-4 w-4 shrink-0" /><span className="text-xs">{label}</span></div><p className="break-words text-3xl font-semibold tabular-nums">{value}</p><p className="mt-2 text-xs text-muted-foreground">Todo o período</p></div>)}
+      {stats.map(({ label, value, icon: Icon }) => <div key={label} className="crm-numbox commercial-stat"><div className="mb-4 flex items-center gap-2 text-muted-foreground"><Icon className="h-4 w-4 shrink-0" /><span className="text-xs">{label}</span></div><p className="crm-num-lg font-semibold">{value}</p><p className="mt-2 text-xs text-muted-foreground">Todo o período</p></div>)}
     </section>
     <section>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Vendas fechadas</h2><span className="text-sm text-muted-foreground">{totals.count} vendas</span></div>

@@ -722,3 +722,12 @@ html[data-live-immersive="1"] [data-mobile-tabbar] { display: none !important; }
   box-shadow: var(--shadow-soft);
   border: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
 }
+
+/* Cartões de números do comercial: o valor encolhe com a largura do cartão e nunca sai dele. */
+.crm-numbox { container-type: inline-size; min-width: 0; }
+.crm-num { font-size: clamp(1.1rem, 14cqi, 1.75rem); line-height: 1.15; white-space: nowrap; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.crm-num-lg { font-size: clamp(1.25rem, 13cqi, 1.9rem); line-height: 1.15; white-space: nowrap; font-variant-numeric: tabular-nums; letter-spacing: -0.015em; }
+.crm-grid-wrap { container-type: inline-size; }
+.crm-grid-stats { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (min-width: 46rem) { .crm-grid-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+

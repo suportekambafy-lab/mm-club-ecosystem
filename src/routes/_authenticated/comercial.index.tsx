@@ -98,9 +98,9 @@ function CommercialHome() {
     </section>
 
     <section aria-label="Indicadores" className="commercial-stagger grid grid-cols-2 gap-3 lg:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
-      {kpis.map(k => <div key={k.label} className="crm-card min-w-0 p-3.5 sm:p-4">
+      {kpis.map(k => <div key={k.label} className="crm-numbox crm-card p-3.5 sm:p-4">
         <p className="truncate text-xs text-muted-foreground">{k.label}</p>
-        <p className="mt-2 truncate text-xl font-semibold tabular-nums sm:text-2xl">{range ? k.value : "—"}</p>
+        <p className="crm-num mt-2 font-semibold">{range ? k.value : "—"}</p>
         <div className="mt-2 flex h-6 items-center justify-between gap-2">
           {k.delta != null ? <span className={cn("text-xs font-semibold", k.delta >= 0 ? "text-primary" : "text-[oklch(0.55_0.16_40)]")}>{k.delta >= 0 ? "▲" : "▼"} {Math.abs(k.delta)}% <span className="hidden font-normal text-muted-foreground sm:inline">vs anterior</span></span> : <span className="text-xs text-muted-foreground">{k.hint ?? ""}</span>}
           {k.spark && k.spark.length > 1 && <Sparkline values={k.spark} />}

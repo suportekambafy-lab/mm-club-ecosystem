@@ -14,9 +14,9 @@ export function RevenuePeriods({ range, label, pickDates }: { range?: { fromIso:
   const cards: (readonly [string, string])[] = range || pickDates
     ? [[`Faturamento · ${label ?? ""}`, show(r?.totalCents)], ["Aplicações fechadas", show(r?.applicationsCents)], ["MMpay", show(r?.mmpayCents)], ["Recorrências", show(r?.recurringCents)]]
     : [["Faturamento hoje", formatSaleAmount(p.todayCents)], ["Últimos 7 dias", formatSaleAmount(p.last7DaysCents)], ["Este mês", formatSaleAmount(p.monthCents)], ["Último mês", formatSaleAmount(p.lastMonthCents)]];
-  return <section aria-label="Faturamento" className="commercial-stagger grid grid-cols-2 gap-4 lg:grid-cols-4">
-    {cards.map(([l, v]) => <div key={l} className="card-soft bg-card p-5"><p className="text-xs text-muted-foreground">{l}</p><p className="mt-3 text-2xl font-semibold tabular-nums">{v}</p></div>)}
-  </section>;
+  return <div className="crm-grid-wrap"><section aria-label="Faturamento" className="commercial-stagger crm-grid-stats">
+    {cards.map(([l, v]) => <div key={l} className="crm-numbox card-soft bg-card p-4 sm:p-5"><p className="line-clamp-2 text-xs text-muted-foreground">{l}</p><p className="crm-num mt-3 font-semibold">{v}</p></div>)}
+  </section></div>;
 }
 
 function Row({ id, name, done, target }: { id: string; name: string; done: number; target: number }) {
@@ -49,15 +49,15 @@ export function SalesByChannel({ range, label }: { range?: { fromIso: string; to
   const r = q.data;
   const value = (cents?: number) => q.isError ? "Erro" : r ? formatSaleAmount(cents ?? 0) : "…";
   const sub = (count?: number) => r ? `${count ?? 0} ${count === 1 ? "venda" : "vendas"}` : "";
-  return <section aria-label="Vendas por canal" className="grid gap-4 md:grid-cols-3">
-    <div className="card-soft bg-card p-5">
+  return <section aria-label="Vendas por canal" className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+    <div className="crm-numbox card-soft bg-card p-5">
       <p className="flex items-center gap-2 text-xs text-muted-foreground"><Link2 className="h-4 w-4" />Vendas diretas · {label ?? ""}</p>
-      <p className="mt-3 text-2xl font-semibold tabular-nums">{value(r?.direct.cents)}</p>
+      <p className="crm-num mt-3 font-semibold">{value(r?.direct.cents)}</p>
       <p className="mt-1 text-xs text-muted-foreground">{sub(r?.direct.count)} · link MMpay sem closer</p>
     </div>
-    <div className="card-soft bg-card p-5">
+    <div className="crm-numbox card-soft bg-card p-5">
       <p className="flex items-center gap-2 text-xs text-muted-foreground"><Handshake className="h-4 w-4" />Vendas de closer · {label ?? ""}</p>
-      <p className="mt-3 text-2xl font-semibold tabular-nums">{value(r?.closer.cents)}</p>
+      <p className="crm-num mt-3 font-semibold">{value(r?.closer.cents)}</p>
       <p className="mt-1 text-xs text-muted-foreground">{sub(r?.closer.count)}{r && r.closer.manual.count > 0 ? ` · ${r.closer.manual.count} registada${r.closer.manual.count === 1 ? "" : "s"} à mão` : ""}</p>
     </div>
     <div className="card-soft bg-card p-5">
