@@ -593,12 +593,12 @@ html[data-live-immersive="1"] [data-mobile-tabbar] { display: none !important; }
   letter-spacing: 0;
 }
 .commercial-shell h1, .commercial-shell h2, .commercial-shell h3, .commercial-shell .font-display { letter-spacing: 0; }
-.commercial-sidebar { width: 244px; position: fixed; inset: 0 auto 0 0; padding: 24px 16px; background: var(--commercial-nav-background); color: var(--commercial-nav-foreground); display: flex; flex-direction: column; z-index: 20; transition: width 220ms ease; }
+.commercial-sidebar { width: 244px; position: fixed; inset: 0 auto 0 0; padding: 24px 16px; background: var(--commercial-nav-background); color: var(--commercial-nav-foreground); display: flex; flex-direction: column; z-index: 20; transition: width 220ms ease; overflow-y: auto; }
 .commercial-sidebar .text-muted-foreground { color: var(--commercial-nav-muted); }
 .commercial-sidebar-bottom { margin-top: auto; border-top: 1px solid var(--commercial-nav-active); padding-top: 20px; }
 .commercial-workspace { margin-left: 244px; transition: margin-left 220ms ease; }
 .commercial-topbar { background: var(--card); }
-.commercial-nav-item { height: 46px; gap: 14px; color: var(--commercial-nav-muted); border: 1px solid transparent; border-radius: 14px; }
+.commercial-nav-item { height: 40px; gap: 12px; font-size: 13.5px; color: var(--commercial-nav-muted); border: 1px solid transparent; border-radius: 14px; }
 .commercial-sidebar a:hover { color: var(--commercial-nav-foreground); background: var(--commercial-nav-active); }
 .commercial-nav-item[data-active] { color: var(--commercial-nav-foreground); background: var(--commercial-nav-active); border-color: transparent; }
 .commercial-page-heading { font-size: 32px; line-height: 1.2; font-weight: 600; }
@@ -613,6 +613,9 @@ html[data-live-immersive="1"] [data-mobile-tabbar] { display: none !important; }
 .team-photo-full::before { content: ""; position: absolute; inset: -30px; background-image: linear-gradient(rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.62)), var(--photo); background-size: cover; background-position: center 25%; filter: blur(26px) saturate(1.05); }
 .team-photo-full img { position: relative; width: auto; height: auto; max-width: 100%; max-height: 100%; border-radius: 18px; box-shadow: 0 10px 26px -14px rgb(15 23 42 / 0.35); }
 .commercial-stat { border-left: 2px solid var(--border); padding-left: 20px; }
+.crm-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; }
+.live-space { color-scheme: dark; background-color: #04071a; background-image: radial-gradient(1px 1px at 8% 12%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 22% 64%, #c9d6ff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 35% 30%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 48% 88%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 63% 9%, #c9d6ff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 74% 52%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 86% 81%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 93% 22%, #c9d6ff 50%, transparent 51%), radial-gradient(1px 1px at 15% 90%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 56% 44%, #c9d6ff 50%, transparent 51%), radial-gradient(1px 1px at 4% 46%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 41% 6%, #fff 50%, transparent 51%), radial-gradient(ellipse at 55% 45%, #0b1a4d 0%, #04071a 65%); background-size: 420px 420px, 420px 420px, 420px 420px, 420px 420px, 420px 420px, 420px 420px, 420px 420px, 420px 420px, 420px 420px, 420px 420px, 420px 420px, 420px 420px, 100% 100%; }
+.crm-nav-group { font-size: 11px; letter-spacing: 0.06em; color: var(--commercial-nav-muted); padding: 14px 12px 6px; }
 .commercial-stat:first-child { border-left-color: var(--commercial-accent); }
 .commercial-shell table { background: var(--card); }
 .commercial-shell thead { background: var(--muted); }

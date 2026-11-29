@@ -5,7 +5,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Download, Loader2, MessageCircle, Phone, X } from "lucide-react";
 import { toast } from "sonner";
-import { addLeadNote, listLeadNotes, setCallOutcome } from "@/lib/aplicacao/aplicacao.functions";
+import { setCallOutcome } from "@/lib/aplicacao/aplicacao.functions";
 import { cn } from "@/lib/utils";
 import { listLeads, updateLead, saveSettings } from "@/lib/aplicacao/aplicacao.functions";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,8 @@ import { canScheduleCall, isLeadLocked, leadAttribution } from "@/lib/aplicacao/
 import { supabase } from "@/integrations/supabase/client";
 import { csvCell } from "@/lib/security/input-boundaries";
 import { LeadPaymentLinks } from "@/components/commercial/lead-payment-links";
+import { PIPELINE_STAGES, SAVED_VIEWS, STAGE_LABEL, dealValueCents, idleDays, initials, leadSource, matchesView, nextAction, pipelineStage, type LeadProposal, type PipelineLead, type PipelineStage, type SavedView } from "@/lib/commercial/pipeline-rules";
+import { LeadTimeline } from "@/components/commercial/lead-timeline";
 
 const STATUS: Record<string, string> = {
   novo: "Novo", incompleto: "Incompleto", em_contato: "Em contacto",
@@ -42,9 +44,12 @@ export function AplicacoesPage({ commercial = false }: { commercial?: boolean })
   const [open, setOpen] = useState<Lead | null>(null);
   const [tab, setTab] = useState<"leads" | "config">("leads");
   const [view, setView] = useState<"kanban" | "lista">("kanban");
+  const [savedView, setSavedView] = useState<SavedView>("todos");
+  const [fOwner, setFOwner] = useState("");
   const refresh = () => qc.invalidateQueries({ queryKey: ["aplicacao-leads"] });
 
   const leads: Lead[] = (data?.leads as Lead[]) ?? [];
+  const proposals: Record<string, LeadProposal> = ((data as { proposals?: Record<string, LeadProposal> } | undefined)?.proposals) ?? {};
   const closerIds = [...new Set(leads.flatMap(l => [l.status === "fechou" && l.sale_closed_by && l.sale_closed_by !== l.responsavel_id ? String(l.sale_closed_by) : null, l.status === "call_marcada" && l.call_scheduled_by && l.call_scheduled_by !== l.responsavel_id ? String(l.call_scheduled_by) : null]).filter((v): v is string => Boolean(v)))].sort();
   const { data: actorNames = {} } = useQuery({
     queryKey: ["application-closer-names", closerIds],
@@ -100,7 +105,12 @@ export function AplicacoesPage({ commercial = false }: { commercial?: boolean })
   const filtered = leads.filter((l) =>
     (!fCls || l.classificacao === fCls) && (fStatus ? l.status === fStatus : l.status !== "incompleto") &&
     (!fFrom || dayKey(new Date(l.created_at)) >= fFrom) &&
-    (!search || `${l.nome ?? ""} ${l.whatsapp ?? ""}`.toLowerCase().includes(search.toLowerCase())));
+    (!search || `${l.nome ?? ""} ${l.whatsapp ?? ""} ${l.email ?? ""}`.toLowerCase().includes(search.toLowerCase())) &&
+    (!fOwner || (fOwner === "none" ? !l.responsavel_id : l.responsavel_id === fOwner)) &&
+    matchesView(savedView, l as PipelineLead, data?.me ?? "", proposals[l.id]));
+  const owners = [...new Map(leads.filter(l => l.responsavel_id).map(l => [String(l.responsavel_id), String(l.responsavel ?? "Equipa")])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  const openLeads = filtered.filter(l => { const st = pipelineStage(l as PipelineLead, proposals[l.id]); return st && st !== "fechou" && st !== "perdido"; });
+  const openValue = openLeads.reduce((t, l) => t + (dealValueCents(l as PipelineLead, proposals[l.id]) ?? 0), 0);
 
   const today = dayKey(new Date());
   const callsHoje = (data?.agendamentos ?? [])
@@ -123,7 +133,7 @@ export function AplicacoesPage({ commercial = false }: { commercial?: boolean })
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-2xl">Aplicações</h1>
+        {commercial ? <div><h1 className="text-2xl font-semibold">Pipeline</h1><p className="mt-1 text-sm text-muted-foreground">{openLeads.length} {openLeads.length === 1 ? "lead aberto" : "leads abertos"}{openValue > 0 ? ` · ${formatSaleAmount(openValue)} em propostas enviadas` : ""}</p></div> : <h1 className="font-display text-2xl">Aplicações</h1>}
         {!commercial && <div className="flex gap-2">
           {(["leads", "config"] as const).map((t) => (
             <button key={t} onClick={() => setTab(t)} className={cn("rounded-full px-4 py-2 text-sm ring-1", tab === t ? "bg-primary text-primary-foreground ring-primary" : "ring-border")}>
@@ -134,6 +144,7 @@ export function AplicacoesPage({ commercial = false }: { commercial?: boolean })
       </div>
 
       {tab === "config" ? <Settings initial={data?.settings} onSaved={refresh} /> : <>
+      {!commercial && <>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
         {[["Hoje", stats.h], ["Ontem", stats.o], ["7 dias", stats.w], ["Lead A", stats.c.A], ["Lead B", stats.c.B], ["Lead C", stats.c.C]].map(([l, n]) => (
           <div key={l as string} className="rounded-xl bg-surface-1 p-4 ring-1 ring-border">
@@ -171,16 +182,22 @@ export function AplicacoesPage({ commercial = false }: { commercial?: boolean })
         )}
       </div>
 
+      </>}
+
+      <div role="group" aria-label="Vistas guardadas" className="-mb-4 flex flex-wrap gap-1.5">
+        {SAVED_VIEWS.map(([k, label]) => { const n = leads.filter(l => l.status !== "incompleto" && matchesView(k, l as PipelineLead, data?.me ?? "", proposals[l.id])).length; return <button key={k} type="button" onClick={() => setSavedView(k)} aria-pressed={savedView === k} className={cn("h-8 rounded-lg px-3 text-xs ring-1 transition", savedView === k ? "bg-primary/10 font-semibold text-primary ring-primary/50" : "text-muted-foreground ring-transparent hover:bg-muted")}>{label}<span className="ml-1.5 tabular-nums opacity-70">{n}</span></button>; })}
+      </div>
       <div className="flex flex-wrap gap-2">
-        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Pesquisar nome ou telefone" className={cn(sel, "min-w-48 flex-1")} />
-        <select value={fCls} onChange={(e) => setFCls(e.target.value)} className={sel}><option value="">Todas</option><option>A</option><option>B</option><option>C</option></select>
+        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Pesquisar nome, telefone ou email" className={cn(sel, "min-w-48 flex-1")} />
+        <select value={fCls} onChange={(e) => setFCls(e.target.value)} className={sel} aria-label="Perfil"><option value="">Todos os perfis</option><option>A</option><option>B</option><option>C</option></select>
         <select value={fStatus} onChange={(e) => setFStatus(e.target.value)} className={sel}><option value="">Completas (sem incompletas)</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}{k === "incompleto" ? ` · ${leads.filter(l => l.status === "incompleto").length}` : ""}</option>)}</select>
+        <select value={fOwner} onChange={(e) => setFOwner(e.target.value)} className={sel} aria-label="Responsável"><option value="">Todos os responsáveis</option><option value="none">Sem responsável</option>{owners.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
         <input type="date" value={fFrom} onChange={(e) => setFFrom(e.target.value)} className={sel} aria-label="Desde" />
         <div className="flex rounded-lg p-0.5 ring-1 ring-border">{(["kanban", "lista"] as const).map(v => <button key={v} onClick={() => setView(v)} className={cn("rounded-md px-3 py-1.5 text-sm", view === v ? "bg-primary text-primary-foreground" : "text-muted-foreground")}>{v === "kanban" ? "Kanban" : "Lista"}</button>)}</div>
         <button onClick={exportCsv} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm ring-1 ring-border hover:ring-primary"><Download className="h-4 w-4" /> Exportar CSV</button>
       </div>
 
-      {view === "kanban" ? <Kanban leads={filtered} dupIds={dupIds} names={actorNames} onOpen={setOpen} onMoved={() => { refresh(); qc.invalidateQueries({queryKey:["commercial-home-applications"]}); }} /> :
+      {view === "kanban" ? <Kanban leads={filtered} dupIds={dupIds} names={actorNames} proposals={proposals} onOpen={setOpen} onMoved={() => { refresh(); qc.invalidateQueries({queryKey:["commercial-home-applications"]}); }} /> :
       <div className="overflow-x-auto rounded-xl ring-1 ring-border">
         <table className="w-full text-sm">
           <thead className="bg-surface-1 text-left text-xs text-muted-foreground">
@@ -223,32 +240,6 @@ function QuickOutcome({ lead, me, onDone }: { lead: Lead; me: string; onDone: ()
         {busy === o ? "…" : OUTCOME[o]}
       </button>
     ))}
-  </div>;
-}
-
-function LeadNotes({ leadId }: { leadId: string }) {
-  const listFn = useServerFn(listLeadNotes);
-  const addFn = useServerFn(addLeadNote);
-  const qc = useQueryClient();
-  const [text, setText] = useState("");
-  const [saving, setSaving] = useState(false);
-  const { data: notes = [], isLoading } = useQuery({ queryKey: ["lead-notes", leadId], queryFn: () => listFn({ data: { leadId } }) });
-  async function save() {
-    if (!text.trim() || saving) return;
-    setSaving(true);
-    try { await addFn({ data: { leadId, body: text } }); setText(""); toast.success("Nota guardada."); void qc.invalidateQueries({ queryKey: ["lead-notes", leadId] }); }
-    catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível guardar a nota."); }
-    finally { setSaving(false); }
-  }
-  return <div className="mt-4 rounded-lg p-3 ring-1 ring-border">
-    <p className="text-xs font-medium text-muted-foreground">Notas</p>
-    <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} rows={2} placeholder="Escreve uma nota sobre este lead…" className="mt-2 block w-full rounded-lg bg-surface-1 px-3 py-2 text-sm text-foreground ring-1 ring-border" />
-    <div className="mt-2 flex justify-end"><Button size="sm" disabled={!text.trim() || saving} onClick={save}>{saving ? "A guardar…" : "Guardar nota"}</Button></div>
-    <ul className="mt-2 max-h-56 space-y-2 overflow-y-auto">
-      {isLoading && <li className="h-10 animate-pulse rounded bg-surface-1" />}
-      {notes.map((n) => <li key={n.id} className="rounded-lg bg-surface-1 p-2 text-sm"><p className="whitespace-pre-wrap">{n.body}</p><p className="mt-1 text-xs text-muted-foreground">{n.author} · {new Date(n.created_at).toLocaleString("pt-PT")}</p></li>)}
-      {!isLoading && notes.length === 0 && <li className="text-xs text-muted-foreground">Ainda sem notas.</li>}
-    </ul>
   </div>;
 }
 
@@ -306,55 +297,79 @@ function Detail({ lead, actorNames, me, canSchedule, isAdmin = false, closers, a
   const rows: [string, string][] = [["Email","email"],["Instagram","instagram"],["País","pais"],["Idade","idade"],["Ocupação","ocupacao"],["Experiência","experiencia"],["Tempo por dia","tempo_dia"],["Verba 90 dias","verba_anuncios"],["Investimento","investimento"],["Decisão","decisao"],["Origem","utm_source"],["Campanha","utm_campaign"],["Meio","utm_medium"],["Conteúdo","utm_content"]];
   return (
     <><div className="fixed inset-0 z-50 flex justify-end bg-background/70" onClick={() => { if (!busy && !closing && !scheduling && !losing) onClose(); }}>
-      <aside className="h-full w-full max-w-lg overflow-y-auto bg-background p-6 ring-1 ring-border" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="font-display text-xl">{lead.nome ?? "Sem nome"}</h2>
-            <p className="text-sm text-muted-foreground">{lead.whatsapp}</p>
+      <aside className="h-full w-full max-w-4xl overflow-y-auto bg-background ring-1 ring-border" onClick={(e) => e.stopPropagation()}>
+        <header className="sticky top-0 z-10 border-b border-border bg-card px-6 pb-0 pt-5">
+          <div className="flex items-start gap-3">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-primary/10 text-base font-semibold text-primary">{initials(lead.nome)}</span>
+            <div className="min-w-0 flex-1">
+              <h2 className="truncate text-xl font-semibold">{lead.nome ?? "Sem nome"}</h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">{[lead.classificacao ? `Perfil ${lead.classificacao}` : null, leadSource(lead as PipelineLead), `entrou a ${new Date(lead.created_at).toLocaleDateString("pt-PT")}`].filter(Boolean).join(" · ")}</p>
+            </div>
+            <Button variant="ghost" size="icon" disabled={busy} onClick={onClose} aria-label="Fechar"><X className="h-5 w-5" /></Button>
           </div>
-          <Button variant="ghost" size="icon" disabled={busy} onClick={onClose} aria-label="Fechar"><X className="h-5 w-5" /></Button>
+          <StageStepper lead={lead} />
+        </header>
+        <div className="grid gap-5 p-6 md:grid-cols-[minmax(0,1fr)_260px]">
+          <div className="min-w-0">
+            <NextActionCard lead={lead} agenda={agenda} />
+            {(lead.call_scheduled_at || agenda) && lead.status === "call_marcada" && <p className="mt-3 rounded-lg p-3 text-sm ring-1 ring-primary/50">Call: {new Date(lead.call_scheduled_at || agenda).toLocaleString("pt-PT", { timeZone: "Europe/Lisbon" })} (Lisboa) <Button variant="ghost" size="sm" disabled={!canReschedule || busy} onClick={() => { setCallTime(""); setCloserId(String(lead.responsavel_id ?? "")); setScheduling(true); }}>Alterar</Button></p>}
+            <div className="mt-4 flex flex-wrap gap-2">
+              {locked || busy ? <>
+                <Button disabled><MessageCircle /> WhatsApp</Button>
+                <Button variant="outline" disabled><Phone /> Ligar</Button>
+              </> : <>
+                <Button asChild><a href={wa} target="_blank" rel="noreferrer"><MessageCircle /> WhatsApp</a></Button>
+                <Button variant="outline" asChild><a href={`tel:${lead.whatsapp}`}><Phone /> Ligar</a></Button>
+              </>}
+              {!lead.responsavel_id && <Button variant="outline" disabled={busy} onClick={() => run({ assumir: true })}>Assumir lead</Button>}
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <span className="text-xs text-muted-foreground">Registar contacto:</span>
+              {(["contactei", "atendeu", "nao_atendeu"] as const).map((o) => (
+                <Button key={o} variant={lead.contact_outcome === o ? "default" : "outline"} size="sm" disabled={locked || busy} onClick={() => run({ contactOutcome: o })}>{OUTCOME[o]}</Button>
+              ))}
+            </div>
+            {lead.contact_outcome && <p className="mt-2 text-xs text-muted-foreground">Último contacto: {OUTCOME[lead.contact_outcome] ?? lead.contact_outcome} · {lead.last_contact_at ? new Date(lead.last_contact_at).toLocaleString("pt-PT") : "—"}</p>}
+            <label className="mt-4 block text-xs text-muted-foreground">Estado
+              <select key={`${lead.status}-${closing}-${scheduling}-${busy}`} aria-label="Estado" disabled={busy || locked} value={lead.status} onChange={(e) => { const status = e.target.value as Parameters<typeof run>[0]["status"]; if (status === "call_marcada") { setCallTime(""); setCloserId(""); setScheduling(true); } else if (status === "fechou") { setAmount(lead.sale_amount_cents != null ? String(lead.sale_amount_cents / 100) : ""); setClosing(true); } else if (status === "perdido") { setLostReason(""); setLostOther(""); setLosing(true); } else void run({status}); }} className="mt-1 block w-full rounded-lg bg-surface-1 px-3 py-2 text-sm text-foreground ring-1 ring-border disabled:cursor-not-allowed disabled:opacity-50">
+                {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k} disabled={k === "call_marcada" && !canSchedule && lead.status !== "call_marcada"}>{v}{k === "call_marcada" && !canSchedule ? " (só SDR)" : ""}</option>)}
+              </select>
+            </label>
+            {lead.call_booked_at && <div className="mt-4 rounded-xl p-4 ring-1 ring-border">
+              <p className="text-sm font-semibold">Resultado da call</p>
+              <div className="mt-2 flex flex-wrap gap-2">{(Object.keys(CALL_OUTCOME_LABEL) as CallOutcome[]).map(o => <Button key={o} size="sm" variant={lead.call_outcome === o ? "default" : "outline"} disabled={busy || (locked && !isAdmin)} onClick={() => recordOutcome(o)}>{CALL_OUTCOME_LABEL[o]}</Button>)}</div>
+              {lead.call_outcome_at && <p className="mt-2 text-xs text-muted-foreground">Registado a {new Date(lead.call_outcome_at).toLocaleString("pt-PT", { timeZone: "Europe/Lisbon" })}</p>}
+            </div>}
+            {lead.status === "perdido" && lead.lost_reason && <p className="mt-3 text-sm text-muted-foreground">Motivo da perda: {lead.lost_reason}</p>}
+            <LeadPaymentLinks lead={{ id: String(lead.id), nome: lead.nome, whatsapp: lead.whatsapp, sale_payment_id: lead.sale_payment_id }} disabled={locked && !isAdmin} />
+            <LeadTimeline lead={lead as Lead & { id: string; created_at: string }} />
+          </div>
+          <div className="space-y-4">
+            <section className="crm-card p-4" aria-label="Negócio">
+              <p className="text-xs text-muted-foreground">{lead.status === "fechou" ? "Valor fechado" : "Valor do negócio"}</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums">{lead.status === "fechou" && lead.sale_amount_cents != null ? formatSaleAmount(lead.sale_amount_cents) : "—"}</p>
+              {lead.sale_commission_cents != null && <p className="mt-2 flex justify-between text-xs"><span className="text-muted-foreground">Comissão closer</span><span className="font-semibold">{formatSaleAmount(lead.sale_commission_cents)}</span></p>}
+              {lead.sdr_commission_cents != null && <p className="mt-1 flex justify-between text-xs"><span className="text-muted-foreground">Comissão SDR</span><span className="font-semibold">{formatSaleAmount(lead.sdr_commission_cents)}</span></p>}
+            </section>
+            <section className="crm-card p-4 text-sm" aria-label="Equipa no lead">
+              <p className="text-xs font-medium text-muted-foreground">Equipa no lead</p>
+              <p className="mt-2 flex justify-between gap-2"><span className="text-muted-foreground">Responsável</span><span className="truncate font-medium">{lead.responsavel ?? "—"}</span></p>
+              {locked && <p className="mt-1 text-xs text-muted-foreground">Bloqueado para ti</p>}
+              <Attribution lead={lead} names={actorNames} />
+            </section>
+            <section className="rounded-xl p-4 ring-1 ring-primary/60">
+              <p className="text-xs uppercase tracking-wider text-primary">O que te travou</p>
+              <p className="mt-2 whitespace-pre-wrap text-sm">{lead.o_que_travou || "Sem resposta."}</p>
+            </section>
+            <section className="crm-card p-4" aria-label="Dados do lead">
+              <p className="text-xs font-medium text-muted-foreground">Dados do lead</p>
+              <dl className="mt-2 space-y-0 text-sm">
+                <div className="flex justify-between gap-3 border-b border-border/60 py-1.5"><dt className="text-muted-foreground">WhatsApp</dt><dd className="text-right">{lead.whatsapp || "—"}</dd></div>
+                {rows.map(([l, k]) => <div key={k} className="flex justify-between gap-3 border-b border-border/60 py-1.5 last:border-0"><dt className="shrink-0 text-muted-foreground">{l}</dt><dd className="min-w-0 break-words text-right">{lead[k] || "—"}</dd></div>)}
+              </dl>
+            </section>
+          </div>
         </div>
-        {(lead.call_scheduled_at || agenda) && lead.status === "call_marcada" && <p className="mt-4 rounded-lg p-3 text-sm ring-1 ring-primary/50">Call: {new Date(lead.call_scheduled_at || agenda).toLocaleString("pt-PT", { timeZone: "Europe/Lisbon" })} (Lisboa) <Button variant="ghost" size="sm" disabled={!canReschedule || busy} onClick={() => { setCallTime(""); setCloserId(String(lead.responsavel_id ?? "")); setScheduling(true); }}>Alterar</Button></p>}
-        <div className="mt-4 flex flex-wrap gap-2">
-          {locked || busy ? <>
-            <Button disabled><MessageCircle /> WhatsApp</Button>
-            <Button variant="outline" disabled><Phone /> Ligar</Button>
-          </> : <>
-            <Button asChild><a href={wa} target="_blank" rel="noreferrer"><MessageCircle /> WhatsApp</a></Button>
-            <Button variant="outline" asChild><a href={`tel:${lead.whatsapp}`}><Phone /> Ligar</a></Button>
-          </>}
-          {!lead.responsavel_id && <Button variant="outline" disabled={busy} onClick={() => run({ assumir: true })}>Assumir lead</Button>}
-        </div>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {(["contactei", "atendeu", "nao_atendeu"] as const).map((o) => (
-            <Button key={o} variant={lead.contact_outcome === o ? "default" : "outline"} size="sm" disabled={locked || busy} onClick={() => run({ contactOutcome: o })}>{OUTCOME[o]}</Button>
-          ))}
-        </div>
-        {lead.contact_outcome && <p className="mt-2 text-xs text-muted-foreground">Último contacto: {OUTCOME[lead.contact_outcome] ?? lead.contact_outcome} · {lead.last_contact_at ? new Date(lead.last_contact_at).toLocaleString("pt-PT") : "—"}</p>}
-        <LeadPaymentLinks lead={{ id: String(lead.id), nome: lead.nome, whatsapp: lead.whatsapp, sale_payment_id: lead.sale_payment_id }} disabled={locked && !isAdmin} />
-        <LeadNotes leadId={lead.id} />
-        {lead.responsavel && <p className="mt-3 text-xs text-muted-foreground">Responsável: {lead.responsavel}{locked && " · bloqueado para ti"}</p>}
-        <label className="mt-4 block text-xs text-muted-foreground">Estado
-          <select key={`${lead.status}-${closing}-${scheduling}-${busy}`} aria-label="Estado" disabled={busy || locked} value={lead.status} onChange={(e) => { const status = e.target.value as Parameters<typeof run>[0]["status"]; if (status === "call_marcada") { setCallTime(""); setCloserId(""); setScheduling(true); } else if (status === "fechou") { setAmount(lead.sale_amount_cents != null ? String(lead.sale_amount_cents / 100) : ""); setClosing(true); } else if (status === "perdido") { setLostReason(""); setLostOther(""); setLosing(true); } else void run({status}); }} className="mt-1 block w-full rounded-lg bg-surface-1 px-3 py-2 text-sm text-foreground ring-1 ring-border disabled:cursor-not-allowed disabled:opacity-50">
-            {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k} disabled={k === "call_marcada" && !canSchedule && lead.status !== "call_marcada"}>{v}{k === "call_marcada" && !canSchedule ? " (só SDR)" : ""}</option>)}
-          </select>
-        </label>
-        {lead.status === "call_marcada" && lead.responsavel && <p className="mt-2 text-xs text-muted-foreground">Closer da call: {lead.responsavel}</p>}
-        {lead.call_booked_at && <div className="mt-4 rounded-xl p-4 ring-1 ring-border">
-          <p className="text-sm font-semibold">Resultado da call</p>
-          <div className="mt-2 flex flex-wrap gap-2">{(Object.keys(CALL_OUTCOME_LABEL) as CallOutcome[]).map(o => <Button key={o} size="sm" variant={lead.call_outcome === o ? "default" : "outline"} disabled={busy || (locked && !isAdmin)} onClick={() => recordOutcome(o)}>{CALL_OUTCOME_LABEL[o]}</Button>)}</div>
-          {lead.call_outcome_at && <p className="mt-2 text-xs text-muted-foreground">Registado a {new Date(lead.call_outcome_at).toLocaleString("pt-PT", { timeZone: "Europe/Lisbon" })}</p>}
-        </div>}
-        {lead.status === "perdido" && lead.lost_reason && <p className="mt-3 text-sm text-muted-foreground">Motivo da perda: {lead.lost_reason}</p>}
-        <Attribution lead={lead} names={actorNames} />
-        {lead.status === "fechou" && lead.sale_amount_cents != null && <p className="mt-3 text-sm font-medium text-primary">Valor fechado: {formatSaleAmount(lead.sale_amount_cents)}</p>}
-        <div className="mt-6 rounded-xl p-4 ring-1 ring-primary/60">
-          <p className="text-xs uppercase tracking-wider text-primary">O que te travou</p>
-          <p className="mt-2 whitespace-pre-wrap text-sm">{lead.o_que_travou || "Sem resposta."}</p>
-        </div>
-        <dl className="mt-6 space-y-2 text-sm">
-          {rows.map(([l, k]) => <div key={k} className="flex justify-between gap-4 border-b border-border pb-2"><dt className="text-muted-foreground">{l}</dt><dd className="text-right">{lead[k] || "—"}</dd></div>)}
-        </dl>
       </aside>
     </div>
     <Dialog open={scheduling} onOpenChange={value => { if (!busy) setScheduling(value); }}><DialogContent className={cn("admin-shell max-w-md text-foreground", commercial && "commercial-shell sale-dialog-dark")}><DialogTitle>Marcar call</DialogTitle><DialogDescription>Call com {lead.nome || "este contacto"} · horário de Lisboa.</DialogDescription>
@@ -421,48 +436,83 @@ function DaysBadge({ createdAt }: { createdAt: string }) {
   return <span className={cn("ml-2 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold", d >= 3 ? "bg-destructive/15 text-destructive" : "bg-muted text-muted-foreground")}>{label}</span>;
 }
 
-const STAGES = ["novo", "em_contato", "call_marcada", "fechou", "perdido"] as const;
 function DupBadge({ n }: { n: number }) {
   return <span className="ml-2 inline-block rounded bg-destructive/15 px-1.5 py-0.5 text-[10px] font-semibold text-destructive">Duplicado · inscreveu-se {n}x</span>;
 }
 
-function Kanban({ leads, dupIds, names, onOpen, onMoved }: { leads: Lead[]; dupIds: Set<string>; names: Record<string, string>; onOpen: (l: Lead) => void; onMoved: () => void }) {
+const STAGE_DOT: Record<PipelineStage, string> = { novo: "bg-muted-foreground/60", em_contato: "bg-[oklch(0.7_0.13_75)]", call_marcada: "bg-[oklch(0.55_0.13_250)]", proposta: "bg-[oklch(0.52_0.14_300)]", fechou: "bg-primary", perdido: "bg-destructive/70" };
+
+function Kanban({ leads, dupIds, names, proposals, onOpen, onMoved }: { leads: Lead[]; dupIds: Set<string>; names: Record<string, string>; proposals: Record<string, LeadProposal>; onOpen: (l: Lead) => void; onMoved: () => void }) {
   const upd = useServerFn(updateLead);
   const [over, setOver] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  async function drop(stage: string, id: string) {
+  const now = Date.now();
+  async function drop(stage: PipelineStage, id: string) {
     setOver(null);
     const lead = leads.find(l => l.id === id);
-    if (!lead || lead.status === stage) return;
-    // Call e fecho precisam de data/closer ou valor: abrem os detalhes.
-    if (stage === "call_marcada" || stage === "fechou" || stage === "perdido") { onOpen(lead); toast.info(stage === "fechou" ? "Indica o valor para marcar como fechado." : stage === "perdido" ? "Escolhe Perdido no estado e indica o motivo." : "Escolhe a data e o closer para marcar a call."); return; }
+    if (!lead || pipelineStage(lead as PipelineLead, proposals[lead.id], now) === stage) return;
+    // Call, proposta, fecho e perda precisam de dados: abrem a ficha do lead.
+    if (stage === "call_marcada" || stage === "fechou" || stage === "perdido" || stage === "proposta") {
+      onOpen(lead);
+      toast.info(stage === "fechou" ? "Indica o valor para marcar como fechado." : stage === "perdido" ? "Escolhe Perdido no estado e indica o motivo." : stage === "proposta" ? "Cria o link de pagamento na ficha do lead." : "Escolhe a data e o closer para marcar a call.");
+      return;
+    }
     setBusy(id);
-    try { await upd({ data: { id, status: stage as "novo" | "em_contato" | "perdido" } }); toast.success(`Movido para ${STATUS[stage]}`); onMoved(); }
+    try { await upd({ data: { id, status: stage } }); toast.success(`Movido para ${STAGE_LABEL[stage]}`); onMoved(); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível mover."); }
     finally { setBusy(null); }
   }
+  const byStage = new Map<PipelineStage, Lead[]>(PIPELINE_STAGES.map(s => [s, []]));
+  for (const l of leads) { const st = pipelineStage(l as PipelineLead, proposals[l.id], now); if (st) byStage.get(st)!.push(l); }
+  const maxCount = Math.max(1, ...[...byStage.values()].map(v => v.length));
   return <div className="flex gap-3 overflow-x-auto pb-3">
-    {STAGES.map(stage => {
-      const items = leads.filter(l => l.status === stage);
-      const total = stage === "fechou" ? items.reduce((t, l) => t + (l.sale_amount_cents ?? 0), 0) : 0;
-      return <div key={stage} onDragOver={e => { e.preventDefault(); setOver(stage); }} onDragLeave={() => setOver(o => o === stage ? null : o)} onDrop={e => { e.preventDefault(); drop(stage, e.dataTransfer.getData("text/plain")); }}
-        className={cn("flex w-72 shrink-0 flex-col rounded-2xl bg-surface-1 p-3 ring-1 ring-border transition-colors", over === stage && "ring-primary")}>
-        <div className="mb-3 flex items-center justify-between px-1"><p className="text-sm font-semibold">{STATUS[stage]}</p><span className="rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums">{items.length}</span></div>
-        {stage === "fechou" && total > 0 && <p className="mb-2 px-1 text-xs text-primary">{formatSaleAmount(total)}</p>}
-        <div className="flex max-h-[65vh] min-h-24 flex-col gap-2 overflow-y-auto">
-          {items.map(l => <button key={l.id} draggable onDragStart={e => e.dataTransfer.setData("text/plain", l.id)} onClick={() => onOpen(l)}
-            className={cn("cursor-grab rounded-xl bg-card p-3 text-left ring-1 ring-border transition hover:ring-primary active:cursor-grabbing", busy === l.id && "opacity-50")}>
-            <div className="flex items-start justify-between gap-2"><p className="truncate text-sm font-medium">{l.nome ?? "—"}</p>{l.classificacao && <span className={cn("rounded px-1.5 py-0.5 text-[10px] font-semibold", CLS_STYLE[l.classificacao])}>{l.classificacao}</span>}</div>
-            <p className="mt-1 text-xs text-muted-foreground">{l.whatsapp}{((l as any).submission_count ?? 1) > 1 && <DupBadge n={(l as any).submission_count} />}</p>
-            {l.status === "call_marcada" && l.call_scheduled_at && <p className="mt-1 text-xs text-primary">{new Date(l.call_scheduled_at).toLocaleString("pt-PT", { timeZone: "Europe/Lisbon", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</p>}
-            {l.status === "fechou" && l.sale_amount_cents != null && <p className="mt-1 text-xs text-primary">{formatSaleAmount(l.sale_amount_cents)}</p>}
-            {l.contact_outcome && <p className="mt-1 text-[11px] text-muted-foreground">{OUTCOME[l.contact_outcome] ?? l.contact_outcome}</p>}
-            <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-muted-foreground"><span className="truncate">{l.responsavel ?? "Sem responsável"}</span><span>{new Date(l.created_at).toLocaleDateString("pt-PT")}{l.status === "novo" && <DaysBadge createdAt={l.created_at} />}</span></div>
+    {PIPELINE_STAGES.map(stage => {
+      const items = byStage.get(stage)!;
+      const total = items.reduce((t, l) => t + (dealValueCents(l as PipelineLead, proposals[l.id]) ?? 0), 0);
+      const late = items.filter(l => nextAction(l as PipelineLead, proposals[l.id], now).late).length;
+      return <section key={stage} aria-label={STAGE_LABEL[stage]} onDragOver={e => { e.preventDefault(); setOver(stage); }} onDragLeave={() => setOver(o => o === stage ? null : o)} onDrop={e => { e.preventDefault(); void drop(stage, e.dataTransfer.getData("text/plain")); }}
+        className={cn("flex w-[264px] shrink-0 flex-col rounded-2xl bg-muted/60 p-2.5 ring-1 ring-transparent transition-colors", over === stage && "ring-primary")}>
+        <div className="px-1.5 pb-2 pt-1">
+          <div className="flex items-center gap-2"><span className={cn("h-2 w-2 rounded-full", STAGE_DOT[stage])} /><h3 className="text-[13px] font-semibold">{STAGE_LABEL[stage]}</h3><span className="ml-auto rounded-full bg-card px-2 py-0.5 text-[11px] font-semibold tabular-nums">{items.length}</span></div>
+          <p className="mt-1 text-xs text-muted-foreground">{total > 0 ? formatSaleAmount(total) : "—"}{late > 0 && <span className="ml-2 font-medium text-destructive">{late} {late === 1 ? "atrasado" : "atrasados"}</span>}</p>
+          <div className="mt-2 h-[3px] overflow-hidden rounded-full bg-border"><div className={cn("h-full", STAGE_DOT[stage])} style={{ width: `${(items.length / maxCount) * 100}%` }} /></div>
+        </div>
+        <div className="flex max-h-[68vh] min-h-24 flex-col gap-2 overflow-y-auto px-0.5 pb-1">
+          {items.map(l => { const p = proposals[l.id]; const act = nextAction(l as PipelineLead, p, now); const value = dealValueCents(l as PipelineLead, p); const idle = idleDays(l as PipelineLead, now); return <button key={l.id} draggable onDragStart={e => e.dataTransfer.setData("text/plain", l.id)} onClick={() => onOpen(l)}
+            className={cn("cursor-grab rounded-xl bg-card p-3 text-left shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-border transition hover:ring-primary active:cursor-grabbing", busy === l.id && "opacity-50")}>
+            <div className="flex items-center gap-2">
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/10 text-[11px] font-semibold text-primary">{initials(l.nome)}</span>
+              <p className="min-w-0 flex-1 truncate text-[13px] font-semibold">{l.nome ?? "—"}</p>
+              {l.classificacao && <span className={cn("rounded px-1.5 py-0.5 text-[10px] font-bold", CLS_STYLE[l.classificacao])}>{l.classificacao}</span>}
+            </div>
+            <div className="mt-2 flex items-center justify-between gap-2 text-xs"><span className="truncate text-muted-foreground">{leadSource(l as PipelineLead)}</span>{value != null && <span className="shrink-0 font-semibold tabular-nums">{formatSaleAmount(value)}</span>}</div>
+            {((l as any).submission_count ?? 1) > 1 && <p className="mt-1"><DupBadge n={(l as any).submission_count} /></p>}
+            <p className={cn("mt-2 rounded-md px-2 py-1 text-[11.5px]", act.late ? "bg-destructive/10 font-medium text-destructive" : "bg-muted/70 text-muted-foreground")}>{act.label}</p>
+            <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-muted-foreground"><span className="truncate">{l.responsavel ?? "Sem responsável"}</span>{stage !== "fechou" && stage !== "perdido" && <span className={cn("tabular-nums", idle >= 3 && "font-semibold text-destructive")} title="Dias sem atividade">{idle === 0 ? "hoje" : `${idle} d`}</span>}</div>
             <Attribution lead={l} names={names} />
-          </button>)}
+          </button>; })}
           {!items.length && <p className="px-1 py-6 text-center text-xs text-muted-foreground">Arrasta leads para aqui</p>}
         </div>
-      </div>;
+      </section>;
     })}
+  </div>;
+}
+
+/** Etapas do lead no topo da ficha. */
+function StageStepper({ lead }: { lead: Lead }) {
+  const steps = ["novo", "em_contato", "call_marcada", "fechou"] as const;
+  const lost = lead.status === "perdido";
+  const idx = lost ? -1 : Math.max(0, steps.indexOf(lead.status as (typeof steps)[number]));
+  return <ol aria-label="Etapa do lead" className="mt-4 grid grid-cols-4 gap-1 pb-4">
+    {steps.map((st, i) => <li key={st} aria-current={i === idx ? "step" : undefined} className={cn("truncate px-2 py-1.5 text-center text-xs font-medium first:rounded-l-lg last:rounded-r-lg", lost ? "bg-destructive/10 text-destructive" : i < idx ? "bg-primary/15 text-primary" : i === idx ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>{lost && i === 0 ? "Perdido" : STAGE_LABEL[st]}</li>)}
+  </ol>;
+}
+
+/** Cartão escuro com a próxima ação sugerida. */
+function NextActionCard({ lead, agenda }: { lead: Lead; agenda?: string }) {
+  const act = nextAction({ ...(lead as PipelineLead), call_scheduled_at: lead.call_scheduled_at || agenda || null }, null);
+  return <div className={cn("rounded-xl p-4", act.late ? "bg-destructive/10 ring-1 ring-destructive/40" : "bg-[oklch(0.24_0.03_165)] text-[oklch(0.96_0.005_165)]")}>
+    <p className={cn("text-xs", act.late ? "text-destructive" : "text-[oklch(0.8_0.04_165)]")}>Próxima ação</p>
+    <p className="mt-1 text-base font-semibold">{act.label}</p>
   </div>;
 }

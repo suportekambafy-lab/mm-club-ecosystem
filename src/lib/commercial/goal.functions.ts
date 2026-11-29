@@ -166,3 +166,33 @@ export const salesByChannel = createServerFn({ method: "GET" })
     const sellers = summary.sellers.map(s => ({ ...s, name: s.id ? (profiles ?? []).find(p => p.id === s.id)?.display_name ?? "Membro" : "Sem vendedor" }));
     return { ...summary, sellers };
   });
+
+async function revenueRows(db: any, from: string, to: string): Promise<{ at: string; cents: number }[]> {
+  const [closed, payments, charges] = await Promise.all([
+    collect<{ sale_amount_cents: number | null; sale_closed_at: string }>((o, l) => db.from("leads").select("sale_amount_cents, sale_closed_at").eq("status", "fechou").is("sale_payment_id", null).gte("sale_closed_at", from).lt("sale_closed_at", to).order("id").range(o, o + l - 1)),
+    collect<{ amount_cents: number; paid_at: string }>((o, l) => db.from("mmpay_payments").select("amount_cents, paid_at").eq("status", "paid").gte("paid_at", from).lt("paid_at", to).order("id").range(o, o + l - 1)),
+    collect<{ amount_cents: number; finished_at: string }>((o, l) => db.from("mmpay_subscription_charges").select("amount_cents, finished_at").eq("status", "paid").gt("cycle_number", 1).gte("finished_at", from).lt("finished_at", to).order("id").range(o, o + l - 1)),
+  ]);
+  return [
+    ...closed.map(r => ({ at: r.sale_closed_at, cents: r.sale_amount_cents ?? 0 })),
+    ...payments.map(r => ({ at: r.paid_at, cents: r.amount_cents })),
+    ...charges.map(r => ({ at: r.finished_at, cents: r.amount_cents })),
+  ];
+}
+
+/** Painel do CRM: faturamento por dia no intervalo e o total do intervalo anterior, para comparar. */
+export const revenueDaily = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ fromIso: z.string().datetime(), toIso: z.string().datetime() }).parse(d))
+  .handler(async ({ context, data: range }) => {
+    await assertCommercial(context);
+    const { bucketByDay, previousRange } = await import("./dashboard-rules");
+    const prev = previousRange(range);
+    const [cur, before] = await Promise.all([revenueRows(context.supabase, range.fromIso, range.toIso), revenueRows(context.supabase, prev.fromIso, prev.toIso)]);
+    const sum = (rows: { cents: number }[]) => rows.reduce((t, r) => t + r.cents, 0);
+    return {
+      days: bucketByDay(cur, range.fromIso, range.toIso),
+      totalCents: sum(cur), sales: cur.length,
+      previous: { totalCents: sum(before), sales: before.length },
+    };
+  });

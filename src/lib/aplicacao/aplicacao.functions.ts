@@ -99,7 +99,14 @@ export const listLeads = createServerFn({ method: "GET" })
     const closerIds = [...new Set((roleRows ?? []).filter(r => r.role === "closer").map(r => r.user_id))];
     const { data: closerProfiles } = closerIds.length ? await db.from("profiles").select("id, display_name").in("id", closerIds) : { data: [] };
     const closers = (closerProfiles ?? []).map(p => ({ id: p.id, name: p.display_name ?? "Closer" })).sort((a, b) => a.name.localeCompare(b.name));
-    return { leads: visibleLeads, agendamentos: (ag ?? []).filter(a => !closerOnly || visibleIds.has(a.lead_id)), settings: cfg, me: context.userId, myRoles, closers };
+    // Links MMpay enviados a partir de cada lead (o mais recente): alimenta a etapa "Proposta enviada" e o valor do negócio.
+    const { data: refRows } = await db.from("mmpay_lead_refs").select("lead_id, created_at, mmpay_links(title, custom_amount_cents, total_amount_cents)").gte("created_at", since).order("created_at", { ascending: false }).limit(3000);
+    const proposals: Record<string, { amountCents: number | null; title: string; createdAt: string }> = {};
+    for (const r of (refRows ?? []) as any[]) {
+      if (!visibleIds.has(r.lead_id) || proposals[r.lead_id]) continue;
+      proposals[r.lead_id] = { amountCents: r.mmpay_links?.total_amount_cents ?? r.mmpay_links?.custom_amount_cents ?? null, title: r.mmpay_links?.title ?? "Link MMpay", createdAt: r.created_at };
+    }
+    return { leads: visibleLeads, agendamentos: (ag ?? []).filter(a => !closerOnly || visibleIds.has(a.lead_id)), settings: cfg, me: context.userId, myRoles, closers, proposals };
   });
 
 export const updateLead = createServerFn({ method: "POST" })

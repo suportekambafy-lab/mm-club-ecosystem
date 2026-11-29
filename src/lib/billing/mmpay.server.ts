@@ -271,6 +271,34 @@ export async function getPublicMmpayLink(code: string): Promise<MmpayLinkView | 
   return row ? (await toView([row]))[0] : null;
 }
 
+/** Cidade aproximada de quem paga (cabeçalhos de geolocalização da Vercel). Nunca guarda o IP. */
+async function buyerGeo(): Promise<Record<string, string | number>> {
+  try {
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const h = getRequest().headers;
+    const text = (k: string) => { const v = h.get(k); if (!v) return null; try { return decodeURIComponent(v).slice(0, 120); } catch { return v.slice(0, 120); } };
+    const num = (k: string) => { const v = Number(h.get(k)); return Number.isFinite(v) && h.get(k) ? v : null; };
+    const geo: Record<string, string | number> = {};
+    const country = text("x-vercel-ip-country"), city = text("x-vercel-ip-city"), lat = num("x-vercel-ip-latitude"), lng = num("x-vercel-ip-longitude");
+    if (country) geo.buyer_country = country;
+    if (city) geo.buyer_city = city;
+    if (lat !== null && lng !== null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) { geo.buyer_lat = lat; geo.buyer_lng = lng; }
+    return geo;
+  } catch { return {}; }
+}
+
+/** Regista o pagamento pendente com a cidade; se a base ainda não tiver essas colunas, regista sem elas. */
+async function insertPendingPayment(row: Record<string, unknown>): Promise<void> {
+  const geo = await buyerGeo();
+  if (Object.keys(geo).length) {
+    const { error } = await supabaseAdmin.from("mmpay_payments").insert({ ...row, ...geo } as never);
+    if (!error) return;
+    if (!/buyer_/.test(`${error.message ?? ""} ${(error as { details?: string }).details ?? ""}`)) { console.error("mmpay_payments insert failed", error.message); return; }
+  }
+  const { error } = await supabaseAdmin.from("mmpay_payments").insert(row as never);
+  if (error) console.error("mmpay_payments insert failed", error.message);
+}
+
 /** Canal e vendedor de um pagamento: um ?ref= válido para este link torna a venda do closer. */
 async function attributionFor(linkId: string, ref?: string | null): Promise<{ lead_id: string | null; seller_id: string | null; sale_channel: "direta" | "closer" }> {
   const direct = { lead_id: null, seller_id: null, sale_channel: "direta" as const };
@@ -307,7 +335,7 @@ export async function startMmpayCheckout(input: {
     allowRecurring: link.billing_type === "subscription",
   });
 
-  await supabaseAdmin.from("mmpay_payments").insert({
+  await insertPendingPayment({
     link_id: link.id,
     stripe_session_id: `vvo_${order.orderCode}`,
     email,
@@ -485,7 +513,7 @@ export async function startKlarnaMmpayPayment(input: {
     reference: link.code,
   });
   const sessionRef = `kps_${session.sessionId}`;
-  await supabaseAdmin.from("mmpay_payments").insert({
+  await insertPendingPayment({
     link_id: link.id,
     stripe_session_id: sessionRef,
     email,

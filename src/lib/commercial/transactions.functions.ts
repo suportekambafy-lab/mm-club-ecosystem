@@ -23,3 +23,25 @@ export const listCommercialTransactions = createServerFn({ method: "GET" }).midd
   ];
   return rows.sort((a, b) => b.date.localeCompare(a.date));
 });
+
+export type LiveSale = { id: string; amountCents: number; currency: string; at: string; product: string; buyer: string | null; city: string | null; country: string | null; lat: number | null; lng: number | null };
+
+/** Live View: vendas pagas do mês (MMpay e prestações), mais recentes primeiro, com a cidade quando existe. */
+export const listLiveSales = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { data: allowed, error } = await context.supabase.rpc("has_commercial_access", { _user_id: context.userId });
+  if (error || !allowed) throw new Error("Sem permissão.");
+  const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+  const { monthlyWindow } = await import("./goal-rules");
+  const w = monthlyWindow(new Date());
+  const base = "id, amount_cents, currency, paid_at, name, mmpay_links(title)";
+  const query = (cols: string) => db.from("mmpay_payments").select(cols).eq("status", "paid").gte("paid_at", w.startIso).lt("paid_at", w.endIso).order("paid_at", { ascending: false }).limit(500);
+  let mm: any = await query(`${base}, buyer_city, buyer_country, buyer_lat, buyer_lng`);
+  if (mm.error) mm = await query(base); // a base ainda sem as colunas da cidade
+  const charges = await db.from("mmpay_subscription_charges").select("id, amount_cents, finished_at, cycle_number, mmpay_subscriptions(customer_name, product_title)").eq("status", "paid").gt("cycle_number", 1).gte("finished_at", w.startIso).lt("finished_at", w.endIso).order("finished_at", { ascending: false }).limit(500);
+  if (mm.error || charges.error) throw new Error("Não foi possível carregar as vendas.");
+  const sales: LiveSale[] = [
+    ...((mm.data ?? []) as any[]).map(r => ({ id: `mmpay:${r.id}`, amountCents: r.amount_cents, currency: r.currency ?? "eur", at: r.paid_at, product: r.mmpay_links?.title ?? "MMpay", buyer: r.name ?? null, city: r.buyer_city ?? null, country: r.buyer_country ?? null, lat: r.buyer_lat ?? null, lng: r.buyer_lng ?? null })),
+    ...((charges.data ?? []) as any[]).map(r => ({ id: `charge:${r.id}`, amountCents: r.amount_cents, currency: "eur", at: r.finished_at, product: `${r.mmpay_subscriptions?.product_title ?? "Assinatura"} · prestação ${r.cycle_number}`, buyer: r.mmpay_subscriptions?.customer_name ?? null, city: null, country: null, lat: null, lng: null })),
+  ];
+  return { sales: sales.sort((a, b) => b.at.localeCompare(a.at)), monthStartIso: w.startIso, monthEndIso: w.endIso };
+});

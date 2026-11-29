@@ -7,7 +7,8 @@ export const commercialSession = createServerFn({ method: "GET" }).middleware([r
   const { data, error } = await context.supabase.rpc("has_commercial_access", { _user_id: context.userId });
   if (error || !data) throw new Error("Sem permissão para a área comercial.");
   const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
-  return { isAdmin: Boolean(isAdmin), userId: context.userId };
+  const { data: profile } = await context.supabase.from("profiles").select("display_name").eq("id", context.userId).maybeSingle();
+  return { isAdmin: Boolean(isAdmin), userId: context.userId, displayName: (profile?.display_name as string | null | undefined) ?? null };
 });
 
 export const commercialMembers = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])

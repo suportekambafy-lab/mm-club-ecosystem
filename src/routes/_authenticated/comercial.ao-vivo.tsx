@@ -1,109 +1,181 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
-import DottedMap from "dotted-map";
+import { Maximize2, Minimize2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { listCommercialTransactions } from "@/lib/commercial/transactions.functions";
+import { listLiveSales } from "@/lib/commercial/transactions.functions";
+import { revenueDaily } from "@/lib/commercial/goal.functions";
+import { monthlyGoalOptions } from "@/lib/commercial/queries";
 import { CHECKOUT_LIVE_CHANNEL, type CheckoutPresence } from "@/lib/mmpay/checkout-live";
+import { LiveGlobe, type GlobePin } from "@/components/commercial/live-globe";
+import mmIcon from "@/assets/mm-icon.png.asset.json";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/comercial/ao-vivo")({
-  head: () => ({ meta: [{ title: "Live View — Comercial MM Club" }, { name: "description", content: "Visitantes, checkouts e vendas MMpay em tempo real." }, { property: "og:title", content: "Live View — Comercial MM Club" }, { property: "og:description", content: "Visitantes e vendas MMpay em tempo real." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex,nofollow" }] }),
+  head: () => ({ meta: [{ title: "Live View — Comercial MM Club" }, { name: "description", content: "Vendas e visitantes dos checkouts MMpay em tempo real." }, { property: "og:title", content: "Live View — Comercial MM Club" }, { property: "og:description", content: "Vendas e visitantes MMpay em tempo real." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex,nofollow" }] }),
   component: LiveView,
 });
 
 const fmt = (c: number, cur = "EUR") => new Intl.NumberFormat("pt-PT", { style: "currency", currency: cur.toUpperCase() }).format(c / 100);
-const W = 120, H = 60;
-const project = (lat: number, lng: number) => ({ x: ((lng + 180) / 360) * 100, y: ((90 - lat) / 180) * 100 });
-let mapSvg: string | null = null;
-function worldSvg() {
-  if (!mapSvg) {
-    const m = new DottedMap({ width: W, height: H, grid: "diagonal" } as never);
-    mapSvg = m.getSVG({ radius: 0.22, color: "currentColor", shape: "circle", backgroundColor: "transparent" });
-  }
-  return mapSvg;
-}
+const lisbonDay = (d: Date | string) => new Date(d).toLocaleDateString("sv-SE", { timeZone: "Europe/Lisbon" });
+const ago = (iso: string, now: number) => {
+  const m = Math.floor((now - Date.parse(iso)) / 60_000);
+  if (m < 1) return "agora";
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} h`;
+  return new Date(iso).toLocaleDateString("pt-PT", { timeZone: "Europe/Lisbon", day: "2-digit", month: "2-digit" });
+};
+const place = (city?: string | null, country?: string | null) => [city, country].filter(Boolean).join(", ");
 
-function LiveView() {
+function usePresence() {
   const [people, setPeople] = useState<CheckoutPresence[]>([]);
-  const seen = useRef(new Set<string>());
-  const [sessionsSeen, setSessionsSeen] = useState(0);
   useEffect(() => {
     const ch = supabase.channel(CHECKOUT_LIVE_CHANNEL);
     const sync = () => {
       const st = ch.presenceState() as Record<string, CheckoutPresence[]>;
-      Object.keys(st).forEach(k => seen.current.add(k));
-      setSessionsSeen(seen.current.size);
       setPeople(Object.values(st).map(v => v[v.length - 1]).filter((p): p is CheckoutPresence => Boolean(p?.code)));
     };
     ch.on("presence", { event: "sync" }, sync).on("presence", { event: "join" }, sync).on("presence", { event: "leave" }, sync).subscribe();
     return () => { void supabase.removeChannel(ch); };
   }, []);
-  const tx = useQuery({ queryKey: ["commercial-transactions"], queryFn: () => listCommercialTransactions(), refetchInterval: 30_000 });
-  const today = new Date().toLocaleDateString("pt-PT", { timeZone: "Europe/Lisbon" });
-  const paidToday = (tx.data ?? []).filter(r => r.status === "paid" && new Date(r.date).toLocaleDateString("pt-PT", { timeZone: "Europe/Lisbon" }) === today);
-  const salesToday = paidToday.reduce((s, r) => s + r.amountCents, 0);
-  const count = (s: string) => people.filter(p => p.stage === s).length;
-  const [svg, setSvg] = useState("");
-  useEffect(() => { setSvg(worldSvg()); }, []);
+  return people;
+}
 
-  const byLocation = useMemo(() => tally(people.map(p => [p.city, p.country].filter(Boolean).join(", ") || "Desconhecido")), [people]);
+function useNow(ms = 30_000) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), ms); return () => clearInterval(t); }, [ms]);
+  return now;
+}
+
+function LiveView() {
+  const people = usePresence();
+  const now = useNow();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [full, setFull] = useState(false);
+  useEffect(() => { const on = () => setFull(Boolean(document.fullscreenElement)); document.addEventListener("fullscreenchange", on); return () => document.removeEventListener("fullscreenchange", on); }, []);
+
+  const live = useQuery({ queryKey: ["commercial-live-sales"], queryFn: () => listLiveSales(), refetchInterval: 20_000 });
+  const goal = useQuery({ ...monthlyGoalOptions, refetchInterval: 20_000 });
+  const range = live.data ? { fromIso: live.data.monthStartIso, toIso: live.data.monthEndIso } : null;
+  const daily = useQuery({ queryKey: ["commercial-revenue-daily", range?.fromIso, range?.toIso], queryFn: () => revenueDaily({ data: range! }), enabled: Boolean(range), refetchInterval: 60_000 });
+
+  const sales = useMemo(() => live.data?.sales ?? [], [live.data]);
+  const today = lisbonDay(new Date(now));
+  const salesToday = sales.filter(s => lisbonDay(s.at) === today);
+  const todayCents = salesToday.reduce((t, s) => t + s.amountCents, 0);
+  const monthCents = goal.data?.revenueCents ?? sales.reduce((t, s) => t + s.amountCents, 0);
+  const latest = sales[0];
+  const fresh = latest && now - Date.parse(latest.at) < 6 * 3_600_000 ? latest : null;
+  const count = (st: string) => people.filter(p => p.stage === st).length;
+  const days = (daily.data?.days ?? []).filter(d => d.day <= today);
+  const maxDay = Math.max(1, ...days.map(d => d.cents));
+  const best = days.reduce<{ day: string; cents: number } | null>((b, d) => (!b || d.cents > b.cents ? d : b), null);
+
+  const pins = useMemo<GlobePin[]>(() => [
+    ...sales.filter(s => s.lat != null && s.lng != null).slice(0, 150).map((s, i) => ({ lat: s.lat!, lng: s.lng!, kind: "sale" as const, highlight: i === 0 && now - Date.parse(s.at) < 3_600_000, label: place(s.city, s.country) || "Venda", sub: `${fmt(s.amountCents, s.currency)} · ${ago(s.at, now)}` })),
+    ...people.filter(p => p.lat != null && p.lng != null).map(p => ({ lat: p.lat!, lng: p.lng!, kind: "visitor" as const, highlight: p.stage === "paying", label: place(p.city, p.country) || "Visitante", sub: p.stage === "paying" ? "a pagar agora" : "no checkout" })),
+  ], [sales, people, now]);
+
+  const byLocation = useMemo(() => tally(people.map(p => place(p.city, p.country) || "Desconhecido")), [people]);
   const byCheckout = useMemo(() => tally(people.map(p => p.title)), [people]);
   const topProducts = useMemo(() => {
     const m = new Map<string, { n: number; c: number }>();
-    for (const r of paidToday) { const k = r.product ?? "Produto"; const g = m.get(k) ?? { n: 0, c: 0 }; g.n++; g.c += r.amountCents; m.set(k, g); }
+    for (const r of sales) { const g = m.get(r.product) ?? { n: 0, c: 0 }; g.n++; g.c += r.amountCents; m.set(r.product, g); }
     return [...m.entries()].sort((a, b) => b[1].c - a[1].c).slice(0, 5);
-  }, [paidToday]);
-  const dots = people.filter(p => p.lat != null && p.lng != null);
-  const funnel: [string, number, string][] = [["A ver o checkout", count("viewing"), "Abriram o link"], ["A preencher dados", count("filling"), "Começaram a escrever"], ["A pagar", count("paying"), "No passo de pagamento"], ["Compraram hoje", paidToday.length, "Pagamentos concluídos"]];
+  }, [sales]);
+  const withCity = sales.filter(s => s.lat != null).length;
 
-  return <div className="commercial-enter">
-    <div className="mb-6 flex items-center justify-between border-b border-border pb-4 text-xs text-muted-foreground"><span>Comercial / Live View</span><span className="flex items-center gap-2"><span className="h-2 w-2 animate-pulse rounded-full bg-primary" />Em tempo real</span></div>
-    <h1 className="commercial-page-heading">Live View</h1>
-    <div className="mt-6 grid gap-4 xl:grid-cols-[1fr_360px]">
-      <div className="relative overflow-hidden rounded-xl border border-border bg-card">
-        <div className="absolute left-4 top-4 z-10 rounded-lg border border-border bg-background/80 px-4 py-3 backdrop-blur">
-          <p className="text-xs text-muted-foreground">Visitantes agora</p>
-          <p className="font-display text-4xl">{people.length}</p>
-        </div>
-        <div className="relative aspect-[2/1] w-full text-muted-foreground/40">
-          <div className="absolute inset-0 [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />
-          {dots.map((p, i) => { const { x, y } = project(p.lat!, p.lng!); return <span key={i} title={`${p.city ?? ""} · ${p.title}`} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${x}%`, top: `${y}%` }}>
-            <span className={`absolute inset-0 h-3 w-3 animate-ping rounded-full ${p.stage === "paying" ? "bg-accent" : "bg-primary"} opacity-60`} />
-            <span className={`relative block h-3 w-3 rounded-full border-2 border-background ${p.stage === "paying" ? "bg-accent" : "bg-primary"}`} />
-          </span>; })}
-        </div>
+  function toggleFull() {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void rootRef.current?.requestFullscreen?.();
+  }
+
+  const dateLabel = new Date(now).toLocaleDateString("pt-PT", { timeZone: "Europe/Lisbon", weekday: "short", day: "numeric", month: "short" });
+
+  return <div ref={rootRef} className="live-space min-h-[calc(100vh-4rem)] overflow-y-auto px-5 pb-10 pt-6 text-[#eef2ff] md:px-10">
+    <header className="flex flex-wrap items-center gap-3">
+      <img src={mmIcon.url} alt="" className="h-8 w-8" />
+      <span className="text-[13px] font-bold tracking-[0.18em]">MM CLUB</span>
+      <span className="text-[13px] text-[#9aa6cc]">Comercial · Live View</span>
+      <div className="ml-auto flex items-center gap-3">
+        <span className="flex h-7 items-center gap-2 rounded-full border border-[rgba(34,197,130,0.55)] bg-[rgba(34,197,130,0.14)] px-3 text-[13px] font-semibold text-[#5fe0a8]"><span className="h-[7px] w-[7px] animate-pulse rounded-full bg-[#3ddc97]" />Ao vivo</span>
+        <span className="text-sm font-semibold first-letter:uppercase">{dateLabel}</span>
+        <button type="button" onClick={toggleFull} aria-label={full ? "Sair do ecrã inteiro" : "Ecrã inteiro"} className="grid h-9 w-9 place-items-center rounded-lg border border-[#26305a] bg-white/5 text-[#c3cbe6] hover:bg-white/10">{full ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}</button>
       </div>
-      <div className="grid grid-cols-2 gap-3 content-start">
-        <Kpi label="Visitantes agora" value={people.length} />
-        <Kpi label="Vendas hoje" value={fmt(salesToday)} />
-        <Kpi label="Sessões (desde que abriste)" value={sessionsSeen} />
-        <Kpi label="Encomendas hoje" value={paidToday.length} />
-        <Kpi label="Ticket médio" value={paidToday.length ? fmt(Math.round(salesToday / paidToday.length)) : "—"} />
-        <Kpi label="A pagar agora" value={count("paying")} />
-      </div>
+    </header>
+
+    <div className="mt-6 grid gap-6 xl:grid-cols-[360px_minmax(0,1fr)_300px]">
+      <section aria-label="Resumo do mês" className="flex min-w-0 flex-col gap-4">
+        <div>
+          <p className="text-[13px] text-[#9aa6cc]">Vendas totais · {new Date(now).toLocaleDateString("pt-PT", { timeZone: "Europe/Lisbon", month: "long" })}</p>
+          <div className="mt-1 flex flex-wrap items-start gap-x-3">
+            <span className="text-5xl font-bold tabular-nums tracking-tight md:text-6xl">{goal.data || live.data ? fmt(monthCents) : "…"}</span>
+            {fresh && <span className="mt-2 text-lg font-bold text-[#4ee59b]">+{fmt(fresh.amountCents, fresh.currency)}</span>}
+          </div>
+          {goal.data && <p className="mt-2 text-[13px] text-[#9aa6cc]">{goal.data.percent}% da meta de {fmt(goal.data.goalCents)}</p>}
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Stat label="Vendas no mês" value={String(sales.length)} sub={sales.length ? `ticket médio ${fmt(Math.round(sales.reduce((t, s) => t + s.amountCents, 0) / sales.length))}` : "—"} />
+          <Stat label="Vendas hoje" value={fmt(todayCents)} sub={`${salesToday.length} ${salesToday.length === 1 ? "venda" : "vendas"}`} />
+          <Stat label="Visitantes agora" value={String(people.length)} sub={`${count("paying")} a pagar`} />
+          <Stat label="Última venda" value={latest ? ago(latest.at, now) : "—"} sub={latest ? fmt(latest.amountCents, latest.currency) : "ainda sem vendas"} />
+        </div>
+        <div className="rounded-2xl border border-[#1f2a5c] bg-[rgba(18,28,70,0.55)] p-4">
+          <div className="flex flex-wrap justify-between gap-2 text-xs text-[#9aa6cc]"><span>Vendas por dia</span>{best && best.cents > 0 && <span className="text-[#ffd27a]">Melhor dia {best.day.slice(8)}/{best.day.slice(5, 7)} · {fmt(best.cents)}</span>}</div>
+          <div className="mt-3 flex h-28 items-end gap-[3px]">
+            {days.map((d, i) => <div key={d.day} title={`${d.day.slice(8)}/${d.day.slice(5, 7)}: ${fmt(d.cents)}`} className={cn("flex-1 rounded-t-[3px]", best && d.day === best.day && d.cents > 0 ? "bg-[#ffc44d]" : i === days.length - 1 ? "bg-[#7fb2ff]" : "bg-[#3b5fd0]")} style={{ height: `${Math.max((d.cents / maxDay) * 100, 2)}%` }} />)}
+          </div>
+          <div className="mt-1.5 flex justify-between text-[11px] text-[#6f7aa3]"><span>1</span><span>Hoje</span></div>
+        </div>
+        <div className="rounded-2xl border border-[#1f2a5c] bg-[rgba(18,28,70,0.55)] p-4">
+          <p className="text-xs text-[#9aa6cc]">Agora nos checkouts</p>
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            {([["A ver", count("viewing")], ["A preencher", count("filling")], ["A pagar", count("paying")]] as const).map(([l, n]) => <div key={l}><p className="text-2xl font-bold tabular-nums">{n}</p><p className="text-[11px] text-[#9aa6cc]">{l}</p></div>)}
+          </div>
+        </div>
+      </section>
+
+      <section aria-label="Mapa ao vivo" className="flex min-w-0 flex-col items-center justify-center">
+        <div className="w-full max-w-[640px]"><LiveGlobe pins={pins} /></div>
+        <div className="mt-3 flex flex-wrap justify-center gap-5 text-xs text-[#9aa6cc]">
+          <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-[#ffc44d]" />Vendas do mês</span>
+          <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-[#7fb2ff]" />Visitantes agora</span>
+        </div>
+        {sales.length > withCity && <p className="mt-2 text-center text-[11px] text-[#6f7aa3]">{withCity ? `${withCity} de ${sales.length} vendas com cidade.` : "As vendas passam a aparecer no globo a partir de agora."} As anteriores não guardaram a cidade.</p>}
+      </section>
+
+      <section aria-label="Vendas ao vivo" className="flex max-h-[760px] min-w-0 flex-col gap-2 overflow-hidden rounded-2xl border border-[#22306a] bg-[rgba(12,20,56,0.72)] p-3.5">
+        <h2 className="mb-1 text-sm font-semibold">Vendas ao vivo</h2>
+        <div className="flex flex-col gap-2 overflow-y-auto pr-0.5">
+          {sales.slice(0, 30).map((s, i) => <div key={s.id} className={cn("flex items-center gap-2.5 rounded-xl border px-2.5 py-2", i === 0 && now - Date.parse(s.at) < 3_600_000 ? "border-[#ffc44d] bg-[rgba(255,196,77,0.12)]" : "border-[#1f2a5c] bg-[rgba(20,30,74,0.55)]")}>
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#1f6b55] text-[13px] font-bold text-[#d8f5e9]">€</span>
+            <div className="min-w-0 flex-1">
+              <div className="flex justify-between gap-2"><span className="text-sm font-bold tabular-nums">{fmt(s.amountCents, s.currency)}</span><span className="truncate text-[11.5px] text-[#c3cbe6]">{place(s.city, s.country) || s.buyer || ""}</span></div>
+              <div className="flex justify-between gap-2 text-[11.5px] text-[#9aa6cc]"><span className="truncate">{s.product}</span><span className="shrink-0">{ago(s.at, now)}</span></div>
+            </div>
+          </div>)}
+          {live.isPending && <p className="py-6 text-center text-sm text-[#9aa6cc]">A carregar…</p>}
+          {live.isError && <p className="py-6 text-center text-sm text-[#ff9b8a]">Não foi possível carregar as vendas.</p>}
+          {live.data && !sales.length && <p className="py-6 text-center text-sm text-[#9aa6cc]">Ainda sem vendas este mês.</p>}
+        </div>
+        <Link to="/comercial/transacoes" className="mt-auto pt-1 text-center text-xs text-[#8fb4ff] hover:text-[#c3d6ff]">Ver todas as transações</Link>
+      </section>
     </div>
 
-    <div className="mt-4 rounded-xl border border-border bg-card p-5">
-      <p className="mb-4 text-sm font-medium">Comportamento dos clientes</p>
-      <div className="grid gap-4 md:grid-cols-4">{funnel.map(([l, v, d], i) => <div key={l} className="border-l-2 border-primary/60 pl-3"><p className="text-xs text-muted-foreground">{i + 1}. {l}</p><p className="mt-1 font-display text-3xl">{v}</p><p className="text-xs text-muted-foreground">{d}</p></div>)}</div>
-    </div>
-
-    <div className="mt-4 grid gap-4 md:grid-cols-3">
-      <ListCard title="Sessões por localização" rows={byLocation.map(([k, n]) => [k, String(n)])} empty="Sem visitantes agora" />
-      <ListCard title="Checkouts abertos" rows={byCheckout.map(([k, n]) => [k, String(n)])} empty="Ninguém num checkout" />
-      <ListCard title="Produtos mais vendidos hoje" rows={topProducts.map(([k, g]) => [`${k} · ${g.n}×`, fmt(g.c)])} empty="Ainda sem vendas hoje" />
-    </div>
-
-    <div className="mt-4 rounded-xl border border-border bg-card">
-      <p className="border-b border-border px-5 py-3 text-sm font-medium">Últimas vendas de hoje</p>
-      {paidToday.length === 0 ? <p className="p-6 text-center text-sm text-muted-foreground">Ainda sem pagamentos hoje.</p> : paidToday.slice(0, 20).map(r => <div key={r.id} className="flex justify-between border-b border-border px-5 py-3 text-sm last:border-0"><span>{r.buyer || r.email} · <span className="text-muted-foreground">{r.product}</span></span><span>{fmt(r.amountCents)}</span></div>)}
+    <div className="mt-6 grid gap-4 md:grid-cols-3">
+      <DarkList title="Visitantes por localização" rows={byLocation.map(([k, n]) => [k, String(n)])} empty="Sem visitantes agora" />
+      <DarkList title="Checkouts abertos" rows={byCheckout.map(([k, n]) => [k, String(n)])} empty="Ninguém num checkout" />
+      <DarkList title="Produtos mais vendidos no mês" rows={topProducts.map(([k, g]) => [`${k} · ${g.n}×`, fmt(g.c)])} empty="Ainda sem vendas este mês" />
     </div>
   </div>;
 }
 
 function tally(xs: string[]) { const m = new Map<string, number>(); xs.forEach(x => m.set(x, (m.get(x) ?? 0) + 1)); return [...m.entries()].sort((a, b) => b[1] - a[1]); }
-function Kpi({ label, value }: { label: string; value: string | number }) { return <div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 font-display text-2xl">{value}</p></div>; }
-function ListCard({ title, rows, empty }: { title: string; rows: string[][]; empty: string }) {
-  return <div className="rounded-xl border border-border bg-card p-5"><p className="mb-3 text-sm font-medium">{title}</p>
-    {rows.length === 0 ? <p className="text-sm text-muted-foreground">{empty}</p> : <ul className="space-y-2 text-sm">{rows.map(([a, b]) => <li key={a} className="flex justify-between gap-3"><span className="truncate">{a}</span><span className="text-muted-foreground">{b}</span></li>)}</ul>}</div>;
+function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
+  return <div className="rounded-2xl border border-[#1f2a5c] bg-[rgba(18,28,70,0.55)] px-4 py-3"><p className="text-xs text-[#9aa6cc]">{label}</p><p className="mt-1 truncate text-2xl font-bold tabular-nums">{value}</p><p className="mt-0.5 truncate text-xs text-[#9aa6cc]">{sub}</p></div>;
+}
+function DarkList({ title, rows, empty }: { title: string; rows: string[][]; empty: string }) {
+  return <div className="rounded-2xl border border-[#1f2a5c] bg-[rgba(18,28,70,0.55)] p-4"><p className="mb-3 text-sm font-medium">{title}</p>
+    {rows.length === 0 ? <p className="text-sm text-[#9aa6cc]">{empty}</p> : <ul className="space-y-2 text-sm">{rows.map(([a, b]) => <li key={a} className="flex justify-between gap-3"><span className="truncate">{a}</span><span className="text-[#9aa6cc]">{b}</span></li>)}</ul>}</div>;
 }
