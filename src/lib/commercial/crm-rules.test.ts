@@ -68,3 +68,20 @@ describe("checkout presence", () => {
     expect(isActivePresence({ since: "bad" }, t)).toBe(false);
   });
 });
+
+describe("checkout visitors (Shopify-style 5 minutes)", () => {
+  it("keeps people who left for 5 minutes and counts earlier stages", async () => {
+    const { mergeVisitors, stageCounts, visitorVisible } = await import("@/lib/mmpay/checkout-live");
+    const t0 = Date.parse("2026-11-29T22:00:00Z");
+    const base = { code: "x", title: "Mentoria", method: "card", amountCents: 100, currency: "eur", since: "2026-11-29T22:00:00Z", active: "2026-11-29T22:00:00Z" };
+    let v = mergeVisitors({}, { a: [{ ...base, stage: "viewing" as const }] }, t0);
+    v = mergeVisitors(v, { a: [{ ...base, stage: "filling" as const, active: "2026-11-29T22:01:00Z" }] }, t0 + 60_000);
+    expect(stageCounts(Object.values(v), t0 + 60_000)).toEqual({ viewing: 1, filling: 1, paying: 0 });
+    // fecha o separador às 22:02
+    v = mergeVisitors(v, {}, t0 + 120_000);
+    expect(visitorVisible(v.a, t0 + 120_000 + 4 * 60_000)).toBe(true);
+    expect(stageCounts(Object.values(v), t0 + 120_000 + 4 * 60_000)).toEqual({ viewing: 0, filling: 1, paying: 0 });
+    expect(visitorVisible(v.a, t0 + 120_000 + 5 * 60_000)).toBe(false);
+    expect(Object.keys(mergeVisitors(v, {}, t0 + 120_000 + 5 * 60_000))).toEqual([]);
+  });
+});

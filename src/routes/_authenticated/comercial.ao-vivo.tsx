@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { listLiveSales } from "@/lib/commercial/transactions.functions";
 import { revenueDaily } from "@/lib/commercial/goal.functions";
 import { monthlyGoalOptions } from "@/lib/commercial/queries";
-import { CHECKOUT_LIVE_CHANNEL, isActivePresence, type CheckoutPresence } from "@/lib/mmpay/checkout-live";
+import { CHECKOUT_IDLE_MS, CHECKOUT_LIVE_CHANNEL, mergeVisitors, stageCounts, visitorVisible, type CheckoutPresence, type CheckoutVisitor } from "@/lib/mmpay/checkout-live";
 import { LiveGlobe, type GlobePin } from "@/components/commercial/live-globe";
 import mmIcon from "@/assets/mm-icon.png.asset.json";
 import { cn } from "@/lib/utils";
@@ -28,18 +28,15 @@ const ago = (iso: string, now: number) => {
 };
 const place = (city?: string | null, country?: string | null) => [city, country].filter(Boolean).join(", ");
 
-function usePresence() {
-  const [people, setPeople] = useState<CheckoutPresence[]>([]);
+function useCheckoutVisitors(now: number) {
+  const [visitors, setVisitors] = useState<Record<string, CheckoutVisitor>>({});
   useEffect(() => {
     const ch = supabase.channel(CHECKOUT_LIVE_CHANNEL);
-    const sync = () => {
-      const st = ch.presenceState() as Record<string, CheckoutPresence[]>;
-      setPeople(Object.values(st).map(v => v[v.length - 1]).filter((p): p is CheckoutPresence => Boolean(p?.code)));
-    };
+    const sync = () => setVisitors(prev => mergeVisitors(prev, ch.presenceState() as Record<string, CheckoutPresence[]>, Date.now()));
     ch.on("presence", { event: "sync" }, sync).on("presence", { event: "join" }, sync).on("presence", { event: "leave" }, sync).subscribe();
     return () => { void supabase.removeChannel(ch); };
   }, []);
-  return people;
+  return useMemo(() => Object.values(visitors).filter(v => visitorVisible(v, now) || Object.values(v.stageAt).some(t => t != null && now - t < CHECKOUT_IDLE_MS)), [visitors, now]);
 }
 
 function useNow(ms = 30_000) {
@@ -52,9 +49,11 @@ const STAGE_PT: Record<string, string> = { viewing: "A ver", filling: "A preench
 
 function LiveView() {
   const now = useNow(15_000);
-  const present = usePresence();
-  // Só quem mexeu no checkout nos últimos 5 minutos (os parados desaparecem, como no Shopify).
-  const people = useMemo(() => present.filter(p => isActivePresence(p, now)).sort((a, b) => Date.parse(a.since) - Date.parse(b.since)), [present, now]);
+  const tracked = useCheckoutVisitors(now);
+  // Como no Shopify: conta quem esteve no checkout nos últimos 5 minutos, mesmo que já tenha saído.
+  const visible = useMemo(() => tracked.filter(v => visitorVisible(v, now)).sort((a, b) => Number(b.online) - Number(a.online) || Date.parse(a.p.since) - Date.parse(b.p.since)), [tracked, now]);
+  const people = useMemo(() => visible.map(v => v.p), [visible]);
+  const stages = useMemo(() => stageCounts(tracked, now), [tracked, now]);
   const rootRef = useRef<HTMLDivElement>(null);
   const [full, setFull] = useState(false);
   useEffect(() => { const on = () => setFull(Boolean(document.fullscreenElement)); document.addEventListener("fullscreenchange", on); return () => document.removeEventListener("fullscreenchange", on); }, []);
@@ -71,7 +70,7 @@ function LiveView() {
   const monthCents = goal.data?.revenueCents ?? sales.reduce((t, s) => t + s.amountCents, 0);
   const latest = sales[0];
   const fresh = latest && now - Date.parse(latest.at) < 6 * 3_600_000 ? latest : null;
-  const count = (st: string) => people.filter(p => p.stage === st).length;
+  const count = (st: keyof typeof stages) => stages[st];
   const days = (daily.data?.days ?? []).filter(d => d.day <= today);
   const maxDay = Math.max(1, ...days.map(d => d.cents));
   const best = days.reduce<{ day: string; cents: number } | null>((b, d) => (!b || d.cents > b.cents ? d : b), null);
@@ -138,16 +137,16 @@ function LiveView() {
             {([["A ver", count("viewing")], ["A preencher", count("filling")], ["A pagar", count("paying")]] as const).map(([l, n]) => <div key={l}><p className="text-2xl font-bold tabular-nums">{n}</p><p className="text-[11px] text-[#9aa6cc]">{l}</p></div>)}
           </div>
           <ul aria-label="Quem está agora no checkout" className="mt-3 space-y-1.5 border-t border-[#1f2a5c] pt-3">
-            {people.slice(0, 8).map((p, i) => <li key={`${p.since}-${i}`} className="flex items-center gap-2 text-[12.5px]">
-              <span className={cn("h-2 w-2 shrink-0 rounded-full", p.stage === "paying" ? "animate-pulse bg-[#ffc44d]" : p.stage === "filling" ? "bg-[#a9c8ff]" : "bg-[#5d74b8]")} />
+            {visible.slice(0, 8).map(({ key, p, online, lastSeen }) => <li key={key} className={cn("flex items-center gap-2 text-[12.5px]", !online && "opacity-60")}>
+              <span className={cn("h-2 w-2 shrink-0 rounded-full", !online ? "bg-[#5d6a92]" : p.stage === "paying" ? "animate-pulse bg-[#ffc44d]" : p.stage === "filling" ? "bg-[#a9c8ff]" : "bg-[#5d74b8]")} />
               <span className="min-w-0 flex-1 truncate">{place(p.city, p.country) || "Localização desconhecida"} <span className="text-[#9aa6cc]">· {p.title}</span></span>
-              <span className={cn("shrink-0", p.stage === "paying" ? "font-semibold text-[#ffd27a]" : "text-[#9aa6cc]")}>{STAGE_PT[p.stage] ?? p.stage}</span>
-              <span className="w-12 shrink-0 text-right tabular-nums text-[#6f7aa3]">{ago(p.since, now)}</span>
+              <span className={cn("shrink-0", online && p.stage === "paying" ? "font-semibold text-[#ffd27a]" : "text-[#9aa6cc]")}>{online ? STAGE_PT[p.stage] ?? p.stage : `Saiu há ${Math.max(0, Math.floor((now - lastSeen) / 60_000))} min`}</span>
+              {online && <span className="w-12 shrink-0 text-right tabular-nums text-[#6f7aa3]">{ago(p.since, now)}</span>}
             </li>)}
-            {people.length > 8 && <li className="text-[11.5px] text-[#9aa6cc]">+{people.length - 8} visitantes</li>}
-            {!people.length && <li className="text-[12.5px] text-[#9aa6cc]">Ninguém no checkout agora.</li>}
+            {visible.length > 8 && <li className="text-[11.5px] text-[#9aa6cc]">+{visible.length - 8} visitantes</li>}
+            {!visible.length && <li className="text-[12.5px] text-[#9aa6cc]">Ninguém no checkout nos últimos 5 minutos.</li>}
           </ul>
-          <p className="mt-2 text-[11px] text-[#6f7aa3]">Quem fica 5 minutos sem mexer sai da lista.</p>
+          <p className="mt-2 text-[11px] text-[#6f7aa3]">Conta quem esteve no checkout nos últimos {CHECKOUT_IDLE_MS / 60_000} minutos, como no Shopify.</p>
         </div>
       </section>
 
