@@ -255,12 +255,36 @@ function AssetModal({ asset, onClose, onDelete }: { asset: AssetRow; onClose: ()
         </button>
 
         <div className="grid gap-4 md:grid-cols-[1.4fr_1fr]">
-          <div className="overflow-hidden rounded-2xl bg-black">
+          <div className="flex items-center justify-center overflow-hidden rounded-2xl bg-black">
             {asset.kind === "video" ? (
               (() => {
                 const segs = (asset.metadata as { segments?: Array<{ url?: string }> } | null)?.segments;
-                const urls = segs && segs.length > 0 ? segs.map((s) => s.url).filter((u): u is string => !!u) : [asset.url];
-                return <VideoPlaylist urls={urls} poster={asset.thumb_url ?? undefined} className="h-full max-h-[70vh] w-full" />;
+                const segUrls = segs && segs.length > 1 ? segs.map((s) => s.url).filter((u): u is string => !!u) : [];
+                if (segUrls.length > 1) {
+                  // Vários segmentos: o leitor precisa de uma caixa com altura própria.
+                  const square = asset.format === "facebook";
+                  return (
+                    <VideoPlaylist
+                      urls={segUrls}
+                      poster={asset.thumb_url ?? undefined}
+                      className={(square ? "aspect-square" : "aspect-[9/16]") + " h-[60vh] max-h-[70vh] max-w-full"}
+                    />
+                  );
+                }
+                // Um só vídeo: leitor normal, com tamanho próprio e controlos.
+                return (
+                  <video
+                    key={asset.url}
+                    src={asset.url}
+                    poster={asset.thumb_url ?? undefined}
+                    controls
+                    autoPlay
+                    muted
+                    playsInline
+                    preload="metadata"
+                    className="block max-h-[70vh] w-full bg-black object-contain"
+                  />
+                );
               })()
             ) : (
               <img loading="lazy" decoding="async" src={asset.url} alt="" className="h-full max-h-[70vh] w-full object-contain" />
