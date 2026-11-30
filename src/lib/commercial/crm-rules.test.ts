@@ -67,6 +67,8 @@ describe("checkout presence", () => {
     expect(isActivePresence({ since: "2026-11-29T21:30:00Z", active: "2026-11-29T21:54:59Z" }, t)).toBe(false);
     expect(isActivePresence({ since: "2026-11-29T21:58:00Z" }, t)).toBe(true);
     expect(isActivePresence({ since: "bad" }, t)).toBe(false);
+    // Página esquecida aberta há mais de 1 hora: não conta, mesmo com atividade recente.
+    expect(isActivePresence({ since: "2026-11-29T12:00:00Z", active: "2026-11-29T21:58:00Z" }, t)).toBe(false);
   });
 });
 
