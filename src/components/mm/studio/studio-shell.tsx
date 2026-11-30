@@ -1,116 +1,47 @@
+import { useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Compass, Image as ImageIcon, Film, Library, Package, Gem, Coins, PenTool, ChevronLeft, Sparkles } from "lucide-react";
-import { cn } from "@/lib/utils";
-import type { ReactNode } from "react";
+import { Image as ImageIcon, Film, Library, Package, Gem, Coins, PenTool, ChevronLeft, Plus, Sparkles } from "lucide-react";
+import { CreditsTopupModal } from "@/components/mm/studio/credits-topup-modal";
 
-type StudioNav = {
-  to:
-    | "/ferramentas/studio"
-    | "/ferramentas/studio/imagens"
-    | "/ferramentas/studio/videos"
-    | "/ferramentas/studio/logotipos"
-    | "/ferramentas/studio/criativos"
-    | "/ferramentas/studio/produtos"
-    | "/ferramentas/studio/marca";
-  label: string;
-  icon: typeof Compass;
-  exact?: boolean;
-};
-
-const nav: StudioNav[] = [
-  { to: "/ferramentas/studio", label: "Descobrir", icon: Compass, exact: true },
-  { to: "/ferramentas/studio/imagens", label: "IA de Imagens", icon: ImageIcon },
-  { to: "/ferramentas/studio/videos", label: "IA de Vídeos", icon: Film },
-  { to: "/ferramentas/studio/logotipos", label: "Logotipos", icon: PenTool },
-  { to: "/ferramentas/studio/criativos", label: "Os meus criativos", icon: Library },
-  { to: "/ferramentas/studio/produtos", label: "Produtos", icon: Package },
-  { to: "/ferramentas/studio/marca", label: "Brand DNA", icon: Gem },
+const pages: { to: string; label: string; hint: string; icon: typeof ImageIcon }[] = [
+  { to: "/ferramentas/studio/imagens", label: "Foto de produto", hint: "Responde a umas perguntas e recebe fotos prontas.", icon: ImageIcon },
+  { to: "/ferramentas/studio/videos", label: "Vídeo de anúncio", hint: "Responde a umas perguntas e recebe o vídeo pronto.", icon: Film },
+  { to: "/ferramentas/studio/logotipos", label: "Logotipo", hint: "Diz o nome e o estilo, nós desenhamos.", icon: PenTool },
+  { to: "/ferramentas/studio/criativos", label: "Os meus criativos", hint: "Tudo o que já criaste, para ver e descarregar.", icon: Library },
+  { to: "/ferramentas/studio/produtos", label: "Os meus produtos", hint: "Guarda as fotos de cada produto uma vez.", icon: Package },
+  { to: "/ferramentas/studio/marca", label: "A minha marca", hint: "Nome, cores e estilo que a IA usa sempre.", icon: Gem },
 ];
 
-
-export function StudioShell({
-  balance,
-  children,
-}: {
-  balance: number | null;
-  children: ReactNode;
-}) {
+/** Compact header for every MM Studio page: back to Ferramentas, page title, credits. */
+export function StudioShell({ balance, children }: { balance: number | null; children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const isHome = pathname.replace(/\/$/, "") === "/ferramentas/studio";
-  const current = nav.find((item) =>
-    item.exact ? pathname.replace(/\/$/, "") === item.to : pathname === item.to || pathname.startsWith(item.to + "/"),
-  );
-  const CurrentIcon = current?.icon ?? Compass;
+  const current = pages.find((p) => pathname === p.to || pathname.startsWith(p.to + "/"));
+  const Icon = current?.icon ?? Sparkles;
 
   return (
     <div className="space-y-6 md:space-y-8">
-      {isHome ? (
-        <header className="hero-theme mm-stage relative isolate overflow-hidden rounded-[28px] p-6 text-foreground ring-1 ring-border md:p-10">
-          <div className="relative flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-            <div className="max-w-2xl space-y-3">
-              <p className="type-eyebrow flex items-center gap-2 !text-primary">
-                <Sparkles className="h-3.5 w-3.5" /> MM Studio
-              </p>
-              <h1 className="font-display text-[34px] leading-[1.02] tracking-[-0.04em] md:text-5xl">
-                Criativos profissionais.
-                <br />
-                <span className="text-primary">Sem escrever prompts.</span>
-              </h1>
-              <p className="text-sm leading-relaxed text-muted-foreground md:text-base">
-                Imagens e vídeos publicitários gerados por IA, alinhados com o teu Brand DNA. Escolhe o estilo e o
-                formato, nós tratamos do resto.
-              </p>
-            </div>
-            <CreditsPill balance={balance} />
-          </div>
-        </header>
-      ) : (
-        <header className="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <Link
+          to="/ferramentas"
+          className="inline-flex items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
+        >
+          <ChevronLeft className="h-4 w-4" /> Ferramentas
+        </Link>
+        <header className="mt-3 flex flex-wrap items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3">
-            <Link
-              to="/ferramentas/studio"
-              aria-label="Voltar ao MM Studio"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-1 text-muted-foreground ring-1 ring-border transition hover:text-foreground"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Link>
-            <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary sm:flex">
-              <CurrentIcon className="h-5 w-5" />
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-primary/12 text-primary">
+              <Icon className="h-5 w-5" />
             </span>
             <div className="min-w-0">
-              <p className="type-eyebrow">MM Studio</p>
               <h1 className="truncate font-display text-2xl leading-tight tracking-tight text-foreground md:text-[32px]">
                 {current?.label ?? "MM Studio"}
               </h1>
+              {current?.hint && <p className="text-sm text-muted-foreground">{current.hint}</p>}
             </div>
           </div>
           <CreditsPill balance={balance} />
         </header>
-      )}
-
-      <nav className="sticky top-16 z-20 -mx-3 bg-background/85 px-3 py-2 backdrop-blur-xl sm:-mx-4 sm:px-4 md:static md:mx-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
-        <div className="flex gap-1 overflow-x-auto rounded-full bg-surface-1 p-1 ring-1 ring-border [scrollbar-width:none] md:w-fit [&::-webkit-scrollbar]:hidden">
-          {nav.map((item) => {
-            const active = item === current;
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                className={cn(
-                  "inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition",
-                  active
-                    ? "bg-primary text-primary-foreground shadow-[0_10px_30px_-15px_oklch(0.82_0.13_82/0.7)]"
-                    : "text-muted-foreground hover:bg-surface-2 hover:text-foreground",
-                )}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                {item.label}
-              </Link>
-            );
-          })}
-        </div>
-      </nav>
+      </div>
 
       <div>{children}</div>
     </div>
@@ -118,20 +49,26 @@ export function StudioShell({
 }
 
 export function CreditsPill({ balance }: { balance: number | null }) {
+  const [open, setOpen] = useState(false);
   return (
-    <Link
-      to="/ferramentas/studio"
-      className="group inline-flex items-center gap-3 self-start rounded-full bg-surface-1/80 py-1.5 pl-1.5 pr-5 ring-1 ring-border backdrop-blur-xl transition hover:ring-primary/40"
-    >
-      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
-        <Coins className="h-4 w-4" />
-      </span>
-      <div className="flex flex-col">
-        <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Créditos</span>
-        <span className="font-display text-lg leading-none text-foreground">
-          {balance === null ? "—" : balance.toLocaleString("pt-PT")}
+    <>
+      <div className="inline-flex items-center gap-2.5 self-start rounded-full bg-surface-1 py-1 pl-1 pr-1 ring-1 ring-border">
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground">
+          <Coins className="h-4 w-4" />
         </span>
+        <span className="text-sm">
+          <b className="font-semibold text-foreground">{balance === null ? "—" : balance.toLocaleString("pt-PT")}</b>{" "}
+          <span className="text-muted-foreground">créditos</span>
+        </span>
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition hover:brightness-110"
+        >
+          <Plus className="h-3.5 w-3.5" /> Carregar
+        </button>
       </div>
-    </Link>
+      <CreditsTopupModal open={open} onClose={() => setOpen(false)} />
+    </>
   );
 }

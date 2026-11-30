@@ -8,6 +8,8 @@ import { VIDEO_STYLES, VIDEO_FORMATS, VIDEO_DURATIONS, VIDEO_OBJECTIVES, PEOPLE_
 import { STUDIO_LOCALES, VOICE_GENDERS, localeLabel, type StudioLocale, type VoiceGender } from "@/lib/studio-languages";
 import { VideoPlaylist } from "@/components/mm/video-playlist";
 import { MergedDownloadButton } from "@/components/mm/merged-download-button";
+import { StudioWizard } from "@/components/mm/studio/studio-wizard";
+import { ProductPicker, OptionCard } from "@/components/mm/studio/studio-pickers";
 
 type QcSummary = {
   verdict?: string;
@@ -196,68 +198,35 @@ function VideosPage() {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-[28px] ring-1 ring-border bg-surface-1 p-6 md:p-8">
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div className="space-y-1">
-            <span className="inline-flex items-center rounded-full border border-[color:var(--hairline)] bg-background/40 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-secondary">
-              MM Motion
-            </span>
-            <h1 className="font-display text-3xl text-foreground md:text-4xl">Vídeos</h1>
-            <p className="text-sm text-muted-foreground">Vídeos cinematográficos com storyboard, câmara e iluminação automáticos.</p>
-          </div>
-          <div className="rounded-[20px] ring-1 ring-border bg-background/40 px-4 py-3 text-right">
-            <div className="text-[10px] uppercase tracking-widest text-muted-foreground">Custo</div>
-            <div className="font-display text-2xl text-foreground">{cost}<span className="text-sm text-muted-foreground"> créditos</span></div>
-            <div className="text-[11px] text-muted-foreground">Saldo: {balance}</div>
-          </div>
-        </div>
-      </section>
-
       <section className="grid gap-6 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-5 rounded-[28px] ring-1 ring-border bg-surface-1 p-6">
-          <Field label="Produto">
-            <select
-              value={productId ?? ""}
-              onChange={(e) => setProductId(e.target.value || null)}
-              className="w-full rounded-xl ring-1 ring-border bg-background/40 px-3 py-2 text-sm"
-            >
-              <option value="">— Sem produto —</option>
-              {(products as Array<{ id: string; name: string }>).map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </select>
-            {productId && (() => {
-              const p = (products as Array<{ id: string; photos?: string[] }>).find((x) => x.id === productId);
-              const photos = p?.photos ?? [];
-              if (photos.length === 0) {
-                return (
-                  <p className="mt-2 text-[11px] text-amber-500">
-                    Este produto não tem fotos. Adiciona fotos em Produtos para que o vídeo mostre o produto real.
-                  </p>
-                );
-              }
-              return (
-                <div className="mt-2 flex items-center gap-2">
-                  <span className="text-[10px] uppercase tracking-widest text-muted-foreground">Referências:</span>
-                  <div className="flex gap-1.5">
-                    {photos.slice(0, 3).map((url, i) => (
-                      <img loading="lazy" decoding="async" key={i} src={url} alt="" className="h-9 w-9 rounded-md object-cover border border-[color:var(--hairline)]" />
+        <div className="space-y-3">
+          <StudioWizard
+            steps={[
+              {
+                label: "Produto",
+                title: "Qual é o produto?",
+                hint: "A IA usa as fotos do produto para o mostrar tal como é.",
+                content: <ProductPicker products={products} value={productId} onChange={setProductId} />,
+              },
+              {
+                label: "Estilo",
+                title: "Que estilo de vídeo queres?",
+                content: (
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+                    {VIDEO_STYLES.map((s) => (
+                      <OptionCard key={s.id} active={style === s.id} onClick={() => setStyle(s.id)} title={s.label} />
                     ))}
                   </div>
-                </div>
-              );
-            })()}
-          </Field>
-
-          <Field label="Estilo">
-            <div className="flex flex-wrap gap-2">
-              {VIDEO_STYLES.map((s) => (
-                <Chip key={s.id} active={style === s.id} onClick={() => setStyle(s.id)}>{s.label}</Chip>
-              ))}
-            </div>
-          </Field>
-
-          <Field label="Formato">
+                ),
+              },
+              {
+                label: "Formato",
+                title: "Onde vais publicar e quanto tempo?",
+                hint: "Vídeos mais longos custam mais créditos.",
+                content: (
+                  <div className="space-y-6">
+                    <div>
+                      <p className="mb-2 text-sm font-semibold text-foreground">Formato</p>
             <div className="flex flex-wrap gap-2">
               {VIDEO_FORMATS.map((f) => (
                 <Chip key={f.id} active={format === f.id} onClick={() => setFormat(f.id)}>
@@ -265,9 +234,9 @@ function VideosPage() {
                 </Chip>
               ))}
             </div>
-          </Field>
-
-          <Field label="Duração">
+          </div>
+                    <div>
+                      <p className="mb-2 text-sm font-semibold text-foreground">Duração</p>
             <div className="flex flex-wrap gap-2">
               {VIDEO_DURATIONS.map((d) => {
                 const segs = videoSegments(d);
@@ -283,8 +252,16 @@ function VideosPage() {
                 Gerado em {segments.length} segmentos ({segments.join("+")}s) em paralelo, com continuidade de cena. Reproduz em playlist contínua.
               </p>
             )}
-          </Field>
-
+          </div>
+                  </div>
+                ),
+              },
+              {
+                label: "Detalhes",
+                title: "Últimos detalhes",
+                hint: "Tudo opcional. Abre só o que quiseres mudar.",
+                content: (
+                  <div className="space-y-3">
           <Section title="Objetivo & Pessoas" summary={`${VIDEO_OBJECTIVES.find(o=>o.id===objective)?.label ?? "—"} · ${PEOPLE_OPTIONS.find(p=>p.id===people)?.label ?? "—"} · ${CONVERSION_HOOKS.find(h=>h.id===hook)?.label ?? "—"}`}>
             <Field label="Objetivo">
               <div className="flex flex-wrap gap-2">
@@ -419,19 +396,22 @@ function VideosPage() {
               {" "}Cada vídeo passa por controlo de qualidade automático (narração, legendas, anatomia, continuidade) antes da entrega.
             </p>
           </Section>
-
-
-
-
-          <button
-            onClick={onGenerate}
-            disabled={busy || !canPay}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-secondary px-6 py-3 text-sm font-semibold text-background disabled:opacity-40"
-          >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-            {busy ? "A gerar…" : canPay ? `Gerar vídeo (−${cost} cr)` : "Créditos insuficientes"}
-          </button>
-          {error && <p className="text-xs text-destructive">{error}</p>}
+                  </div>
+                ),
+              },
+            ]}
+            finish={
+              <button
+                onClick={onGenerate}
+                disabled={busy || !canPay}
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-7 py-3 text-sm font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-40"
+              >
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+                {busy ? "A criar…" : canPay ? `Criar vídeo · ${cost} créditos` : `Precisas de ${cost} créditos`}
+              </button>
+            }
+          />
+          {error && <p className="rounded-2xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">{error}</p>}
           {statusText && !error && <p className="text-xs text-muted-foreground">{statusText}</p>}
         </div>
 
@@ -444,7 +424,7 @@ function VideosPage() {
               <VideoPlaylist urls={videoUrls} className="h-full w-full" />
             ) : busy ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center px-4">
-                <Loader2 className="h-6 w-6 animate-spin text-secondary" />
+                <Loader2 className="h-6 w-6 animate-spin text-primary" />
                 <p className="text-xs text-muted-foreground max-w-[240px]">{statusText || "A preparar…"}</p>
               </div>
             ) : (
@@ -462,7 +442,7 @@ function VideosPage() {
                 <a
                   href={videoUrls[0]}
                   download
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-secondary px-4 py-2 text-xs font-semibold text-background"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
                 >
                   <Download className="h-3.5 w-3.5" /> Descarregar MP4
                 </a>
