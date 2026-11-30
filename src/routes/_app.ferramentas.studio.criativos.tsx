@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { directDownloadUrl, creativeFilename } from "@/lib/download-url";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -281,8 +282,12 @@ function AssetModal({ asset, onClose, onDelete }: { asset: AssetRow; onClose: ()
                   return <MergedDownloadButton urls={urls} filename={`mm-studio-${asset.id}.mp4`} />;
                 }
                 return (
-                  <a href={asset.url} download target="_blank" rel="noreferrer" className="inline-flex items-center justify-center gap-2 rounded-full bg-secondary px-4 py-2.5 text-sm font-semibold text-background">
-                    <Download className="h-4 w-4" /> Descarregar MP4
+                  <a
+                    href={directDownloadUrl(asset.url, creativeFilename(asset.id, asset.kind, asset.url))}
+                    download={creativeFilename(asset.id, asset.kind, asset.url)}
+                    className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:brightness-110"
+                  >
+                    <Download className="h-4 w-4" /> {asset.kind === "video" ? "Descarregar vídeo (MP4)" : "Descarregar imagem"}
                   </a>
                 );
               })()}

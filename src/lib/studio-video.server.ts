@@ -35,6 +35,8 @@ export async function startVideoJob(opts: {
   aspect: VideoAspect;
   seconds: number;
   ref?: { bytes: Uint8Array; mime: string } | null;
+  /** More reference images (e.g. the avatar portrait), sent after `ref`. */
+  extraRefs?: { bytes: Uint8Array; mime: string }[];
 }): Promise<string> {
   const body: Record<string, unknown> = {
     model: VIDEO_MODEL,
@@ -45,6 +47,9 @@ export async function startVideoJob(opts: {
   if (opts.ref) {
     const mime = opts.ref.mime.startsWith("image/") ? opts.ref.mime : "image/jpeg";
     body.input_reference = `data:${mime};base64,${b64(opts.ref.bytes)}`;
+  }
+  if (opts.extraRefs?.length) {
+    body.input_references = opts.extraRefs.map((r) => `data:${r.mime.startsWith("image/") ? r.mime : "image/jpeg"};base64,${b64(r.bytes)}`);
   }
 
   const res = await fetch(GATEWAY, {

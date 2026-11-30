@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { directDownloadUrl } from "@/lib/download-url";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -289,9 +290,7 @@ function LogotiposPage() {
                     </button>
                     <div className="flex items-center justify-between gap-2 border-t border-border p-3">
                       <a
-                        href={a.url}
-                        target="_blank"
-                        rel="noreferrer"
+                        href={directDownloadUrl(a.url, `logotipo-${a.id}.png`)}
                         download
                         className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-[11px] text-foreground transition hover:border-primary/50"
                       >
@@ -399,9 +398,7 @@ function LogotiposPage() {
                       <figcaption className="flex items-center justify-between gap-2 border-t border-border p-3">
                         <span className="text-xs text-muted-foreground">{a.label}</span>
                         <a
-                          href={a.url}
-                          target="_blank"
-                          rel="noreferrer"
+                          href={directDownloadUrl(a.url, `logotipo-${a.id}.png`)}
                           download
                           className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-[11px] text-foreground transition hover:border-primary/50"
                         >
@@ -440,7 +437,7 @@ function LogotiposPage() {
                   <span className="truncate text-[10px] text-muted-foreground">
                     {h.isApplication ? (h.application ?? "mockup") : "logotipo"}
                   </span>
-                  <a href={h.url} target="_blank" rel="noreferrer" download className="text-muted-foreground transition hover:text-primary">
+                  <a href={directDownloadUrl(h.url, `logotipo-${h.id}.png`)} download className="text-muted-foreground transition hover:text-primary">
                     <Download className="h-3 w-3" />
                   </a>
                 </div>

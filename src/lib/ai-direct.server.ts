@@ -130,11 +130,22 @@ async function geminiVideo(original: Fetch, request: Request, path: string): Pro
     const seconds = Number(body.seconds ?? 8) || 8;
     const aspect = ASPECTS[String(body.size ?? "")] ?? "16:9";
     const text = `Generate a ${seconds} second video in ${aspect} aspect ratio, no on-screen text unless asked. ${String(body.prompt ?? "")}`;
-    const ref = typeof body.input_reference === "string" ? /^data:([^;,]+);base64,(.+)$/s.exec(body.input_reference) : null;
-    const input = ref
+    const dataUrls = [body.input_reference, ...(Array.isArray(body.input_references) ? body.input_references : [])];
+    const images = dataUrls
+      .map((u) => (typeof u === "string" ? /^data:([^;,]+);base64,(.+)$/s.exec(u) : null))
+      .filter((m): m is RegExpExecArray => !!m)
+      .slice(0, 4)
+      .map((m) => ({ type: "image", mime_type: m[1], data: m[2] }));
+    const input = images.length
       ? [
-          { type: "text", text: `${text} Use the attached image as the exact product reference: keep its shape, colours and label identical.` },
-          { type: "image", mime_type: ref[1], data: ref[2] },
+          {
+            type: "text",
+            text:
+              images.length === 1
+                ? `${text} Use the attached image as the exact product reference: keep its shape, colours and label identical.`
+                : `${text} The attached images are references, in order, as described above.`,
+          },
+          ...images,
         ]
       : text;
     const res = await original(`${GEMINI_BASE}/interactions`, {

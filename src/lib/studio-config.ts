@@ -189,3 +189,130 @@ export const CONVERSION_HOOKS: { id: ConversionHook; label: string }[] = [
   { id: "curiosity", label: "Curiosidade" },
   { id: "aspiration", label: "Aspiracional" },
 ];
+
+// ============ AVATARES ============
+// Uma pessoa IA criada uma vez e reutilizada em fotos e vídeos com o produto.
+
+export const AVATAR_PORTRAITS = 4;
+export const AVATAR_COST = 120; // 4 retratos
+
+export type AvatarTraits = {
+  gender: string;
+  age: string;
+  skin: string;
+  hairColor: string;
+  hairStyle: string;
+  body: string;
+  outfit: string;
+  extra?: string;
+};
+
+type TraitOption = { id: string; label: string; en: string };
+
+export const AVATAR_TRAITS: Record<Exclude<keyof AvatarTraits, "extra">, { label: string; options: TraitOption[] }> = {
+  gender: {
+    label: "Género",
+    options: [
+      { id: "mulher", label: "Mulher", en: "woman" },
+      { id: "homem", label: "Homem", en: "man" },
+    ],
+  },
+  age: {
+    label: "Idade",
+    options: [
+      { id: "18-25", label: "18–25", en: "in their early twenties" },
+      { id: "26-35", label: "26–35", en: "around 30 years old" },
+      { id: "36-45", label: "36–45", en: "around 40 years old" },
+      { id: "46-60", label: "46–60", en: "in their fifties" },
+      { id: "60+", label: "60+", en: "in their sixties" },
+    ],
+  },
+  skin: {
+    label: "Tom de pele",
+    options: [
+      { id: "muito-clara", label: "Muito clara", en: "very fair skin" },
+      { id: "clara", label: "Clara", en: "fair skin" },
+      { id: "morena", label: "Morena", en: "olive / tan skin" },
+      { id: "morena-escura", label: "Morena escura", en: "brown skin" },
+      { id: "negra", label: "Negra", en: "dark brown / black skin" },
+    ],
+  },
+  hairColor: {
+    label: "Cor do cabelo",
+    options: [
+      { id: "loira", label: "Loira", en: "blonde hair" },
+      { id: "castanha", label: "Castanho", en: "brown hair" },
+      { id: "preta", label: "Preto", en: "black hair" },
+      { id: "ruiva", label: "Ruivo", en: "red / ginger hair" },
+      { id: "grisalha", label: "Grisalho", en: "grey hair" },
+      { id: "colorida", label: "Colorido", en: "dyed fashion-colour hair" },
+    ],
+  },
+  hairStyle: {
+    label: "Tipo de cabelo",
+    options: [
+      { id: "liso", label: "Liso", en: "straight" },
+      { id: "ondulado", label: "Ondulado", en: "wavy" },
+      { id: "encaracolado", label: "Encaracolado", en: "curly" },
+      { id: "afro", label: "Afro", en: "afro-textured" },
+      { id: "trancas", label: "Tranças", en: "braided" },
+      { id: "curto", label: "Curto", en: "short" },
+      { id: "rapado", label: "Rapado", en: "buzz-cut / shaved" },
+    ],
+  },
+  body: {
+    label: "Corpo",
+    options: [
+      { id: "magro", label: "Magro", en: "slim build" },
+      { id: "atletico", label: "Atlético", en: "athletic, toned build" },
+      { id: "musculado", label: "Musculado", en: "very muscular, bodybuilder-like build" },
+      { id: "curvy", label: "Curvilíneo", en: "curvy build" },
+      { id: "plus", label: "Plus size", en: "plus-size build" },
+    ],
+  },
+  outfit: {
+    label: "Estilo de roupa",
+    options: [
+      { id: "casual", label: "Casual", en: "casual everyday outfit" },
+      { id: "elegante", label: "Elegante", en: "elegant, refined outfit" },
+      { id: "desportivo", label: "Desportivo", en: "sporty activewear" },
+      { id: "streetwear", label: "Streetwear", en: "streetwear outfit" },
+      { id: "profissional", label: "Profissional", en: "smart business outfit" },
+      { id: "praia", label: "Verão / praia", en: "light summer outfit" },
+    ],
+  },
+};
+
+export const DEFAULT_AVATAR_TRAITS: AvatarTraits = {
+  gender: "mulher",
+  age: "26-35",
+  skin: "clara",
+  hairColor: "castanha",
+  hairStyle: "ondulado",
+  body: "atletico",
+  outfit: "casual",
+};
+
+/** English description of the person, used in every prompt that features the avatar. */
+export function describeAvatar(t: AvatarTraits): string {
+  const en = (k: Exclude<keyof AvatarTraits, "extra">) => AVATAR_TRAITS[k].options.find((o) => o.id === t[k])?.en ?? "";
+  const parts = [
+    `a ${en("gender")} ${en("age")}`,
+    en("skin"),
+    `${en("hairStyle")} ${en("hairColor")}`,
+    en("body"),
+    `wearing a ${en("outfit")}`,
+  ].filter((s) => s.trim());
+  const extra = t.extra?.trim() ? `; also: ${t.extra.trim()}` : "";
+  return parts.join(", ") + extra;
+}
+
+export type AvatarAction = "hold" | "use" | "talk" | "unboxing" | "pose";
+
+export const AVATAR_ACTIONS: { id: AvatarAction; label: string; en: string }[] = [
+  { id: "hold", label: "Segura o produto", en: "holds the product naturally toward the camera, product clearly visible" },
+  { id: "use", label: "Usa o produto", en: "is using / applying the product in a natural, believable way" },
+  { id: "talk", label: "Fala para a câmara", en: "looks into the camera as if recommending the product, product in hand" },
+  { id: "unboxing", label: "Abre a embalagem", en: "is unboxing the product with an excited, genuine expression" },
+  { id: "pose", label: "Posa com o produto", en: "poses confidently next to the product, editorial look" },
+];

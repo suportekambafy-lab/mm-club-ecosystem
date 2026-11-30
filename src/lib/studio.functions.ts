@@ -112,6 +112,8 @@ const GenerateImagesSchema = z.object({
   hook: z.enum(["none", "problem_solution", "before_after", "social_proof", "scarcity", "curiosity", "aspiration"]).default("none"),
   notes: z.string().max(1000).optional(),
   count: z.number().int().min(1).max(4).default(4),
+  avatarId: z.string().uuid().nullable().optional(),
+  avatarAction: z.enum(["hold", "use", "talk", "unboxing", "pose"]).optional(),
 });
 
 const OPENAI_IMAGE_MODEL = "openai/gpt-image-2";
@@ -377,6 +379,7 @@ export const generateImages = createServerFn({ method: "POST" })
     if (productPhotos.length > 0 && refs.length === 0) {
       throw new Error("Não consegui abrir as fotos deste produto. Volta a carregar a foto em Produtos e tenta outra vez (não gastaste créditos).");
     }
+    const avatar = data.avatarId ? await loadAvatarRef(supabase, userId, data.avatarId) : null;
 
     // Spend upfront
     const { data: newBal, error: spendErr } = await supabase.rpc("mm_studio_spend_credits", {
@@ -406,7 +409,7 @@ export const generateImages = createServerFn({ method: "POST" })
       style: data.style as ImageStyle,
       format: data.format as ImageFormat,
       scene: data.scene as SceneMode | undefined,
-      people: data.people as PeoplePreset,
+      people: (data.avatarId ? "none" : data.people) as PeoplePreset,
       hook: data.hook as ConversionHook,
       brand,
       product,
@@ -415,9 +418,18 @@ export const generateImages = createServerFn({ method: "POST" })
     });
 
 
-    const refPrompt = refs.length > 0
-      ? `${prompt} Use the attached reference image(s) as the EXACT product — preserve shape, colours, label, packaging and proportions faithfully. Recompose it in the new scene; do not invent a different product.`
+    const productRefCount = Math.min(refs.length, 3);
+    let refPrompt = productRefCount > 0
+      ? `${prompt} Use the ${avatar ? `first ${productRefCount} attached image(s)` : "attached reference image(s)"} as the EXACT product — preserve shape, colours, label, packaging and proportions faithfully. Recompose it in the new scene; do not invent a different product.`
       : prompt;
+    if (avatar) {
+      const { AVATAR_ACTIONS } = await import("./studio-config");
+      const action = AVATAR_ACTIONS.find((a) => a.id === (data.avatarAction ?? "hold"))?.en ?? AVATAR_ACTIONS[0].en;
+      refs.splice(productRefCount);
+      refs.push(avatar.ref);
+      refPrompt +=
+        ` The model: use the person in the LAST attached image as the only person in the photo — keep the exact same face, hair colour and style, skin tone and body type (${avatar.description}). The person ${action}. Ignore any other people instructions.`;
+    }
 
     const generateOne = async (i: number) => {
       const b64 = await callImageModel(refPrompt, fmt.size, refs);
@@ -497,6 +509,8 @@ const StartVideoSchema = z.object({
   narrationLocale: z.string().optional(),
   narrationScript: z.string().max(800).optional(),
   music: z.enum(["none", "cinematic", "upbeat", "elegant", "epic", "chill", "corporate"]).default("none"),
+  avatarId: z.string().uuid().nullable().optional(),
+  avatarAction: z.enum(["hold", "use", "talk", "unboxing", "pose"]).optional(),
   /** Força geração encadeada (máxima consistência) mesmo sem pessoas. */
   maxConsistency: z.boolean().default(false),
 });
@@ -565,7 +579,7 @@ async function startSegmentJob(
   refs: { bytes: Uint8Array; mime: string }[] = [],
 ): Promise<string> {
   const { startVideoJob } = await import("./studio-video.server");
-  return startVideoJob({ prompt, aspect, seconds, ref: refs[0] ?? null });
+  return startVideoJob({ prompt, aspect, seconds, ref: refs[0] ?? null, extraRefs: refs.slice(1) });
 }
 
 
@@ -598,6 +612,10 @@ export const startVideoGeneration = createServerFn({ method: "POST" })
     if (videoPhotos.length > 0 && refs.length === 0) {
       throw new Error("Não consegui abrir as fotos deste produto. Volta a carregar a foto em Produtos e tenta outra vez (não gastaste créditos).");
     }
+    // Avatar: o produto (1.ª foto) + o retrato do avatar seguem juntos como referências.
+    const avatar = data.avatarId ? await loadAvatarRef(supabase, userId, data.avatarId) : null;
+    const avatarGender = (avatar?.description ?? "").startsWith("a man") ? "man" : "woman";
+    const cast = (avatar ? avatarGender : data.people) as PeoplePreset;
 
     const segments = videoSegments(data.duration);
     const multi = segments.length > 1;
@@ -629,7 +647,7 @@ export const startVideoGeneration = createServerFn({ method: "POST" })
     // ---- bíblia de consistência ----
     const { generateConsistencyLock } = await import("./studio-qc.server");
     const lock = await generateConsistencyLock({
-      people: data.people,
+      people: cast,
       style: data.style,
       objective: data.objective,
       notes: data.notes,
@@ -666,7 +684,18 @@ export const startVideoGeneration = createServerFn({ method: "POST" })
     }
     if (refs.length > 0) {
       hardRequirements.push(
-        "The attached reference image(s) define the EXACT hero product: identical shape, colours, label, typography, packaging and proportions in every frame. Never invent a different product.",
+        avatar
+          ? "The FIRST attached image defines the EXACT hero product: identical shape, colours, label, typography, packaging and proportions in every frame. Never invent a different product."
+          : "The attached reference image(s) define the EXACT hero product: identical shape, colours, label, typography, packaging and proportions in every frame. Never invent a different product.",
+      );
+    }
+    if (avatar) {
+      const { AVATAR_ACTIONS } = await import("./studio-config");
+      const action = AVATAR_ACTIONS.find((a) => a.id === (data.avatarAction ?? "hold"))?.en ?? AVATAR_ACTIONS[0].en;
+      refs.splice(1);
+      refs.push(avatar.ref);
+      hardRequirements.push(
+        `MANDATORY cast: exactly one person, the one in the ${refs.length > 1 ? "SECOND" : "attached"} reference image — same face, hair colour and style, skin tone and body type in every frame (${avatar.description}). The person ${action}.`,
       );
     }
 
@@ -675,7 +704,7 @@ export const startVideoGeneration = createServerFn({ method: "POST" })
       format: data.format as VideoFormat,
       duration: data.duration,
       objective: data.objective ?? "high-conversion product ad",
-      people: data.people as PeoplePreset,
+      people: cast,
       hook: data.hook as ConversionHook,
       brand: brand as BrandDna,
       product: product as ProductCtx,
@@ -693,7 +722,7 @@ export const startVideoGeneration = createServerFn({ method: "POST" })
       .join(". ");
 
     const { strategy, reason } = pickContinuityStrategy({
-      people: data.people as PeoplePreset,
+      people: cast,
       objective: data.objective,
       hook: data.hook as ConversionHook,
       force: data.maxConsistency,
@@ -1353,7 +1382,13 @@ export const listAssets = createServerFn({ method: "GET" })
   .inputValidator((v: unknown) => z.object({ kind: z.enum(["image", "video", "all"]).default("all") }).parse(v))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    let query = supabase.from("mm_studio_assets").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(100);
+    let query = supabase
+      .from("mm_studio_assets")
+      .select("*")
+      .eq("user_id", userId)
+      .or("format.is.null,format.not.like.avatar%")
+      .order("created_at", { ascending: false })
+      .limit(100);
     if (data.kind !== "all") query = query.eq("kind", data.kind);
     const { data: rows, error } = await query;
     if (error) throw new Error(error.message);
@@ -1591,3 +1626,178 @@ export const generateThumbnails = createServerFn({ method: "POST" })
 
     return { assets: generated, headline, balance: finalBalance, cost: cost - refund };
   });
+
+// ============ AVATARES ============
+
+const AvatarTraitsSchema = z.object({
+  gender: z.string().max(40),
+  age: z.string().max(40),
+  skin: z.string().max(40),
+  hairColor: z.string().max(40),
+  hairStyle: z.string().max(40),
+  body: z.string().max(40),
+  outfit: z.string().max(40),
+  extra: z.string().max(400).optional(),
+});
+
+/** Cria 4 retratos candidatos de um avatar (características + foto de referência opcional). */
+export const generateAvatarPortraits = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) =>
+    z.object({ traits: AvatarTraitsSchema, refPhotoUrl: z.string().url().max(2000).nullable().optional() }).parse(v),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { AVATAR_COST, AVATAR_PORTRAITS, describeAvatar } = await import("./studio-config");
+
+    // Foto de referência primeiro: se falhar, paramos antes de gastar créditos.
+    const refs: { bytes: Uint8Array; mime: string }[] = [];
+    if (data.refPhotoUrl) {
+      try {
+        refs.push(await fetchAsBytes(data.refPhotoUrl, supabase as unknown as StorageClient));
+      } catch (e) {
+        console.warn("[studio] avatar ref not loaded:", (e as Error).message);
+        throw new Error("Não consegui abrir a foto de referência. Envia-a outra vez (não gastaste créditos).");
+      }
+    }
+
+    const { data: newBal, error: spendErr } = await supabase.rpc("mm_studio_spend_credits", {
+      _user_id: userId,
+      _amount: AVATAR_COST,
+      _reason: "avatar_generation",
+    });
+    if (spendErr) {
+      if (String(spendErr.message).includes("insufficient_credits")) {
+        throw new Error("Créditos insuficientes. Compra mais créditos para continuar.");
+      }
+      throw new Error(spendErr.message);
+    }
+
+    const person = describeAvatar(data.traits);
+    const base =
+      `Photorealistic studio portrait of one fictional brand ambassador: ${person}. ` +
+      "Waist-up, facing the camera, relaxed natural smile, soft key light, clean warm neutral backdrop, " +
+      "sharp detail on face and hair, real skin texture, 85mm lens look. No text, no logos, no product.";
+    const prompt = refs.length > 0
+      ? `${base} Use the attached photo only as a look reference: match the hair colour and style, skin tone, body type and overall vibe, but create a new, fictional person (not the same identity).`
+      : base;
+
+    const variations = [
+      "Slight three-quarter angle.",
+      "Straight-on, confident expression.",
+      "Head slightly tilted, friendly expression.",
+      "Candid laugh, natural moment.",
+    ];
+
+    const results = await Promise.allSettled(
+      Array.from({ length: AVATAR_PORTRAITS }).map(async (_, i) => {
+        const b64 = await callImageModel(`${prompt} ${variations[i % variations.length]}`, "1024x1536", refs);
+        const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+        const path = `${userId}/avatars/${Date.now()}-${i}-${Math.random().toString(36).slice(2, 8)}.png`;
+        const up = await supabase.storage.from(BUCKET).upload(path, bytes, { contentType: "image/png", upsert: false });
+        if (up.error) throw new Error(up.error.message);
+        const signed = await supabase.storage.from(BUCKET).createSignedUrl(path, 60 * 60 * 24 * 365 * 10);
+        if (signed.error || !signed.data) throw new Error(signed.error?.message ?? "URL falhou");
+        const { data: row, error } = await supabase
+          .from("mm_studio_assets")
+          .insert({
+            user_id: userId,
+            kind: "image",
+            url: signed.data.signedUrl,
+            thumb_url: signed.data.signedUrl,
+            format: "avatar_candidate",
+            credits_used: Math.round(AVATAR_COST / AVATAR_PORTRAITS),
+            metadata: { storage_path: path, avatar_traits: data.traits, avatar_description: person, model: OPENAI_IMAGE_MODEL },
+          })
+          .select("id, url")
+          .single();
+        if (error) throw new Error(error.message);
+        return { id: row.id as string, url: row.url as string };
+      }),
+    );
+
+    const portraits = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+    const failed = results.length - portraits.length;
+    if (failed > 0) {
+      const refund = Math.round((AVATAR_COST / AVATAR_PORTRAITS) * failed);
+      await supabase.rpc("mm_studio_refund_credits", { _user_id: userId, _amount: refund, _reason: "avatar_generation_refund" });
+      const first = results.find((r) => r.status === "rejected") as PromiseRejectedResult | undefined;
+      console.error("[studio] avatar portraits failed:", failed, String(first?.reason?.message ?? first?.reason ?? ""));
+    }
+    if (portraits.length === 0) throw new Error("Não foi possível criar os retratos agora. Tenta outra vez.");
+    return { portraits, balance: newBal as number };
+  });
+
+/** Guarda um dos retratos como avatar com nome. */
+export const saveAvatar = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => z.object({ id: z.string().uuid(), name: z.string().trim().min(1).max(40) }).parse(v))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: row, error } = await supabase
+      .from("mm_studio_assets")
+      .select("id, metadata")
+      .eq("id", data.id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error || !row) throw new Error("Retrato não encontrado.");
+    const meta = { ...((row.metadata ?? {}) as Record<string, unknown>), avatar_name: data.name };
+    const { error: upErr } = await supabase
+      .from("mm_studio_assets")
+      .update({ format: "avatar", metadata: meta as never })
+      .eq("id", data.id)
+      .eq("user_id", userId);
+    if (upErr) throw new Error(upErr.message);
+    return { ok: true };
+  });
+
+export type StudioAvatar = { id: string; name: string; url: string; description: string; traits: Record<string, string> | null; created_at: string };
+
+export const listAvatars = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<StudioAvatar[]> => {
+    const { supabase, userId } = context;
+    const { data: rows, error } = await supabase
+      .from("mm_studio_assets")
+      .select("id, url, metadata, created_at")
+      .eq("user_id", userId)
+      .eq("format", "avatar")
+      .order("created_at", { ascending: false })
+      .limit(60);
+    if (error) throw new Error(error.message);
+    return (rows ?? []).map((r) => {
+      const m = (r.metadata ?? {}) as { avatar_name?: string; avatar_description?: string; avatar_traits?: Record<string, string> };
+      return {
+        id: r.id as string,
+        name: m.avatar_name ?? "Avatar",
+        url: r.url as string,
+        description: m.avatar_description ?? "",
+        traits: m.avatar_traits ?? null,
+        created_at: r.created_at as string,
+      };
+    });
+  });
+
+/** Carrega o avatar (retrato + descrição) para usar como referência numa foto ou vídeo. */
+async function loadAvatarRef(
+  supabase: unknown,
+  userId: string,
+  avatarId: string,
+): Promise<{ ref: { bytes: Uint8Array; mime: string }; description: string; name: string }> {
+  const db = supabase as { from: (t: string) => any } & StorageClient;
+  const { data: row } = await db
+    .from("mm_studio_assets")
+    .select("url, metadata")
+    .eq("id", avatarId)
+    .eq("user_id", userId)
+    .eq("format", "avatar")
+    .maybeSingle();
+  if (!row) throw new Error("Avatar não encontrado.");
+  const meta = (row.metadata ?? {}) as { avatar_name?: string; avatar_description?: string };
+  try {
+    const ref = await fetchAsBytes(row.url as string, db);
+    return { ref, description: meta.avatar_description ?? "", name: meta.avatar_name ?? "Avatar" };
+  } catch {
+    throw new Error("Não consegui abrir o retrato do avatar. Tenta outra vez (não gastaste créditos).");
+  }
+}

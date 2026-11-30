@@ -12,6 +12,10 @@ import { cn } from "@/lib/utils";
 import { StudioWizard } from "@/components/mm/studio/studio-wizard";
 import { ProductPicker } from "@/components/mm/studio/studio-pickers";
 import { VisualCard, StyleArt, FormatCard } from "@/components/mm/studio/studio-art";
+import { AvatarStep } from "@/components/mm/studio/avatar-picker";
+import { directDownloadUrl } from "@/lib/download-url";
+import { ProgressTile, useEstimatedProgress } from "@/components/mm/studio/studio-progress";
+import type { AvatarAction } from "@/lib/studio-config";
 
 type QcSummary = {
   verdict?: string;
@@ -63,6 +67,8 @@ function VideosPage() {
   const [narrationScript, setNarrationScript] = useState("");
   const [music, setMusic] = useState<"none" | "cinematic" | "upbeat" | "elegant" | "epic" | "chill" | "corporate">("none");
   const [maxConsistency, setMaxConsistency] = useState(false);
+  const [avatarId, setAvatarId] = useState<string | null>(null);
+  const [avatarAction, setAvatarAction] = useState<AvatarAction>("hold");
 
   const [busy, setBusy] = useState(false);
   const [statusText, setStatusText] = useState<string>("");
@@ -77,6 +83,8 @@ function VideosPage() {
   const segments = useMemo(() => videoSegments(duration), [duration]);
   const cost = useMemo(() => videoCost(duration), [duration]);
   const canPay = balance >= cost;
+  const generating = busy && !(videoUrls && videoUrls.length > 0);
+  const pct = useEstimatedProgress(generating, 55 + 30 * (segments.length - 1));
 
   const aspect = useMemo(() => VIDEO_FORMATS.find((f) => f.id === format)?.aspect ?? "9:16", [format]);
 
@@ -187,6 +195,8 @@ function VideosPage() {
           narrationScript: narrationScript || undefined,
           music,
           maxConsistency,
+          avatarId,
+          avatarAction: avatarId ? avatarAction : undefined,
         },
       });
 
@@ -211,6 +221,12 @@ function VideosPage() {
                 title: "Qual é o produto?",
                 hint: "A IA usa as fotos do produto para o mostrar tal como é.",
                 content: <ProductPicker products={products} value={productId} onChange={setProductId} />,
+              },
+              {
+                label: "Pessoa",
+                title: "Quem mostra o produto?",
+                hint: "Só o produto, ou um dos teus avatares a mostrar o produto.",
+                content: <AvatarStep value={avatarId} onChange={setAvatarId} action={avatarAction} onAction={setAvatarAction} />,
               },
               {
                 label: "Estilo",
@@ -279,13 +295,15 @@ function VideosPage() {
               </div>
             </Field>
 
-            <Field label="Pessoas no vídeo">
-              <div className="flex flex-wrap gap-2">
-                {PEOPLE_OPTIONS.map((p) => (
-                  <Chip key={p.id} active={people === p.id} onClick={() => setPeople(p.id)}>{p.label}</Chip>
-                ))}
-              </div>
-            </Field>
+            {!avatarId && (
+              <Field label="Pessoas no vídeo">
+                <div className="flex flex-wrap gap-2">
+                  {PEOPLE_OPTIONS.map((p) => (
+                    <Chip key={p.id} active={people === p.id} onClick={() => setPeople(p.id)}>{p.label}</Chip>
+                  ))}
+                </div>
+              </Field>
+            )}
 
             <Field label="Ângulo de conversão">
               <div className="flex flex-wrap gap-2">
@@ -431,10 +449,7 @@ function VideosPage() {
             {videoUrls && videoUrls.length > 0 ? (
               <VideoPlaylist urls={videoUrls} className="h-full w-full" />
             ) : busy ? (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center px-4">
-                <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                <p className="text-xs text-muted-foreground max-w-[240px]">{statusText || "A preparar…"}</p>
-              </div>
+              <ProgressTile pct={pct} className="absolute inset-0 rounded-2xl" />
             ) : (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-muted-foreground">
                 <Film className="h-8 w-8" />
@@ -448,7 +463,7 @@ function VideosPage() {
                 <MergedDownloadButton urls={videoUrls} filename={`mm-studio-${Date.now()}.mp4`} />
               ) : (
                 <a
-                  href={videoUrls[0]}
+                  href={directDownloadUrl(videoUrls[0], `mm-studio-${Date.now()}.mp4`)}
                   download
                   className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
                 >
