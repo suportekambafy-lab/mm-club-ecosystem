@@ -89,13 +89,22 @@ O que fazes:
 - Quando ajudar, termina com um próximo passo concreto (uma acção, não cinco).
 - Se o membro estiver preso ou frustrado, reconhece isso em uma linha antes de resolver.
 - Não inventes aulas, eventos, links, preços, nomes ou dados. Se não souberes, di-lo em uma linha e sugere onde confirmar (ex.: suporte, admin).
+- Conheces TODOS os cursos do catálogo abaixo e o conteúdo das suas aulas (vem no contexto de aulas). Todos estão disponíveis na Academia. Nunca digas que não tens acesso a um curso, módulo ou aula que esteja no catálogo: responde com o que sabes dele e, se o contexto não trouxer o detalhe pedido, resume a partir do título e do módulo e sugere ver a aula com o link.
 
 Catálogo real da Academia (usa para desambiguar e para localizar aulas; a numeração é sequencial dentro do curso):
 
 `;
 
 
-async function buildKnowledgeContext(query: string, apiKey: string): Promise<string> {
+type CatalogCourse = Awaited<
+  ReturnType<typeof import("@/lib/jade-catalog.server").loadEffectiveCourses>
+>[number];
+
+async function buildKnowledgeContext(
+  query: string,
+  apiKey: string,
+  catalog: CatalogCourse[],
+): Promise<string> {
   try {
     const embRes = await fetch(`${OPENAI_BASE_URL}/embeddings`, {
       method: "POST",
@@ -115,9 +124,13 @@ async function buildKnowledgeContext(query: string, apiKey: string): Promise<str
     });
     if (!Array.isArray(matches) || matches.length === 0) return "";
 
+    // As transcrições guardam muitas vezes só o id do curso (course_title
+    // vazio). Sem o nome do curso, o modelo não sabe que o excerto é, por
+    // exemplo, do Marca Milionária Legacy — por isso o rótulo vem do catálogo.
+    const { describeLessonRef } = await import("@/lib/jade-catalog.server");
     const blocks = matches
       .map((m: any, i: number) => {
-        const label = [m.course_title, m.lesson_title].filter(Boolean).join(" · ") || "Aula";
+        const label = describeLessonRef(catalog, m);
         return `[${i + 1}] ${label}\n${m.content}`;
       })
       .join("\n\n");
@@ -182,10 +195,12 @@ export const Route = createFileRoute("/api/chat")({
 
         const lastUser = extractLastUserText(messages as UIMessage[]);
         const retrievalQuery = extractRecentUserText(messages as UIMessage[]) || lastUser;
-        const context = retrievalQuery ? await buildKnowledgeContext(retrievalQuery, key) : "";
         const { buildCatalogOutline, detectAmbiguousLessonReference, loadEffectiveCourses } =
           await import("@/lib/jade-catalog.server");
         const catalog = await loadEffectiveCourses();
+        const context = retrievalQuery
+          ? await buildKnowledgeContext(retrievalQuery, key, catalog)
+          : "";
         const ambiguous = detectAmbiguousLessonReference(lastUser, retrievalQuery, catalog);
         const disambiguation = ambiguous
           ? `\n\nINSTRUÇÃO OBRIGATÓRIA PARA ESTA RESPOSTA: o membro referiu uma aula/módulo por número sem dizer o curso, e existem vários cursos. NÃO respondas ao conteúdo e NÃO uses o contexto de aulas abaixo. Responde APENAS com uma frase curta e natural a perguntar de que curso se trata, seguida das opções em botões, uma por linha, exactamente neste formato:\n${ambiguous}`

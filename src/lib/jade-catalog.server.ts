@@ -94,3 +94,31 @@ export function detectAmbiguousLessonReference(
   if (mentioned.length === 1) return null;
   return courses.map((c) => `[[${c.title}]]`).join("\n");
 }
+
+/**
+ * Rótulo legível de um excerto de aula: "Curso · Módulo · Aula (/academia/…)".
+ * Usa o catálogo efetivo porque as transcrições nem sempre têm course_title.
+ */
+export function describeLessonRef(
+  courses: Course[],
+  ref: { course_id?: string | null; lesson_id?: string | null; course_title?: string | null; lesson_title?: string | null },
+): string {
+  const course = courses.find((c) => c.id === ref.course_id);
+  let moduleTitle: string | null = null;
+  let lessonTitle: string | null = null;
+  for (const mod of course?.modules ?? []) {
+    const lesson = mod.lessons?.find((l) => l.id === ref.lesson_id);
+    if (lesson) {
+      moduleTitle = mod.title?.trim() || null;
+      lessonTitle = lesson.title?.trim() || null;
+      break;
+    }
+  }
+  const parts = [
+    course?.title ?? ref.course_title ?? ref.course_id ?? null,
+    moduleTitle ? `Módulo ${moduleTitle}` : null,
+    lessonTitle ?? ref.lesson_title ?? null,
+  ].filter(Boolean);
+  const label = parts.join(" · ") || "Aula";
+  return course && lessonTitle ? `${label} (/academia/${course.id}/${ref.lesson_id})` : label;
+}
