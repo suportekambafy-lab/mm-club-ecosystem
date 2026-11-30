@@ -2,13 +2,14 @@ import { useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Image as ImageIcon, Film, Library, Package, Gem, Coins, PenTool, ChevronLeft, Plus, Sparkles, UserRound, Repeat } from "lucide-react";
 import { CreditsTopupModal } from "@/components/mm/studio/credits-topup-modal";
+import { ToolShowcase, type ShowcaseTool } from "@/components/mm/studio/tool-showcase";
 
-const pages: { to: string; label: string; hint: string; icon: typeof ImageIcon; wizard?: boolean }[] = [
-  { to: "/ferramentas/studio/imagens", label: "Foto de produto", hint: "Responde a umas perguntas e recebe fotos prontas.", icon: ImageIcon, wizard: true },
-  { to: "/ferramentas/studio/videos", label: "Vídeo de anúncio", hint: "Responde a umas perguntas e recebe o vídeo pronto.", icon: Film, wizard: true },
-  { to: "/ferramentas/studio/logotipos", label: "Logotipo", hint: "Diz o nome e o estilo, nós desenhamos.", icon: PenTool, wizard: true },
-  { to: "/ferramentas/studio/avatares", label: "Avatares", hint: "Pessoas criadas pela IA que mostram os teus produtos.", icon: UserRound },
-  { to: "/ferramentas/studio/trocar", label: "Trocar pessoa", hint: "Põe um avatar e o teu produto no lugar da pessoa do teu vídeo.", icon: Repeat },
+const pages: { to: string; label: string; hint: string; icon: typeof ImageIcon; wizard?: boolean; showcase?: ShowcaseTool }[] = [
+  { to: "/ferramentas/studio/imagens", label: "Foto de produto", hint: "Responde a umas perguntas e recebe fotos prontas.", icon: ImageIcon, wizard: true, showcase: "photo" },
+  { to: "/ferramentas/studio/videos", label: "Vídeo de anúncio", hint: "Responde a umas perguntas e recebe o vídeo pronto.", icon: Film, wizard: true, showcase: "video" },
+  { to: "/ferramentas/studio/logotipos", label: "Logotipo", hint: "Diz o nome e o estilo, nós desenhamos.", icon: PenTool, wizard: true, showcase: "logo" },
+  { to: "/ferramentas/studio/avatares", label: "Avatares", hint: "Pessoas criadas pela IA que mostram os teus produtos.", icon: UserRound, showcase: "avatar" },
+  { to: "/ferramentas/studio/trocar", label: "Trocar pessoa", hint: "Põe um avatar e o teu produto no lugar da pessoa do teu vídeo.", icon: Repeat, showcase: "swap" },
   { to: "/ferramentas/studio/criativos", label: "Os meus criativos", hint: "Tudo o que já criaste, para ver e descarregar.", icon: Library },
   { to: "/ferramentas/studio/produtos", label: "Os meus produtos", hint: "Guarda as fotos de cada produto uma vez.", icon: Package },
   { to: "/ferramentas/studio/marca", label: "A minha marca", hint: "Nome, cores e estilo que a IA usa sempre.", icon: Gem },
@@ -50,6 +51,8 @@ export function StudioShell({ balance, children }: { balance: number | null; chi
           </div>
         </header>
       )}
+
+      {current?.showcase && <ToolShowcase tool={current.showcase} />}
 
       <div>{children}</div>
     </div>

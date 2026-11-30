@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { getStudioContext, listAssets } from "@/lib/studio.functions";
 import { STUDIO_COSTS, IMAGE_BATCH_SIZE, AVATAR_COST, personSwapCost } from "@/lib/studio-config";
+import { useStudioShowcase, ShowcaseMedia, type ShowcaseItem } from "@/components/mm/studio/tool-showcase";
 import { useAvatars } from "@/components/mm/studio/avatar-picker";
 import { LOGO_BATCH_COST } from "@/lib/studio-logo";
 import { THUMB_BATCH_COST } from "@/lib/thumbnail-config";
@@ -101,6 +102,7 @@ function FerramentasHome() {
   const lastVideo = ready.find((a) => a.kind === "video");
   const recent = ready.slice(0, 6);
   const avatars = useAvatars();
+  const showcase = useStudioShowcase().data;
   const avatarUrls = ((avatars.data ?? []) as Array<{ url?: string | null }>).map((a) => a.url).filter(Boolean) as string[];
 
   return (
@@ -148,7 +150,7 @@ function FerramentasHome() {
           title="Foto de produto"
           desc={`${IMAGE_BATCH_SIZE} fotos publicitárias prontas a usar.`}
           price={`${STUDIO_COSTS.imageBatch} créditos`}
-          preview={<PhotoPreview photo={productPhoto} last={lastImage?.thumb_url ?? lastImage?.url ?? null} />}
+          preview={<PhotoPreview photo={productPhoto} last={showcase?.photo[0]?.thumb ?? showcase?.photo[0]?.url ?? lastImage?.thumb_url ?? lastImage?.url ?? null} />}
         />
         <ToolCard
           to="/ferramentas/studio/videos"
@@ -156,7 +158,7 @@ function FerramentasHome() {
           title="Vídeo de anúncio"
           desc="Para Reels, TikTok e anúncios."
           price={`desde ${STUDIO_COSTS.video} créditos`}
-          preview={<VideoPreview photo={productPhoto} last={lastVideo ?? null} />}
+          preview={<VideoPreview photo={productPhoto} last={lastVideo ?? null} example={showcase?.video[0] ?? null} />}
         />
         <ToolCard
           to="/ferramentas/studio/logotipos"
@@ -164,7 +166,7 @@ function FerramentasHome() {
           title="Logotipo"
           desc="3 propostas para a tua marca."
           price={`${LOGO_BATCH_COST} créditos`}
-          preview={<LogoPreview name={brandName} />}
+          preview={<LogoPreview name={brandName} examples={showcase?.logo ?? []} />}
         />
         <ToolCard
           to="/ferramentas/thumbnails"
@@ -172,7 +174,7 @@ function FerramentasHome() {
           title="Thumbnail"
           desc="Cola o link do YouTube e recebe 2."
           price={`${THUMB_BATCH_COST} créditos`}
-          preview={<ThumbPreview />}
+          preview={<ThumbPreview example={showcase?.thumbnail[0] ?? null} />}
         />
         <ToolCard
           to="/ferramentas/studio/trocar"
@@ -181,7 +183,7 @@ function FerramentasHome() {
           desc="Um avatar e o teu produto no teu vídeo."
           price={`desde ${personSwapCost(1)} créditos`}
           tag="Novo"
-          preview={<SwapPreview avatar={avatarUrls[0] ?? null} />}
+          preview={<SwapPreview avatar={avatarUrls[0] ?? null} example={showcase?.swap[0] ?? null} />}
         />
         <ToolCard
           to="/ferramentas/studio/avatares"
@@ -190,7 +192,7 @@ function FerramentasHome() {
           desc="Pessoas IA a mostrar o teu produto."
           price={`${AVATAR_COST} créditos`}
           tag="Novo"
-          preview={<AvatarPreview avatars={avatarUrls} />}
+          preview={<AvatarPreview avatars={[...(showcase?.avatar ?? []).map((a) => a.url), ...avatarUrls]} />}
         />
       </ToolCarousel>
 
@@ -371,23 +373,25 @@ function PhotoPreview({ photo, last }: { photo: string | null; last: string | nu
   );
 }
 
-function VideoPreview({ photo, last }: { photo: string | null; last: AssetRow | null }) {
+function VideoPreview({ photo, last, example }: { photo: string | null; last: AssetRow | null; example: ShowcaseItem | null }) {
   const m = moodOf("cinematografico");
   return (
     <div className="relative flex h-full w-full items-center justify-center" style={{ background: `radial-gradient(90% 80% at 50% 0%, ${m.glow}55, #0b0d0f 70%)` }}>
       <div className="relative h-[82%] overflow-hidden rounded-xl shadow-[0_20px_40px_-12px_rgba(0,0,0,0.8)] ring-1 ring-white/15" style={{ aspectRatio: "9 / 16" }}>
-        {last?.thumb_url ? (
+        {example ? (
+          <ShowcaseMedia item={example} />
+        ) : last?.thumb_url ? (
           <img src={last.thumb_url} alt="" className="h-full w-full object-cover" />
         ) : last?.url ? (
           <video src={last.url} muted playsInline preload="metadata" className="h-full w-full object-cover" />
         ) : (
           <StyleArt id="cinematografico" photo={photo} className="h-full w-full" />
         )}
-        <span className="absolute inset-0 flex items-center justify-center">
+        {!example && <span className="absolute inset-0 flex items-center justify-center">
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-black">
             <Play className="ml-0.5 h-4 w-4 fill-current" />
           </span>
-        </span>
+        </span>}
         <span className="absolute inset-x-2 bottom-2 h-1 overflow-hidden rounded-full bg-white/25">
           <span className="block h-full w-2/5 rounded-full bg-primary" />
         </span>
@@ -397,7 +401,27 @@ function VideoPreview({ photo, last }: { photo: string | null; last: AssetRow | 
   );
 }
 
-function LogoPreview({ name }: { name: string }) {
+function LogoPreview({ name, examples }: { name: string; examples: ShowcaseItem[] }) {
+  if (examples.length >= 4) {
+    return (
+      <div className="grid h-full w-full grid-cols-2 gap-2 bg-[#0d0c0b] p-3">
+        {examples.slice(0, 4).map((it) => (
+          <div key={it.id} className="overflow-hidden rounded-lg bg-white">
+            <ShowcaseMedia item={it} />
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (examples.length > 0) {
+    return (
+      <div className="flex h-full w-full items-center justify-center bg-[#0d0c0b] p-3">
+        <div className="aspect-square h-full overflow-hidden rounded-xl">
+          <ShowcaseMedia item={examples[0]} />
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="grid h-full w-full grid-cols-2 gap-2 bg-[#0d0c0b] p-3">
       {(["monograma", "luxo", "emblema", "tech"] as const).map((id) => (
@@ -409,7 +433,16 @@ function LogoPreview({ name }: { name: string }) {
   );
 }
 
-function ThumbPreview() {
+function ThumbPreview({ example }: { example: ShowcaseItem | null }) {
+  if (example) {
+    return (
+      <div className="flex h-full w-full items-center justify-center" style={{ background: "radial-gradient(90% 80% at 50% 0%, #5a1d1d, #0d0c0b 70%)" }}>
+        <div className="aspect-video w-[84%] overflow-hidden rounded-xl shadow-[0_20px_40px_-12px_rgba(0,0,0,0.8)] ring-1 ring-white/10">
+          <ShowcaseMedia item={example} />
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="flex h-full w-full items-center justify-center" style={{ background: "radial-gradient(90% 80% at 50% 0%, #5a1d1d, #0d0c0b 70%)" }}>
       <svg viewBox="0 0 160 90" className="w-[84%] overflow-hidden rounded-xl shadow-[0_20px_40px_-12px_rgba(0,0,0,0.8)]" aria-hidden>
@@ -445,7 +478,7 @@ function PersonArt({ tone, className }: { tone: string; className?: string }) {
   );
 }
 
-function SwapPreview({ avatar }: { avatar: string | null }) {
+function SwapPreview({ avatar, example }: { avatar: string | null; example: ShowcaseItem | null }) {
   return (
     <div className="relative flex h-full w-full items-center justify-center gap-1.5 pt-4 md:gap-3 md:pt-0" style={{ background: "radial-gradient(90% 80% at 50% 0%, #2a3a55, #0b0d0f 70%)" }}>
       <div className="relative h-[56%] overflow-hidden rounded-xl opacity-70 md:h-[74%] ring-1 ring-white/10" style={{ aspectRatio: "9 / 16" }}>
@@ -456,7 +489,7 @@ function SwapPreview({ avatar }: { avatar: string | null }) {
         <Repeat className="h-4 w-4" />
       </span>
       <div className="relative h-[66%] overflow-hidden rounded-xl shadow md:h-[84%]-[0_20px_40px_-12px_rgba(0,0,0,0.8)] ring-1 ring-primary/60" style={{ aspectRatio: "9 / 16" }}>
-        {avatar ? <img src={avatar} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <PersonArt tone="#5a3d24" className="h-full w-full" />}
+        {example ? <ShowcaseMedia item={example} /> : avatar ? <img src={avatar} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <PersonArt tone="#5a3d24" className="h-full w-full" />}
         <span className="absolute inset-x-0 bottom-1 text-center text-[9px] font-semibold text-white">Depois</span>
       </div>
     </div>

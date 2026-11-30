@@ -13,6 +13,7 @@ import {
   type ThumbStyle,
 } from "@/lib/thumbnail-config";
 import { CreditsPill } from "@/components/mm/studio/studio-shell";
+import { ToolShowcase } from "@/components/mm/studio/tool-showcase";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/ferramentas/thumbnails")({
@@ -105,6 +106,8 @@ function ThumbnailBuilder() {
           <CreditsPill balance={balance} />
         </div>
       </header>
+
+      <ToolShowcase tool="thumbnail" />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,380px)_1fr]">
         <section className="space-y-5 rounded-[28px] ring-1 ring-border bg-surface-1 p-6">
