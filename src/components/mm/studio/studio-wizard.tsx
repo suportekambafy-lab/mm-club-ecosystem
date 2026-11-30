@@ -18,7 +18,18 @@ export type WizardStep = {
  * The last step shows `finish` (the generate button) instead of "Continuar".
  * Steps already visited can be reopened from the step list.
  */
-export function StudioWizard({ steps, finish, className }: { steps: WizardStep[]; finish: ReactNode; className?: string }) {
+export function StudioWizard({
+  steps,
+  finish,
+  className,
+  onStep,
+}: {
+  steps: WizardStep[];
+  finish: ReactNode;
+  className?: string;
+  /** Told which step is showing, e.g. to show extra content under the first one. */
+  onStep?: (index: number) => void;
+}) {
   const [index, setIndex] = useState(0);
   const step = steps[index];
   const last = index === steps.length - 1;
@@ -26,6 +37,7 @@ export function StudioWizard({ steps, finish, className }: { steps: WizardStep[]
 
   const go = (i: number) => {
     setIndex(i);
+    onStep?.(i);
     if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
   };
 

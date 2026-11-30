@@ -13,6 +13,7 @@ import { StudioWizard } from "@/components/mm/studio/studio-wizard";
 import { ProductPicker } from "@/components/mm/studio/studio-pickers";
 import { VisualCard, StyleArt, FormatCard } from "@/components/mm/studio/studio-art";
 import { AvatarStep } from "@/components/mm/studio/avatar-picker";
+import { VideoHistory } from "@/components/mm/studio/video-history";
 import { directDownloadUrl } from "@/lib/download-url";
 import { ProgressTile, useEstimatedProgress } from "@/components/mm/studio/studio-progress";
 import type { AvatarAction } from "@/lib/studio-config";
@@ -68,6 +69,7 @@ function VideosPage() {
   const [music, setMusic] = useState<"none" | "cinematic" | "upbeat" | "elegant" | "epic" | "chill" | "corporate">("none");
   const [maxConsistency, setMaxConsistency] = useState(false);
   const [avatarId, setAvatarId] = useState<string | null>(null);
+  const [step, setStep] = useState(0);
   const [avatarAction, setAvatarAction] = useState<AvatarAction>("hold");
 
   const [busy, setBusy] = useState(false);
@@ -215,6 +217,7 @@ function VideosPage() {
       <section className="space-y-6">
         <div className="space-y-3">
           <StudioWizard
+            onStep={setStep}
             steps={[
               {
                 label: "Produto",
@@ -507,6 +510,7 @@ function VideosPage() {
 
         </div>
       </section>
+      {step === 0 && !busy && <VideoHistory />}
     </div>
   );
 }
