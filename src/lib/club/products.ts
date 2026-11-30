@@ -9,12 +9,14 @@ export interface ClubProduct {
   feature: string | null;
   priceEur: number | null;
   checkoutCode: string | null;
+  /** Ainda não abriu: aparece com "Em breve" e não se pode escolher. */
+  soon?: boolean;
 }
 
 export const CLUB_PRODUCTS: ClubProduct[] = [
   { id: "ecommerce", name: "MM Club E-commerce", tagline: "Marca, loja, COD, fornecedores e tráfego.", feature: null, priceEur: null, checkoutCode: null },
   { id: "infoprodutos", name: "MM Club Infoprodutos", tagline: "Lançamentos, afiliados e social media.", feature: null, priceEur: null, checkoutCode: null },
-  { id: "ia", name: "MM Club IA", tagline: "Inteligência artificial e automações para negócios.", feature: null, priceEur: null, checkoutCode: null },
+  { id: "ia", name: "MM Club IA", tagline: "Inteligência artificial e automações para negócios.", feature: null, priceEur: null, checkoutCode: null, soon: true },
   { id: "cod", name: "MM Club Cash on Delivery", tagline: "Marca Milionária: loja e vendas com pagamento na entrega.", feature: null, priceEur: null, checkoutCode: null },
 ];
 

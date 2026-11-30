@@ -47,6 +47,15 @@ export function AccountMenu({ avatarSrc, initials, displayName, planLabel, expan
         {CLUB_PRODUCTS.map((prod) => {
           const Icon = ICONS[prod.id];
           const unlocked = isUnlocked(prod.id);
+          if (prod.soon) {
+            return (
+              <DropdownMenuItem key={prod.id} disabled className="flex items-center gap-3 py-2.5">
+                <Icon className="h-4 w-4 text-muted-foreground" />
+                <span className="min-w-0 flex-1 truncate">{prod.name}</span>
+                <span className="rounded-full bg-foreground/[0.06] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Em breve</span>
+              </DropdownMenuItem>
+            );
+          }
           return (
             <DropdownMenuItem key={prod.id} asChild onSelect={() => { setActive(prod.id); onPicked?.(); }}>
               <Link to="/academia" className="flex items-center gap-3 py-2.5">
