@@ -319,13 +319,28 @@ export function personSwapCost(seconds: number): number {
 }
 
 /** Vozes para a troca de pessoa (ElevenLabs via fal.ai; o texto e o ritmo mantêm-se). */
-export type SwapVoice = "keep" | "woman_soft" | "woman_bright" | "man_deep" | "man_young";
-export const SWAP_VOICES: { id: SwapVoice; label: string; voice: string | null }[] = [
-  { id: "keep", label: "Manter a voz original", voice: null },
-  { id: "woman_soft", label: "Mulher · suave", voice: "Charlotte" },
-  { id: "woman_bright", label: "Mulher · enérgica", voice: "Jessica" },
-  { id: "man_deep", label: "Homem · grave", voice: "Brian" },
-  { id: "man_young", label: "Homem · jovem", voice: "Liam" },
+export type SwapVoice = string;
+export type SwapVoiceOption = { id: SwapVoice; label: string; desc: string; voice: string | null; gender: "f" | "m" | null };
+export const SWAP_VOICES: SwapVoiceOption[] = [
+  { id: "keep", label: "Manter a voz original", desc: "A tua voz, sem mudanças", voice: null, gender: null },
+  // Mulher
+  { id: "sarah", label: "Sarah", desc: "Jovem e suave", voice: "Sarah", gender: "f" },
+  { id: "jessica", label: "Jessica", desc: "Expressiva e alegre", voice: "Jessica", gender: "f" },
+  { id: "laura", label: "Laura", desc: "Enérgica, estilo redes sociais", voice: "Laura", gender: "f" },
+  { id: "matilda", label: "Matilda", desc: "Calorosa e próxima", voice: "Matilda", gender: "f" },
+  { id: "charlotte", label: "Charlotte", desc: "Calma e envolvente", voice: "Charlotte", gender: "f" },
+  { id: "alice", label: "Alice", desc: "Confiante e clara", voice: "Alice", gender: "f" },
+  { id: "lily", label: "Lily", desc: "Elegante e serena", voice: "Lily", gender: "f" },
+  { id: "aria", label: "Aria", desc: "Madura e marcante", voice: "Aria", gender: "f" },
+  // Homem
+  { id: "liam", label: "Liam", desc: "Jovem e enérgico", voice: "Liam", gender: "m" },
+  { id: "will", label: "Will", desc: "Descontraído e simpático", voice: "Will", gender: "m" },
+  { id: "chris", label: "Chris", desc: "Natural, conversa do dia a dia", voice: "Chris", gender: "m" },
+  { id: "eric", label: "Eric", desc: "Sereno e profissional", voice: "Eric", gender: "m" },
+  { id: "roger", label: "Roger", desc: "Seguro e descontraído", voice: "Roger", gender: "m" },
+  { id: "brian", label: "Brian", desc: "Grave e profundo", voice: "Brian", gender: "m" },
+  { id: "george", label: "George", desc: "Caloroso e maduro", voice: "George", gender: "m" },
+  { id: "daniel", label: "Daniel", desc: "Firme, voz de locutor", voice: "Daniel", gender: "m" },
 ];
 export const SWAP_MAX_SECONDS = 30;
 export const SWAP_MIN_SECONDS = 3;

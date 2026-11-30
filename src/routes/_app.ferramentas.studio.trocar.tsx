@@ -2,8 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Loader2, Package, Repeat, Upload, X } from "lucide-react";
+import { Check, Download, Loader2, Package, Pause, Play, Repeat, Upload, X } from "lucide-react";
 import { useStudio } from "@/lib/studio-context";
+import { getVoicePreview } from "@/lib/voice-preview.functions";
 import { listSwapSources, pollVideoGeneration, startPersonSwap, type SwapSource } from "@/lib/studio.functions";
 import { personSwapCost, SWAP_MAX_SECONDS, SWAP_MIN_SECONDS, SWAP_VOICES, type SwapVoice } from "@/lib/studio-config";
 import { supabase } from "@/integrations/supabase/client";
@@ -306,23 +307,7 @@ function SwapPage() {
             title: "Queres mudar a voz?",
             hint: "As palavras e o ritmo ficam iguais. Só muda o som da voz.",
             content: (
-              <div className="flex flex-wrap justify-center gap-2">
-                {SWAP_VOICES.map((v) => (
-                  <button
-                    key={v.id}
-                    type="button"
-                    onClick={() => setVoice(v.id)}
-                    className={cn(
-                      "rounded-full border px-4 py-2 text-xs font-medium transition",
-                      voice === v.id
-                        ? "border-primary bg-primary text-primary-foreground shadow-[0_10px_30px_-15px_oklch(0.82_0.13_82/0.7)]"
-                        : "border-border bg-surface-1 text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {v.label}
-                  </button>
-                ))}
-              </div>
+              <VoicePicker value={voice} onChange={setVoice} />
             ),
           },
         ]}
@@ -368,6 +353,112 @@ function SwapPage() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function VoicePicker({ value, onChange }: { value: SwapVoice; onChange: (v: SwapVoice) => void }) {
+  const fetchPreview = useServerFn(getVoicePreview);
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const cache = useRef<Record<string, string>>({});
+  const [playing, setPlaying] = useState<string | null>(null);
+  const [loading, setLoading] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => () => audio.current?.pause(), []);
+
+  async function toggle(id: string) {
+    setErr(null);
+    if (playing === id) {
+      audio.current?.pause();
+      setPlaying(null);
+      return;
+    }
+    audio.current?.pause();
+    setPlaying(null);
+    let url = cache.current[id];
+    if (!url) {
+      setLoading(id);
+      try {
+        url = (await fetchPreview({ data: { id } })).url;
+        cache.current[id] = url;
+      } catch (e) {
+        setErr(e instanceof Error ? e.message : "Não consegui tocar esta voz.");
+        setLoading(null);
+        return;
+      }
+      setLoading(null);
+    }
+    const a = new Audio(url);
+    audio.current = a;
+    a.onended = () => setPlaying(null);
+    a.play().then(() => setPlaying(id)).catch(() => setErr("Não consegui tocar esta voz."));
+  }
+
+  const keep = SWAP_VOICES.find((v) => v.id === "keep")!;
+  const groups: { title: string; items: typeof SWAP_VOICES }[] = [
+    { title: "Vozes de mulher", items: SWAP_VOICES.filter((v) => v.gender === "f") },
+    { title: "Vozes de homem", items: SWAP_VOICES.filter((v) => v.gender === "m") },
+  ];
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-6">
+      <button
+        type="button"
+        onClick={() => onChange("keep")}
+        className={cn(
+          "mx-auto flex w-full max-w-md items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left ring-1 transition",
+          value === "keep" ? "bg-primary/10 ring-2 ring-primary" : "bg-surface-1 ring-border hover:ring-primary/50",
+        )}
+      >
+        <span>
+          <span className="block text-sm font-semibold text-foreground">{keep.label}</span>
+          <span className="block text-xs text-muted-foreground">{keep.desc}</span>
+        </span>
+        {value === "keep" && <Check className="h-4 w-4 text-primary" />}
+      </button>
+
+      {groups.map((g) => (
+        <div key={g.title}>
+          <p className="mb-3 text-center text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">{g.title}</p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {g.items.map((v) => {
+              const active = value === v.id;
+              return (
+                <div
+                  key={v.id}
+                  className={cn(
+                    "flex items-center gap-3 rounded-2xl p-2 pr-3 ring-1 transition",
+                    active ? "bg-primary/10 ring-2 ring-primary" : "bg-surface-1 ring-border hover:ring-primary/50",
+                  )}
+                >
+                  <button
+                    type="button"
+                    onClick={() => void toggle(v.id)}
+                    aria-label={playing === v.id ? `Parar ${v.label}` : `Ouvir ${v.label}`}
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition hover:brightness-110"
+                  >
+                    {loading === v.id ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : playing === v.id ? (
+                      <Pause className="h-4 w-4 fill-current" />
+                    ) : (
+                      <Play className="ml-0.5 h-4 w-4 fill-current" />
+                    )}
+                  </button>
+                  <button type="button" onClick={() => onChange(v.id)} className="min-w-0 flex-1 text-left">
+                    <span className="block truncate text-sm font-semibold text-foreground">{v.label}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{v.desc}</span>
+                  </button>
+                  {active && <Check className="h-4 w-4 shrink-0 text-primary" />}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+      <p className="text-center text-xs text-muted-foreground">Carrega no ▶ para ouvir a voz em português. A primeira vez demora uns segundos.</p>
+      {err && <p className="text-center text-xs text-destructive">{err}</p>}
     </div>
   );
 }

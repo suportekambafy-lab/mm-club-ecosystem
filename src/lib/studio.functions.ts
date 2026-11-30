@@ -1964,7 +1964,7 @@ const StartPersonSwapSchema = z.object({
   seconds: z.number().min(1).max(600),
   avatarId: z.string().uuid().nullable().optional(),
   productId: z.string().uuid().nullable().optional(),
-  voice: z.enum(["keep", "woman_soft", "woman_bright", "man_deep", "man_young"]).default("keep"),
+  voice: z.string().max(40).default("keep"),
   notes: z.string().max(300).optional(),
 });
 
