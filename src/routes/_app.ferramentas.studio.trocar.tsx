@@ -1,10 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Loader2, Package, Repeat, Upload, X } from "lucide-react";
 import { useStudio } from "@/lib/studio-context";
-import { pollVideoGeneration, startPersonSwap } from "@/lib/studio.functions";
+import { listSwapSources, pollVideoGeneration, startPersonSwap, type SwapSource } from "@/lib/studio.functions";
 import { personSwapCost, SWAP_MAX_SECONDS, SWAP_MIN_SECONDS, SWAP_VOICES, type SwapVoice } from "@/lib/studio-config";
 import { supabase } from "@/integrations/supabase/client";
 import { uploadMedia } from "@/lib/media-upload";
@@ -20,6 +20,7 @@ export const Route = createFileRoute("/_app/ferramentas/studio/trocar")({
 });
 
 const MAX_UPLOAD_MB = 5 * 1024; // 5 GB (envio em pedaços, ver lib/tus-upload)
+const MAX_SWAP_MB = 300; // limite do editor de vídeo (fal.ai) para a troca
 
 type Source = { path: string; previewUrl: string; seconds: number };
 
@@ -44,6 +45,43 @@ function SwapPage() {
   const [error, setError] = useState<string | null>(null);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const fetchSources = useServerFn(listSwapSources);
+  const sources = useQuery({
+    queryKey: ["studio", "swap-sources"],
+    queryFn: () => fetchSources({ data: undefined as never }),
+    staleTime: 60_000,
+  });
+  const [picking, setPicking] = useState<string | null>(null);
+
+  function readDuration(url: string) {
+    return new Promise<number>((resolve) => {
+      const v = document.createElement("video");
+      v.preload = "metadata";
+      v.onloadedmetadata = () => resolve(v.duration);
+      v.onerror = () => resolve(0);
+      v.src = url;
+    });
+  }
+
+  async function onPickSaved(s: SwapSource) {
+    setError(null);
+    setPicking(s.path);
+    const duration = await readDuration(s.url);
+    setPicking(null);
+    if (!duration || !Number.isFinite(duration)) {
+      setError("Não consegui abrir este vídeo. Envia-o outra vez.");
+      return;
+    }
+    if (duration < SWAP_MIN_SECONDS || duration > SWAP_MAX_SECONDS + 0.05) {
+      setError(`O vídeo tem de ter entre ${SWAP_MIN_SECONDS} e ${SWAP_MAX_SECONDS} segundos (este tem ${Math.round(duration)} s).`);
+      return;
+    }
+    if (s.size && s.size > MAX_SWAP_MB * 1024 * 1024) {
+      setError(`Para trocar a pessoa, o vídeo pode ter no máximo ${MAX_SWAP_MB} MB.`);
+      return;
+    }
+    setSource({ path: s.path, previewUrl: s.url, seconds: duration });
+  }
 
   useEffect(() => () => {
     if (pollTimer.current) clearTimeout(pollTimer.current);
@@ -61,6 +99,10 @@ function SwapPage() {
     setSource(null);
     if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
       setError("O vídeo é demasiado grande (máximo 5 GB).");
+      return;
+    }
+    if (file.size > MAX_SWAP_MB * 1024 * 1024) {
+      setError(`Para trocar a pessoa, o vídeo pode ter no máximo ${MAX_SWAP_MB} MB (o teu tem ${Math.round(file.size / 1024 / 1024)} MB). Exporta-o em 1080p e tenta outra vez.`);
       return;
     }
     const previewUrl = URL.createObjectURL(file);
@@ -91,6 +133,7 @@ function SwapPage() {
         (f) => setUpPct(Math.round(f * 100)),
       );
       setSource({ path, previewUrl, seconds: duration });
+      void sources.refetch();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Falha ao enviar o vídeo.");
     } finally {
@@ -189,9 +232,37 @@ function SwapPage() {
                         <span className="block h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${upPct}%` }} />
                       </span>
                     ) : (
-                      <span className="px-6 text-[11px]">MP4 ou MOV, até 5 GB</span>
+                      <span className="px-6 text-[11px]">MP4 ou MOV, até {MAX_SWAP_MB} MB</span>
                     )}
                   </button>
+                )}
+                {!source && !uploading && (sources.data?.length ?? 0) > 0 && (
+                  <div className="mx-auto mt-6 w-full max-w-3xl">
+                    <p className="mb-3 text-sm font-semibold text-foreground">Ou usa um vídeo que já enviaste</p>
+                    <div className="flex gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                      {sources.data!.map((s) => (
+                        <button
+                          key={s.path}
+                          type="button"
+                          disabled={picking !== null}
+                          onClick={() => void onPickSaved(s)}
+                          className="relative aspect-[9/16] w-24 shrink-0 overflow-hidden rounded-xl bg-black ring-1 ring-border transition hover:ring-2 hover:ring-primary sm:w-28"
+                        >
+                          <video src={`${s.url}#t=0.5`} muted playsInline preload="metadata" className="h-full w-full object-cover" />
+                          {picking === s.path && (
+                            <span className="absolute inset-0 flex items-center justify-center bg-black/50">
+                              <Loader2 className="h-5 w-5 animate-spin text-white" />
+                            </span>
+                          )}
+                          {s.created_at && (
+                            <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-1.5 pb-1 pt-4 text-[10px] font-medium text-white">
+                              {new Date(s.created_at).toLocaleDateString("pt-PT", { day: "numeric", month: "short" })}
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 )}
               </div>
             ),

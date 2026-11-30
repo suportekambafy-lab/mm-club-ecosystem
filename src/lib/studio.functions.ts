@@ -2027,7 +2027,8 @@ export const startPersonSwap = createServerFn({ method: "POST" })
 
     const { falSubmit, FAL_MODELS } = await import("./fal.server");
     let job: FalJobRef;
-    const flash = seconds <= 20;
+    // O modelo rápido só aceita vídeos até 20,05 s reais; com margem, acima de 19,5 s usa o editor (até 30 s).
+    const flash = data.seconds <= 19.5;
     try {
       job = await falSubmit(flash ? FAL_MODELS.swapFlash : FAL_MODELS.swapEdit, {
         prompt,
@@ -2144,3 +2145,29 @@ async function pollPersonSwap(supabase: unknown, userId: string, asset: SwapAsse
     return finish(swapUrl, { voice_failed: true });
   }
 }
+
+/** Vídeos que o membro já enviou para a troca de pessoa (ficam guardados para voltar a usar). */
+export type SwapSource = { path: string; url: string; created_at: string | null; size: number | null };
+
+export const listSwapSources = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<SwapSource[]> => {
+    const { supabase, userId } = context;
+    const folder = `${userId}/swap-sources`;
+    const { data: files, error } = await supabase.storage
+      .from(BUCKET)
+      .list(folder, { limit: 24, sortBy: { column: "created_at", order: "desc" } });
+    if (error || !files) return [];
+    const real = files.filter((f) => f.id && !f.name.startsWith("."));
+    if (real.length === 0) return [];
+    const paths = real.map((f) => `${folder}/${f.name}`);
+    const { data: signed } = await supabase.storage.from(BUCKET).createSignedUrls(paths, 60 * 60 * 6);
+    return real
+      .map((f, i) => ({
+        path: paths[i],
+        url: signed?.[i]?.signedUrl ?? "",
+        created_at: (f.created_at as string | null) ?? null,
+        size: ((f.metadata as { size?: number } | null)?.size ?? null) as number | null,
+      }))
+      .filter((s) => s.url);
+  });
