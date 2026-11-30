@@ -49,6 +49,9 @@ const SAFE_BASE_ALLOW = [
   // AI providers: they never message students or move money.
   "api.openai.com",
   "generativelanguage.googleapis.com",
+  // fal.ai (Kling video edit, voice changer) and its file CDN.
+  "fal.run",
+  "fal.media",
 ];
 
 function env(name: string): string | undefined {

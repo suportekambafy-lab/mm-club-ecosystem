@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { STUDIO_COSTS, IMAGE_FORMATS, videoSegments, videoCost, type ImageFormat, type ImageStyle, type PeoplePreset, type SceneMode, type ConversionHook, type VideoStyle, type VideoFormat } from "./studio-config";
+import { STUDIO_COSTS, IMAGE_FORMATS, videoSegments, videoCost, personSwapCost, SWAP_VOICES, SWAP_MAX_SECONDS, SWAP_MIN_SECONDS, type ImageFormat, type ImageStyle, type PeoplePreset, type SceneMode, type ConversionHook, type VideoStyle, type VideoFormat } from "./studio-config";
 import { buildImagePrompt, buildVideoPrompt, type BrandDna, type ProductCtx } from "./studio-prompt";
 import { consistencyBlock, pickContinuityStrategy, type ConsistencyLock } from "./studio-consistency";
 import { localeDirective, normalizeLegacyLocale, normalizeLegacyVoice, VOICE_GENDERS } from "./studio-languages";
@@ -917,6 +917,10 @@ export const pollVideoGeneration = createServerFn({ method: "POST" })
     }
     if (meta.status === "failed") {
       return { status: "failed" as const, id: asset.id, error: meta.error ?? "Geração falhou." };
+    }
+
+    if ((meta as { provider?: string }).provider === "fal_swap") {
+      return pollPersonSwap(supabase, userId, asset as SwapAsset, meta as unknown as SwapMeta);
     }
 
     // Legacy: interação única sem array de segmentos
@@ -1875,5 +1879,205 @@ async function loadAvatarRef(
     return { ref, description: meta.avatar_description ?? "", name: meta.avatar_name ?? "Avatar" };
   } catch {
     throw new Error("Não consegui abrir o retrato do avatar. Tenta outra vez (não gastaste créditos).");
+  }
+}
+
+
+// ============ TROCAR PESSOA / PRODUTO NUM VÍDEO DO MEMBRO (Kling via fal.ai) ============
+// O Gemini não edita vídeos enviados a partir da Europa; o Kling (fal.ai) sim.
+
+type FalJobRef = { requestId: string; statusUrl: string; responseUrl: string };
+type SwapMeta = {
+  provider: "fal_swap";
+  status: "pending" | "ready" | "failed";
+  stage: "swap" | "voice" | "merge";
+  job: FalJobRef;
+  voice: string | null;
+  duration: number;
+  swap_video_url?: string;
+  voice_failed?: boolean;
+  segments?: VideoSegment[];
+  error?: string;
+};
+type SwapAsset = { id: string; url: string | null; credits_used: number | null; metadata: unknown };
+
+const StartPersonSwapSchema = z.object({
+  videoPath: z.string().min(3).max(400),
+  seconds: z.number().min(1).max(600),
+  avatarId: z.string().uuid().nullable().optional(),
+  productId: z.string().uuid().nullable().optional(),
+  voice: z.enum(["keep", "woman_soft", "woman_bright", "man_deep", "man_young"]).default("keep"),
+  notes: z.string().max(300).optional(),
+});
+
+function toDataUrl(ref: { bytes: Uint8Array; mime: string }): string {
+  const mime = ref.mime.startsWith("image/") ? ref.mime : "image/jpeg";
+  return `data:${mime};base64,${bytesToB64(ref.bytes)}`;
+}
+
+export const startPersonSwap = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => StartPersonSwapSchema.parse(v))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    if (!data.avatarId && !data.productId) throw new Error("Escolhe uma pessoa ou um produto para trocar.");
+    if (!data.videoPath.startsWith(`${userId}/`) || data.videoPath.includes("..")) throw new Error("Vídeo inválido.");
+    if (data.seconds > SWAP_MAX_SECONDS + 0.05) throw new Error(`O vídeo pode ter no máximo ${SWAP_MAX_SECONDS} segundos.`);
+    if (data.seconds < SWAP_MIN_SECONDS) throw new Error(`O vídeo tem de ter pelo menos ${SWAP_MIN_SECONDS} segundos.`);
+    const seconds = Math.max(SWAP_MIN_SECONDS, Math.min(SWAP_MAX_SECONDS, Math.floor(data.seconds)));
+    const db = supabase as unknown as StorageClient;
+
+    // Referências primeiro: se falharem, não se gastam créditos.
+    const images: string[] = [];
+    let personLine = "";
+    let productLine = "";
+    if (data.avatarId) {
+      const avatar = await loadAvatarRef(supabase, userId, data.avatarId);
+      images.push(toDataUrl(avatar.ref));
+      personLine = `Replace the person in @Video1 with the person shown in @Image${images.length}${avatar.description ? ` (${avatar.description})` : ""}: same face, hair, skin tone and body. `;
+    }
+    let productName = "";
+    if (data.productId) {
+      const { data: product } = await supabase
+        .from("mm_studio_products")
+        .select("name, photos")
+        .eq("id", data.productId)
+        .eq("user_id", userId)
+        .maybeSingle();
+      const photo = ((product as { photos?: string[] } | null)?.photos ?? [])[0];
+      if (!photo) throw new Error("Este produto não tem fotos. Adiciona uma foto primeiro (não gastaste créditos).");
+      try {
+        images.push(toDataUrl(await fetchAsBytes(photo, db)));
+      } catch {
+        throw new Error("Não consegui abrir a foto do produto. Tenta outra vez (não gastaste créditos).");
+      }
+      productName = (product as { name?: string } | null)?.name ?? "";
+      productLine = `Replace the product the person holds or shows in @Video1 with the product in @Image${images.length}${productName ? ` (${productName})` : ""}: exact same shape, colours, label and size proportions. `;
+    }
+    const prompt = `${personLine}${productLine}Keep everything else from @Video1 identical: the gestures, hand movements, lip movements, camera movement, framing, background, lighting and timing.${data.notes ? ` ${data.notes}` : ""}`;
+
+    const signed = await supabase.storage.from(BUCKET).createSignedUrl(data.videoPath, 60 * 60 * 24);
+    if (signed.error || !signed.data) throw new Error("Não consegui abrir o teu vídeo. Envia-o outra vez.");
+
+    const cost = personSwapCost(seconds);
+    const { data: newBal, error: spendErr } = await supabase.rpc("mm_studio_spend_credits", {
+      _user_id: userId,
+      _amount: cost,
+      _reason: "person_swap",
+    });
+    if (spendErr) {
+      if (String(spendErr.message).includes("insufficient_credits")) throw new Error("Créditos insuficientes para trocar a pessoa.");
+      throw new Error(spendErr.message);
+    }
+
+    const { falSubmit, FAL_MODELS } = await import("./fal.server");
+    let job: FalJobRef;
+    const flash = seconds <= 20;
+    try {
+      job = await falSubmit(flash ? FAL_MODELS.swapFlash : FAL_MODELS.swapEdit, {
+        prompt,
+        video_url: signed.data.signedUrl,
+        image_urls: images,
+        keep_audio: true,
+        duration: seconds,
+        ...(flash ? {} : { resolution: "720p", aspect_ratio: "auto" }),
+      });
+    } catch (err) {
+      await supabase.rpc("mm_studio_refund_credits", { _user_id: userId, _amount: cost, _reason: "person_swap_failed" });
+      throw err;
+    }
+
+    const voice = SWAP_VOICES.find((v) => v.id === data.voice)?.voice ?? null;
+    const meta: SwapMeta = { provider: "fal_swap", status: "pending", stage: "swap", job, voice, duration: seconds, segments: [] };
+    const { data: asset, error: aErr } = await supabase
+      .from("mm_studio_assets")
+      .insert({
+        user_id: userId,
+        kind: "video",
+        url: `pending://${job.requestId}`,
+        format: "person_swap",
+        product_id: data.productId ?? null,
+        credits_used: cost,
+        metadata: { ...meta, avatar_id: data.avatarId ?? null, source_path: data.videoPath, product_name: productName || null } as never,
+      })
+      .select("id")
+      .single();
+    if (aErr) throw new Error(aErr.message);
+    return { assetId: asset.id, balance: newBal as number };
+  });
+
+async function pollPersonSwap(supabase: unknown, userId: string, asset: SwapAsset, meta: SwapMeta) {
+  const db = supabase as { from: (t: string) => any; rpc: (f: string, a: Record<string, unknown>) => Promise<unknown> };
+  const { falStatus, falResult, falSubmit, falDownload, FAL_MODELS } = await import("./fal.server");
+  const full = (asset.metadata ?? {}) as Record<string, unknown>;
+  const save = async (patch: Partial<SwapMeta> & Record<string, unknown>, extra: Record<string, unknown> = {}) => {
+    await db.from("mm_studio_assets").update({ ...extra, metadata: { ...full, ...patch } as never }).eq("id", asset.id);
+  };
+
+  const finish = async (videoUrl: string, patch: Partial<SwapMeta> = {}) => {
+    const bytes = await falDownload(videoUrl);
+    const path = `${userId}/videos/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.mp4`;
+    const store = supabase as unknown as SupabaseCtx;
+    const up = await store.storage.from(BUCKET).upload(path, bytes, { contentType: "video/mp4", upsert: false });
+    if (up.error) throw new Error(up.error.message);
+    const signed = await store.storage.from(BUCKET).createSignedUrl(path, 60 * 60 * 24 * 365 * 10);
+    if (signed.error || !signed.data) throw new Error(signed.error?.message ?? "URL falhou");
+    const url = signed.data.signedUrl;
+    const segments: VideoSegment[] = [{ index: 0, duration: meta.duration, interaction_id: meta.job.requestId, status: "ready", url, storage_path: path }];
+    await save({ ...patch, status: "ready", segments }, { url, thumb_url: url });
+    return { status: "ready" as const, url, urls: [url], id: asset.id, qc: null };
+  };
+
+  const fail = async (message: string) => {
+    const amount = Number(asset.credits_used ?? 0);
+    if (amount > 0) await db.rpc("mm_studio_refund_credits", { _user_id: userId, _amount: amount, _reason: "person_swap_failed" });
+    await save({ status: "failed", error: message });
+    return { status: "failed" as const, id: asset.id, error: `${message} Os créditos foram devolvidos.` };
+  };
+
+  const st = await falStatus(meta.job);
+  if (st.state === "pending") return { status: "pending" as const, id: asset.id };
+
+  if (meta.stage === "swap") {
+    if (st.state === "failed") return fail(st.error ?? "A troca falhou.");
+    let swapUrl: string;
+    try {
+      const res = await falResult<{ video?: { url?: string } }>(meta.job);
+      if (!res.video?.url) throw new Error("O editor não devolveu vídeo.");
+      swapUrl = res.video.url;
+    } catch (err) {
+      return fail(err instanceof Error ? err.message : "A troca falhou.");
+    }
+    if (!meta.voice) {
+      try {
+        return await finish(swapUrl);
+      } catch (err) {
+        return fail(err instanceof Error ? err.message : "Não consegui guardar o vídeo.");
+      }
+    }
+    try {
+      const job = await falSubmit(FAL_MODELS.voice, { audio_url: swapUrl, voice: meta.voice, model_id: "eleven_multilingual_sts_v2" });
+      await save({ stage: "voice", job, swap_video_url: swapUrl });
+      return { status: "pending" as const, id: asset.id };
+    } catch {
+      return finish(swapUrl, { voice_failed: true });
+    }
+  }
+
+  const swapUrl = meta.swap_video_url ?? "";
+  if (st.state === "failed") return finish(swapUrl, { voice_failed: true });
+  try {
+    if (meta.stage === "voice") {
+      const res = await falResult<{ audio?: { url?: string } }>(meta.job);
+      if (!res.audio?.url) throw new Error("sem áudio");
+      const job = await falSubmit(FAL_MODELS.merge, { video_url: swapUrl, audio_url: res.audio.url });
+      await save({ stage: "merge", job });
+      return { status: "pending" as const, id: asset.id };
+    }
+    const res = await falResult<{ video?: { url?: string } }>(meta.job);
+    if (!res.video?.url) throw new Error("sem vídeo");
+    return await finish(res.video.url);
+  } catch {
+    return finish(swapUrl, { voice_failed: true });
   }
 }

@@ -317,3 +317,15 @@ export const AVATAR_ACTIONS: { id: AvatarAction; label: string; en: string }[] =
 export function personSwapCost(seconds: number): number {
   return seconds <= 15 ? 600 : 1200;
 }
+
+/** Vozes para a troca de pessoa (ElevenLabs via fal.ai; o texto e o ritmo mantêm-se). */
+export type SwapVoice = "keep" | "woman_soft" | "woman_bright" | "man_deep" | "man_young";
+export const SWAP_VOICES: { id: SwapVoice; label: string; voice: string | null }[] = [
+  { id: "keep", label: "Manter a voz original", voice: null },
+  { id: "woman_soft", label: "Mulher · suave", voice: "Charlotte" },
+  { id: "woman_bright", label: "Mulher · enérgica", voice: "Jessica" },
+  { id: "man_deep", label: "Homem · grave", voice: "Brian" },
+  { id: "man_young", label: "Homem · jovem", voice: "Liam" },
+];
+export const SWAP_MAX_SECONDS = 30;
+export const SWAP_MIN_SECONDS = 3;

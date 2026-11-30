@@ -17,11 +17,18 @@ export function AvatarStep({
   onChange,
   action,
   onAction,
+  noneTitle = "Sem pessoa",
+  noneLabel = "Só o produto",
+  showActions = true,
 }: {
   value: string | null;
   onChange: (id: string | null) => void;
-  action: AvatarAction;
-  onAction: (a: AvatarAction) => void;
+  action?: AvatarAction;
+  onAction?: (a: AvatarAction) => void;
+  /** Texts of the "no avatar" card. */
+  noneTitle?: string;
+  noneLabel?: string;
+  showActions?: boolean;
 }) {
   const { data: avatars = [], isLoading } = useAvatars();
 
@@ -36,11 +43,11 @@ export function AvatarStep({
             )}
           >
             <Package className="h-6 w-6" />
-            <span className="px-2 text-center text-[11px]">Sem pessoa</span>
+            <span className="px-2 text-center text-[11px]">{noneTitle}</span>
             {value === null && <Tick />}
           </span>
           <span className={cn("mt-1.5 block truncate text-xs font-medium", value === null ? "text-foreground" : "text-muted-foreground")}>
-            Só o produto
+            {noneLabel}
           </span>
         </button>
 
@@ -74,7 +81,7 @@ export function AvatarStep({
         </Link>
       </div>
 
-      {value && (
+      {value && showActions && onAction && (
         <div>
           <p className="mb-3 text-sm font-semibold text-foreground">O que faz com o produto?</p>
           <div className="flex flex-wrap justify-center gap-2">

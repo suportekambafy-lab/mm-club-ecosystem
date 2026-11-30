@@ -128,6 +128,7 @@ import { Route as AppFerramentasStudioImagensRouteImport } from './routes/_app.f
 import { Route as AppFerramentasStudioLogotiposRouteImport } from './routes/_app.ferramentas.studio.logotipos'
 import { Route as AppFerramentasStudioMarcaRouteImport } from './routes/_app.ferramentas.studio.marca'
 import { Route as AppFerramentasStudioProdutosRouteImport } from './routes/_app.ferramentas.studio.produtos'
+import { Route as AppFerramentasStudioTrocarRouteImport } from './routes/_app.ferramentas.studio.trocar'
 import { Route as AppFerramentasStudioVideosRouteImport } from './routes/_app.ferramentas.studio.videos'
 import { Route as AppLivesLiveIdSalaRouteImport } from './routes/_app.lives_.$liveId.sala'
 import { Route as AdminFinanceiroClienteUserIdRouteImport } from './routes/admin.financeiro.cliente.$userId'
@@ -793,6 +794,12 @@ const AppFerramentasStudioProdutosRoute =
     path: '/produtos',
     getParentRoute: () => AppFerramentasStudioRoute,
   } as any)
+const AppFerramentasStudioTrocarRoute =
+  AppFerramentasStudioTrocarRouteImport.update({
+    id: '/trocar',
+    path: '/trocar',
+    getParentRoute: () => AppFerramentasStudioRoute,
+  } as any)
 const AppFerramentasStudioVideosRoute =
   AppFerramentasStudioVideosRouteImport.update({
     id: '/videos',
@@ -1155,6 +1162,7 @@ export interface FileRoutesByFullPath {
   '/ferramentas/studio/logotipos': typeof AppFerramentasStudioLogotiposRoute
   '/ferramentas/studio/marca': typeof AppFerramentasStudioMarcaRoute
   '/ferramentas/studio/produtos': typeof AppFerramentasStudioProdutosRoute
+  '/ferramentas/studio/trocar': typeof AppFerramentasStudioTrocarRoute
   '/ferramentas/studio/videos': typeof AppFerramentasStudioVideosRoute
   '/lives/$liveId/sala': typeof AppLivesLiveIdSalaRoute
   '/admin/financeiro/cliente/$userId': typeof AdminFinanceiroClienteUserIdRoute
@@ -1307,6 +1315,7 @@ export interface FileRoutesByTo {
   '/ferramentas/studio/logotipos': typeof AppFerramentasStudioLogotiposRoute
   '/ferramentas/studio/marca': typeof AppFerramentasStudioMarcaRoute
   '/ferramentas/studio/produtos': typeof AppFerramentasStudioProdutosRoute
+  '/ferramentas/studio/trocar': typeof AppFerramentasStudioTrocarRoute
   '/ferramentas/studio/videos': typeof AppFerramentasStudioVideosRoute
   '/lives/$liveId/sala': typeof AppLivesLiveIdSalaRoute
   '/admin/financeiro/cliente/$userId': typeof AdminFinanceiroClienteUserIdRoute
@@ -1471,6 +1480,7 @@ export interface FileRoutesById {
   '/_app/ferramentas/studio/logotipos': typeof AppFerramentasStudioLogotiposRoute
   '/_app/ferramentas/studio/marca': typeof AppFerramentasStudioMarcaRoute
   '/_app/ferramentas/studio/produtos': typeof AppFerramentasStudioProdutosRoute
+  '/_app/ferramentas/studio/trocar': typeof AppFerramentasStudioTrocarRoute
   '/_app/ferramentas/studio/videos': typeof AppFerramentasStudioVideosRoute
   '/_app/lives_/$liveId/sala': typeof AppLivesLiveIdSalaRoute
   '/admin/financeiro/cliente/$userId': typeof AdminFinanceiroClienteUserIdRoute
@@ -1634,6 +1644,7 @@ export interface FileRouteTypes {
     | '/ferramentas/studio/logotipos'
     | '/ferramentas/studio/marca'
     | '/ferramentas/studio/produtos'
+    | '/ferramentas/studio/trocar'
     | '/ferramentas/studio/videos'
     | '/lives/$liveId/sala'
     | '/admin/financeiro/cliente/$userId'
@@ -1786,6 +1797,7 @@ export interface FileRouteTypes {
     | '/ferramentas/studio/logotipos'
     | '/ferramentas/studio/marca'
     | '/ferramentas/studio/produtos'
+    | '/ferramentas/studio/trocar'
     | '/ferramentas/studio/videos'
     | '/lives/$liveId/sala'
     | '/admin/financeiro/cliente/$userId'
@@ -1949,6 +1961,7 @@ export interface FileRouteTypes {
     | '/_app/ferramentas/studio/logotipos'
     | '/_app/ferramentas/studio/marca'
     | '/_app/ferramentas/studio/produtos'
+    | '/_app/ferramentas/studio/trocar'
     | '/_app/ferramentas/studio/videos'
     | '/_app/lives_/$liveId/sala'
     | '/admin/financeiro/cliente/$userId'
@@ -2899,6 +2912,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppFerramentasStudioProdutosRouteImport
       parentRoute: typeof AppFerramentasStudioRoute
     }
+    '/_app/ferramentas/studio/trocar': {
+      id: '/_app/ferramentas/studio/trocar'
+      path: '/trocar'
+      fullPath: '/ferramentas/studio/trocar'
+      preLoaderRoute: typeof AppFerramentasStudioTrocarRouteImport
+      parentRoute: typeof AppFerramentasStudioRoute
+    }
     '/_app/ferramentas/studio/videos': {
       id: '/_app/ferramentas/studio/videos'
       path: '/videos'
@@ -3288,6 +3308,7 @@ interface AppFerramentasStudioRouteChildren {
   AppFerramentasStudioLogotiposRoute: typeof AppFerramentasStudioLogotiposRoute
   AppFerramentasStudioMarcaRoute: typeof AppFerramentasStudioMarcaRoute
   AppFerramentasStudioProdutosRoute: typeof AppFerramentasStudioProdutosRoute
+  AppFerramentasStudioTrocarRoute: typeof AppFerramentasStudioTrocarRoute
   AppFerramentasStudioVideosRoute: typeof AppFerramentasStudioVideosRoute
   AppFerramentasStudioIndexRoute: typeof AppFerramentasStudioIndexRoute
 }
@@ -3299,6 +3320,7 @@ const AppFerramentasStudioRouteChildren: AppFerramentasStudioRouteChildren = {
   AppFerramentasStudioLogotiposRoute: AppFerramentasStudioLogotiposRoute,
   AppFerramentasStudioMarcaRoute: AppFerramentasStudioMarcaRoute,
   AppFerramentasStudioProdutosRoute: AppFerramentasStudioProdutosRoute,
+  AppFerramentasStudioTrocarRoute: AppFerramentasStudioTrocarRoute,
   AppFerramentasStudioVideosRoute: AppFerramentasStudioVideosRoute,
   AppFerramentasStudioIndexRoute: AppFerramentasStudioIndexRoute,
 }
@@ -3581,13 +3603,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

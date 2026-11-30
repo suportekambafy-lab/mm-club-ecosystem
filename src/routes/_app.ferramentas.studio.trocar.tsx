@@ -1,0 +1,288 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useQueryClient } from "@tanstack/react-query";
+import { Download, Loader2, Package, Repeat, Upload, X } from "lucide-react";
+import { useStudio } from "@/lib/studio-context";
+import { pollVideoGeneration, startPersonSwap } from "@/lib/studio.functions";
+import { personSwapCost, SWAP_MAX_SECONDS, SWAP_MIN_SECONDS, SWAP_VOICES, type SwapVoice } from "@/lib/studio-config";
+import { supabase } from "@/integrations/supabase/client";
+import { uploadMedia } from "@/lib/media-upload";
+import { cn } from "@/lib/utils";
+import { StudioWizard } from "@/components/mm/studio/studio-wizard";
+import { ProductPicker } from "@/components/mm/studio/studio-pickers";
+import { AvatarStep } from "@/components/mm/studio/avatar-picker";
+import { ProgressTile, useEstimatedProgress } from "@/components/mm/studio/studio-progress";
+import { directDownloadUrl } from "@/lib/download-url";
+
+export const Route = createFileRoute("/_app/ferramentas/studio/trocar")({
+  component: SwapPage,
+});
+
+const MAX_UPLOAD_MB = 200;
+
+type Source = { path: string; previewUrl: string; seconds: number };
+
+function SwapPage() {
+  const { products, balance, refresh } = useStudio();
+  const start = useServerFn(startPersonSwap);
+  const poll = useServerFn(pollVideoGeneration);
+  const qc = useQueryClient();
+
+  const [source, setSource] = useState<Source | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [avatarId, setAvatarId] = useState<string | null>(null);
+  const [keepProduct, setKeepProduct] = useState(false);
+  const firstProductId = (products[0] as { id?: string } | undefined)?.id ?? null;
+  const [productId, setProductId] = useState<string | null>(firstProductId);
+  const [voice, setVoice] = useState<SwapVoice>("keep");
+
+  const [busy, setBusy] = useState(false);
+  const [resultUrl, setResultUrl] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => () => {
+    if (pollTimer.current) clearTimeout(pollTimer.current);
+  }, []);
+
+  const seconds = source?.seconds ?? 0;
+  const cost = personSwapCost(Math.floor(seconds || SWAP_MIN_SECONDS));
+  const product = keepProduct ? null : productId;
+  const somethingToSwap = Boolean(avatarId || product);
+  const canPay = balance >= cost;
+  const pct = useEstimatedProgress(busy && !resultUrl, seconds > 20 ? 360 : 240);
+
+  async function onPickFile(file: File) {
+    setError(null);
+    setSource(null);
+    if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
+      setError(`O vídeo é demasiado grande (máximo ${MAX_UPLOAD_MB} MB).`);
+      return;
+    }
+    const previewUrl = URL.createObjectURL(file);
+    const duration = await new Promise<number>((resolve) => {
+      const v = document.createElement("video");
+      v.preload = "metadata";
+      v.onloadedmetadata = () => resolve(v.duration);
+      v.onerror = () => resolve(0);
+      v.src = previewUrl;
+    });
+    if (!duration || !Number.isFinite(duration)) {
+      setError("Não consegui ler este vídeo. Tenta um ficheiro MP4 ou MOV.");
+      return;
+    }
+    if (duration < SWAP_MIN_SECONDS || duration > SWAP_MAX_SECONDS + 0.05) {
+      setError(`O vídeo tem de ter entre ${SWAP_MIN_SECONDS} e ${SWAP_MAX_SECONDS} segundos (o teu tem ${Math.round(duration)} s). Corta-o no telemóvel e tenta outra vez.`);
+      return;
+    }
+    setUploading(true);
+    try {
+      const { data: u } = await supabase.auth.getUser();
+      const { path } = await uploadMedia("studio-media", file, `${u.user?.id ?? "anon"}/swap-sources`, "video");
+      setSource({ path, previewUrl, seconds: duration });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Falha ao enviar o vídeo.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function loopPoll(assetId: string) {
+    if (pollTimer.current) clearTimeout(pollTimer.current);
+    try {
+      const r = (await poll({ data: { assetId } })) as { status: string; url?: string; error?: string };
+      if (r.status === "ready" && r.url) {
+        setResultUrl(r.url);
+        setBusy(false);
+        refresh();
+        qc.invalidateQueries({ queryKey: ["studio", "assets", "video"] });
+        return;
+      }
+      if (r.status === "failed") {
+        setError(r.error ?? "A troca falhou.");
+        setBusy(false);
+        refresh();
+        return;
+      }
+    } catch {
+      /* rede: tenta de novo */
+    }
+    pollTimer.current = setTimeout(() => loopPoll(assetId), 8000);
+  }
+
+  async function onSwap() {
+    if (!source) return;
+    setError(null);
+    setResultUrl(null);
+    setNote(null);
+    setBusy(true);
+    try {
+      const r = await start({
+        data: { videoPath: source.path, seconds: source.seconds, avatarId, productId: product, voice },
+      });
+      refresh();
+      setNote("A trocar… costuma demorar 3 a 6 minutos. Podes sair desta página: o vídeo fica guardado nos teus criativos.");
+      loopPoll(r.assetId);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Falha ao iniciar.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <StudioWizard
+        steps={[
+          {
+            label: "Vídeo",
+            title: "Envia o teu vídeo",
+            hint: `Um vídeo teu a falar ou a mostrar um produto, de ${SWAP_MIN_SECONDS} a ${SWAP_MAX_SECONDS} segundos.`,
+            ready: Boolean(source) && !uploading,
+            content: (
+              <div className="mx-auto max-w-md space-y-4 text-center">
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept="video/mp4,video/quicktime,video/webm,video/x-m4v"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void onPickFile(f);
+                    e.target.value = "";
+                  }}
+                />
+                {source ? (
+                  <div className="relative mx-auto w-full max-w-[260px] overflow-hidden rounded-2xl bg-background/60 ring-1 ring-border">
+                    <video src={source.previewUrl} controls playsInline className="w-full" />
+                    <button
+                      type="button"
+                      onClick={() => setSource(null)}
+                      className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-background/80 text-foreground"
+                      aria-label="Trocar de vídeo"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                    <p className="py-2 text-xs text-muted-foreground">{Math.round(source.seconds)} segundos</p>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={uploading}
+                    onClick={() => fileInput.current?.click()}
+                    className="flex aspect-[9/12] w-full max-w-[260px] mx-auto flex-col items-center justify-center gap-3 rounded-2xl border-[1.5px] border-dashed border-border text-muted-foreground transition hover:border-primary/50 hover:text-primary"
+                  >
+                    {uploading ? <Loader2 className="h-7 w-7 animate-spin" /> : <Upload className="h-7 w-7" />}
+                    <span className="px-6 text-sm font-medium">{uploading ? "A enviar o vídeo…" : "Escolher vídeo"}</span>
+                    <span className="px-6 text-[11px]">MP4 ou MOV, até {MAX_UPLOAD_MB} MB</span>
+                  </button>
+                )}
+              </div>
+            ),
+          },
+          {
+            label: "Pessoa",
+            title: "Quem aparece no vídeo?",
+            hint: "Escolhe um avatar para ficar no teu lugar, ou mantém a pessoa do vídeo.",
+            content: (
+              <AvatarStep value={avatarId} onChange={setAvatarId} noneTitle="Manter a pessoa" noneLabel="Sem troca" showActions={false} />
+            ),
+          },
+          {
+            label: "Produto",
+            title: "Que produto aparece na mão?",
+            hint: "A IA troca o que tens na mão pelo produto que escolheres.",
+            ready: somethingToSwap,
+            content: (
+              <div className="space-y-4">
+                <div className="flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => setKeepProduct((v) => !v)}
+                    className={cn(
+                      "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium transition",
+                      keepProduct ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface-1 text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    <Package className="h-3.5 w-3.5" /> Manter o produto do vídeo
+                  </button>
+                </div>
+                {!keepProduct && <ProductPicker products={products} value={productId} onChange={setProductId} />}
+                {!somethingToSwap && (
+                  <p className="text-center text-xs text-destructive">Escolhe um avatar ou um produto: senão não há nada para trocar.</p>
+                )}
+              </div>
+            ),
+          },
+          {
+            label: "Voz",
+            title: "Queres mudar a voz?",
+            hint: "As palavras e o ritmo ficam iguais. Só muda o som da voz.",
+            content: (
+              <div className="flex flex-wrap justify-center gap-2">
+                {SWAP_VOICES.map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => setVoice(v.id)}
+                    className={cn(
+                      "rounded-full border px-4 py-2 text-xs font-medium transition",
+                      voice === v.id
+                        ? "border-primary bg-primary text-primary-foreground shadow-[0_10px_30px_-15px_oklch(0.82_0.13_82/0.7)]"
+                        : "border-border bg-surface-1 text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {v.label}
+                  </button>
+                ))}
+              </div>
+            ),
+          },
+        ]}
+        finish={
+          <button
+            onClick={onSwap}
+            disabled={busy || !source || !somethingToSwap || !canPay}
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-7 py-3 text-sm font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-40"
+          >
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Repeat className="h-4 w-4" />}
+            {busy ? "A trocar…" : canPay ? `Trocar · ${cost} créditos` : `Precisas de ${cost} créditos`}
+          </button>
+        }
+      />
+
+      {error && <p className="mx-auto max-w-xl rounded-2xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">{error}</p>}
+      {note && !error && busy && <p className="text-center text-xs text-muted-foreground">{note}</p>}
+
+      {(busy || resultUrl) && (
+        <div className="mx-auto grid w-full max-w-2xl grid-cols-2 gap-4 rounded-[28px] bg-surface-1 p-4 ring-1 ring-border">
+          <div>
+            <p className="mb-2 text-center text-xs font-semibold text-muted-foreground">Antes</p>
+            {source && <video src={source.previewUrl} controls playsInline className="w-full rounded-2xl" />}
+          </div>
+          <div>
+            <p className="mb-2 text-center text-xs font-semibold text-foreground">Depois</p>
+            {resultUrl ? (
+              <>
+                <video src={resultUrl} controls playsInline className="w-full rounded-2xl" />
+                <a
+                  href={directDownloadUrl(resultUrl, `mm-troca-${Date.now()}.mp4`)}
+                  download
+                  className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
+                >
+                  <Download className="h-3.5 w-3.5" /> Descarregar vídeo (MP4)
+                </a>
+              </>
+            ) : (
+              <div className="relative aspect-[9/16] overflow-hidden rounded-2xl">
+                <ProgressTile pct={pct} className="absolute inset-0 rounded-2xl" />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
