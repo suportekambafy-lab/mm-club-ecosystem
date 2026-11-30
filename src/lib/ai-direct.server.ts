@@ -3,7 +3,7 @@
  *
  * Calls written for the Lovable AI gateway (OpenAI-compatible) are answered by:
  *   - OpenAI (OPENAI_API_KEY) for chat, embeddings, images and transcription;
- *   - Gemini (GEMINI_API_KEY) for video generation (/v1/videos, Veo).
+ *   - Gemini (GEMINI_API_KEY) for video generation (/v1/videos, Gemini Omni via the Interactions API).
  *
  * Model overrides: OPENAI_CHAT_MODEL, OPENAI_CHAT_MODEL_LITE, OPENAI_IMAGE_MODEL,
  * OPENAI_IMAGE_FALLBACK_MODEL, GEMINI_VIDEO_MODEL.
@@ -102,54 +102,66 @@ async function openai(original: Fetch, request: Request, path: string, search: s
   });
 }
 
-// ---- Video: emulate the gateway's /v1/videos API on top of Gemini (Veo) ----
+// ---- Video: emulate the gateway's /v1/videos API on top of Gemini ----
+// Google retired Veo on the Gemini API (late 2026): video now comes from the Gemini Omni
+// models through the Interactions API. We start a background interaction, poll it, and
+// decode the base64 MP4 that the finished interaction carries.
 
-const b64url = (s: string) => Buffer.from(s, "utf8").toString("base64url");
-const unb64url = (s: string) => Buffer.from(s, "base64url").toString("utf8");
+const ASPECTS: Record<string, string> = { "720x1280": "9:16", "1280x720": "16:9", "1024x1024": "1:1" };
+
+function videoOf(interaction: any): { data: string; mime: string } | null {
+  for (const step of interaction?.steps ?? []) {
+    if (step?.type !== "model_output") continue;
+    for (const c of step.content ?? []) {
+      if (c?.type === "video" && typeof c.data === "string" && c.data) return { data: c.data, mime: c.mime_type ?? "video/mp4" };
+    }
+  }
+  return null;
+}
 
 async function geminiVideo(original: Fetch, request: Request, path: string): Promise<Response> {
   const key = env("GEMINI_API_KEY");
   if (!key) return json(503, { error: { message: "GEMINI_API_KEY is not configured" } });
   const headers = { "x-goog-api-key": key, "content-type": "application/json" };
-  const model = env("GEMINI_VIDEO_MODEL") ?? "veo-3.1-fast-generate-preview";
+  const model = env("GEMINI_VIDEO_MODEL") ?? "gemini-omni-1.2-flash";
 
   if (request.method === "POST" && path === "/videos") {
     const body = JSON.parse((await request.text()) || "{}") as Record<string, any>;
-    const instance: Record<string, unknown> = { prompt: String(body.prompt ?? "") };
+    const seconds = Number(body.seconds ?? 8) || 8;
+    const aspect = ASPECTS[String(body.size ?? "")] ?? "16:9";
+    const text = `Generate a ${seconds} second video in ${aspect} aspect ratio, no on-screen text unless asked. ${String(body.prompt ?? "")}`;
     const ref = typeof body.input_reference === "string" ? /^data:([^;,]+);base64,(.+)$/s.exec(body.input_reference) : null;
-    if (ref) instance.image = { mimeType: ref[1], bytesBase64Encoded: ref[2] };
-    const portrait = String(body.size ?? "").startsWith("720x");
-    const res = await original(`${GEMINI_BASE}/models/${model}:predictLongRunning`, {
+    const input = ref
+      ? [
+          { type: "text", text: `${text} Use the attached image as the exact product reference: keep its shape, colours and label identical.` },
+          { type: "image", mime_type: ref[1], data: ref[2] },
+        ]
+      : text;
+    const res = await original(`${GEMINI_BASE}/interactions`, {
       method: "POST",
       headers,
-      body: JSON.stringify({
-        instances: [instance],
-        parameters: { aspectRatio: portrait ? "9:16" : "16:9", durationSeconds: Number(body.seconds ?? 8) || 8 },
-      }),
+      body: JSON.stringify({ model, background: true, input }),
     });
     const out: any = await res.json().catch(() => null);
-    if (!res.ok || !out?.name) return json(res.ok ? 502 : res.status, { error: { message: out?.error?.message ?? "Gemini video request failed" } });
-    return json(200, { id: b64url(out.name), status: "queued" });
+    if (!res.ok || !out?.id) return json(res.ok ? 502 : res.status, { error: { message: out?.error?.message ?? "Gemini video request failed" } });
+    return json(200, { id: out.id, status: "queued" });
   }
 
   const match = /^\/videos\/([A-Za-z0-9_-]+)(\/content)?$/.exec(path);
   if (request.method === "GET" && match) {
-    const name = unb64url(match[1]);
-    if (!/^models\/[A-Za-z0-9._-]+\/operations\/[A-Za-z0-9._-]+$/.test(name)) return json(400, { error: { message: "invalid video id" } });
-    const res = await original(`${GEMINI_BASE}/${name}`, { headers });
-    const op: any = await res.json().catch(() => null);
-    if (!res.ok) return json(res.status, { error: { message: op?.error?.message ?? "Gemini operation lookup failed" } });
-    const uri: string | undefined = op?.response?.generateVideoResponse?.generatedSamples?.[0]?.video?.uri;
+    const res = await original(`${GEMINI_BASE}/interactions/${match[1]}`, { headers });
+    const it: any = await res.json().catch(() => null);
+    if (!res.ok) return json(res.status, { error: { message: it?.error?.message ?? "Gemini interaction lookup failed" } });
+    const video = videoOf(it);
 
     if (!match[2]) {
-      if (op?.error) return json(200, { id: match[1], status: "failed", error: { message: op.error.message ?? "A geração de vídeo falhou." } });
-      if (!op?.done) return json(200, { id: match[1], status: "in_progress" });
-      if (!uri) return json(200, { id: match[1], status: "failed", error: { message: "O Gemini não devolveu vídeo (pedido recusado pelos filtros)." } });
-      return json(200, { id: match[1], status: "completed" });
+      if (it?.status === "in_progress" || it?.status === "queued") return json(200, { id: match[1], status: "in_progress" });
+      if (it?.status === "completed" && video) return json(200, { id: match[1], status: "completed" });
+      const message = it?.error?.message ?? (it?.status === "completed" ? "O Gemini não devolveu vídeo (pedido recusado pelos filtros)." : "A geração de vídeo falhou.");
+      return json(200, { id: match[1], status: "failed", error: { message } });
     }
-    if (!uri) return json(404, { error: { message: "video not ready" } });
-    const file = await original(uri, { headers: { "x-goog-api-key": key }, redirect: "follow" });
-    return new Response(file.body, { status: file.status, headers: { "content-type": file.headers.get("content-type") ?? "video/mp4" } });
+    if (!video) return json(404, { error: { message: "video not ready" } });
+    return new Response(Buffer.from(video.data, "base64"), { status: 200, headers: { "content-type": video.mime } });
   }
 
   return json(404, { error: { message: "unsupported video route" } });

@@ -147,11 +147,14 @@ describe("direct AI providers", () => {
     expect(JSON.parse(calls[0].body)).toEqual({ model: "gpt-image-1", prompt: "a cover", n: 1 });
   });
 
-  it("runs video jobs on Gemini", async () => {
+  it("runs video jobs on Gemini Omni through the Interactions API", async () => {
+    const done = {
+      id: "v1_abc",
+      status: "completed",
+      steps: [{ type: "model_output", content: [{ type: "video", mime_type: "video/mp4", data: Buffer.from("mp4").toString("base64") }] }],
+    };
     const calls = await loadWithBodies({ ...base, GEMINI_API_KEY: "g-test" }, (url) =>
-      url.includes(":predictLongRunning")
-        ? new Response(JSON.stringify({ name: "models/veo-3.1-fast-generate-preview/operations/abc" }))
-        : new Response(JSON.stringify({ done: false })),
+      url.endsWith("/interactions") ? new Response(JSON.stringify({ id: "v1_abc", status: "in_progress" })) : new Response(JSON.stringify(done)),
     );
     const start = await fetch("https://ai.gateway.lovable.dev/v1/videos", {
       method: "POST",
@@ -160,11 +163,16 @@ describe("direct AI providers", () => {
     });
     const { id } = (await start.json()) as { id: string };
     const status = await fetch(`https://ai.gateway.lovable.dev/v1/videos/${id}`);
-    expect(calls[0].url).toContain("generativelanguage.googleapis.com/v1beta/models/veo-3.1-fast-generate-preview:predictLongRunning");
+    const content = await fetch(`https://ai.gateway.lovable.dev/v1/videos/${id}/content`);
+    expect(calls[0].url).toBe("https://generativelanguage.googleapis.com/v1beta/interactions");
     expect(calls[0].headers.get("x-goog-api-key")).toBe("g-test");
-    expect(JSON.parse(calls[0].body).parameters).toEqual({ aspectRatio: "9:16", durationSeconds: 6 });
-    expect(calls[1].url).toBe("https://generativelanguage.googleapis.com/v1beta/models/veo-3.1-fast-generate-preview/operations/abc");
-    expect(((await status.json()) as { status: string }).status).toBe("in_progress");
+    const sent = JSON.parse(calls[0].body);
+    expect(sent.model).toBe("gemini-omni-1.2-flash");
+    expect(sent.background).toBe(true);
+    expect(sent.input).toContain("6 second video in 9:16");
+    expect(calls[1].url).toBe("https://generativelanguage.googleapis.com/v1beta/interactions/v1_abc");
+    expect(((await status.json()) as { status: string }).status).toBe("completed");
+    expect(await content.text()).toBe("mp4");
   });
 
   it("in safe mode delivers only access emails marked by send-email", async () => {
