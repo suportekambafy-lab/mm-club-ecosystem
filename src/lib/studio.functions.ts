@@ -142,14 +142,40 @@ function assertAllowedReferenceUrl(url: string): URL {
       /* ignore malformed env */
     }
   }
-  if (!allowedHosts.has(parsed.hostname.toLowerCase())) {
+  // Also accept stored files from another Supabase project (photos uploaded before the
+  // move to the new database keep their old storage address).
+  const otherSupabaseFile =
+    parsed.hostname.toLowerCase().endsWith(".supabase.co") && parsed.pathname.startsWith("/storage/v1/object/");
+  if (!allowedHosts.has(parsed.hostname.toLowerCase()) && !otherSupabaseFile) {
     throw new Error("Imagem de referência fora do armazenamento permitido.");
   }
   return parsed;
 }
 
-async function fetchAsBytes(url: string): Promise<{ bytes: Uint8Array; mime: string }> {
+/** bucket + path of a Supabase storage URL (signed, public or authenticated). */
+function storageObjectOf(url: URL): { bucket: string; path: string } | null {
+  const m = /^\/storage\/v1\/object\/(?:sign|public|authenticated)\/([^/]+)\/(.+)$/.exec(url.pathname);
+  if (!m) return null;
+  return { bucket: decodeURIComponent(m[1]), path: decodeURIComponent(m[2]) };
+}
+
+type StorageClient = { storage: { from: (bucket: string) => { download: (path: string) => Promise<{ data: Blob | null; error: unknown }> } } };
+
+async function fetchAsBytes(url: string, db?: StorageClient): Promise<{ bytes: Uint8Array; mime: string }> {
   const safe = assertAllowedReferenceUrl(url);
+  // First try this project's storage directly (works even when the saved link is old).
+  const obj = db ? storageObjectOf(safe) : null;
+  if (db && obj) {
+    try {
+      const { data } = await db.storage.from(obj.bucket).download(obj.path);
+      if (data && data.size > 0 && data.size <= MAX_REF_BYTES) {
+        const mime = data.type && data.type.startsWith("image/") ? data.type : "image/jpeg";
+        return { bytes: new Uint8Array(await data.arrayBuffer()), mime };
+      }
+    } catch {
+      /* fall back to the link itself */
+    }
+  }
   const r = await fetch(safe.toString(), {
     redirect: "error",
     signal: AbortSignal.timeout(15_000),
@@ -336,6 +362,22 @@ export const generateImages = createServerFn({ method: "POST" })
     const fmt = IMAGE_FORMATS.find((f) => f.id === (data.format as ImageFormat));
     if (!fmt) throw new Error("Formato inválido.");
 
+    // Fotos do produto como referência real (mantém identidade visual). Carregadas antes de
+    // gastar créditos: se o produto tem fotos e nenhuma carrega, paramos em vez de inventar.
+    const productPhotos = ((product as { photos?: string[] } | null)?.photos ?? []).slice(0, 3);
+    const refs: { bytes: Uint8Array; mime: string }[] = [];
+    for (const url of productPhotos) {
+      try {
+        refs.push(await fetchAsBytes(url, supabase as unknown as StorageClient));
+      } catch (e) {
+        console.warn("[studio] product photo not loaded:", (e as Error).message);
+      }
+    }
+    console.info(`[studio] image refs: ${refs.length}/${productPhotos.length}`);
+    if (productPhotos.length > 0 && refs.length === 0) {
+      throw new Error("Não consegui abrir as fotos deste produto. Volta a carregar a foto em Produtos e tenta outra vez (não gastaste créditos).");
+    }
+
     // Spend upfront
     const { data: newBal, error: spendErr } = await supabase.rpc("mm_studio_spend_credits", {
       _user_id: userId,
@@ -373,16 +415,6 @@ export const generateImages = createServerFn({ method: "POST" })
     });
 
 
-    // Carregar fotos do produto como referência real (mantém identidade visual).
-    const productPhotos = ((product as { photos?: string[] } | null)?.photos ?? []).slice(0, 3);
-    const refs: { bytes: Uint8Array; mime: string }[] = [];
-    for (const url of productPhotos) {
-      try {
-        refs.push(await fetchAsBytes(url));
-      } catch {
-        // ignora referência falhada; continua com as que carregaram
-      }
-    }
     const refPrompt = refs.length > 0
       ? `${prompt} Use the attached reference image(s) as the EXACT product — preserve shape, colours, label, packaging and proportions faithfully. Recompose it in the new scene; do not invent a different product.`
       : prompt;
@@ -554,12 +586,17 @@ export const startVideoGeneration = createServerFn({ method: "POST" })
 
     // Fotos do produto como referência visual (âncora de consistência).
     const refs: { bytes: Uint8Array; mime: string }[] = [];
-    for (const url of (product?.photos ?? []).slice(0, 3)) {
+    const videoPhotos = (product?.photos ?? []).slice(0, 3);
+    for (const url of videoPhotos) {
       try {
-        refs.push(await fetchAsBytes(url));
-      } catch {
-        // ignora
+        refs.push(await fetchAsBytes(url, supabase as unknown as StorageClient));
+      } catch (e) {
+        console.warn("[studio] product photo not loaded:", (e as Error).message);
       }
+    }
+    console.info(`[studio] video refs: ${refs.length}/${videoPhotos.length}`);
+    if (videoPhotos.length > 0 && refs.length === 0) {
+      throw new Error("Não consegui abrir as fotos deste produto. Volta a carregar a foto em Produtos e tenta outra vez (não gastaste créditos).");
     }
 
     const segments = videoSegments(data.duration);

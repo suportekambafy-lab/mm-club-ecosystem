@@ -129,7 +129,17 @@ function rewriteLovable(url: URL, headers: Headers): Rewritten | null {
   return null;
 }
 
-function safeModeVerdict(url: URL, headers: Headers): Response | null {
+/** A GET of a stored file on any Supabase project (storage objects only). */
+export function isSupabaseStorageRead(url: URL, method = "GET"): boolean {
+  return (
+    (method === "GET" || method === "HEAD") &&
+    url.protocol === "https:" &&
+    url.hostname.endsWith(".supabase.co") &&
+    url.pathname.startsWith("/storage/v1/object/")
+  );
+}
+
+function safeModeVerdict(url: URL, headers: Headers, method = "GET"): Response | null {
   const host = url.host;
 
   if (host === "api.resend.com") {
@@ -151,6 +161,9 @@ function safeModeVerdict(url: URL, headers: Headers): Response | null {
     return authToken(headers).startsWith("test_") ? null : json(503, { blocked: "mollie live key" });
   }
   if (safeAllowList().some((entry) => matchesHost(host, entry))) return null;
+  // Reading a stored file from another Supabase project (e.g. product photos uploaded
+  // before the move) is a plain download: it can't message anyone or move money.
+  if (isSupabaseStorageRead(url, method)) return null;
 
   console.warn("[safe-mode] blocked outbound request to", host);
   return json(503, { blocked: host });
@@ -179,7 +192,7 @@ export function installOutboundShim(): void {
     }
 
     if (safeMode) {
-      const verdict = safeModeVerdict(url, headers);
+      const verdict = safeModeVerdict(url, headers, request.method);
       if (verdict) return verdict;
     }
 
