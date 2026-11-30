@@ -166,4 +166,21 @@ describe("direct AI providers", () => {
     expect(calls[1].url).toBe("https://generativelanguage.googleapis.com/v1beta/models/veo-3.1-fast-generate-preview/operations/abc");
     expect(((await status.json()) as { status: string }).status).toBe("in_progress");
   });
+
+  it("in safe mode delivers only access emails marked by send-email", async () => {
+    const calls = await load({ OFF_LOVABLE: "1", SAFE_MODE: "1" });
+    await fetch("https://connector-gateway.lovable.dev/resend/emails", {
+      method: "POST",
+      headers: { "X-Connection-Api-Key": "re_123", "x-mm-access-email": "1" },
+      body: "{}",
+    });
+    await fetch("https://connector-gateway.lovable.dev/resend/emails", {
+      method: "POST",
+      headers: { "X-Connection-Api-Key": "re_123" },
+      body: "{}",
+    });
+    expect(calls.map((c) => c.url)).toEqual(["https://api.resend.com/emails"]);
+    expect(calls[0].headers.get("x-mm-access-email")).toBeNull();
+    expect(calls[0].headers.get("authorization")).toBe("Bearer re_123");
+  });
 });

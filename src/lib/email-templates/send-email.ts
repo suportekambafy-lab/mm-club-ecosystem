@@ -14,6 +14,10 @@ const SENDER_DOMAIN = "notify.mmclub.pt"
 // Can be the root domain when display_from_root is enabled — this is cosmetic only.
 const FROM_DOMAIN = "mmclub.pt"
 
+// One-to-one access emails (login + password). They are delivered even when the
+// site runs in SAFE_MODE; every other email stays blocked there.
+const ACCESS_TEMPLATES = new Set(['club-welcome'])
+
 export type SendTemplateEmailResult =
   | { sent: true }
   | { sent: false; reason: 'recipient_suppressed' }
@@ -75,6 +79,7 @@ export async function sendTemplateEmail(
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
         'X-Connection-Api-Key': resendKey,
+        ...(ACCESS_TEMPLATES.has(templateName) ? { 'x-mm-access-email': '1' } : {}),
       },
       body: JSON.stringify({
         from: `MM Club <geral@${FROM_DOMAIN}>`,
