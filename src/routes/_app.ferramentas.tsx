@@ -1,10 +1,12 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowRight,
   ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
   Check,
   Coins,
   Film,
@@ -138,8 +140,8 @@ function FerramentasHome() {
         </div>
       </header>
 
-      {/* Big tools */}
-      <section className="grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3">
+      {/* Big tools: carousel */}
+      <ToolCarousel>
         <ToolCard
           to="/ferramentas/studio/imagens"
           icon={ImageIcon}
@@ -190,7 +192,7 @@ function FerramentasHome() {
           tag="Novo"
           preview={<AvatarPreview avatars={avatarUrls} />}
         />
-      </section>
+      </ToolCarousel>
 
       {/* Setup, only while missing */}
       {ctx.data && (!hasBrand || !hasProduct) && (
@@ -261,6 +263,44 @@ function FerramentasHome() {
   );
 }
 
+function ToolCarousel({ children }: { children: ReactNode }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [atStart, setAtStart] = useState(true);
+  const [atEnd, setAtEnd] = useState(false);
+  const onScroll = () => {
+    const el = track.current;
+    if (!el) return;
+    setAtStart(el.scrollLeft < 8);
+    setAtEnd(el.scrollLeft + el.clientWidth >= el.scrollWidth - 8);
+  };
+  const go = (dir: 1 | -1) => {
+    const el = track.current;
+    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: "smooth" });
+  };
+  const arrow = "absolute top-[38%] z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-background/90 text-foreground shadow-lg ring-1 ring-border backdrop-blur transition hover:text-primary md:flex";
+  return (
+    <section className="relative -mx-4 md:mx-0">
+      <div
+        ref={track}
+        onScroll={onScroll}
+        className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto scroll-px-4 px-4 pb-2 pt-1 [scrollbar-width:none] md:gap-3 md:scroll-px-1 md:px-1 [&::-webkit-scrollbar]:hidden"
+      >
+        {children}
+      </div>
+      {!atStart && (
+        <button type="button" onClick={() => go(-1)} className={cn(arrow, "-left-4")} aria-label="Anterior">
+          <ChevronLeft className="h-5 w-5" />
+        </button>
+      )}
+      {!atEnd && (
+        <button type="button" onClick={() => go(1)} className={cn(arrow, "-right-4")} aria-label="Seguinte">
+          <ChevronRight className="h-5 w-5" />
+        </button>
+      )}
+    </section>
+  );
+}
+
 function ToolCard({
   to,
   icon: Icon,
@@ -281,7 +321,7 @@ function ToolCard({
   return (
     <Link
       to={to}
-      className="group flex flex-col overflow-hidden rounded-[24px] bg-surface-1 ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/50"
+      className="group flex w-[72%] shrink-0 snap-start flex-col overflow-hidden rounded-[24px] bg-surface-1 sm:w-[44%] lg:w-[31%] ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/50"
     >
       <div className="relative aspect-square overflow-hidden bg-[#0d0c0b] sm:aspect-[4/3]">
         <div className="absolute inset-0 transition duration-700 group-hover:scale-[1.04]">{preview}</div>
