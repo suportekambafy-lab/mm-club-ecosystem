@@ -82,7 +82,7 @@ function ThumbnailBuilder() {
         <ArrowLeft className="h-3.5 w-3.5" /> Ferramentas
       </Link>
 
-      <header className="relative overflow-hidden rounded-3xl border border-[color:var(--hairline)] bg-surface-1/60 p-6 backdrop-blur-xl md:p-8">
+      <header className="relative overflow-hidden rounded-[28px] ring-1 ring-border bg-surface-1/60 p-6 backdrop-blur-xl md:p-8">
         <div
           className="pointer-events-none absolute inset-0 opacity-70"
           style={{
@@ -107,7 +107,7 @@ function ThumbnailBuilder() {
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,380px)_1fr]">
-        <section className="space-y-5 rounded-3xl border border-[color:var(--hairline)] bg-surface-1 p-6">
+        <section className="space-y-5 rounded-[28px] ring-1 ring-border bg-surface-1 p-6">
           <Field label="Link do vídeo (YouTube)" hint="Opcional se descreveres o tema">
             <div className="relative">
               <Youtube className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

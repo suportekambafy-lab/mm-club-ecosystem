@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { CalendarDays } from "lucide-react";
-import { SectionHeading } from "@/components/mm/section-heading";
+import { PageHero } from "@/components/mm/page-hero";
 
 export const Route = createFileRoute("/_app/eventos")({
   head: () => ({
@@ -15,13 +15,14 @@ export const Route = createFileRoute("/_app/eventos")({
 function EventsPage() {
   return (
     <div className="space-y-10">
-      <SectionHeading
+      <PageHero
+        icon={CalendarDays}
         eyebrow="Agenda"
         title="Eventos do ecossistema."
         description="Masterclasses, encontros presenciais, networking e experiências premium do MM Club."
       />
 
-      <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-border bg-surface-1 px-6 py-20 text-center">
+      <div className="flex flex-col items-center justify-center gap-4 rounded-[28px] border border-dashed border-border bg-surface-1/60 px-6 py-20 text-center">
         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary ring-1 ring-[color:var(--hairline)]">
           <CalendarDays className="h-5 w-5" />
         </div>

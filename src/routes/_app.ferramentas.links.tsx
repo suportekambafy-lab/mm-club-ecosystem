@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { PageHero } from "@/components/mm/page-hero";
 import { useMemo, useState } from "react";
 import { ArrowUpRight, Copy, Check, Search, BadgePercent } from "lucide-react";
 import { mmLinkCategories, mmLinkLogo, mmLinks, type MMLinkCategory } from "@/data/mm-links";
@@ -52,18 +53,11 @@ function LinksPage() {
 
   return (
     <div className="space-y-8">
-      <section className="space-y-3">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-primary">
-          Ferramentas › Links úteis
-        </p>
-        <h1 className="font-display text-4xl leading-[1] text-foreground md:text-5xl">
-          A stack oficial do MM Club.
-        </h1>
-        <p className="max-w-2xl text-sm text-muted-foreground md:text-base">
-          Todos os links das ferramentas que usamos nas aulas — sem perder tempo a procurar. Alguns
-          são links de parceria e dão benefícios extra a quem entra por aqui.
-        </p>
-      </section>
+      <PageHero
+        eyebrow="Ferramentas · Links úteis"
+        title="A stack oficial do MM Club."
+        description="Todos os links das ferramentas que usamos nas aulas, sem perder tempo a procurar. Alguns são links de parceria e dão benefícios extra a quem entra por aqui."
+      />
 
       <section className="space-y-3">
         <label className="relative block">

@@ -363,9 +363,12 @@ function CommunityPageInner() {
           headerHidden && "pointer-events-none -translate-y-4 opacity-0",
         )}
       >
-        <h1 className="min-w-0 truncate font-display text-lg text-foreground md:text-2xl">
-          {activeCategoryName ?? "Comunidade"}
-        </h1>
+        <div className="min-w-0">
+          <p className="type-eyebrow hidden !text-primary md:block">Clube</p>
+          <h1 className="min-w-0 truncate font-display text-xl tracking-tight text-foreground md:text-[32px] md:leading-tight">
+            {activeCategoryName ?? "Comunidade"}
+          </h1>
+        </div>
         <div className="inline-flex shrink-0 rounded-full border border-border bg-surface-1 p-0.5">
           <TabButton
             active={tab === "feed"}
@@ -468,7 +471,7 @@ function CommunityPageInner() {
 
               {/* Composer or sign-in gate */}
               {user === undefined ? (
-                <div className="h-14 rounded-2xl border border-border bg-surface-1" />
+                <div className="h-14 rounded-[24px] bg-surface-1 ring-1 ring-border" />
               ) : user === null ? (
                 <SignInGate />
               ) : sanction ? (
@@ -488,7 +491,7 @@ function CommunityPageInner() {
                   Array.from({ length: 3 }).map((_, i) => (
                     <div
                       key={i}
-                      className="rounded-2xl border border-border bg-surface-1 p-5"
+                      className="rounded-[24px] bg-surface-1 ring-1 ring-border p-5"
                     >
                       <div className="flex items-center gap-3">
                         <Skeleton className="h-10 w-10 rounded-full" />
@@ -511,7 +514,7 @@ function CommunityPageInner() {
                   </div>
                 )}
                 {!postsQ.isLoading && posts.length === 0 && (
-                  <div className="rounded-2xl border border-dashed border-border bg-surface-1 p-10 text-center">
+                  <div className="rounded-[24px] border border-dashed border-border bg-surface-1/60 p-10 text-center">
                     <p className="text-sm text-muted-foreground">
                       Ainda não há publicações
                       {activeCategoryName ? ` em ${activeCategoryName}` : ""}.
@@ -554,7 +557,7 @@ function CommunityPageInner() {
                   </div>
                 )}
                 {postsQ.isFetchingNextPage && (
-                  <div className="rounded-2xl border border-border bg-surface-1 p-5">
+                  <div className="rounded-[24px] bg-surface-1 ring-1 ring-border p-5">
                     <div className="flex items-center gap-3">
                       <Skeleton className="h-10 w-10 rounded-full" />
                       <div className="space-y-2">
@@ -571,7 +574,7 @@ function CommunityPageInner() {
               </div>
             </>
           ) : user === undefined ? (
-            <div className="h-96 rounded-2xl border border-border bg-surface-1" />
+            <div className="h-96 rounded-[24px] bg-surface-1 ring-1 ring-border" />
           ) : user === null ? (
             <SignInGate />
           ) : (
@@ -610,11 +613,9 @@ function SidebarCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-border bg-surface-1 p-4">
+    <div className="rounded-[24px] bg-surface-1 ring-1 ring-border p-4">
       <div className="mb-3 flex items-baseline justify-between gap-2">
-        <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-          {title}
-        </h3>
+        <h3 className="type-eyebrow">{title}</h3>
         {subtitle && (
           <span className="text-[10px] text-muted-foreground">{subtitle}</span>
         )}
@@ -743,7 +744,7 @@ function TabButton({
     <button
       onClick={onClick}
       className={cn(
-        "flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium transition",
+        "flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition",
         active
           ? "bg-primary text-primary-foreground shadow-sm"
           : "text-muted-foreground hover:text-foreground",
@@ -786,7 +787,7 @@ function CategoryPill({
 /* ---------------- Sign-in gate ---------------- */
 function SignInGate() {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-surface-1 p-6 text-center">
+    <div className="flex flex-col items-center gap-3 rounded-[24px] bg-surface-1 ring-1 ring-border p-6 text-center">
       <p className="text-sm text-foreground">
         Entre para publicar, comentar e curtir.
       </p>
@@ -923,7 +924,7 @@ function Composer({
 
   if (!expanded) {
     return (
-      <div className="flex items-center gap-2.5 rounded-2xl border border-border bg-surface-1 p-2.5">
+      <div className="flex items-center gap-2.5 rounded-[24px] bg-surface-1 ring-1 ring-border p-2.5">
         <Avatar name={displayName} url={myAvatar} size={34} />
         <button
           type="button"
@@ -2019,7 +2020,7 @@ function ChatRoom({ user }: { user: User }) {
       )}
       <div
         className={cn(
-          "flex flex-col rounded-2xl border border-border bg-surface-1",
+          "flex flex-col rounded-[24px] bg-surface-1 ring-1 ring-border",
           expanded
             ? "fixed inset-3 z-50 md:inset-8 shadow-2xl"
             : "h-[calc(100vh-20rem)] min-h-[420px]",

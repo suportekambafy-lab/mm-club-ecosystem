@@ -33,7 +33,7 @@ function StudioHome() {
     <div className="space-y-12">
       {/* STATUS STRIP */}
       <section className="grid gap-3 md:grid-cols-3">
-        <div className="relative overflow-hidden rounded-3xl border border-[color:var(--hairline)] bg-surface-1 p-6">
+        <div className="relative overflow-hidden rounded-[28px] ring-1 ring-border bg-surface-1 p-6">
           <div
             className="pointer-events-none absolute inset-0 opacity-80"
             style={{ background: "radial-gradient(ellipse 80% 60% at 0% 0%, oklch(0.82 0.13 82 / 0.18), transparent 60%)" }}
@@ -58,7 +58,7 @@ function StudioHome() {
 
         <Link
           to="/ferramentas/studio/marca"
-          className="group rounded-3xl border border-[color:var(--hairline)] bg-surface-1 p-6 transition hover:border-primary/50"
+          className="group rounded-[28px] ring-1 ring-border bg-surface-1 p-6 transition hover:ring-primary/50"
         >
           <div className="flex items-center gap-2 text-foreground">
             <Gem className="h-4 w-4 text-primary" />
@@ -77,7 +77,7 @@ function StudioHome() {
 
         <Link
           to="/ferramentas/studio/produtos"
-          className="group rounded-3xl border border-[color:var(--hairline)] bg-surface-1 p-6 transition hover:border-primary/50"
+          className="group rounded-[28px] ring-1 ring-border bg-surface-1 p-6 transition hover:ring-primary/50"
         >
           <div className="flex items-center gap-2 text-foreground">
             <Package className="h-4 w-4 text-primary" />
@@ -99,7 +99,7 @@ function StudioHome() {
       <section className="grid gap-4 md:grid-cols-2">
         <Link
           to="/ferramentas/studio/imagens"
-          className="group relative aspect-[4/3] overflow-hidden rounded-3xl border border-[color:var(--hairline)] bg-black md:aspect-[5/3]"
+          className="group relative aspect-[4/3] overflow-hidden rounded-[28px] ring-1 ring-border bg-black md:aspect-[5/3]"
         >
           <img src={showcase1} alt="Fotografia publicitária com IA" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105" />
           <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-black/0" />
@@ -120,7 +120,7 @@ function StudioHome() {
 
         <Link
           to="/ferramentas/studio/videos"
-          className="group relative aspect-[4/3] overflow-hidden rounded-3xl border border-[color:var(--hairline)] bg-black md:aspect-[5/3]"
+          className="group relative aspect-[4/3] overflow-hidden rounded-[28px] ring-1 ring-border bg-black md:aspect-[5/3]"
         >
           <video
             src={motionExample.url}
@@ -153,7 +153,7 @@ function StudioHome() {
       <section>
         <Link
           to="/ferramentas/studio/logotipos"
-          className="group flex flex-col gap-4 rounded-3xl border border-[color:var(--hairline)] bg-surface-1 p-6 transition hover:border-primary/50 md:flex-row md:items-center md:justify-between md:p-8"
+          className="group flex flex-col gap-4 rounded-[28px] ring-1 ring-border bg-surface-1 p-6 transition hover:ring-primary/50 md:flex-row md:items-center md:justify-between md:p-8"
         >
           <div>
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/15 text-primary ring-1 ring-[color:var(--hairline)]">

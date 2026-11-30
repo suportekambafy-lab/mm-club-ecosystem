@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, Square, Mic, Loader2, Phone, Copy, Check, LifeBuoy } from "lucide-react";
+import { ArrowUp, Square, Mic, Loader2, Phone, Copy, Check, LifeBuoy, Sparkles, Crown, Gem, PenLine, TrendingUp } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
@@ -9,10 +9,10 @@ import { authHeaders } from "@/lib/auth-headers";
 import { JadeCallOverlay } from "@/components/mm/jade-call";
 
 const suggestions = [
-  "Como posiciono a minha marca pessoal num nicho saturado?",
-  "Dá-me uma estrutura para uma oferta premium.",
-  "Como escrever uma bio que converte no Instagram?",
-  "Quais métricas devo acompanhar todas as semanas?",
+  { icon: Crown, tag: "Marca", text: "Como posiciono a minha marca pessoal num nicho saturado?" },
+  { icon: Gem, tag: "Oferta", text: "Dá-me uma estrutura para uma oferta premium." },
+  { icon: PenLine, tag: "Instagram", text: "Como escrever uma bio que converte no Instagram?" },
+  { icon: TrendingUp, tag: "Métricas", text: "Quais métricas devo acompanhar todas as semanas?" },
 ];
 
 export function JadeChat({
@@ -194,9 +194,14 @@ export function JadeChat({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 pl-14 md:py-4 lg:px-8 lg:pl-8">
-        <div className="min-w-0">
-          <h1 className="font-display text-lg text-foreground">MM Inteligence</h1>
-          <p className="text-xs text-muted-foreground">Marca, marketing, vendas e escala.</p>
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary sm:flex">
+            <Sparkles className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <h1 className="font-display text-lg tracking-tight text-foreground md:text-xl">MM Inteligence</h1>
+            <p className="text-xs text-muted-foreground">Marca, marketing, vendas e escala.</p>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <Link
@@ -223,21 +228,33 @@ export function JadeChat({
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-6 md:px-8">
         <div className="mx-auto max-w-2xl space-y-6">
           {messages.length === 0 && (
-            <div className="space-y-6 py-8 text-center md:py-12">
-              <div>
-                <h2 className="font-display text-2xl text-foreground">Como te posso ajudar?</h2>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Pergunta sobre marca, marketing, vendas, escala ou liderança.
+            <div className="space-y-8 py-6 md:py-10">
+              <div className="mm-stage relative overflow-hidden rounded-[28px] px-6 py-10 text-center ring-1 ring-border md:py-14">
+                <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/15 text-primary ring-1 ring-primary/40 shadow-[0_0_60px_-10px_oklch(0.82_0.13_82_/_0.6)]">
+                  <Sparkles className="h-7 w-7" />
+                </span>
+                <p className="type-eyebrow mt-6 !text-primary">MM Inteligence</p>
+                <h2 className="mt-2 font-display text-[30px] leading-[1.05] tracking-[-0.03em] text-foreground md:text-[40px]">
+                  Como te posso ajudar hoje?
+                </h2>
+                <p className="mx-auto mt-3 max-w-md text-sm text-muted-foreground">
+                  Pergunta sobre marca, marketing, vendas, escala ou liderança. Também podes falar por voz.
                 </p>
               </div>
-              <div className="mx-auto grid max-w-xl grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {suggestions.map((s) => (
                   <button
-                    key={s}
-                    onClick={() => send(s)}
-                    className="rounded-xl border border-border bg-surface-1 px-4 py-3 text-left text-sm text-foreground transition hover:border-[color:var(--hairline)] hover:bg-surface-2"
+                    key={s.text}
+                    onClick={() => send(s.text)}
+                    className="group flex items-start gap-3 rounded-[20px] bg-surface-1 p-4 text-left ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/40"
                   >
-                    {s}
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
+                      <s.icon className="h-4 w-4" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{s.tag}</span>
+                      <span className="mt-1 block text-sm leading-snug text-foreground">{s.text}</span>
+                    </span>
                   </button>
                 ))}
               </div>
@@ -270,7 +287,7 @@ export function JadeChat({
             e.preventDefault();
             send(input);
           }}
-          className="mx-auto flex max-w-2xl items-end gap-3 rounded-2xl bg-surface-1 p-2 ring-1 ring-border transition focus-within:ring-[color:var(--hairline)]"
+          className="mx-auto flex max-w-2xl items-end gap-3 rounded-[24px] bg-surface-1 p-2.5 ring-1 ring-border shadow-[0_20px_60px_-30px_oklch(0.82_0.13_82_/_0.5)] transition focus-within:ring-primary/50"
         >
           <textarea
             ref={textareaRef}

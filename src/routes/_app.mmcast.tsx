@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { PageHero } from "@/components/mm/page-hero";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Mic, Play, Search } from "lucide-react";
 import { format } from "date-fns";
@@ -111,21 +112,13 @@ function MmcastPage() {
   return (
     <div className="section-stack">
       {/* Cabeçalho */}
-      <header className="px-1">
-        <div className="flex items-center gap-2 text-primary">
-          <Mic className="h-4 w-4" />
-          <p className="text-[10px] font-medium uppercase tracking-[0.24em]">
-            O podcast da Marca Milionária
-          </p>
-        </div>
-        <h1 className="mt-2 font-display text-3xl leading-tight text-foreground md:text-4xl">
-          MMCast
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted-foreground md:text-base">
-          Histórias reais, estratégias e conversas com pessoas que estão a
-          construir resultados extraordinários.
-        </p>
-      </header>
+      <PageHero
+        eyebrow="O podcast da Marca Milionária"
+        icon={Mic}
+        title="MMCast"
+        description="Histórias reais, estratégias e conversas com pessoas que estão a construir resultados extraordinários."
+        stats={episodes.length > 0 ? [{ value: episodes.length, label: "Episódios" }] : undefined}
+      />
 
       {error ? (
         <InlineAlert
@@ -158,7 +151,7 @@ function MmcastPage() {
             <Link
               to="/mmcast/$episodeId"
               params={{ episodeId: featured.id }}
-              className="group block overflow-hidden rounded-3xl border border-border bg-surface-1 transition hover:border-primary/40"
+              className="group block overflow-hidden rounded-[28px] bg-surface-1 ring-1 ring-border transition hover:ring-primary/40"
             >
               <div className="grid md:grid-cols-2">
                 <div className="relative aspect-video self-center overflow-hidden">

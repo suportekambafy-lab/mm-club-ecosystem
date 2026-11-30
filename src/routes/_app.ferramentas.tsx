@@ -1,5 +1,6 @@
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { ArrowRight, ImageIcon, Film, Wand2, Package, Palette, FlaskConical, Youtube, Link2, LayoutGrid } from "lucide-react";
+import { ArrowRight, ImageIcon, Film, Wand2, Package, Palette, FlaskConical, Youtube, Link2 } from "lucide-react";
+import { PageHero, SectionTitle, heroGhostBtn, heroPrimaryBtn } from "@/components/mm/page-hero";
 import showcase1 from "@/assets/studio-showcase-1.jpg";
 import showcase2 from "@/assets/studio-showcase-2.jpg";
 import showcase3 from "@/assets/studio-showcase-3.jpg";
@@ -101,36 +102,39 @@ function FerramentasLayout() {
   if (isChild) return <Outlet />;
 
   return (
-    <div className="space-y-12">
-      {/* HEADER */}
-      <section className="space-y-3">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-primary">Central de Ferramentas</p>
-        <h1 className="font-display text-4xl leading-[1] text-foreground md:text-5xl">Ferramentas do MM Club</h1>
-        <p className="max-w-2xl text-sm text-muted-foreground md:text-base">
-          Aqui tens duas coisas: as <strong className="text-foreground">ferramentas do clube</strong> (criar
-          criativos, minerar produtos, fazer thumbnails) e a{" "}
-          <strong className="text-foreground">lista de links</strong> das plataformas que usamos nas aulas.
-        </p>
-      </section>
+    <div className="space-y-14">
+      <PageHero
+        eyebrow="Ferramentas"
+        icon={Wand2}
+        title={<>Cria, testa e vende<br className="hidden md:block" /> com as ferramentas do clube.</>}
+        description="Criativos com IA, mineração de produtos, thumbnails e todos os links das plataformas que usamos nas aulas."
+        image={showcase1}
+        actions={
+          <>
+            <Link to="/ferramentas/studio" className={heroPrimaryBtn}>
+              <Wand2 className="h-4 w-4" /> Abrir MM Studio
+            </Link>
+            <Link to="/ferramentas/links" className={heroGhostBtn}>
+              <Link2 className="h-4 w-4" /> Links úteis
+            </Link>
+          </>
+        }
+        stats={[
+          { value: mmTools.length, label: "Ferramentas" },
+          { value: studioModules.length, label: "Módulos do Studio" },
+          { value: "4", label: "Imagens por geração" },
+        ]}
+      />
 
-      {/* SECTION 1 — MM CLUB TOOLS */}
-      <section className="space-y-5">
-        <div className="flex items-center gap-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/15 text-primary ring-1 ring-[color:var(--hairline)]">
-            <LayoutGrid className="h-4 w-4" />
-          </span>
-          <div>
-            <h2 className="font-display text-2xl text-foreground">1 · Ferramentas do MM Club</h2>
-            <p className="text-xs text-muted-foreground">Feitas por nós, dentro da plataforma.</p>
-          </div>
-        </div>
-
+      {/* 1 — FERRAMENTAS DO CLUBE */}
+      <section className="space-y-6">
+        <SectionTitle index={1} eyebrow="Feitas por nós" title="Ferramentas do MM Club" />
         <div className="grid gap-4 md:grid-cols-3">
           {mmTools.map((t) => (
             <Link
               key={t.to}
               to={t.to}
-              className="group relative flex min-h-[260px] flex-col justify-between overflow-hidden rounded-3xl border border-[color:var(--hairline)] bg-surface-1 p-6 transition hover:border-primary/50"
+              className="group relative isolate flex min-h-[340px] flex-col justify-end overflow-hidden rounded-[28px] text-white ring-1 ring-border transition hover:ring-primary/50"
             >
               <img
                 loading="lazy"
@@ -138,106 +142,66 @@ function FerramentasLayout() {
                 src={t.cover}
                 alt=""
                 aria-hidden="true"
-                className="absolute inset-0 h-full w-full object-cover opacity-[0.18] transition duration-700 group-hover:opacity-30"
+                className="absolute inset-0 -z-20 h-full w-full object-cover transition duration-[1.2s] group-hover:scale-[1.04]"
               />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-surface-1 via-surface-1/85 to-surface-1/40" />
-              <div className="relative flex flex-col gap-4">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/15 text-primary ring-1 ring-[color:var(--hairline)]">
-                    <t.icon className="h-5 w-5" />
-                  </span>
-                  <span className="rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.18em] text-primary">
-                    {t.tag}
-                  </span>
-                </div>
-                <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-                    {t.kicker}
-                  </p>
-                  <h3 className="mt-1 font-display text-2xl leading-tight text-foreground">{t.title}</h3>
-                  <p className="mt-2 text-sm text-muted-foreground">{t.desc}</p>
-                </div>
-              </div>
-              <span className="relative mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
-                {t.cta} <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
+              <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-black/95 via-black/60 to-black/10" />
+              <span className="absolute left-5 top-5 flex h-11 w-11 items-center justify-center rounded-2xl bg-black/40 text-primary ring-1 ring-white/15 backdrop-blur-md">
+                <t.icon className="h-5 w-5" />
               </span>
+              <span className="absolute right-5 top-5 rounded-full bg-primary/90 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-primary-foreground">
+                {t.tag}
+              </span>
+              <div className="space-y-2 p-6">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">{t.kicker}</p>
+                <h3 className="font-display text-[26px] leading-[1.05] tracking-tight">{t.title}</h3>
+                <p className="text-sm text-white/75">{t.desc}</p>
+                <span className="inline-flex items-center gap-1.5 pt-2 text-sm font-semibold text-primary">
+                  {t.cta} <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
+                </span>
+              </div>
             </Link>
           ))}
         </div>
       </section>
 
-      {/* SECTION 2 — LINKS */}
-      <section className="space-y-5">
-        <div className="flex items-center gap-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-secondary/15 text-secondary ring-1 ring-[color:var(--hairline)]">
-            <Link2 className="h-4 w-4" />
-          </span>
-          <div>
-            <h2 className="font-display text-2xl text-foreground">2 · Links úteis</h2>
-            <p className="text-xs text-muted-foreground">As plataformas externas que usamos nas aulas.</p>
-          </div>
-        </div>
-
+      {/* 2 — LINKS */}
+      <section className="space-y-6">
+        <SectionTitle index={2} eyebrow="A stack oficial" title="Links úteis" />
         <Link
           to="/ferramentas/links"
-          className="group relative flex flex-col gap-6 overflow-hidden rounded-3xl border border-[color:var(--hairline)] bg-surface-1 p-7 transition hover:border-secondary/50 md:flex-row md:items-center md:justify-between md:p-9"
+          className="group relative flex flex-col gap-6 overflow-hidden rounded-[28px] bg-surface-1 p-7 ring-1 ring-border transition hover:ring-primary/40 md:flex-row md:items-center md:justify-between md:p-9"
         >
-          <div
-            className="pointer-events-none absolute inset-0 opacity-70 transition group-hover:opacity-100"
-            style={{
-              background:
-                "radial-gradient(ellipse 60% 80% at 0% 100%, oklch(0.55 0.22 285 / 0.16), transparent 60%)",
-            }}
-          />
+          <div aria-hidden className="mm-stage pointer-events-none absolute inset-0 opacity-60 transition group-hover:opacity-100" />
           <div className="relative max-w-xl">
-            <div className="flex items-center gap-2">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-                A stack oficial do MM Club
-              </p>
-              <span className="rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.18em] text-primary">
-                Grátis
-              </span>
-            </div>
-            <h3 className="mt-1 font-display text-3xl text-foreground">Todos os links num só lugar</h3>
+            <h3 className="font-display text-3xl tracking-tight text-foreground">Todos os links num só lugar</h3>
             <p className="mt-2 text-sm text-muted-foreground">
-              Shopify, Lovable, IA, criativos, tráfego, pagamentos e automação — com link direto, logotipo e
+              Shopify, Lovable, IA, criativos, tráfego, pagamentos e automação, com link direto, logotipo e
               ofertas de parceiro.
             </p>
           </div>
-          <span className="btn-arrow relative inline-flex w-fit shrink-0 items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition group-hover:opacity-90">
+          <span className="relative inline-flex w-fit shrink-0 items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition group-hover:opacity-90">
             Ver links <ArrowRight className="h-4 w-4" />
           </span>
         </Link>
       </section>
 
-      {/* SECTION 3 — INSIDE STUDIO */}
-      <section className="space-y-5">
-        <div className="flex items-center gap-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/15 text-primary ring-1 ring-[color:var(--hairline)]">
-            <Wand2 className="h-4 w-4" />
-          </span>
-          <div>
-            <h2 className="font-display text-2xl text-foreground">Atalhos dentro do MM Studio</h2>
-            <p className="text-xs text-muted-foreground">Vai direto ao módulo que precisas.</p>
-          </div>
-        </div>
-
+      {/* 3 — ATALHOS DO STUDIO */}
+      <section className="space-y-6">
+        <SectionTitle index={3} eyebrow="MM Studio" title="Vai direto ao que precisas" />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {studioModules.map((m) => (
             <Link
               key={m.to}
               to={m.to}
-              className="group rounded-2xl border border-[color:var(--hairline)] bg-surface-1 p-5 transition hover:border-primary/50"
+              className="group flex flex-col rounded-[24px] bg-surface-1 p-5 ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/40"
             >
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary ring-1 ring-[color:var(--hairline)]">
-                <m.icon className="h-4 w-4" />
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/15 text-primary">
+                <m.icon className="h-5 w-5" />
               </span>
-              <p className="mt-4 text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-                {m.kicker}
-              </p>
-              <p className="mt-1 font-medium text-foreground">{m.title}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{m.desc}</p>
-              <span className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-primary">
+              <p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{m.kicker}</p>
+              <p className="mt-1 font-display text-lg leading-tight text-foreground">{m.title}</p>
+              <p className="mt-1 flex-1 text-sm text-muted-foreground">{m.desc}</p>
+              <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-primary">
                 Abrir <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-1" />
               </span>
             </Link>
@@ -247,20 +211,18 @@ function FerramentasLayout() {
 
       {/* SHOWCASE */}
       <section className="space-y-5">
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-primary">Gerado por MM Studio</p>
-          <h2 className="mt-2 font-display text-2xl text-foreground md:text-3xl">O que consegues criar hoje.</h2>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-            Campanhas com pessoas reais a usar o teu produto. Escolhe o estilo, o formato, e recebe 4 variações
-            prontas para publicar.
-          </p>
-        </div>
+        <SectionTitle
+          index={4}
+          eyebrow="Gerado por MM Studio"
+          title="O que consegues criar hoje"
+          description="Campanhas com pessoas reais a usar o teu produto. Escolhe o estilo e recebe 4 variações prontas."
+        />
 
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
           {showcase.map((s, i) => (
             <figure
               key={i}
-              className="group relative aspect-[4/5] overflow-hidden rounded-2xl border border-[color:var(--hairline)] bg-surface-1"
+              className="group relative aspect-[4/5] overflow-hidden rounded-[24px] bg-surface-1 ring-1 ring-border"
             >
               <img
                 loading="lazy"
@@ -285,10 +247,7 @@ function FerramentasLayout() {
 
       {/* COMING SOON */}
       <section>
-        <div className="mb-4 flex items-baseline justify-between">
-          <h2 className="font-display text-xl text-foreground">Em breve</h2>
-          <p className="text-xs text-muted-foreground">Roadmap de ferramentas</p>
-        </div>
+        <SectionTitle eyebrow="Roadmap" title="Em breve" className="mb-5" />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {[
             "Biblioteca de prompts",
@@ -298,7 +257,7 @@ function FerramentasLayout() {
             "Fornecedores LATAM",
             "Swipes de copy premium",
           ].map((t) => (
-            <div key={t} className="rounded-2xl border border-dashed border-border bg-surface-1 p-5">
+            <div key={t} className="rounded-[20px] border border-dashed border-border bg-surface-1/60 p-5">
               <p className="text-sm font-medium text-foreground">{t}</p>
               <p className="mt-1 text-xs text-muted-foreground">Disponível em breve</p>
             </div>

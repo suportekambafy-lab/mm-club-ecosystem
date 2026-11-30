@@ -196,7 +196,7 @@ function VideosPage() {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-3xl border border-[color:var(--hairline)] bg-surface-1 p-6 md:p-8">
+      <section className="rounded-[28px] ring-1 ring-border bg-surface-1 p-6 md:p-8">
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div className="space-y-1">
             <span className="inline-flex items-center rounded-full border border-[color:var(--hairline)] bg-background/40 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-secondary">
@@ -214,7 +214,7 @@ function VideosPage() {
       </section>
 
       <section className="grid gap-6 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-5 rounded-3xl border border-[color:var(--hairline)] bg-surface-1 p-6">
+        <div className="space-y-5 rounded-[28px] ring-1 ring-border bg-surface-1 p-6">
           <Field label="Produto">
             <select
               value={productId ?? ""}
@@ -435,7 +435,7 @@ function VideosPage() {
           {statusText && !error && <p className="text-xs text-muted-foreground">{statusText}</p>}
         </div>
 
-        <div className="rounded-3xl border border-[color:var(--hairline)] bg-surface-1 p-4">
+        <div className="rounded-[28px] ring-1 ring-border bg-surface-1 p-4">
           <div
             className="relative overflow-hidden rounded-2xl bg-background/60"
             style={{ aspectRatio: aspect.replace(":", " / ") }}

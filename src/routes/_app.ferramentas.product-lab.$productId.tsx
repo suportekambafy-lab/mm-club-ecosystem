@@ -53,7 +53,7 @@ type Row = Record<string, any>;
 
 function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="rounded-3xl border border-[color:var(--hairline)] bg-surface-1 p-5 md:p-7">
+    <section className="rounded-[28px] ring-1 ring-border bg-surface-1 p-5 md:p-7">
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="font-display text-xl text-foreground">{title}</h2>
         {action}

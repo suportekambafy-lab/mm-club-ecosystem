@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Radio, CalendarDays, Lock, PlayCircle } from "lucide-react";
 import { useEffect, useState } from "react";
-import { SectionHeading } from "@/components/mm/section-heading";
+import { PageHero, SectionTitle } from "@/components/mm/page-hero";
 import { listLivesAuthed as listLives } from "@/lib/lives.functions";
 import { LiveHeroBanner } from "@/components/mm/live-hero-banner";
 import { expertsById } from "@/data/experts";
@@ -91,9 +91,15 @@ function LivesPage() {
 
   return (
     <div className="space-y-14">
-      <SectionHeading
+      <PageHero
+        eyebrow="Ao Vivo"
+        icon={Radio}
         title="O clube em direto."
-        description="Um palco privado com o fundador e os especialistas MM. Ao vivo, sem ruído e sempre disponível como replay."
+        description="Um palco privado com o fundador e os especialistas MM. Todas as quartas, ao vivo e sempre disponível como replay."
+        stats={[
+          { value: liveNow.length > 0 ? "Agora" : upcoming.length, label: liveNow.length > 0 ? "Em direto" : "Agendadas" },
+          { value: recordings.length, label: "Replays" },
+        ]}
       />
 
       {featured ? <LiveHeroBanner live={featured} /> : <EmptyHero />}
@@ -101,10 +107,7 @@ function LivesPage() {
       {upcomingRest.length > 0 && (
         <section>
           <div className="mb-5 flex items-end justify-between">
-            <div>
-              <p className="text-[10px] uppercase tracking-[0.2em] text-primary">Agenda</p>
-              <h2 className="mt-1 font-display text-2xl text-foreground">Próximas sessões</h2>
-            </div>
+            <SectionTitle index={1} eyebrow="Agenda" title="Próximas sessões" />
           </div>
           <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
             {upcomingRest.map((l) => (
@@ -116,10 +119,7 @@ function LivesPage() {
 
       <section>
         <div className="mb-5 flex items-end justify-between">
-          <div>
-            <p className="text-[10px] uppercase tracking-[0.2em] text-primary">Arquivo</p>
-            <h2 className="mt-1 font-display text-2xl text-foreground">Replays</h2>
-          </div>
+          <SectionTitle index={upcomingRest.length > 0 ? 2 : 1} eyebrow="Arquivo" title="Replays" />
           <p className="hidden text-xs text-muted-foreground md:block">
             Todas as sessões passadas ficam disponíveis para membros.
           </p>
@@ -140,7 +140,7 @@ function LivesPage() {
 
 function EmptyHero() {
   return (
-    <div className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-surface-1 via-surface-1 to-surface-2/30 p-10 md:p-16">
+    <div className="relative overflow-hidden rounded-[28px] bg-surface-1 p-8 ring-1 ring-border md:p-14">
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,oklch(0.55_0.12_60_/_0.15),transparent_60%)]" />
       <div className="relative flex flex-col items-start gap-5">
         <span className="inline-flex items-center gap-2 rounded-full bg-primary/15 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary ring-1 ring-primary/30">
@@ -160,7 +160,7 @@ function EmptyHero() {
 
 function EmptyState({ label }: { label: string }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 rounded-3xl border border-dashed border-border bg-surface-1 px-6 py-14 text-center">
+    <div className="flex flex-col items-center justify-center gap-3 rounded-[28px] border border-dashed border-border bg-surface-1/60 px-6 py-14 text-center">
       <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
         <Radio className="h-4 w-4" />
       </div>

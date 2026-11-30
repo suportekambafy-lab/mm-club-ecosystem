@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { PageHero } from "@/components/mm/page-hero";
 import { useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -61,14 +62,17 @@ function ServicosPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10">
-      <h1 className="text-3xl font-semibold text-foreground">Serviços individuais</h1>
-      <p className="mt-2 text-muted-foreground">Escolhe o programa, aplica e a nossa equipa entra em contacto contigo.</p>
-      <div className="mt-8 grid gap-6 md:grid-cols-3">
+    <div className="mx-auto max-w-6xl space-y-8">
+      <PageHero
+        eyebrow="Serviços"
+        title="Serviços individuais"
+        description="Escolhe o programa, aplica e a nossa equipa entra em contacto contigo."
+      />
+      <div className="grid gap-4 md:grid-cols-3">
         {services.map((s) => (
-          <div key={s.key} className="flex flex-col rounded-3xl border border-border bg-card p-6 shadow-sm">
-            <s.icon className="h-8 w-8 text-primary" />
-            <h2 className="mt-4 text-xl font-semibold text-foreground">{s.title}</h2>
+          <div key={s.key} className="flex flex-col rounded-[28px] bg-surface-1 p-6 ring-1 ring-border transition hover:ring-primary/40">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/15 text-primary"><s.icon className="h-6 w-6" /></span>
+            <h2 className="mt-5 font-display text-2xl tracking-tight text-foreground">{s.title}</h2>
             <p className="mt-2 text-sm text-muted-foreground">{s.desc}</p>
             <ul className="mt-4 space-y-2 text-sm text-foreground">
               {s.points.map((p) => <li key={p} className="flex gap-2"><CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />{p}</li>)}

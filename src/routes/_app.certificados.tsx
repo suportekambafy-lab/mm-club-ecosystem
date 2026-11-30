@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { PageHero } from "@/components/mm/page-hero";
 import { useEffect, useMemo, useState } from "react";
 import { Award, CheckCircle2, Download, Loader2, Play, Share2 } from "lucide-react";
 import { courses as allCourses } from "@/data/courses";
@@ -111,22 +112,17 @@ function CertificadosPage() {
 
   return (
     <div className="space-y-8">
-      <header className="space-y-2">
-        <p className="text-[10px] font-medium uppercase tracking-[0.24em] text-primary">Conquistas</p>
-        <h1 className="font-display text-3xl leading-tight text-foreground md:text-4xl">
-          Os teus certificados
-        </h1>
-        <p className="max-w-2xl text-sm text-muted-foreground">
-          Cada curso concluído a 100% liberta um certificado oficial MM Club com código público de
-          verificação. Aqui vês o que já está pronto e quantas aulas faltam nos restantes.
-        </p>
-      </header>
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard label="Certificados emitidos" value={issued.length} />
-        <StatCard label="Prontos a emitir" value={ready.length - issued.length < 0 ? 0 : ready.filter((r) => !r.cert).length} />
-        <StatCard label="Cursos em progresso" value={rows.filter((r) => r.percent > 0 && r.remaining > 0).length} />
-      </div>
+      <PageHero
+        eyebrow="Conquistas"
+        icon={Award}
+        title="Os teus certificados"
+        description="Cada curso concluído a 100% liberta um certificado oficial MM Club com código público de verificação. Aqui vês o que já está pronto e quantas aulas faltam nos restantes."
+        stats={[
+          { value: issued.length, label: "Emitidos" },
+          { value: ready.filter((r) => !r.cert).length, label: "Prontos a emitir" },
+          { value: rows.filter((r) => r.percent > 0 && r.remaining > 0).length, label: "Em progresso" },
+        ]}
+      />
 
       <section className="space-y-3">
         {rows.map((row) => (
