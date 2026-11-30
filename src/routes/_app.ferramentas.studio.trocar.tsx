@@ -31,6 +31,7 @@ function SwapPage() {
 
   const [source, setSource] = useState<Source | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [upPct, setUpPct] = useState(0);
   const [avatarId, setAvatarId] = useState<string | null>(null);
   const [keepProduct, setKeepProduct] = useState(false);
   const firstProductId = (products[0] as { id?: string } | undefined)?.id ?? null;
@@ -79,9 +80,16 @@ function SwapPage() {
       return;
     }
     setUploading(true);
+    setUpPct(0);
     try {
       const { data: u } = await supabase.auth.getUser();
-      const { path } = await uploadMedia("studio-media", file, `${u.user?.id ?? "anon"}/swap-sources`, "video");
+      const { path } = await uploadMedia(
+        "studio-media",
+        file,
+        `${u.user?.id ?? "anon"}/swap-sources`,
+        "video",
+        (f) => setUpPct(Math.round(f * 100)),
+      );
       setSource({ path, previewUrl, seconds: duration });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Falha ao enviar o vídeo.");
@@ -175,8 +183,14 @@ function SwapPage() {
                     className="flex aspect-[9/12] w-full max-w-[260px] mx-auto flex-col items-center justify-center gap-3 rounded-2xl border-[1.5px] border-dashed border-border text-muted-foreground transition hover:border-primary/50 hover:text-primary"
                   >
                     {uploading ? <Loader2 className="h-7 w-7 animate-spin" /> : <Upload className="h-7 w-7" />}
-                    <span className="px-6 text-sm font-medium">{uploading ? "A enviar o vídeo…" : "Escolher vídeo"}</span>
-                    <span className="px-6 text-[11px]">MP4 ou MOV, até 5 GB</span>
+                    <span className="px-6 text-sm font-medium">{uploading ? `A enviar o vídeo… ${upPct}%` : "Escolher vídeo"}</span>
+                    {uploading ? (
+                      <span className="mx-auto block h-1.5 w-40 overflow-hidden rounded-full bg-border">
+                        <span className="block h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${upPct}%` }} />
+                      </span>
+                    ) : (
+                      <span className="px-6 text-[11px]">MP4 ou MOV, até 5 GB</span>
+                    )}
                   </button>
                 )}
               </div>

@@ -28,6 +28,7 @@ export function LessonResourcesEditor({
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [pct, setPct] = useState<number | null>(null);
   const ls = links ?? [];
   const ms = materials ?? [];
 
@@ -41,6 +42,7 @@ export function LessonResourcesEditor({
           file,
           `${keyPrefix}/materiais`,
           "document",
+          (f) => setPct(Math.round(f * 100)),
         );
         added.push({ name: file.name, url, size: file.size });
       }
@@ -52,6 +54,7 @@ export function LessonResourcesEditor({
       toast.error((e as Error).message ?? "Falha no upload");
     } finally {
       setBusy(false);
+      setPct(null);
       if (fileRef.current) fileRef.current.value = "";
     }
   };
@@ -158,7 +161,7 @@ export function LessonResourcesEditor({
             ) : (
               <Upload className="h-3.5 w-3.5" />
             )}
-            {busy ? "A enviar…" : "Upload de materiais"}
+            {busy ? (pct !== null && pct < 100 ? `A enviar… ${pct}%` : "A enviar…") : "Upload de materiais"}
           </button>
           <input
             ref={fileRef}

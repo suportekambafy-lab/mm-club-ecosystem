@@ -38,9 +38,9 @@ export async function uploadMedia(
   return { url: data.signedUrl, path };
 }
 
-// Above this size files go up in 6 MB chunks (tus), so videos up to 5 GB work
-// and a dropped connection resumes instead of starting over.
-const RESUMABLE_FROM = 20 * 1024 * 1024;
+// Above this size files go up in 6 MB chunks (tus), so videos up to 5 GB work,
+// a dropped connection resumes instead of starting over, and progress is real.
+const RESUMABLE_FROM = 6 * 1024 * 1024;
 const SUPABASE_TUS_CHUNK = 6 * 1024 * 1024; // Supabase requires exactly 6 MB chunks
 
 function storageTusEndpoint(): string {

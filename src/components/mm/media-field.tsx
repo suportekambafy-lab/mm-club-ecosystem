@@ -88,6 +88,11 @@ export function MediaField({
             }}
           />
         </div>
+        {busy && pct !== null && (
+          <div className="h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-border">
+            <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${pct}%` }} />
+          </div>
+        )}
 
         {allowLink && (
           <div className="relative">
