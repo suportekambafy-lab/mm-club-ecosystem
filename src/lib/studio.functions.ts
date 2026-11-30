@@ -551,9 +551,31 @@ type VideoMeta = {
   };
   qc?: unknown;
   auto_retry_count?: number;
+  captions_locale?: string | null;
+  caption_job?: { requestId: string; statusUrl: string; responseUrl: string } | null;
+  caption_done?: boolean;
   partial?: boolean;
   error?: string;
 };
+
+/** Pedido ao fal.ai para queimar legendas a partir do áudio (texto certo, palavra a palavra). */
+function captionInput(videoUrl: string, locale: string): Record<string, unknown> {
+  const language = locale.toLowerCase().split(/[-_]/)[0] || "pt";
+  return {
+    video_url: videoUrl,
+    language,
+    font_name: "Montserrat",
+    font_weight: "black",
+    font_size: 70,
+    font_color: "white",
+    highlight_color: "yellow",
+    stroke_color: "black",
+    stroke_width: 4,
+    words_per_subtitle: 3,
+    position: "bottom",
+    enable_animation: true,
+  };
+}
 
 /** Prompt final de um segmento, com a cláusula de continuidade correcta. */
 function segmentPrompt(base: string, index: number, total: number, seconds: number, strategy: "sequential" | "parallel"): string {
@@ -589,7 +611,7 @@ function extendPrompt(base: string, index: number, total: number): string {
     index === total - 1
       ? "This is the final part: close the scene naturally and end on a clean hero shot of the product."
       : "Keep the action going; the video will be continued again afterwards.";
-  return `${position} Original brief, for context only (keep the same people, product, language and voice): ${base}`;
+  return `${position} Continuity is critical: start exactly where the previous part ended, with the same person holding the same product in the same hand. The product never appears, disappears, jumps or changes between frames. No captions or on-screen text. Original brief, for context only (keep the same people, product, language and voice): ${base}`;
 }
 
 
@@ -678,15 +700,9 @@ export const startVideoGeneration = createServerFn({ method: "POST" })
     } else {
       hardRequirements.push("No narration — ambient/diegetic sound only, no spoken words.");
     }
-    if (captionLocale) {
-      hardRequirements.push(
-        `MANDATORY burned-in captions in ${localeDirective(captionLocale)} Bold modern social caption style, lower third inside the safe zone, high-contrast white text with subtle shadow, kinetic word-by-word reveal synced to the audio, correctly spelled, never cropped.${
-          data.captionText ? ` Caption text: "${data.captionText}"` : ""
-        }`,
-      );
-    } else {
-      hardRequirements.push("No captions and no on-screen text of any kind.");
-    }
+    // As legendas já não são desenhadas pelo modelo de vídeo (escrevia português errado):
+    // o vídeo sai limpo e as legendas são queimadas depois, a partir do áudio.
+    hardRequirements.push("No captions, no subtitles and no on-screen text of any kind (captions are added afterwards in post-production).");
     if (data.music !== "none") {
       hardRequirements.push(
         `MANDATORY ${data.music} background music bed, mixed clearly under the voice-over, dynamic build matched to the edit.`,
@@ -808,7 +824,7 @@ export const startVideoGeneration = createServerFn({ method: "POST" })
       strategy_reason: reason,
       requirements: {
         narration: Boolean(narrationVoice && narrationLocale),
-        captions: Boolean(captionLocale),
+        captions: false, // acrescentadas depois, fora do modelo de vídeo
         music: data.music !== "none",
         hasPeople: data.people !== "none",
       },
@@ -1176,6 +1192,44 @@ export const pollVideoGeneration = createServerFn({ method: "POST" })
     }
 
     const first = extendMode ? segs[segs.length - 1] : segs[0];
+
+    // ---------- Legendas (queimadas depois, com o texto certo do áudio) ----------
+    const captionLocale = meta.captions_locale ?? null;
+    const singleVideo = extendMode || segs.length === 1;
+    if (captionLocale && singleVideo && first.url && !meta.caption_done) {
+      const { falSubmit, falStatus, falResult, falDownload, FAL_MODELS } = await import("./fal.server");
+      try {
+        if (!meta.caption_job) {
+          const job = await falSubmit(FAL_MODELS.subtitles, captionInput(first.url, captionLocale));
+          await saveMeta({ segments: segs, qc: qcReport as never, caption_job: job });
+          return { status: "pending" as const, id: asset.id };
+        }
+        const st = await falStatus(meta.caption_job);
+        if (st.state === "pending") {
+          await saveMeta({ segments: segs, qc: qcReport as never });
+          return { status: "pending" as const, id: asset.id };
+        }
+        if (st.state === "completed") {
+          const res = await falResult<{ video?: { url?: string } }>(meta.caption_job);
+          if (res.video?.url) {
+            const bytes = await falDownload(res.video.url);
+            const path = `${userId}/videos/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.mp4`;
+            const up = await supabase.storage.from(BUCKET).upload(path, bytes, { contentType: "video/mp4", upsert: false });
+            if (!up.error) {
+              const signed = await supabase.storage.from(BUCKET).createSignedUrl(path, 60 * 60 * 24 * 365 * 10);
+              if (signed.data) {
+                first.url = signed.data.signedUrl;
+                first.storage_path = path;
+              }
+            }
+          }
+        }
+      } catch {
+        // Sem legendas é melhor do que sem vídeo: entrega o vídeo limpo.
+      }
+      meta.caption_done = true;
+    }
+
     await supabase
       .from("mm_studio_assets")
       .update({

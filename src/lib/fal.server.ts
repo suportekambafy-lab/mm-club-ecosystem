@@ -9,6 +9,7 @@ export const FAL_MODELS = {
   voice: "fal-ai/elevenlabs/voice-changer",
   merge: "fal-ai/ffmpeg-api/merge-audio-video",
   lipsync: "fal-ai/sync-lipsync/v2",
+  subtitles: "fal-ai/workflow-utilities/auto-subtitle",
 } as const;
 
 export type FalJob = { requestId: string; statusUrl: string; responseUrl: string };
