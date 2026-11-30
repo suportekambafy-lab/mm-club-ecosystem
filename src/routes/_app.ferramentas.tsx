@@ -23,7 +23,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { getStudioContext, listAssets } from "@/lib/studio.functions";
-import { STUDIO_COSTS, IMAGE_BATCH_SIZE } from "@/lib/studio-config";
+import { STUDIO_COSTS, IMAGE_BATCH_SIZE, AVATAR_COST, personSwapCost } from "@/lib/studio-config";
+import { useAvatars } from "@/components/mm/studio/avatar-picker";
 import { LOGO_BATCH_COST } from "@/lib/studio-logo";
 import { THUMB_BATCH_COST } from "@/lib/thumbnail-config";
 import { CreditsTopupModal } from "@/components/mm/studio/credits-topup-modal";
@@ -54,8 +55,6 @@ type AssetRow = {
 };
 
 const shortcuts: { to: string; icon: LucideIcon; title: string; desc: string; tag?: string }[] = [
-  { to: "/ferramentas/studio/trocar", icon: Repeat, title: "Trocar pessoa", desc: "Um avatar e o teu produto no teu vídeo", tag: "Novo" },
-  { to: "/ferramentas/studio/avatares", icon: UserRound, title: "Avatares", desc: "Pessoas IA com o teu produto" },
   { to: "/ferramentas/product-lab", icon: FlaskConical, title: "Encontrar produtos", desc: "Procura e valida produtos", tag: "Grátis" },
   { to: "/ferramentas/studio/criativos", icon: Library, title: "Os meus criativos", desc: "Tudo o que já criaste" },
   { to: "/ferramentas/studio/produtos", icon: Package, title: "Os meus produtos", desc: "Fotos de cada produto" },
@@ -99,6 +98,8 @@ function FerramentasHome() {
   const lastImage = ready.find((a) => a.kind === "image");
   const lastVideo = ready.find((a) => a.kind === "video");
   const recent = ready.slice(0, 6);
+  const avatars = useAvatars();
+  const avatarUrls = ((avatars.data ?? []) as Array<{ url?: string | null }>).map((a) => a.url).filter(Boolean) as string[];
 
   return (
     <div className="space-y-10 md:space-y-12">
@@ -138,7 +139,7 @@ function FerramentasHome() {
       </header>
 
       {/* Big tools */}
-      <section className="grid grid-cols-2 gap-2.5 md:gap-3 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3">
         <ToolCard
           to="/ferramentas/studio/imagens"
           icon={ImageIcon}
@@ -170,6 +171,24 @@ function FerramentasHome() {
           desc="Cola o link do YouTube e recebe 2."
           price={`${THUMB_BATCH_COST} créditos`}
           preview={<ThumbPreview />}
+        />
+        <ToolCard
+          to="/ferramentas/studio/trocar"
+          icon={Repeat}
+          title="Trocar pessoa"
+          desc="Um avatar e o teu produto no teu vídeo."
+          price={`desde ${personSwapCost(1)} créditos`}
+          tag="Novo"
+          preview={<SwapPreview avatar={avatarUrls[0] ?? null} />}
+        />
+        <ToolCard
+          to="/ferramentas/studio/avatares"
+          icon={UserRound}
+          title="Avatar"
+          desc="Pessoas IA a mostrar o teu produto."
+          price={`${AVATAR_COST} créditos`}
+          tag="Novo"
+          preview={<AvatarPreview avatars={avatarUrls} />}
         />
       </section>
 
@@ -249,6 +268,7 @@ function ToolCard({
   desc,
   price,
   preview,
+  tag,
 }: {
   to: string;
   icon: LucideIcon;
@@ -256,6 +276,7 @@ function ToolCard({
   desc: string;
   price: string;
   preview: ReactNode;
+  tag?: string;
 }) {
   return (
     <Link
@@ -267,6 +288,11 @@ function ToolCard({
         <span className="absolute right-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur md:right-3 md:top-3 md:px-2.5 md:py-1">
           {price}
         </span>
+        {tag && (
+          <span className="absolute bottom-2 left-2 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-primary-foreground shadow md:bottom-auto md:left-3 md:top-3 md:px-2.5 md:py-1">
+            {tag}
+          </span>
+        )}
       </div>
       <div className="flex items-start gap-3 p-3 md:p-5">
         <span className="mt-0.5 hidden h-9 w-9 shrink-0 items-center sm:flex justify-center rounded-[12px] bg-primary/12 text-primary">
@@ -363,6 +389,62 @@ function ThumbPreview() {
         <path d="M110 90V50a20 20 0 0 1 40 0v40z" fill="#2c221b" stroke="#e2b866" strokeOpacity=".6" strokeWidth="1.2" />
         <circle cx="130" cy="42" r="10" fill="#3a2c22" />
       </svg>
+    </div>
+  );
+}
+
+function PersonArt({ tone, className }: { tone: string; className?: string }) {
+  return (
+    <svg viewBox="0 0 90 160" preserveAspectRatio="xMidYMid slice" className={className} aria-hidden>
+      <rect width="90" height="160" fill={tone} />
+      <circle cx="45" cy="58" r="17" fill="#e9c9a8" />
+      <path d="M28 52c0-14 8-22 17-22s17 8 17 22c-4-7-10-10-17-10s-13 3-17 10z" fill="#2b1d14" />
+      <path d="M12 160v-38c0-16 15-26 33-26s33 10 33 26v38z" fill="#16130f" />
+      <rect x="54" y="112" width="14" height="26" rx="3" fill="#e2b866" />
+    </svg>
+  );
+}
+
+function SwapPreview({ avatar }: { avatar: string | null }) {
+  return (
+    <div className="relative flex h-full w-full items-center justify-center gap-1.5 pt-4 md:gap-3 md:pt-0" style={{ background: "radial-gradient(90% 80% at 50% 0%, #2a3a55, #0b0d0f 70%)" }}>
+      <div className="relative h-[56%] overflow-hidden rounded-xl opacity-70 md:h-[74%] ring-1 ring-white/10" style={{ aspectRatio: "9 / 16" }}>
+        <PersonArt tone="#3b4a5c" className="h-full w-full" />
+        <span className="absolute inset-x-0 bottom-1 text-center text-[9px] font-semibold text-white/80">Antes</span>
+      </div>
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg md:h-8 md:w-8">
+        <Repeat className="h-4 w-4" />
+      </span>
+      <div className="relative h-[66%] overflow-hidden rounded-xl shadow md:h-[84%]-[0_20px_40px_-12px_rgba(0,0,0,0.8)] ring-1 ring-primary/60" style={{ aspectRatio: "9 / 16" }}>
+        {avatar ? <img src={avatar} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <PersonArt tone="#5a3d24" className="h-full w-full" />}
+        <span className="absolute inset-x-0 bottom-1 text-center text-[9px] font-semibold text-white">Depois</span>
+      </div>
+    </div>
+  );
+}
+
+function AvatarPreview({ avatars }: { avatars: string[] }) {
+  const tones = ["#5a3d24", "#3b4a5c", "#4a2f45"];
+  return (
+    <div className="relative h-full w-full" style={{ background: "radial-gradient(90% 80% at 50% 10%, #3a2a17, #0d0c0b 70%)" }}>
+      {tones.map((tone, i) => (
+        <div
+          key={tone}
+          className="absolute top-1/2 w-[34%] overflow-hidden rounded-xl shadow-[0_20px_40px_-12px_rgba(0,0,0,0.8)] ring-1 ring-white/10"
+          style={{
+            left: `${10 + i * 28}%`,
+            aspectRatio: "3 / 4",
+            transform: `translateY(-50%) rotate(${(i - 1) * 7}deg) ${i === 1 ? "scale(1.12)" : ""}`,
+            zIndex: i === 1 ? 2 : 1,
+          }}
+        >
+          {avatars[i] ? (
+            <img src={avatars[i]} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+          ) : (
+            <PersonArt tone={tone} className="h-full w-full" />
+          )}
+        </div>
+      ))}
     </div>
   );
 }
