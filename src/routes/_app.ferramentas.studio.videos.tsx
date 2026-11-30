@@ -244,35 +244,53 @@ function VideosPage() {
               },
               {
                 label: "Formato",
-                title: "Onde vais publicar e quanto tempo?",
+                title: "Onde vais publicar?",
+                hint: "Escolhe o formato do vídeo.",
+                content: (
+                  <div className="mx-auto grid max-w-4xl grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                    {VIDEO_FORMATS.map((f) => (
+                      <FormatCard key={f.id} active={format === f.id} onClick={() => setFormat(f.id)} label={f.label} aspect={f.aspect} />
+                    ))}
+                  </div>
+                ),
+              },
+              {
+                label: "Duração",
+                title: "Quanto tempo deve ter o vídeo?",
                 hint: "Vídeos mais longos custam mais créditos.",
                 content: (
-                  <div className="mx-auto max-w-4xl space-y-8">
-                    <div>
-                      <p className="mb-3 text-center text-sm font-semibold text-foreground">Onde vais publicar</p>
-                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                        {VIDEO_FORMATS.map((f) => (
-                          <FormatCard key={f.id} active={format === f.id} onClick={() => setFormat(f.id)} label={f.label} aspect={f.aspect} />
-                        ))}
-                      </div>
+                  <div className="mx-auto max-w-2xl">
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      {VIDEO_DURATIONS.map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => setDuration(d)}
+                          className={cn(
+                            "flex flex-col items-center gap-1 rounded-[22px] px-4 py-6 ring-1 transition",
+                            duration === d
+                              ? "bg-primary text-primary-foreground ring-primary shadow-[0_14px_40px_-18px_oklch(0.82_0.13_82/0.8)]"
+                              : "bg-surface-1 text-foreground ring-border hover:ring-primary/50",
+                          )}
+                        >
+                          <span className="font-display text-4xl font-bold leading-none">{d}</span>
+                          <span className={cn("text-xs font-semibold", duration === d ? "text-primary-foreground/80" : "text-muted-foreground")}>segundos</span>
+                          <span
+                            className={cn(
+                              "mt-2 rounded-full px-2.5 py-1 text-[11px] font-semibold",
+                              duration === d ? "bg-black/15" : "bg-primary/12 text-primary",
+                            )}
+                          >
+                            {videoCost(d)} créditos
+                          </span>
+                        </button>
+                      ))}
                     </div>
-                    <div>
-                      <p className="mb-3 text-center text-sm font-semibold text-foreground">Quanto tempo</p>
-            <div className="flex flex-wrap justify-center gap-2">
-              {VIDEO_DURATIONS.map((d) => {
-                return (
-                  <Chip key={d} active={duration === d} onClick={() => setDuration(d)}>
-                    {d}s
-                  </Chip>
-                );
-              })}
-            </div>
-            {segments.length > 1 && (
-              <p className="mt-2 text-[11px] text-muted-foreground">
-                A IA faz os primeiros {segments[0]}s e depois continua o mesmo vídeo até aos {duration}s. Sai um único ficheiro, sem cortes.
-              </p>
-            )}
-          </div>
+                    {segments.length > 1 && (
+                      <p className="mt-4 text-center text-xs text-muted-foreground">
+                        A IA faz os primeiros {segments[0]}s e depois continua o mesmo vídeo até aos {duration}s. Sai um único ficheiro, sem cortes.
+                      </p>
+                    )}
                   </div>
                 ),
               },
@@ -282,6 +300,13 @@ function VideosPage() {
                 hint: "Tudo opcional. Abre só o que quiseres mudar.",
                 content: (
                   <div className="mx-auto max-w-3xl space-y-3">
+          <div className="flex flex-wrap items-center justify-center gap-2 pb-2 text-xs">
+            <span className="rounded-full bg-surface-1 px-3 py-1.5 font-semibold text-foreground ring-1 ring-border">
+              {VIDEO_FORMATS.find((f) => f.id === format)?.label} · {aspect}
+            </span>
+            <span className="rounded-full bg-surface-1 px-3 py-1.5 font-semibold text-foreground ring-1 ring-border">{duration} segundos</span>
+            <span className="rounded-full bg-primary/12 px-3 py-1.5 font-semibold text-primary">{cost} créditos</span>
+          </div>
           <Section title="Objetivo & Pessoas" summary={`${VIDEO_OBJECTIVES.find(o=>o.id===objective)?.label ?? "—"} · ${PEOPLE_OPTIONS.find(p=>p.id===people)?.label ?? "—"} · ${CONVERSION_HOOKS.find(h=>h.id===hook)?.label ?? "—"}`}>
             <Field label="Objetivo">
               <div className="flex flex-wrap gap-2">
