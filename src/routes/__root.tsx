@@ -147,7 +147,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 const THEME_INIT_SCRIPT = `
 try {
   var s = localStorage.getItem('mm.theme');
-  var t = s === 'light' || s === 'dark' ? s : 'dark';
+  var h = new Date().getHours();
+  var t = s === 'light' || s === 'dark' ? s : (h >= 7 && h < 20 ? 'light' : 'dark');
   document.documentElement.classList.add(t);
   document.documentElement.style.colorScheme = t;
 } catch(e) {}

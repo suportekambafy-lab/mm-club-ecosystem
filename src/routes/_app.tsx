@@ -29,6 +29,7 @@ import {
   X,
   Sun,
   Moon,
+  SunMoon,
   Home,
   UserRound,
   ShieldCheck,
@@ -38,6 +39,7 @@ import {
   MoreHorizontal,
 } from "lucide-react";
 import { useTheme } from "@/lib/theme";
+import { toast } from "sonner";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { clearIntendedPlan, intendedOfferPath, readIntendedPlan } from "@/lib/intended-plan";
@@ -270,7 +272,7 @@ function AppLayout() {
   const accessState = useClubAccessExpiry(initialAuthUser.id);
   const hasAccess = accessState?.hasAccess ?? ownAccess;
   const contentLocked = !hasAccess && (isLockedPath(pathname) || /^\/academia\/[^/]+\/(?!$)/.test(pathname));
-  const { theme, toggle: toggleTheme, mounted: themeMounted } = useTheme();
+  const { preference: themePref, toggle: toggleTheme, mounted: themeMounted } = useTheme();
   const codeAccepted = initialCodeAccepted;
   const [authUser, setAuthUser] = useState<User | null>(initialAuthUser);
   const [avatarSrc, setAvatarSrc] = useState<string | null>(null);
@@ -499,8 +501,14 @@ function AppLayout() {
   const isActive = (to: string, exact?: boolean) =>
     exact ? pathname === to : pathname === to || pathname.startsWith(to + "/");
 
-  const ThemeIcon = theme === "dark" ? Sun : Moon;
-  const themeLabel = theme === "dark" ? "Modo claro" : "Modo escuro";
+  // O botão mostra o modo atual e passa ao seguinte: Automático → Claro → Escuro.
+  const ThemeIcon = themePref === "auto" ? SunMoon : themePref === "light" ? Sun : Moon;
+  const themeLabel =
+    themePref === "auto"
+      ? "Tema automático: claro de dia, escuro à noite"
+      : themePref === "light"
+        ? "Tema claro"
+        : "Tema escuro";
 
   const SidebarInner = ({ compact }: { compact: boolean }) => (
     <>
@@ -729,7 +737,17 @@ function AppLayout() {
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
-                onClick={toggleTheme}
+                onClick={() => {
+                  const next = toggleTheme();
+                  toast(
+                    next === "auto"
+                      ? "Tema automático: claro de dia, escuro à noite"
+                      : next === "light"
+                        ? "Tema claro"
+                        : "Tema escuro",
+                    { id: "mm-theme", duration: 2200 },
+                  );
+                }}
                 aria-label={themeLabel}
                 title={themeLabel}
                 className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-2 text-muted-foreground transition hover:text-foreground sm:h-10 sm:w-10"
