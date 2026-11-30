@@ -3,10 +3,10 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { Image as ImageIcon, Film, Library, Package, Gem, Coins, PenTool, ChevronLeft, Plus, Sparkles } from "lucide-react";
 import { CreditsTopupModal } from "@/components/mm/studio/credits-topup-modal";
 
-const pages: { to: string; label: string; hint: string; icon: typeof ImageIcon }[] = [
-  { to: "/ferramentas/studio/imagens", label: "Foto de produto", hint: "Responde a umas perguntas e recebe fotos prontas.", icon: ImageIcon },
-  { to: "/ferramentas/studio/videos", label: "Vídeo de anúncio", hint: "Responde a umas perguntas e recebe o vídeo pronto.", icon: Film },
-  { to: "/ferramentas/studio/logotipos", label: "Logotipo", hint: "Diz o nome e o estilo, nós desenhamos.", icon: PenTool },
+const pages: { to: string; label: string; hint: string; icon: typeof ImageIcon; wizard?: boolean }[] = [
+  { to: "/ferramentas/studio/imagens", label: "Foto de produto", hint: "Responde a umas perguntas e recebe fotos prontas.", icon: ImageIcon, wizard: true },
+  { to: "/ferramentas/studio/videos", label: "Vídeo de anúncio", hint: "Responde a umas perguntas e recebe o vídeo pronto.", icon: Film, wizard: true },
+  { to: "/ferramentas/studio/logotipos", label: "Logotipo", hint: "Diz o nome e o estilo, nós desenhamos.", icon: PenTool, wizard: true },
   { to: "/ferramentas/studio/criativos", label: "Os meus criativos", hint: "Tudo o que já criaste, para ver e descarregar.", icon: Library },
   { to: "/ferramentas/studio/produtos", label: "Os meus produtos", hint: "Guarda as fotos de cada produto uma vez.", icon: Package },
   { to: "/ferramentas/studio/marca", label: "A minha marca", hint: "Nome, cores e estilo que a IA usa sempre.", icon: Gem },
@@ -20,28 +20,34 @@ export function StudioShell({ balance, children }: { balance: number | null; chi
 
   return (
     <div className="space-y-6 md:space-y-8">
-      <div>
-        <Link
-          to="/ferramentas"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
-        >
-          <ChevronLeft className="h-4 w-4" /> Ferramentas
-        </Link>
-        <header className="mt-3 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-primary/12 text-primary">
-              <Icon className="h-5 w-5" />
-            </span>
-            <div className="min-w-0">
-              <h1 className="truncate font-display text-2xl leading-tight tracking-tight text-foreground md:text-[32px]">
-                {current?.label ?? "MM Studio"}
-              </h1>
-              {current?.hint && <p className="text-sm text-muted-foreground">{current.hint}</p>}
-            </div>
-          </div>
-          <CreditsPill balance={balance} />
-        </header>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <nav className="flex min-w-0 items-center gap-1.5 text-sm">
+          <Link to="/ferramentas" className="inline-flex items-center gap-1 text-muted-foreground transition hover:text-foreground">
+            <ChevronLeft className="h-4 w-4" /> Ferramentas
+          </Link>
+          {current && (
+            <>
+              <span className="text-muted-foreground/50">/</span>
+              <span className="truncate font-medium text-foreground">{current.label}</span>
+            </>
+          )}
+        </nav>
+        <CreditsPill balance={balance} />
       </div>
+
+      {!current?.wizard && (
+        <header className="flex min-w-0 items-center gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-primary/12 text-primary">
+            <Icon className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <h1 className="truncate font-display text-2xl leading-tight tracking-tight text-foreground md:text-[32px]">
+              {current?.label ?? "MM Studio"}
+            </h1>
+            {current?.hint && <p className="text-sm text-muted-foreground">{current.hint}</p>}
+          </div>
+        </header>
+      )}
 
       <div>{children}</div>
     </div>

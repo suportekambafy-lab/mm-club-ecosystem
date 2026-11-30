@@ -23,7 +23,8 @@ import {
 import { useStudio } from "@/lib/studio-context";
 import { cn } from "@/lib/utils";
 import { StudioWizard } from "@/components/mm/studio/studio-wizard";
-import { OptionCard, ChoiceRow } from "@/components/mm/studio/studio-pickers";
+import { ChoiceRow } from "@/components/mm/studio/studio-pickers";
+import { VisualCard, LogoArt } from "@/components/mm/studio/studio-art";
 
 const inputCls =
   "w-full rounded-[20px] bg-background/40 px-4 py-3 text-sm text-foreground outline-none ring-1 ring-border transition focus:ring-2 focus:ring-primary/30";
@@ -170,7 +171,7 @@ function LogotiposPage() {
             hint: "Escreve o nome exatamente como o queres ver no logotipo.",
             ready: name.trim().length > 0,
             content: (
-              <div className="grid gap-3 md:grid-cols-3">
+              <div className="mx-auto grid max-w-3xl gap-3 rounded-[24px] bg-surface-1 p-5 ring-1 ring-border md:grid-cols-3 md:p-7">
                 <Field label="Nome da marca">
                   <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Ex.: MM Club" className={inputCls} />
                 </Field>
@@ -188,9 +189,16 @@ function LogotiposPage() {
             title: "Que estilo de logotipo queres?",
             ready: Boolean(style),
             content: (
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                 {LOGO_STYLES.map((s) => (
-                  <OptionCard key={s.id} active={style === s.id} onClick={() => setStyle(s.id)} title={s.label} hint={s.hint} />
+                  <VisualCard
+                    key={s.id}
+                    active={style === s.id}
+                    onClick={() => setStyle(s.id)}
+                    title={s.label}
+                    hint={s.hint}
+                    art={<LogoArt id={s.id} name={name} />}
+                  />
                 ))}
               </div>
             ),
@@ -200,7 +208,7 @@ function LogotiposPage() {
             title: "Cores e arrumação",
             hint: "Se não mudares nada, usamos as cores da tua marca.",
             content: (
-              <div className="space-y-6">
+              <div className="mx-auto max-w-3xl space-y-6 rounded-[24px] bg-surface-1 p-5 ring-1 ring-border md:p-7">
                 <ChoiceRow label="Como ficam o símbolo e o nome">
                   {LOGO_LAYOUTS.map((l) => (
                     <Chip key={l.id} active={layout === l.id} onClick={() => setLayout(l.id)} label={l.label} />

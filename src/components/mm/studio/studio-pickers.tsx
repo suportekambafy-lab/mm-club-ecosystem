@@ -1,5 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { Check, Package, Plus } from "lucide-react";
+import { Check, Plus } from "lucide-react";
+import { StyleArt } from "@/components/mm/studio/studio-art";
+
+const ART_MOODS = ["luxo", "tecnologia", "premium", "fitness", "elegante", "moda"];
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -17,9 +20,9 @@ export function ProductPicker({
 }) {
   const rows = products as ProductRow[];
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
-        {rows.map((p) => {
+    <div className="mx-auto max-w-3xl space-y-4 text-center">
+      <div className="grid grid-cols-3 gap-3 text-left sm:grid-cols-4 md:grid-cols-5">
+        {rows.map((p, index) => {
           const id = String(p.id);
           const photo = Array.isArray(p.photos) ? (p.photos[0] as string | undefined) : undefined;
           const active = value === id;
@@ -34,7 +37,7 @@ export function ProductPicker({
                 {photo ? (
                   <img src={photo} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                 ) : (
-                  <Package className="h-6 w-6 text-muted-foreground" />
+                  <StyleArt id={ART_MOODS[index % ART_MOODS.length]} className="h-full w-full" />
                 )}
                 {active && (
                   <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground">

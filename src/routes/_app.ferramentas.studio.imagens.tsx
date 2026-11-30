@@ -8,7 +8,8 @@ import { IMAGE_STYLES, IMAGE_FORMATS, PEOPLE_OPTIONS, SCENE_MODES, CONVERSION_HO
 import { useStudio } from "@/lib/studio-context";
 import { cn } from "@/lib/utils";
 import { StudioWizard } from "@/components/mm/studio/studio-wizard";
-import { ProductPicker, OptionCard, ChoiceRow } from "@/components/mm/studio/studio-pickers";
+import { VisualCard, StyleArt, FormatCard } from "@/components/mm/studio/studio-art";
+import { ProductPicker, ChoiceRow } from "@/components/mm/studio/studio-pickers";
 
 export const Route = createFileRoute("/_app/ferramentas/studio/imagens")({
   component: ImagensPage,
@@ -51,6 +52,8 @@ function ImagensPage() {
     onError: (e) => setError((e as Error).message),
   });
 
+  const productPhoto =
+    ((products.find((p) => String(p.id) === productId) as { photos?: string[] } | undefined)?.photos ?? [])[0] ?? null;
   const canGenerate = Boolean(style && format) && !mutation.isPending;
   const cost = STUDIO_COSTS.imageBatch;
   const insufficient = balance < cost;
@@ -80,9 +83,16 @@ function ImagensPage() {
             hint: "Escolhe o ambiente das fotos.",
             ready: Boolean(style),
             content: (
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {IMAGE_STYLES.map((s) => (
-                  <OptionCard key={s.id} active={style === s.id} onClick={() => setStyle(s.id)} title={s.label} hint={s.hint} />
+                  <VisualCard
+                    key={s.id}
+                    active={style === s.id}
+                    onClick={() => setStyle(s.id)}
+                    title={s.label}
+                    hint={s.hint}
+                    art={<StyleArt id={s.id} photo={productPhoto} className="aspect-square" />}
+                  />
                 ))}
               </div>
             ),
@@ -93,23 +103,9 @@ function ImagensPage() {
             hint: "Cada rede social tem o seu tamanho.",
             ready: Boolean(format),
             content: (
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+              <div className="mx-auto grid max-w-4xl grid-cols-2 gap-3 sm:grid-cols-4">
                 {IMAGE_FORMATS.map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => setFormat(f.id)}
-                    className={cn(
-                      "flex flex-col items-center gap-3 rounded-2xl border p-4 text-center transition",
-                      format === f.id ? "border-primary bg-primary/10" : "border-border bg-background/40 hover:border-primary/40",
-                    )}
-                  >
-                    <FormatIcon aspect={f.aspect} active={format === f.id} />
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-foreground">{f.label}</p>
-                      <p className="text-[11px] text-muted-foreground">{f.aspect}</p>
-                    </div>
-                  </button>
+                  <FormatCard key={f.id} active={format === f.id} onClick={() => setFormat(f.id)} label={f.label} aspect={f.aspect} />
                 ))}
               </div>
             ),
@@ -119,7 +115,7 @@ function ImagensPage() {
             title: "Últimos detalhes",
             hint: "Tudo opcional. Se não mudares nada, a IA escolhe por ti.",
             content: (
-              <div className="space-y-6">
+              <div className="mx-auto max-w-3xl space-y-6 rounded-[24px] bg-surface-1 p-5 ring-1 ring-border md:p-7">
                 <ChoiceRow label="Fundo">
                   {SCENE_MODES.map((s) => (
                     <Chip key={s.id} active={scene === s.id} onClick={() => setScene(s.id)} label={s.label} />
@@ -227,16 +223,5 @@ function Chip({ active, onClick, label }: { active: boolean; onClick: () => void
     >
       {label}
     </button>
-  );
-}
-
-function FormatIcon({ aspect, active }: { aspect: string; active: boolean }) {
-  const dim =
-    aspect === "9:16" ? { w: 14, h: 24 } : aspect === "16:9" ? { w: 24, h: 14 } : { w: 20, h: 20 };
-  return (
-    <div
-      style={{ width: dim.w, height: dim.h }}
-      className={cn("shrink-0 rounded", active ? "bg-primary" : "bg-muted-foreground/40")}
-    />
   );
 }

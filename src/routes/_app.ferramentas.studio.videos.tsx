@@ -8,8 +8,10 @@ import { VIDEO_STYLES, VIDEO_FORMATS, VIDEO_DURATIONS, VIDEO_OBJECTIVES, PEOPLE_
 import { STUDIO_LOCALES, VOICE_GENDERS, localeLabel, type StudioLocale, type VoiceGender } from "@/lib/studio-languages";
 import { VideoPlaylist } from "@/components/mm/video-playlist";
 import { MergedDownloadButton } from "@/components/mm/merged-download-button";
+import { cn } from "@/lib/utils";
 import { StudioWizard } from "@/components/mm/studio/studio-wizard";
-import { ProductPicker, OptionCard } from "@/components/mm/studio/studio-pickers";
+import { ProductPicker } from "@/components/mm/studio/studio-pickers";
+import { VisualCard, StyleArt, FormatCard } from "@/components/mm/studio/studio-art";
 
 type QcSummary = {
   verdict?: string;
@@ -70,6 +72,8 @@ function VideosPage() {
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 
+  const productPhoto =
+    ((products as Array<{ id: string; photos?: string[] }>).find((p) => p.id === productId)?.photos ?? [])[0] ?? null;
   const segments = useMemo(() => videoSegments(duration), [duration]);
   const cost = useMemo(() => videoCost(duration), [duration]);
   const canPay = balance >= cost;
@@ -198,7 +202,7 @@ function VideosPage() {
 
   return (
     <div className="space-y-6">
-      <section className="grid gap-6 lg:grid-cols-[1fr_360px]">
+      <section className="space-y-6">
         <div className="space-y-3">
           <StudioWizard
             steps={[
@@ -212,9 +216,15 @@ function VideosPage() {
                 label: "Estilo",
                 title: "Que estilo de vídeo queres?",
                 content: (
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                     {VIDEO_STYLES.map((s) => (
-                      <OptionCard key={s.id} active={style === s.id} onClick={() => setStyle(s.id)} title={s.label} />
+                      <VisualCard
+                        key={s.id}
+                        active={style === s.id}
+                        onClick={() => setStyle(s.id)}
+                        title={s.label}
+                        art={<StyleArt id={s.id} photo={productPhoto} className="aspect-square" />}
+                      />
                     ))}
                   </div>
                 ),
@@ -224,20 +234,18 @@ function VideosPage() {
                 title: "Onde vais publicar e quanto tempo?",
                 hint: "Vídeos mais longos custam mais créditos.",
                 content: (
-                  <div className="space-y-6">
+                  <div className="mx-auto max-w-4xl space-y-8">
                     <div>
-                      <p className="mb-2 text-sm font-semibold text-foreground">Formato</p>
-            <div className="flex flex-wrap gap-2">
-              {VIDEO_FORMATS.map((f) => (
-                <Chip key={f.id} active={format === f.id} onClick={() => setFormat(f.id)}>
-                  {f.label} · {f.aspect}
-                </Chip>
-              ))}
-            </div>
-          </div>
+                      <p className="mb-3 text-center text-sm font-semibold text-foreground">Onde vais publicar</p>
+                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                        {VIDEO_FORMATS.map((f) => (
+                          <FormatCard key={f.id} active={format === f.id} onClick={() => setFormat(f.id)} label={f.label} aspect={f.aspect} />
+                        ))}
+                      </div>
+                    </div>
                     <div>
-                      <p className="mb-2 text-sm font-semibold text-foreground">Duração</p>
-            <div className="flex flex-wrap gap-2">
+                      <p className="mb-3 text-center text-sm font-semibold text-foreground">Quanto tempo</p>
+            <div className="flex flex-wrap justify-center gap-2">
               {VIDEO_DURATIONS.map((d) => {
                 const segs = videoSegments(d);
                 return (
@@ -261,7 +269,7 @@ function VideosPage() {
                 title: "Últimos detalhes",
                 hint: "Tudo opcional. Abre só o que quiseres mudar.",
                 content: (
-                  <div className="space-y-3">
+                  <div className="mx-auto max-w-3xl space-y-3">
           <Section title="Objetivo & Pessoas" summary={`${VIDEO_OBJECTIVES.find(o=>o.id===objective)?.label ?? "—"} · ${PEOPLE_OPTIONS.find(p=>p.id===people)?.label ?? "—"} · ${CONVERSION_HOOKS.find(h=>h.id===hook)?.label ?? "—"}`}>
             <Field label="Objetivo">
               <div className="flex flex-wrap gap-2">
@@ -415,7 +423,7 @@ function VideosPage() {
           {statusText && !error && <p className="text-xs text-muted-foreground">{statusText}</p>}
         </div>
 
-        <div className="rounded-[28px] ring-1 ring-border bg-surface-1 p-4">
+        <div className={cn("mx-auto w-full max-w-md rounded-[28px] bg-surface-1 p-4 ring-1 ring-border", !busy && !(videoUrls && videoUrls.length > 0) && "hidden")}>
           <div
             className="relative overflow-hidden rounded-2xl bg-background/60"
             style={{ aspectRatio: aspect.replace(":", " / ") }}
