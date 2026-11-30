@@ -590,7 +590,7 @@ function AppLayout() {
                         "group relative flex items-center rounded-xl transition-colors duration-200",
                         compact ? "justify-center px-2 py-3" : "gap-3 px-3 py-2.5 text-[13.5px] font-medium",
                         active
-                          ? "bg-sidebar-accent text-foreground shadow-[inset_2px_0_0_var(--color-primary)]"
+                          ? "bg-primary/[0.12] text-foreground"
                           : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
                       )}
                     >

@@ -370,7 +370,7 @@ function CommunityPageInner() {
             MM
           </span>
           <div className="min-w-0 flex-1 pb-1 md:pb-2">
-            <h1 className="truncate font-display text-[21px] font-bold leading-tight tracking-tight text-foreground md:text-[34px]">
+            <h1 className="truncate font-display text-[19px] font-bold leading-tight tracking-tight text-foreground md:text-[34px]">
               Comunidade MM Club
             </h1>
             <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground md:text-sm">
@@ -1136,6 +1136,70 @@ function PdfAttachment({ url }: { url: string }) {
 }
 
 /* ---------------- Reaction bar ---------------- */
+/** Gosto simples (coração), como num grupo do Facebook. Usa a reação ❤️. */
+function HeartButton({
+  target,
+  targetId,
+  reactions,
+  currentUserId,
+}: {
+  target: "post" | "comment";
+  targetId: string;
+  reactions: Reaction[];
+  currentUserId: string | null;
+}) {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const mine = reactions.some((r) => r.emoji === "❤️" && r.user_id === currentUserId);
+  const [optimistic, setOptimistic] = useState<boolean | null>(null);
+  const liked = optimistic ?? mine;
+  const total = reactions.length + (optimistic === null ? 0 : optimistic === mine ? 0 : optimistic ? 1 : -1);
+
+  const toggle = async () => {
+    if (!currentUserId) {
+      toast.error("Entre para gostar.");
+      return;
+    }
+    if (busy) return;
+    setBusy(true);
+    setOptimistic(!liked);
+    try {
+      if (liked) {
+        const q: any = supabase.from("community_reactions").delete().eq("user_id", currentUserId).eq("emoji", "❤️");
+        const { error } = await (target === "post" ? q.eq("post_id", targetId) : q.eq("comment_id", targetId));
+        if (error) throw error;
+      } else {
+        const row: any = { user_id: currentUserId, emoji: "❤️" };
+        if (target === "post") row.post_id = targetId;
+        else row.comment_id = targetId;
+        const { error } = await (supabase.from("community_reactions") as any).insert(row);
+        if (error) throw error;
+      }
+      await qc.invalidateQueries({ queryKey: ["community", "posts"] });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erro");
+    } finally {
+      setOptimistic(null);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      aria-pressed={liked}
+      className={cn(
+        "flex items-center gap-2 text-sm font-semibold transition",
+        liked ? "text-primary" : "text-muted-foreground hover:text-foreground",
+      )}
+    >
+      <Heart className={cn("h-[19px] w-[19px]", liked && "fill-current")} />
+      <span className="tabular-nums">{Math.max(0, total)}</span>
+    </button>
+  );
+}
+
 function ReactionBar({
   target,
   targetId,
@@ -1465,7 +1529,7 @@ function PostCard({ post, currentUserId }: { post: Post; currentUserId: string |
       ref={cardRef}
       className={cn(
         "relative rounded-[22px] bg-surface-1 px-4 py-4 ring-1 ring-border sm:rounded-[24px] sm:px-6 sm:py-5",
-        isPinned && "ring-primary/40",
+        
       )}
 
     >
@@ -1479,33 +1543,22 @@ function PostCard({ post, currentUserId }: { post: Post; currentUserId: string |
         <div className="flex items-center gap-3">
           <Avatar name={authorName} url={post.author?.avatar_url ?? null} />
           <div>
-            <p className="text-sm font-medium text-foreground flex items-center gap-1.5">
+            <p className="flex items-center gap-1.5 text-[15px] font-bold text-foreground">
               <MemberNameButton userId={post.author_id}>{authorName}</MemberNameButton>
               {authorIsAdmin && <VerifiedBadge size={14} />}
-              <RankBadge rank={ranks.get(post.author_id)} userId={post.author_id} name={authorName} compact />
-              {memberTenureLabel(post.author?.created_at) && (
-                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary ring-1 ring-primary/20">{memberTenureLabel(post.author?.created_at)}</span>
-              )}
             </p>
             <div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
               <span>{timeAgo(post.created_at)}</span>
               {post.edited_at && <span className="italic">· editado</span>}
-              {post.category && (
-                <>
-                  <span>·</span>
-                  <span className="flex items-center gap-1.5">
-                    <span
-                      className="h-1.5 w-1.5 rounded-full"
-                      style={{ background: post.category.color ?? "var(--primary)" }}
-                    />
-                    {post.category.name}
-                  </span>
-                </>
-              )}
             </div>
           </div>
         </div>
         <div className="flex items-center gap-1">
+        {post.category && (
+          <span className="mr-1 rounded-full bg-primary/[0.14] px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-[0.08em] text-primary">
+            {post.category.name}
+          </span>
+        )}
         {viewerIsAdmin && !editing && (
           <button
             onClick={() => pin.mutate()}
@@ -1609,15 +1662,15 @@ function PostCard({ post, currentUserId }: { post: Post; currentUserId: string |
                 decoding="async"
                 src={post.image_url}
                 alt=""
-                className="max-h-[680px] w-full object-contain"
+                className="max-h-[520px] w-full object-cover"
               />
             )}
           </div>
         )
       )}
 
-      <div className="mt-3 flex items-center gap-1 border-t border-border pt-2.5">
-        <ReactionBar
+      <div className="mt-3.5 flex items-center gap-5">
+        <HeartButton
           target="post"
           targetId={post.id}
           reactions={post.reactions}
@@ -1625,19 +1678,19 @@ function PostCard({ post, currentUserId }: { post: Post; currentUserId: string |
         />
         <button
           onClick={() => setShowComments((s) => !s)}
-          className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-muted-foreground transition hover:text-foreground"
+          className="flex items-center gap-2 text-sm font-semibold text-muted-foreground transition hover:text-foreground"
         >
-          <MessageCircle className="h-4 w-4" />
-          <span>{commentCount}</span>
+          <MessageCircle className="h-[19px] w-[19px]" />
+          <span className="tabular-nums">{commentCount}</span>
         </button>
         <button
           type="button"
           onClick={() => setShowViewers(true)}
-          className="ml-auto flex items-center gap-1.5 rounded-full px-2 py-1.5 text-xs text-muted-foreground transition hover:text-foreground"
+          className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground transition hover:text-foreground"
           title="Ver quem visualizou"
         >
           <Eye className="h-4 w-4" />
-          <span>{viewCount.toLocaleString("pt-PT")}</span>
+          <span className="tabular-nums">{viewCount.toLocaleString("pt-PT")}</span>
         </button>
       </div>
 
