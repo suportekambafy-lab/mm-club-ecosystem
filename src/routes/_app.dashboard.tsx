@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { InlineAlert } from "@/components/mm/inline-alert";
 import { ContinueHero } from "@/components/mm/continue-hero";
 import { WeeklyGoalCard } from "@/components/mm/weekly-goal-card";
-import { GlobalSearch } from "@/components/mm/global-search";
 import { OnboardingChecklist } from "@/components/mm/onboarding-checklist";
 import { ContinueWatching } from "@/components/mm/continue-watching";
 import { useContinueWatching } from "@/hooks/use-continue-watching";
@@ -238,9 +237,6 @@ function DashboardGreeting({ name }: { name: string | null }) {
         <h1 className="mt-1 font-display text-[32px] leading-none tracking-[-0.04em] text-foreground md:text-[40px]">
           {hello}{first ? `, ${first}` : ""}.
         </h1>
-      </div>
-      <div className="w-full sm:w-[340px]">
-        <GlobalSearch />
       </div>
     </header>
   );
