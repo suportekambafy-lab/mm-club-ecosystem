@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowRight,
+  ArrowUpRight,
   Check,
-  ChevronRight,
   Coins,
   Film,
   FlaskConical,
@@ -22,9 +22,10 @@ import {
 } from "lucide-react";
 import { getStudioContext, listAssets } from "@/lib/studio.functions";
 import { STUDIO_COSTS, IMAGE_BATCH_SIZE } from "@/lib/studio-config";
-import { LOGO_BATCH_COST, LOGO_VARIANTS } from "@/lib/studio-logo";
-import { THUMB_BATCH_COST, THUMB_VARIANTS } from "@/lib/thumbnail-config";
+import { LOGO_BATCH_COST } from "@/lib/studio-logo";
+import { THUMB_BATCH_COST } from "@/lib/thumbnail-config";
 import { CreditsTopupModal } from "@/components/mm/studio/credits-topup-modal";
+import { LogoArt, StyleArt, moodOf } from "@/components/mm/studio/studio-art";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -42,83 +43,21 @@ export const Route = createFileRoute("/_app/ferramentas")({
   component: FerramentasLayout,
 });
 
-type Tool = {
-  to: string;
-  icon: LucideIcon;
-  title: string;
-  desc: string;
-  price?: string;
+type AssetRow = {
+  id: string;
+  kind: "image" | "video";
+  url: string | null;
+  thumb_url: string | null;
+  metadata?: { status?: string } | null;
 };
 
-const groups: { title: string; tools: Tool[] }[] = [
-  {
-    title: "Criar com IA",
-    tools: [
-      {
-        to: "/ferramentas/studio/imagens",
-        icon: ImageIcon,
-        title: "Foto de produto",
-        desc: `${IMAGE_BATCH_SIZE} fotos publicitárias do teu produto`,
-        price: `${STUDIO_COSTS.imageBatch} créditos`,
-      },
-      {
-        to: "/ferramentas/studio/videos",
-        icon: Film,
-        title: "Vídeo de anúncio",
-        desc: "Vídeo pronto para Reels, TikTok e anúncios",
-        price: `desde ${STUDIO_COSTS.video} créditos`,
-      },
-      {
-        to: "/ferramentas/studio/logotipos",
-        icon: PenTool,
-        title: "Logotipo",
-        desc: `${LOGO_VARIANTS} propostas de logotipo para a tua marca`,
-        price: `${LOGO_BATCH_COST} créditos`,
-      },
-      {
-        to: "/ferramentas/thumbnails",
-        icon: Youtube,
-        title: "Thumbnail do YouTube",
-        desc: `Cola o link do vídeo e recebe ${THUMB_VARIANTS} thumbnails`,
-        price: `${THUMB_BATCH_COST} créditos`,
-      },
-    ],
-  },
-  {
-    title: "Vender mais",
-    tools: [
-      {
-        to: "/ferramentas/product-lab",
-        icon: FlaskConical,
-        title: "Encontrar produtos",
-        desc: "Procura, organiza e valida produtos com a IA",
-        price: "Grátis",
-      },
-    ],
-  },
-  {
-    title: "As tuas coisas",
-    tools: [
-      { to: "/ferramentas/studio/criativos", icon: Library, title: "Os meus criativos", desc: "Todas as fotos e vídeos que já criaste" },
-      { to: "/ferramentas/studio/produtos", icon: Package, title: "Os meus produtos", desc: "Fotos e descrição de cada produto" },
-      { to: "/ferramentas/studio/marca", icon: Gem, title: "A minha marca", desc: "Nome, cores e estilo usados pela IA" },
-    ],
-  },
-  {
-    title: "Recursos",
-    tools: [
-      {
-        to: "/ferramentas/links",
-        icon: Link2,
-        title: "Links úteis",
-        desc: "Todas as plataformas que usamos nas aulas",
-        price: "Grátis",
-      },
-    ],
-  },
+const shortcuts: { to: string; icon: LucideIcon; title: string; desc: string; tag?: string }[] = [
+  { to: "/ferramentas/product-lab", icon: FlaskConical, title: "Encontrar produtos", desc: "Procura e valida produtos", tag: "Grátis" },
+  { to: "/ferramentas/studio/criativos", icon: Library, title: "Os meus criativos", desc: "Tudo o que já criaste" },
+  { to: "/ferramentas/studio/produtos", icon: Package, title: "Os meus produtos", desc: "Fotos de cada produto" },
+  { to: "/ferramentas/studio/marca", icon: Gem, title: "A minha marca", desc: "Nome, cores e estilo" },
+  { to: "/ferramentas/links", icon: Link2, title: "Links úteis", desc: "Plataformas das aulas", tag: "Grátis" },
 ];
-
-type AssetRow = { id: string; kind: "image" | "video"; url: string | null; thumb_url: string | null; metadata?: { status?: string } | null };
 
 function FerramentasLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -143,104 +82,134 @@ function FerramentasHome() {
   });
 
   const balance = ctx.data?.credits.balance ?? null;
-  const hasBrand = Boolean((ctx.data?.brand as { brand_name?: string } | null)?.brand_name);
-  const hasProduct = (ctx.data?.products?.length ?? 0) > 0;
-  const recent = ((assets.data ?? []) as AssetRow[])
-    .filter((a) => a.url || a.thumb_url)
-    .filter((a) => a.metadata?.status !== "pending" && a.metadata?.status !== "failed")
-    .slice(0, 6);
+  const brand = ctx.data?.brand as { brand_name?: string } | null | undefined;
+  const brandName = brand?.brand_name ?? "";
+  const products = (ctx.data?.products ?? []) as Array<{ photos?: string[] }>;
+  const productPhoto = products.find((p) => p.photos?.length)?.photos?.[0] ?? null;
+  const hasBrand = Boolean(brandName);
+  const hasProduct = products.length > 0;
+
+  const ready = ((assets.data ?? []) as AssetRow[]).filter(
+    (a) => (a.url || a.thumb_url) && a.metadata?.status !== "pending" && a.metadata?.status !== "failed",
+  );
+  const lastImage = ready.find((a) => a.kind === "image");
+  const lastVideo = ready.find((a) => a.kind === "video");
+  const recent = ready.slice(0, 6);
 
   return (
-    <div className="space-y-10">
-      <header>
-        <h1 className="font-display text-[34px] leading-tight tracking-tight text-foreground md:text-[44px]">Ferramentas</h1>
-        <p className="mt-1.5 text-sm text-muted-foreground md:text-base">Tudo o que precisas para criar e vender, num só lugar.</p>
+    <div className="space-y-10 md:space-y-12">
+      {/* Top */}
+      <header className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary">MM Studio · Ferramentas</p>
+          <h1 className="mt-2 font-display text-[34px] font-bold uppercase leading-[0.95] tracking-[-0.03em] text-foreground md:text-[56px]">
+            Cria com IA
+            <br />
+            <span className="text-primary">em poucos cliques.</span>
+          </h1>
+          <p className="mt-3 max-w-md text-sm text-muted-foreground md:text-[15px]">
+            Escolhe o que queres fazer. Sem escrever prompts, sem fotógrafo.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 self-start rounded-full bg-surface-1 py-1.5 pl-1.5 pr-1.5 ring-1 ring-border md:self-auto">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
+            <Coins className="h-4 w-4" />
+          </span>
+          <div className="pr-2 leading-tight">
+            {balance === null ? (
+              <Skeleton className="h-5 w-14 rounded" />
+            ) : (
+              <p className="font-display text-lg font-semibold text-foreground">{balance.toLocaleString("pt-PT")}</p>
+            )}
+            <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">créditos</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setTopupOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition hover:brightness-110"
+          >
+            <Plus className="h-3.5 w-3.5" /> Carregar
+          </button>
+        </div>
       </header>
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
-        {/* Credits first on phones */}
-        <aside className="space-y-4 lg:order-2">
-          <div className="rounded-[24px] bg-surface-1 p-5 ring-1 ring-border md:p-6">
-            <div className="flex items-center justify-between gap-4 lg:block">
-              <div>
-                <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
-                  <Coins className="h-3.5 w-3.5" /> Os teus créditos
-                </p>
-                {balance === null ? (
-                  <Skeleton className="mt-2 h-10 w-28 rounded-xl" />
-                ) : (
-                  <p className="mt-1 font-display text-4xl text-foreground lg:text-5xl">{balance.toLocaleString("pt-PT")}</p>
-                )}
-                {balance !== null && (
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Chega para {Math.floor(balance / STUDIO_COSTS.imageBatch)} criações de fotos.
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => setTopupOpen(true)}
-                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:brightness-110 lg:mt-5 lg:w-full"
-              >
-                <Plus className="h-4 w-4" /> Carregar<span className="hidden lg:inline"> créditos</span>
-              </button>
-            </div>
+      {/* Big tools */}
+      <section className="grid grid-cols-2 gap-2.5 md:gap-3 xl:grid-cols-4">
+        <ToolCard
+          to="/ferramentas/studio/imagens"
+          icon={ImageIcon}
+          title="Foto de produto"
+          desc={`${IMAGE_BATCH_SIZE} fotos publicitárias prontas a usar.`}
+          price={`${STUDIO_COSTS.imageBatch} créditos`}
+          preview={<PhotoPreview photo={productPhoto} last={lastImage?.thumb_url ?? lastImage?.url ?? null} />}
+        />
+        <ToolCard
+          to="/ferramentas/studio/videos"
+          icon={Film}
+          title="Vídeo de anúncio"
+          desc="Para Reels, TikTok e anúncios."
+          price={`desde ${STUDIO_COSTS.video} créditos`}
+          preview={<VideoPreview photo={productPhoto} last={lastVideo ?? null} />}
+        />
+        <ToolCard
+          to="/ferramentas/studio/logotipos"
+          icon={PenTool}
+          title="Logotipo"
+          desc="3 propostas para a tua marca."
+          price={`${LOGO_BATCH_COST} créditos`}
+          preview={<LogoPreview name={brandName} />}
+        />
+        <ToolCard
+          to="/ferramentas/thumbnails"
+          icon={Youtube}
+          title="Thumbnail"
+          desc="Cola o link do YouTube e recebe 2."
+          price={`${THUMB_BATCH_COST} créditos`}
+          preview={<ThumbPreview />}
+        />
+      </section>
+
+      {/* Setup, only while missing */}
+      {ctx.data && (!hasBrand || !hasProduct) && (
+        <section className="flex flex-col gap-4 rounded-[22px] bg-surface-1 p-5 ring-1 ring-border md:flex-row md:items-center md:justify-between md:px-6">
+          <div>
+            <p className="font-semibold text-foreground">Prepara o teu Studio uma vez</p>
+            <p className="text-sm text-muted-foreground">Assim as fotos e vídeos saem com a cara da tua marca.</p>
           </div>
+          <div className="flex flex-wrap gap-2">
+            <SetupPill done={hasBrand} to="/ferramentas/studio/marca" label="A tua marca" />
+            <SetupPill done={hasProduct} to="/ferramentas/studio/produtos" label="O teu primeiro produto" />
+          </div>
+        </section>
+      )}
 
-          {ctx.data && (!hasBrand || !hasProduct) && (
-            <div className="rounded-[24px] bg-surface-1 p-5 ring-1 ring-border md:p-6">
-              <p className="font-semibold text-foreground">Prepara o teu Studio</p>
-              <p className="mt-1 text-xs text-muted-foreground">Faz isto uma vez e os criativos saem com a cara da tua marca.</p>
-              <SetupItem done={hasBrand} to="/ferramentas/studio/marca" title="A tua marca" desc="Nome, cores e estilo" />
-              <SetupItem done={hasProduct} to="/ferramentas/studio/produtos" title="O teu primeiro produto" desc="Foto e descrição" />
-            </div>
-          )}
-        </aside>
-
-        <div className="space-y-7 lg:order-1">
-          {groups.map((g) => (
-            <section key={g.title}>
-              <p className="mb-2.5 ml-1 text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{g.title}</p>
-              <div className="overflow-hidden rounded-[22px] bg-surface-1 ring-1 ring-border">
-                {g.tools.map((t, i) => (
-                  <Link
-                    key={t.to}
-                    to={t.to}
-                    className={cn(
-                      "group flex items-center gap-4 px-4 py-3.5 transition hover:bg-surface-2 md:px-5 md:py-4",
-                      i > 0 && "border-t border-border",
-                    )}
-                  >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-primary/12 text-primary md:h-11 md:w-11">
-                      <t.icon className="h-5 w-5" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[15px] font-semibold text-foreground md:text-base">{t.title}</span>
-                      <span className="block text-xs text-muted-foreground md:text-sm">{t.desc}</span>
-                    </span>
-                    {t.price && (
-                      <span
-                        className={cn(
-                          "hidden shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold sm:inline",
-                          t.price === "Grátis" ? "bg-primary/12 text-primary" : "bg-surface-2 text-muted-foreground",
-                        )}
-                      >
-                        {t.price}
-                      </span>
-                    )}
-                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-foreground" />
-                  </Link>
-                ))}
-              </div>
-            </section>
+      {/* Shortcuts */}
+      <section>
+        <h2 className="mb-3 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Mais ferramentas</h2>
+        <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
+          {shortcuts.map((s) => (
+            <Link
+              key={s.to}
+              to={s.to}
+              className="group flex items-center gap-3 rounded-[18px] bg-surface-1 p-3.5 ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/40"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-primary/12 text-primary">
+                <s.icon className="h-[18px] w-[18px]" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold text-foreground">{s.title}</span>
+                <span className="block truncate text-xs text-muted-foreground">{s.tag ?? s.desc}</span>
+              </span>
+            </Link>
           ))}
         </div>
-      </div>
+      </section>
 
+      {/* Creations */}
       {recent.length > 0 && (
         <section>
           <div className="mb-4 flex items-end justify-between gap-4">
-            <h2 className="font-display text-2xl tracking-tight text-foreground">Os teus criativos</h2>
+            <h2 className="font-display text-2xl font-bold uppercase tracking-[-0.02em] text-foreground">Os teus criativos</h2>
             <Link to="/ferramentas/studio/criativos" className="inline-flex items-center gap-1 text-sm font-semibold text-primary">
               Ver todos <ArrowRight className="h-3.5 w-3.5" />
             </Link>
@@ -252,17 +221,7 @@ function FerramentasHome() {
                 to="/ferramentas/studio/criativos"
                 className="group relative aspect-square overflow-hidden rounded-2xl bg-surface-1 ring-1 ring-border"
               >
-                {a.kind === "video" && !a.thumb_url ? (
-                  <video src={a.url ?? undefined} muted playsInline preload="metadata" className="h-full w-full object-cover" />
-                ) : (
-                  <img
-                    src={(a.thumb_url ?? a.url) as string}
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                    className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]"
-                  />
-                )}
+                <AssetThumb asset={a} className="transition duration-500 group-hover:scale-[1.04]" />
                 {a.kind === "video" && (
                   <span className="absolute bottom-2 left-2 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white">
                     <Play className="h-3 w-3" />
@@ -279,22 +238,157 @@ function FerramentasHome() {
   );
 }
 
-function SetupItem({ done, to, title, desc }: { done: boolean; to: string; title: string; desc: string }) {
+function ToolCard({
+  to,
+  icon: Icon,
+  title,
+  desc,
+  price,
+  preview,
+}: {
+  to: string;
+  icon: LucideIcon;
+  title: string;
+  desc: string;
+  price: string;
+  preview: ReactNode;
+}) {
   return (
-    <Link to={to} className="mt-4 flex items-center gap-3">
-      <span
-        className={cn(
-          "flex h-6 w-6 shrink-0 items-center justify-center rounded-full",
-          done ? "bg-primary text-primary-foreground" : "ring-[1.5px] ring-border",
+    <Link
+      to={to}
+      className="group flex flex-col overflow-hidden rounded-[24px] bg-surface-1 ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/50"
+    >
+      <div className="relative aspect-square overflow-hidden bg-[#0d0c0b] sm:aspect-[4/3]">
+        <div className="absolute inset-0 transition duration-700 group-hover:scale-[1.04]">{preview}</div>
+        <span className="absolute right-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur md:right-3 md:top-3 md:px-2.5 md:py-1">
+          {price}
+        </span>
+      </div>
+      <div className="flex items-start gap-3 p-3 md:p-5">
+        <span className="mt-0.5 hidden h-9 w-9 shrink-0 items-center sm:flex justify-center rounded-[12px] bg-primary/12 text-primary">
+          <Icon className="h-[18px] w-[18px]" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-display text-[15px] font-bold uppercase leading-tight tracking-[-0.01em] text-foreground md:text-lg">{title}</p>
+          <p className="mt-0.5 hidden text-sm text-muted-foreground sm:block">{desc}</p>
+        </div>
+        <ArrowUpRight className="mt-0.5 hidden h-5 w-5 shrink-0 sm:block text-muted-foreground transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary" />
+      </div>
+    </Link>
+  );
+}
+
+/* ---------- previews (no stock photos: the member's own product/creations, or drawn art) ---------- */
+
+function PhotoPreview({ photo, last }: { photo: string | null; last: string | null }) {
+  if (last) return <img src={last} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />;
+  return (
+    <div className="relative h-full w-full" style={{ background: "radial-gradient(90% 80% at 50% 10%, #3a2a17, #0d0c0b 70%)" }}>
+      {(["beleza", "luxo", "tecnologia"] as const).map((id, i) => (
+        <div
+          key={id}
+          className="absolute top-1/2 w-[38%] overflow-hidden rounded-xl shadow-[0_20px_40px_-12px_rgba(0,0,0,0.8)] ring-1 ring-white/10"
+          style={{
+            left: `${8 + i * 27}%`,
+            transform: `translateY(-50%) rotate(${(i - 1) * 7}deg) ${i === 1 ? "scale(1.12)" : ""}`,
+            zIndex: i === 1 ? 2 : 1,
+          }}
+        >
+          <StyleArt id={id} photo={photo} className="aspect-[4/5]" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function VideoPreview({ photo, last }: { photo: string | null; last: AssetRow | null }) {
+  const m = moodOf("cinematografico");
+  return (
+    <div className="relative flex h-full w-full items-center justify-center" style={{ background: `radial-gradient(90% 80% at 50% 0%, ${m.glow}55, #0b0d0f 70%)` }}>
+      <div className="relative h-[82%] overflow-hidden rounded-xl shadow-[0_20px_40px_-12px_rgba(0,0,0,0.8)] ring-1 ring-white/15" style={{ aspectRatio: "9 / 16" }}>
+        {last?.thumb_url ? (
+          <img src={last.thumb_url} alt="" className="h-full w-full object-cover" />
+        ) : last?.url ? (
+          <video src={last.url} muted playsInline preload="metadata" className="h-full w-full object-cover" />
+        ) : (
+          <StyleArt id="cinematografico" photo={photo} className="h-full w-full" />
         )}
-      >
-        {done && <Check className="h-3.5 w-3.5" />}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className={cn("block text-sm font-semibold", done ? "text-muted-foreground line-through" : "text-foreground")}>{title}</span>
-        <span className="block text-xs text-muted-foreground">{desc}</span>
-      </span>
-      {!done && <span className="text-xs font-semibold text-primary">Fazer</span>}
+        <span className="absolute inset-0 flex items-center justify-center">
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-black">
+            <Play className="ml-0.5 h-4 w-4 fill-current" />
+          </span>
+        </span>
+        <span className="absolute inset-x-2 bottom-2 h-1 overflow-hidden rounded-full bg-white/25">
+          <span className="block h-full w-2/5 rounded-full bg-primary" />
+        </span>
+      </div>
+      <span className="absolute left-3 top-3 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold text-white">9:16</span>
+    </div>
+  );
+}
+
+function LogoPreview({ name }: { name: string }) {
+  return (
+    <div className="grid h-full w-full grid-cols-2 gap-2 bg-[#0d0c0b] p-3">
+      {(["monograma", "luxo", "emblema", "tech"] as const).map((id) => (
+        <div key={id} className="overflow-hidden rounded-lg [&>div]:h-full [&>div]:aspect-auto">
+          <LogoArt id={id} name={name || "Marca"} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ThumbPreview() {
+  return (
+    <div className="flex h-full w-full items-center justify-center" style={{ background: "radial-gradient(90% 80% at 50% 0%, #5a1d1d, #0d0c0b 70%)" }}>
+      <svg viewBox="0 0 160 90" className="w-[84%] overflow-hidden rounded-xl shadow-[0_20px_40px_-12px_rgba(0,0,0,0.8)]" aria-hidden>
+        <defs>
+          <linearGradient id="thumb-g" x1="0" x2="1">
+            <stop offset="0" stopColor="#e2b866" />
+            <stop offset="1" stopColor="#b8862f" />
+          </linearGradient>
+        </defs>
+        <rect width="160" height="90" fill="#1a1410" />
+        <path d="M0 0h104L84 90H0z" fill="url(#thumb-g)" />
+        <text x="9" y="28" fontFamily="Syne, sans-serif" fontWeight="800" fontSize="10" fill="#16130f">COMO</text>
+        <text x="9" y="42" fontFamily="Syne, sans-serif" fontWeight="800" fontSize="10" fill="#16130f">VENDER</text>
+        <text x="9" y="56" fontFamily="Syne, sans-serif" fontWeight="800" fontSize="10" fill="#16130f">+10 MIL €</text>
+        <rect x="9" y="72" width="22" height="9" rx="2" fill="#d63b3b" />
+        <text x="12" y="79" fontFamily="sans-serif" fontWeight="700" fontSize="6" fill="#fff">NOVO</text>
+        <path d="M110 90V50a20 20 0 0 1 40 0v40z" fill="#2c221b" stroke="#e2b866" strokeOpacity=".6" strokeWidth="1.2" />
+        <circle cx="130" cy="42" r="10" fill="#3a2c22" />
+      </svg>
+    </div>
+  );
+}
+
+function AssetThumb({ asset, className }: { asset: AssetRow; className?: string }) {
+  if (asset.kind === "video" && !asset.thumb_url) {
+    return <video src={asset.url ?? undefined} muted playsInline preload="metadata" className={cn("h-full w-full object-cover", className)} />;
+  }
+  return (
+    <img
+      src={(asset.thumb_url ?? asset.url) as string}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      className={cn("h-full w-full object-cover", className)}
+    />
+  );
+}
+
+function SetupPill({ done, to, label }: { done: boolean; to: string; label: string }) {
+  return (
+    <Link
+      to={to}
+      className={cn(
+        "inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition",
+        done ? "bg-primary/12 text-primary" : "bg-primary text-primary-foreground hover:brightness-110",
+      )}
+    >
+      {done ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+      {label}
     </Link>
   );
 }
