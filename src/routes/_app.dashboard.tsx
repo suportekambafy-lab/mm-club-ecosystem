@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { InlineAlert } from "@/components/mm/inline-alert";
-import { NextStepCard } from "@/components/mm/next-step-card";
+import { ContinueHero } from "@/components/mm/continue-hero";
+import { WeeklyGoalCard } from "@/components/mm/weekly-goal-card";
+import { GlobalSearch } from "@/components/mm/global-search";
 import { OnboardingChecklist } from "@/components/mm/onboarding-checklist";
 import { ContinueWatching } from "@/components/mm/continue-watching";
 import { useContinueWatching } from "@/hooks/use-continue-watching";
@@ -152,11 +154,11 @@ function DashboardPage() {
 
   if (!ready) return <DashboardSkeleton />;
 
-  return (
-    <div className="space-y-8 md:space-y-10">
+  const onAir = featuredLive?.status === "live" ? featuredLive : null;
 
-      {/* Cinematic hero — full bleed; a sessão ao vivo/próxima vive aqui dentro */}
-      <CinematicHero episode={episode} live={featuredLive} />
+  return (
+    <div className="space-y-10 pt-1 md:space-y-12">
+      <DashboardGreeting name={user?.name ?? null} />
 
       {!livesLoaded ? null : livesError ? (
         <InlineAlert
@@ -171,21 +173,32 @@ function DashboardPage() {
         </InlineAlert>
       ) : null}
 
+      {/* Live no ar: passa à frente de tudo */}
+      {onAir && <LiveCard live={onAir} wide />}
+
       {user && <OnboardingChecklist userId={user.id} />}
+
+      <section className="grid gap-5 lg:grid-cols-3">
+        <ContinueHero
+          className="lg:col-span-2"
+          step={step}
+          resumeSeconds={merged && resume ? resume.seconds : null}
+        />
+        <WeeklyGoalCard />
+      </section>
+
       {resume && stepLoaded && !merged && <ContinueWatching item={resume} />}
-
-      {/* Trilho guiado: a aula exata a ver a seguir, com o minuto de retoma */}
-      <NextStepCard step={step} resumeSeconds={merged && resume ? resume.seconds : null} />
-
 
       <ActiveProductModules />
 
-      <MmcastBlock ep={episode} />
+      <section className="grid gap-5 lg:grid-cols-2">
+        {onAir ? null : featuredLive ? <LiveCard live={featuredLive} /> : <WeeklyLiveCard />}
+        <MmcastBlock ep={episode} />
+      </section>
 
       {replays.length > 0 && (
         <Rail
           title="Aulas ao vivo"
-          
           action={
             <Link
               to="/lives"
@@ -200,10 +213,135 @@ function DashboardPage() {
           ))}
         </Rail>
       )}
-
-
-
     </div>
+  );
+}
+
+/** Saudação do topo, com a data de hoje (fuso de Lisboa). */
+function DashboardGreeting({ name }: { name: string | null }) {
+  const now = new Date();
+  const hour = Number(
+    new Intl.DateTimeFormat("pt-PT", { hour: "numeric", hour12: false, timeZone: "Europe/Lisbon" }).format(now),
+  );
+  const hello = hour < 5 ? "Boa noite" : hour < 13 ? "Bom dia" : hour < 20 ? "Boa tarde" : "Boa noite";
+  const date = new Intl.DateTimeFormat("pt-PT", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "Europe/Lisbon",
+  }).format(now);
+  const first = name?.trim().split(/\s+/)[0];
+  return (
+    <header className="flex flex-wrap items-end justify-between gap-4 px-1">
+      <div>
+        <p className="text-sm capitalize text-muted-foreground">{date}</p>
+        <h1 className="mt-1 font-display text-[32px] leading-none tracking-[-0.04em] text-foreground md:text-[40px]">
+          {hello}{first ? `, ${first}` : ""}.
+        </h1>
+      </div>
+      <div className="w-full sm:w-[340px]">
+        <GlobalSearch />
+      </div>
+    </header>
+  );
+}
+
+/** Live semanal fixa, quando não há sessão agendada na base de dados. */
+function WeeklyLiveCard() {
+  return (
+    <section className="flex flex-col gap-4 rounded-[28px] bg-surface-1 p-6 ring-1 ring-border md:p-7">
+      <p className="type-eyebrow inline-flex items-center gap-2 !text-primary">
+        <span className="h-2 w-2 rounded-full bg-primary" /> Todas as quartas-feiras
+      </p>
+      <h2 className="font-display text-2xl leading-tight tracking-tight text-foreground">Live de acompanhamento</h2>
+      <p className="text-sm text-muted-foreground">Às 20h30, em direto com a equipa MM Club.</p>
+      <div className="mt-auto flex flex-wrap gap-2.5 pt-2">
+        <Link to="/lives" className="tap-target inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90">
+          <Radio className="h-4 w-4" /> Ver lives
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+/** Próxima sessão (ou sessão no ar) com contagem decrescente. */
+function LiveCard({ live, wide = false }: { live: RealLive; wide?: boolean }) {
+  const isLive = live.status === "live";
+  const countdown = useLiveCountdown(live.starts_at, !isLive);
+  const toRoom = live.mode === "interactive" && isLive;
+  const cover = resolveLiveCoverUrl(live.cover_url ?? null);
+  const when = new Intl.DateTimeFormat("pt-PT", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Lisbon",
+  }).format(new Date(live.starts_at));
+
+  return (
+    <section
+      className={
+        "relative isolate flex flex-col gap-4 overflow-hidden rounded-[28px] p-6 ring-1 md:p-7 " +
+        (isLive || wide ? "hero-theme text-foreground ring-primary/40" : "bg-surface-1 ring-border")
+      }
+    >
+      {(isLive || wide) && (
+        <>
+          {cover ? (
+            <img src={cover} alt="" aria-hidden className="absolute inset-0 -z-20 h-full w-full object-cover" />
+          ) : (
+            <div aria-hidden className="mm-stage absolute inset-0 -z-20" />
+          )}
+          <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-black/85 via-black/55 to-black/25" />
+        </>
+      )}
+      {isLive ? (
+        <span className="inline-flex w-fit items-center gap-2 rounded-full bg-destructive px-3 py-1.5 text-[11px] font-bold uppercase text-destructive-foreground">
+          <span className="relative inline-flex h-2 w-2">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-destructive-foreground opacity-75 motion-reduce:animate-none" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-destructive-foreground" />
+          </span>
+          Ao vivo agora
+        </span>
+      ) : (
+        <p className="type-eyebrow inline-flex items-center gap-2 !text-primary">
+          <span className="h-2 w-2 rounded-full bg-primary" /> Próxima live
+        </p>
+      )}
+      <h2 className="font-display text-2xl leading-tight tracking-tight md:text-[28px]">{live.title}</h2>
+      {!isLive && <p className="text-sm capitalize text-muted-foreground">{when}</p>}
+
+      {countdown && !isLive && (
+        <div className="grid max-w-md grid-cols-3 gap-2.5">
+          {[
+            { v: countdown.d, l: "dias" },
+            { v: countdown.h, l: "horas" },
+            { v: countdown.m, l: "min" },
+          ].map((u) => (
+            <div key={u.l} className="rounded-2xl bg-surface-2 px-3 py-3 text-center">
+              <div className="font-display text-2xl leading-none tabular-nums text-foreground">{u.v}</div>
+              <div className="mt-1.5 text-[11px] text-muted-foreground">{u.l}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="mt-auto flex flex-wrap gap-2.5 pt-1">
+        {toRoom ? (
+          <Link to="/lives/$liveId/sala" params={{ liveId: live.id }} className="tap-target inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90">
+            <Radio className="h-4 w-4" /> Entrar na sessão
+          </Link>
+        ) : (
+          <Link to="/lives/$liveId" params={{ liveId: live.id }} className="tap-target inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90">
+            {isLive ? <Radio className="h-4 w-4" /> : <Calendar className="h-4 w-4" />} {isLive ? "Entrar na sessão" : "Ver detalhes"}
+          </Link>
+        )}
+        <Link to="/lives" className="tap-target inline-flex items-center gap-2 rounded-full bg-surface-2 px-5 py-2.5 text-sm font-semibold text-foreground transition hover:bg-surface-3">
+          Ver gravações
+        </Link>
+      </div>
+    </section>
   );
 }
 
@@ -211,53 +349,30 @@ function MmcastBlock({ ep }: { ep: MmcastEpisode | null }) {
   if (!ep) return null;
 
   return (
-    <section>
-      <div className="mb-4 flex items-end justify-between px-1">
-        <div>
-          <p className="text-[10px] font-medium uppercase tracking-[0.24em] text-primary">
-            MMCast
-          </p>
-          <h2 className="mt-1.5 font-display text-xl leading-tight text-foreground md:text-2xl">
-            Último episódio
-          </h2>
-        </div>
-        <Link
-          to="/mmcast"
-          className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline"
-        >
+    <section className="flex flex-col gap-4 rounded-[28px] bg-surface-1 p-6 ring-1 ring-border md:p-7">
+      <div className="flex items-center justify-between gap-3">
+        <p className="type-eyebrow">MMCast · Último episódio</p>
+        <Link to="/mmcast" className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline">
           Ver todos <ArrowRight className="h-3 w-3" />
         </Link>
       </div>
-      <Link
-        to="/mmcast/$episodeId"
-        params={{ episodeId: ep.id }}
-        className="group flex flex-col overflow-hidden rounded-3xl border border-border bg-surface-1 transition hover:border-primary/40 sm:flex-row"
-      >
-        <div className="relative aspect-video shrink-0 self-center overflow-hidden sm:w-64 md:w-80">
-          <img
-            src={ep.thumbnail_url ?? undefined}
-            alt={ep.title}
-            className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
-            loading="lazy"
-          />
-          <span className="absolute left-3 top-3 rounded-full bg-primary px-2.5 py-1 text-[10px] font-semibold text-primary-foreground">
-            EP {ep.episode_number}
-          </span>
-        </div>
-        <div className="flex flex-1 flex-col justify-center gap-2 p-5 md:p-6">
-          <h3 className="line-clamp-2 font-display text-lg leading-snug text-foreground">
-            {ep.title}
-          </h3>
-          {ep.guest_name && (
-            <p className="text-sm font-medium text-foreground/70">
-              Com {ep.guest_name}
-            </p>
+      <Link to="/mmcast/$episodeId" params={{ episodeId: ep.id }} className="group flex items-center gap-5">
+        <div className="relative aspect-square w-28 shrink-0 overflow-hidden rounded-2xl bg-surface-2 ring-1 ring-border md:w-32">
+          {ep.thumbnail_url && (
+            <img src={ep.thumbnail_url} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.05]" />
           )}
-          <span className="mt-1 inline-flex w-fit items-center gap-2 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition group-hover:gap-3">
-            <Play className="h-3.5 w-3.5" fill="currentColor" /> Assistir agora
-          </span>
+          <span className="absolute left-2 top-2 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">EP {ep.episode_number}</span>
+        </div>
+        <div className="min-w-0">
+          <h3 className="line-clamp-3 font-display text-lg leading-snug tracking-tight text-foreground md:text-xl">{ep.title}</h3>
+          {ep.guest_name && <p className="mt-2 text-sm text-muted-foreground">Com {ep.guest_name}</p>}
         </div>
       </Link>
+      <div className="mt-auto pt-1">
+        <Link to="/mmcast/$episodeId" params={{ episodeId: ep.id }} className="tap-target inline-flex items-center gap-2 rounded-full bg-surface-2 px-5 py-2.5 text-sm font-semibold text-foreground transition hover:bg-surface-3">
+          <Play className="h-3.5 w-3.5 fill-current" /> Ver episódio
+        </Link>
+      </div>
     </section>
   );
 }

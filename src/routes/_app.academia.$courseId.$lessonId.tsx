@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ChevronRight,
+  ChevronLeft,
   ChevronUp,
   ChevronDown,
   PlayCircle,
@@ -230,30 +231,26 @@ function LessonPlayer() {
 
 
 
-        {/* Breadcrumb bar */}
-        <div className="mb-4 flex max-w-full items-center gap-2 overflow-x-auto rounded-2xl border border-border bg-surface-1 px-4 py-2.5 text-sm [scrollbar-width:none] md:mb-6 md:gap-3 md:px-5 md:py-3 [&::-webkit-scrollbar]:hidden">
+        {/* Cabeçalho: voltar + curso e módulo */}
+        <div className="mb-4 flex min-w-0 items-center gap-3 md:mb-6">
           <Link
             to="/academia"
-            className="shrink-0 text-muted-foreground transition hover:text-foreground"
+            aria-label="Voltar à Academia"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-1 text-foreground ring-1 ring-border transition hover:ring-primary/50"
           >
-            Academia
+            <ChevronLeft className="h-5 w-5" />
           </Link>
-          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <Link
-            to="/academia"
-            className="shrink-0 text-muted-foreground transition hover:text-foreground"
-          >
-            {course.title}
-          </Link>
-          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <span className="truncate text-foreground">{current.lesson.title}</span>
+          <div className="min-w-0">
+            <p className="truncate text-xs text-muted-foreground">{course.title}</p>
+            <p className="truncate text-sm font-semibold text-foreground md:text-[15px]">{current.module.title}</p>
+          </div>
         </div>
 
         {/* Layout: modules sidebar + main content */}
-        <div className="grid min-w-0 items-start gap-4 md:gap-6 lg:grid-cols-[minmax(280px,330px)_minmax(0,1fr)]">
+        <div className="grid min-w-0 items-start gap-5 md:gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(300px,380px)]">
           {/* Modules sidebar — sticky on desktop; below content on mobile */}
-          <aside className="order-2 flex min-w-0 flex-col rounded-2xl border border-border bg-surface-1 p-3 sm:p-4 md:rounded-3xl md:p-5 lg:sticky lg:top-4 lg:order-1 lg:max-h-[calc(100dvh-6rem)]">
-            <p className="mb-4 shrink-0 font-display text-lg text-foreground">Módulos</p>
+          <aside className="order-2 flex min-w-0 flex-col rounded-[24px] bg-surface-1 p-3 ring-1 ring-border sm:p-4 md:p-5 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-8rem)]">
+            <p className="mb-4 shrink-0 font-display text-lg tracking-tight text-foreground">Aulas do curso</p>
             <div className="space-y-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1">
 
               {course.modules!.map((m: Module, mi: number) => (
@@ -275,7 +272,7 @@ function LessonPlayer() {
           </aside>
 
           {/* Main content: video + title/cta */}
-          <div className="order-1 flex min-w-0 flex-col gap-3 sm:gap-4 md:gap-6 lg:order-2">
+          <div className="order-1 flex min-w-0 flex-col gap-4 sm:gap-5 md:gap-6">
             {/* Video player */}
             {!source ? (
               <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-2xl border border-border bg-black md:rounded-3xl">
@@ -284,7 +281,7 @@ function LessonPlayer() {
                 </div>
               </div>
             ) : loaded ? (
-              <div className="relative w-full shrink-0">
+              <div className="relative w-full shrink-0 rounded-[24px] shadow-[0_40px_120px_-50px_oklch(0.82_0.13_82_/_0.45)]">
                 <TrackedVideoPlayer
                 lessonId={current.lesson.id}
                 title={current.lesson.title}
@@ -346,27 +343,26 @@ function LessonPlayer() {
 
 
 
-            {/* Title + CTA */}
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl bg-surface-2 px-2.5 py-2 sm:gap-3 sm:px-4 sm:py-3">
-              <div className="min-w-0 flex-1">
-                <h1 className="truncate font-display text-sm text-foreground sm:text-base md:text-lg">
+            {/* Título + ações */}
+            <div className="flex flex-wrap items-end gap-4">
+              <div className="min-w-0 flex-[1_1_320px]">
+                <p className="type-eyebrow !text-primary">
+                  Aula {current.index + 1} de {course.modules?.reduce((n, m) => n + m.lessons.length, 0)}
+                  {current.lesson.duration ? ` · ${current.lesson.duration}` : ""}
+                </p>
+                <h1 className="mt-2 font-display text-2xl leading-[1.05] tracking-[-0.035em] text-foreground md:text-[34px]">
                   {current.lesson.title}
                 </h1>
-                <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground sm:gap-2 sm:text-xs">
-                  <span className="truncate">{current.module.title}</span>
-                  <span className="h-0.5 w-0.5 shrink-0 rounded-full bg-muted-foreground/60" />
-                  <span className="shrink-0">Aula {current.index + 1}</span>
-                </div>
               </div>
 
-              <div className="flex min-w-0 shrink-0 items-center gap-1 overflow-x-auto pl-1 [scrollbar-width:none] sm:gap-2 [&::-webkit-scrollbar]:hidden">
+              <div className="flex min-w-0 shrink-0 items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <button
                   type="button"
                   onClick={toggleCompleted}
                   disabled={saving}
                   aria-label={completed ? "Marcar como não concluída" : "Marcar como concluída"}
                   className={cn(
-                    "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition sm:px-3",
+                    "inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-3.5 text-[13px] font-semibold transition sm:px-3",
                     completed
                       ? "bg-primary/15 text-primary ring-1 ring-primary/40 hover:bg-primary/20"
                       : "bg-surface-3 text-foreground hover:bg-surface-3/80",
@@ -387,7 +383,7 @@ function LessonPlayer() {
                 <Link
                   to="/comunidade"
                   aria-label="Sala de discussão"
-                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-surface-3 px-2.5 text-xs font-medium text-foreground transition hover:bg-surface-3/80 sm:px-3"
+                  className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-surface-3 px-3.5 text-[13px] font-semibold text-foreground transition hover:bg-surface-3/80 sm:px-3"
                 >
                   <MessagesSquare className="h-3.5 w-3.5" />
                   <span className="hidden whitespace-nowrap sm:inline">Sala de discussão</span>
@@ -399,7 +395,7 @@ function LessonPlayer() {
                     params={{ courseId: course.id }}
                     search={{ quiz: current.module.id }}
                     aria-label="Fazer o teste do módulo"
-                    className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary px-2.5 text-xs font-medium text-primary-foreground transition hover:bg-gold-soft sm:px-4"
+                    className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground transition hover:bg-gold-soft sm:px-5"
                   >
                     <span className="hidden whitespace-nowrap sm:inline">Teste do módulo</span>
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -409,7 +405,7 @@ function LessonPlayer() {
                     to="/academia/$courseId/$lessonId"
                     params={{ courseId: course.id, lessonId: nextOpen.lesson.id }}
                     aria-label="Próxima aula"
-                    className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary px-2.5 text-xs font-medium text-primary-foreground transition hover:bg-gold-soft sm:px-4"
+                    className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground transition hover:bg-gold-soft sm:px-5"
                   >
                     <span className="hidden whitespace-nowrap sm:inline">Próxima aula</span>
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -419,7 +415,7 @@ function LessonPlayer() {
                     to="/academia/$courseId"
                     params={{ courseId: course.id }}
                     aria-label="Terminar"
-                    className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary px-2.5 text-xs font-medium text-primary-foreground transition hover:bg-gold-soft sm:px-4"
+                    className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground transition hover:bg-gold-soft sm:px-5"
                   >
                     <span className="hidden whitespace-nowrap sm:inline">Terminar</span>
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -434,8 +430,12 @@ function LessonPlayer() {
               materials={current.lesson.materials}
             />
 
+            <LessonTabs
+              ai={
             <LessonAiTutor courseTitle={course.title} moduleTitle={current.module.title} lessonTitle={current.lesson.title} />
 
+              }
+              notes={
             <LessonNotes
               courseId={course.id}
               lessonId={current.lesson.id}
@@ -458,10 +458,48 @@ function LessonPlayer() {
               }}
             />
 
+              }
+              comments={
             <CourseComments courseId={course.id} lessonId={current.lesson.id} />
+              }
+            />
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** IA, notas e comentários em separadores por baixo do vídeo. */
+function LessonTabs({ ai, notes, comments }: { ai: React.ReactNode; notes: React.ReactNode; comments: React.ReactNode }) {
+  const [tab, setTab] = useState<"ai" | "notes" | "comments">("ai");
+  const tabs = [
+    { id: "ai" as const, label: "MM Inteligence" },
+    { id: "notes" as const, label: "As minhas notas" },
+    { id: "comments" as const, label: "Comentários" },
+  ];
+  return (
+    <div className="min-w-0">
+      <div role="tablist" aria-label="Sobre esta aula" className="mb-4 flex gap-6 overflow-x-auto border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={cn(
+              "-mb-px shrink-0 border-b-2 py-3 text-sm font-semibold transition",
+              tab === t.id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" hidden={tab !== "ai"}>{ai}</div>
+      <div role="tabpanel" hidden={tab !== "notes"}>{notes}</div>
+      <div role="tabpanel" hidden={tab !== "comments"}>{comments}</div>
     </div>
   );
 }

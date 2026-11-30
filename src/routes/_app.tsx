@@ -34,13 +34,14 @@ import {
   ShieldCheck,
   Clapperboard,
   Award,
+  Sparkles,
+  MoreHorizontal,
 } from "lucide-react";
 import { useTheme } from "@/lib/theme";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { clearIntendedPlan, intendedOfferPath, readIntendedPlan } from "@/lib/intended-plan";
 import { MMLogo } from "@/components/mm/logo";
-import { GlobalSearch } from "@/components/mm/global-search";
 import { NotificationsBell } from "@/components/mm/notifications";
 import { NotificationsPrompt } from "@/components/mm/notifications-prompt";
 import { isLockedPath } from "@/lib/member-access";
@@ -229,22 +230,32 @@ type NavItem = {
   exact?: boolean;
   soon?: boolean;
   isNew?: boolean;
+  /** Etiqueta curta à direita (ex.: "Quarta"). */
+  tag?: string;
+  group: "top" | "aprender" | "criar" | "clube";
 };
 
-// Editorial single-list nav — MasterClass / Apple TV energy, no SaaS group labels.
+const NAV_GROUPS: Array<{ id: NavItem["group"]; label: string | null }> = [
+  { id: "top", label: null },
+  { id: "aprender", label: "Aprender" },
+  { id: "criar", label: "Criar" },
+  { id: "clube", label: "Clube" },
+];
+
+// Menu em três grupos: aprender, criar e o clube.
 const navItems: NavItem[] = [
-  { to: "/dashboard", label: "Início", icon: Home, exact: true },
-  { to: "/academia", label: "Academia", icon: GraduationCap },
-  { to: "/jade", label: "MM Inteligence", icon: Star },
-  { to: "/lives", label: "Ao Vivo", icon: Radio },
-  { to: "/mmcast", label: "MMCast", icon: Podcast, isNew: true },
-  { to: "/comunidade", label: "Comunidade", icon: Users },
-  { to: "/shorts", label: "MM Shorts", icon: Clapperboard },
-  { to: "/ferramentas", label: "Ferramentas", icon: Wrench },
-  { to: "/servicos", label: "Serviços individuais", icon: ShoppingBag, isNew: true },
-  { to: "/eventos", label: "Eventos", icon: CalendarDays, soon: true },
-  { to: "/certificados", label: "Certificados", icon: Award },
-  { to: "/codigo", label: "Código do Clube", icon: ShieldCheck },
+  { to: "/dashboard", label: "Início", icon: Home, exact: true, group: "top" },
+  { to: "/academia", label: "Academia", icon: GraduationCap, group: "aprender" },
+  { to: "/lives", label: "Ao Vivo", icon: Radio, tag: "Quarta", group: "aprender" },
+  { to: "/mmcast", label: "MMCast", icon: Podcast, isNew: true, group: "aprender" },
+  { to: "/shorts", label: "MM Shorts", icon: Clapperboard, group: "aprender" },
+  { to: "/certificados", label: "Certificados", icon: Award, group: "aprender" },
+  { to: "/jade", label: "MM Inteligence", icon: Sparkles, group: "criar" },
+  { to: "/ferramentas", label: "Ferramentas", icon: Wrench, group: "criar" },
+  { to: "/servicos", label: "Serviços individuais", icon: ShoppingBag, isNew: true, group: "criar" },
+  { to: "/comunidade", label: "Comunidade", icon: Users, group: "clube" },
+  { to: "/eventos", label: "Eventos", icon: CalendarDays, soon: true, group: "clube" },
+  { to: "/codigo", label: "Código do Clube", icon: ShieldCheck, group: "clube" },
 ];
 
 const flatNav = navItems;
@@ -530,109 +541,86 @@ function AppLayout() {
         )}
       </div>
 
-      <nav className={cn("flex-1 overflow-y-auto pb-4", compact ? "px-2 pt-2" : "px-4 pt-4")}>
-        <div className={cn("space-y-1", !compact && "space-y-1.5")}>
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = isActive(item.to, item.exact);
-            const locked =
-              (!codeAccepted && item.to !== "/codigo") ||
-              (!hasAccess && isLockedPath(item.to));
-            if (item.soon || locked) {
-              const badge = locked ? "Bloqueado" : "Em breve";
-              return (
-                <div
-                  key={item.to}
-                  title={compact ? `${item.label} — ${badge}` : undefined}
-                  aria-disabled="true"
-                  className={cn(
-                    "group relative flex items-center rounded-xl cursor-not-allowed",
-                    compact
-                      ? "justify-center px-2 py-3 text-sm text-muted-foreground/70"
-                      : "gap-3 px-4 py-3 font-display text-[15px] tracking-wide text-muted-foreground/60",
-                  )}
-                >
-                  <Icon className="h-[19px] w-[19px] shrink-0 text-muted-foreground/50" />
-                  {!compact && (
-                    <>
-                      <span className="min-w-0 flex-1 truncate text-[13px]">{item.label}</span>
-                      <span className="shrink-0 whitespace-nowrap rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-primary">
-                        {badge}
-                      </span>
-                    </>
-                  )}
-                </div>
-              );
-            }
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                title={compact ? item.label : undefined}
-                className={cn(
-                  "group relative flex items-center rounded-xl transition-all duration-300",
-                  compact
-                    ? "justify-center px-2 py-3 text-sm"
-                    : "gap-3 px-4 py-3 font-display text-[15px] tracking-wide",
-                  active
-                    ? "text-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {/* Gold left rail — editorial active indicator */}
-                {!compact && (
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-primary transition-all duration-300",
-                      active ? "opacity-100 scale-y-100" : "opacity-0 scale-y-50",
-                    )}
-                  />
-                )}
-                <Icon
-                  className={cn(
-                    "h-[19px] w-[19px] shrink-0 transition",
-                    active ? "text-primary" : "text-muted-foreground/80 group-hover:text-foreground",
-                  )}
-                />
-                {!compact && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
-                {!compact && item.isNew && (
-                  <span className="shrink-0 whitespace-nowrap rounded-full bg-primary px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-primary-foreground">
-                    Novo
-                  </span>
-                )}
-                {compact && active && (
-                  <span
-                    aria-hidden
-                    className="absolute inset-y-1 left-0 w-[3px] rounded-r-full bg-primary"
-                  />
-                )}
-              </Link>
-            );
-          })}
-        </div>
+      <nav aria-label="Menu principal" className={cn("flex-1 overflow-y-auto pb-4", compact ? "px-2 pt-2" : "px-3 pt-1")}>
+        {NAV_GROUPS.map((group) => {
+          const items = navItems.filter((i) => i.group === group.id);
+          return (
+            <div key={group.id} className={cn(group.label && (compact ? "mt-3 border-t border-border pt-3" : "mt-5"))}>
+              {group.label && !compact && (
+                <p className="px-3 pb-1.5 text-[10.5px] font-medium uppercase tracking-[0.2em] text-muted-foreground/80">{group.label}</p>
+              )}
+              <div className="space-y-0.5">
+                {items.map((item) => {
+                  const Icon = item.icon;
+                  const active = isActive(item.to, item.exact);
+                  const locked =
+                    (!codeAccepted && item.to !== "/codigo") ||
+                    (!hasAccess && isLockedPath(item.to));
+                  if (item.soon || locked) {
+                    const badge = locked ? "Bloqueado" : "Em breve";
+                    return (
+                      <div
+                        key={item.to}
+                        title={compact ? `${item.label} — ${badge}` : undefined}
+                        aria-disabled="true"
+                        className={cn(
+                          "flex cursor-not-allowed items-center rounded-xl text-muted-foreground/60",
+                          compact ? "justify-center px-2 py-3" : "gap-3 px-3 py-2.5 text-[13.5px] font-medium",
+                        )}
+                      >
+                        <Icon className="h-[18px] w-[18px] shrink-0 text-muted-foreground/50" />
+                        {!compact && (
+                          <>
+                            <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                            <span className="shrink-0 whitespace-nowrap rounded-full bg-surface-2 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
+                              {badge}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    );
+                  }
+                  return (
+                    <Link
+                      key={item.to}
+                      to={item.to}
+                      title={compact ? item.label : undefined}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "group relative flex items-center rounded-xl transition-colors duration-200",
+                        compact ? "justify-center px-2 py-3" : "gap-3 px-3 py-2.5 text-[13.5px] font-medium",
+                        active
+                          ? "bg-sidebar-accent text-foreground shadow-[inset_2px_0_0_var(--color-primary)]"
+                          : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
+                      )}
+                    >
+                      <Icon
+                        className={cn(
+                          "h-[18px] w-[18px] shrink-0 transition",
+                          active ? "text-primary" : "text-muted-foreground/80 group-hover:text-foreground",
+                        )}
+                      />
+                      {!compact && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
+                      {!compact && (item.isNew || item.tag) && (
+                        <span className="shrink-0 whitespace-nowrap rounded-full bg-primary/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-primary">
+                          {item.isNew ? "Novo" : item.tag}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
       </nav>
 
-      {!compact && (
-        <div className="px-6 pb-5">
-          <div className="border-t border-hairline pt-5">
-            <p className="font-display text-[11px] uppercase tracking-[0.28em] text-muted-foreground/70">
-              MM Club
-            </p>
-            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-              Um ecossistema para founders da próxima geração.
-            </p>
-          </div>
-        </div>
-      )}
-
-
-      <div className={cn("border-t border-border", compact ? "p-2" : "p-4")}>
+      <div className={cn(compact ? "border-t border-border p-2" : "p-3")}>
         {authUser ? (
           compact ? (
             <AccountMenu avatarSrc={avatarSrc} initials={initials} displayName={displayName} onSignOut={handleSignOut} onPicked={() => setMobileOpen(false)} />
           ) : (
-            <div className="flex items-center gap-2 rounded-lg px-2 py-2">
+            <div className="flex items-center gap-2 rounded-2xl bg-surface-1 px-2 py-2 ring-1 ring-[color:var(--hairline)]">
               <AccountMenu expanded avatarSrc={avatarSrc} initials={initials} displayName={displayName} planLabel={planLabel} onSignOut={handleSignOut} onPicked={() => setMobileOpen(false)} />
               <button
                 onClick={handleSignOut}
@@ -715,7 +703,7 @@ function AppLayout() {
       >
         {/* Topbar — hidden on immersive routes */}
         {pathname !== "/shorts" && (
-        <header data-app-topbar className={cn("top-0 z-30 grid max-w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-3 sm:gap-4 sm:px-4 sm:pt-[calc(env(safe-area-inset-top)+1rem)] sm:pb-4 md:px-8 md:pt-[calc(env(safe-area-inset-top)+1.5rem)] lg:flex", pathname === "/dashboard" ? cn("hero-theme absolute inset-x-0 text-foreground", collapsed ? "lg:ml-[76px]" : "lg:ml-72") : "sticky overflow-x-clip bg-background/80 backdrop-blur-xl")}>
+        <header data-app-topbar className={cn("top-0 z-30 grid max-w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-3 sm:gap-4 sm:px-4 sm:pt-[calc(env(safe-area-inset-top)+1rem)] sm:pb-4 md:px-8 md:pt-[calc(env(safe-area-inset-top)+1.5rem)] lg:flex", "sticky overflow-x-clip bg-background/80 backdrop-blur-xl")}>
 
           {/* Mobile: menu button opens the slide-in sidebar */}
           <button
@@ -739,11 +727,6 @@ function AppLayout() {
           >
             {/* Greeting moved into cinematic dashboard hero — topbar stays minimal */}
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-              {pathname === "/dashboard" && (
-                <div className="hidden md:block">
-                  <GlobalSearch variant="icon" />
-                </div>
-              )}
               <button
                 type="button"
                 onClick={toggleTheme}
@@ -762,25 +745,15 @@ function AppLayout() {
         </header>
         )}
 
-        {/* Mobile search — só na home, escondida quando o menu está aberto */}
-        {pathname === "/dashboard" && !mobileOpen && (
-          <div className="hero-theme absolute inset-x-0 top-[calc(env(safe-area-inset-top)+4.5rem)] z-20 px-3 py-2.5 text-foreground sm:px-4 sm:py-3 md:hidden">
-            <GlobalSearch />
-          </div>
-        )}
-
-
         <main className={cn(
           pathname === "/shorts"
             ? "relative min-w-0 max-w-full overflow-x-clip"
             : /^\/lives\/[^/]+/.test(pathname)
               ? "relative min-w-0 max-w-full overflow-hidden lg:mx-auto lg:overflow-x-clip lg:px-8 lg:pt-8 lg:pb-12 lg:max-w-7xl xl:max-w-[1600px] 2xl:max-w-[1760px]"
-              : pathname === "/dashboard"
-                ? "relative min-w-0 max-w-full overflow-x-clip px-3 pb-[72px] sm:px-4 md:px-8 lg:pb-12"
-                : "relative mx-auto min-w-0 max-w-7xl overflow-x-clip px-3 pb-[72px] pt-4 sm:px-4 sm:pt-6 md:px-8 md:pt-8 lg:pb-12 xl:max-w-[1600px] 2xl:max-w-[1760px]",
+              : "relative mx-auto min-w-0 max-w-7xl overflow-x-clip px-3 pb-28 pt-4 sm:px-4 sm:pt-6 md:px-8 md:pt-8 lg:pb-12 xl:max-w-[1600px] 2xl:max-w-[1760px]",
         )}>
           {/* Ambient editorial glow — matches landing page atmosphere */}
-          {pathname !== "/shorts" && pathname !== "/dashboard" && (
+          {pathname !== "/shorts" && (
           <div
             aria-hidden
             className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
@@ -830,9 +803,8 @@ type TabItem = {
 const mobileTabs: TabItem[] = [
   { to: "/dashboard", label: "Início", icon: Home, exact: true },
   { to: "/academia", label: "Academia", icon: GraduationCap },
-  { to: "/comunidade", label: "Comunidade", icon: Users },
-  { to: "/shorts", label: "Shorts", icon: Clapperboard },
-  { to: "/jade", label: "Inteligente", icon: Star },
+  { to: "/lives", label: "Ao Vivo", icon: Radio },
+  { to: "/jade", label: "IA", icon: Sparkles },
 ];
 
 function MobileTabBar({
@@ -863,7 +835,6 @@ function MobileTabBar({
     exact ? pathname === to : pathname === to || pathname.startsWith(to + "/");
 
   const profileActive = pathname === "/perfil" || pathname.startsWith("/perfil/");
-  void onOpenMore;
 
   return (
     <nav
@@ -882,76 +853,61 @@ function MobileTabBar({
 
       <ul
         className={cn(
-          "flex items-center gap-1 rounded-full px-3 py-2 shadow-2xl backdrop-blur-2xl backdrop-saturate-150 ring-1 transition-colors",
-          immersive
-            ? "bg-black/45 ring-white/15"
-            : "bg-background/70 ring-border",
+          "flex w-full max-w-md items-stretch rounded-[24px] p-1.5 shadow-2xl backdrop-blur-2xl backdrop-saturate-150 ring-1 transition-colors",
+          immersive ? "bg-black/45 ring-white/15" : "bg-background/85 ring-border",
         )}
       >
         {mobileTabs.map((tab) => {
           const Icon = tab.icon;
           const active = isActive(tab.to, tab.exact);
           return (
-            <li key={tab.to}>
+            <li key={tab.to} className="flex-1">
               <Link
                 to={tab.to}
-                aria-label={tab.label}
                 preload="intent"
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative flex h-12 w-12 items-center justify-center rounded-full transition sm:w-14",
+                  "flex h-[52px] flex-col items-center justify-center gap-1 rounded-[18px] text-[10.5px] font-semibold transition",
                   active
                     ? immersive
                       ? "text-white"
-                      : "text-primary"
+                      : "bg-primary/10 text-primary"
                     : immersive
-                      ? "text-white/85 hover:text-white"
+                      ? "text-white/80 hover:text-white"
                       : "text-muted-foreground hover:text-foreground",
                 )}
-
               >
-                <Icon
-                  className="h-[24px] w-[24px]"
-                  strokeWidth={active ? 2.4 : 2}
-                  fill={active && tab.to === "/shorts" ? "currentColor" : "none"}
-                />
-                {active ? (
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "absolute bottom-1 h-1 w-1 rounded-full",
-                      immersive ? "bg-white" : "bg-primary",
-                    )}
-                  />
-                ) : null}
+                <Icon className="h-[21px] w-[21px]" strokeWidth={active ? 2.3 : 1.9} />
+                {tab.label}
               </Link>
             </li>
           );
         })}
-        <li>
-          <Link
-            to="/perfil"
-            aria-label="Perfil"
-            preload="intent"
-            aria-current={profileActive ? "page" : undefined}
+        <li className="flex-1">
+          <button
+            type="button"
+            onClick={onOpenMore}
+            aria-label="Mais opções e perfil"
             className={cn(
-              "flex h-12 w-12 items-center justify-center rounded-full transition sm:w-14",
-              profileActive && (immersive ? "ring-2 ring-white" : "ring-2 ring-primary"),
+              "flex h-[52px] w-full flex-col items-center justify-center gap-1 rounded-[18px] text-[10.5px] font-semibold transition",
+              profileActive
+                ? "bg-primary/10 text-primary"
+                : immersive
+                  ? "text-white/80 hover:text-white"
+                  : "text-muted-foreground hover:text-foreground",
             )}
           >
-            <span
-              className={cn(
-                "flex h-8 w-8 items-center justify-center overflow-hidden rounded-full text-[10px] font-semibold",
-                immersive ? "bg-white/20 text-white" : "bg-surface-2 text-muted-foreground",
-              )}
-            >
-              {avatarSrc ? (
-                <img decoding="async" fetchPriority="high" src={avatarSrc} alt="" className="h-full w-full object-cover" />
-              ) : (
-                initials || <UserRound className="h-4 w-4" />
-              )}
-            </span>
-          </Link>
+            {avatarSrc ? (
+              <span className="h-[21px] w-[21px] overflow-hidden rounded-full ring-1 ring-border">
+                <img decoding="async" src={avatarSrc} alt="" className="h-full w-full object-cover" />
+              </span>
+            ) : initials ? (
+              <span className="flex h-[21px] w-[21px] items-center justify-center rounded-full bg-surface-2 text-[8.5px] font-bold">{initials}</span>
+            ) : (
+              <MoreHorizontal className="h-[21px] w-[21px]" />
+            )}
+            Mais
+          </button>
         </li>
       </ul>
     </nav>

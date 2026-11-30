@@ -9,10 +9,11 @@ import { objectives } from "@/data/objectives";
 import type { Course } from "@/data/types";
 import { useUserProgress, type ProgressByCourse } from "@/hooks/use-user-progress";
 import { useBunnyThumb } from "@/hooks/use-bunny-thumb";
-import { courseCoverBackground } from "@/lib/course-cover";
+import { courseCoverBackground, courseCoverImage } from "@/lib/course-cover";
 import { computeCourseDuration, computeLessonsCount, findLesson, lessonThumb, parseDurationToMinutes, formatMinutes } from "@/lib/course-duration";
 import { CardGridSkeleton, RailSkeleton } from "@/components/mm/skeletons";
-import { NextStepCard } from "@/components/mm/next-step-card";
+import type { NextStep } from "@/lib/next-step";
+import { Award } from "lucide-react";
 import { computeNextStep } from "@/lib/next-step";
 import { Skeleton } from "@/components/ui/skeleton";
 import { trackUx } from "@/lib/ux-analytics";
@@ -136,7 +137,7 @@ function AcademiaPage() {
 
   return (
     <div className="section-stack max-w-full overflow-x-clip">
-      <NextStepCard step={step} />
+      <AcademiaHero step={step} productName={product.name} tagline={product.tagline} />
 
       <section className="space-y-4">
         <div className="grid grid-cols-1 gap-4 px-1 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
@@ -145,10 +146,10 @@ function AcademiaPage() {
               Academia · {product.name}
             </p>
             <h2 className="type-section mt-1.5 text-foreground">
-              Os teus módulos.
+              Módulos
             </h2>
             <p className="mt-1.5 max-w-lg text-sm text-muted-foreground">
-              {product.tagline} Escolhe um módulo e começa logo a aula.
+              Escolhe um módulo e começa logo a aula.
             </p>
             <Link
               to="/academia/pesquisa"
@@ -233,7 +234,7 @@ function AcademiaPage() {
               </p>
             ) : (
               productCourses.map((c) => (
-                <CourseModules key={c.id} course={c} progress={progress} openable={canOpen(c)} query={query} />
+                <CourseModules key={c.id} course={c} progress={progress} openable={canOpen(c)} query={query} variant="chapters" />
               ))
             )}
           </>
@@ -246,6 +247,64 @@ function AcademiaPage() {
 }
 
 
+
+/** Topo da Academia: o curso em destaque, o progresso e a aula a seguir. */
+function AcademiaHero({ step, productName, tagline }: { step: NextStep | null; productName: string; tagline: string }) {
+  if (!step) return null;
+  const c = step.course;
+  const firstTime = step.kind === "start";
+  return (
+    <section className="hero-theme mm-stage relative isolate overflow-hidden rounded-[32px] text-foreground ring-1 ring-border">
+      {courseCoverImage(c) && (
+        <img src={courseCoverImage(c)!} alt="" aria-hidden decoding="async" className="absolute inset-y-0 right-0 -z-20 h-full w-full object-cover opacity-35 [mask-image:linear-gradient(to_left,black_20%,transparent_85%)] md:w-2/3" />
+      )}
+      <div className="flex flex-wrap items-end gap-8 p-6 md:p-12">
+        <div className="min-w-0 flex-[999_1_420px] space-y-4">
+          <p className="type-eyebrow !text-primary">Academia · {productName}</p>
+          <h1 className="font-display text-[40px] leading-[0.98] tracking-[-0.045em] md:text-6xl">{c.title}</h1>
+          <p className="max-w-xl text-sm leading-relaxed text-white/75 md:text-[15px]">{c.tagline || tagline}</p>
+          <div className="flex flex-wrap gap-2.5 pt-2">
+            <Link
+              to="/academia/$courseId/$lessonId"
+              params={{ courseId: c.id, lessonId: step.lesson.id }}
+              className="tap-target inline-flex max-w-full items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-[0_18px_50px_-18px_oklch(0.82_0.13_82_/_0.8)] transition hover:opacity-90"
+            >
+              <Play className="h-4 w-4 shrink-0 fill-current" />
+              <span className="truncate">{firstTime ? "Começar" : "Continuar"}: {step.lesson.title}</span>
+            </Link>
+            <Link
+              to="/academia/pesquisa"
+              search={{ q: "" }}
+              className="tap-target inline-flex items-center gap-2 rounded-full bg-white/10 px-5 py-3 text-sm font-semibold text-white backdrop-blur-md transition hover:bg-white/20"
+            >
+              <Search className="h-4 w-4" /> Procurar dentro das aulas
+            </Link>
+          </div>
+        </div>
+        <div className="grid flex-[1_1_240px] grid-cols-2 gap-3">
+          <div className="rounded-2xl bg-black/45 p-4 ring-1 ring-white/10 backdrop-blur-md">
+            <p className="font-display text-3xl leading-none text-primary">{step.coursePercent}%</p>
+            <p className="mt-2 text-xs text-white/75">do curso</p>
+          </div>
+          <div className="rounded-2xl bg-black/45 p-4 ring-1 ring-white/10 backdrop-blur-md">
+            <p className="font-display text-3xl leading-none">
+              {step.lessonsDone}<span className="text-base text-white/60">/{step.lessonsTotal}</span>
+            </p>
+            <p className="mt-2 text-xs text-white/75">aulas vistas</p>
+          </div>
+          <Link to="/certificados" className="col-span-2 flex items-center gap-3 rounded-2xl bg-black/45 p-4 text-sm text-white/80 ring-1 ring-white/10 backdrop-blur-md transition hover:ring-primary/50">
+            <Award className="h-5 w-5 shrink-0 text-primary" />
+            {step.certificateRemaining === 0 ? (
+              <span><strong className="text-white">Certificado disponível</strong></span>
+            ) : (
+              <span>Faltam <strong className="text-white">{step.certificateRemaining} aulas</strong> para o certificado</span>
+            )}
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 function PosterCard({
   course,
