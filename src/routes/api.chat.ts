@@ -140,6 +140,52 @@ async function buildKnowledgeContext(
   }
 }
 
+/**
+ * Quando o membro pede algo sobre uma aula concreta (ex.: "Resumo da aula"),
+ * junta a transcrição dessa aula. A pesquisa por semelhança sozinha podia não
+ * trazer nenhum excerto da aula e a IA dizia que não tinha acesso ao curso.
+ */
+const LESSON_TRANSCRIPT_MAX_CHARS = 14000;
+
+async function buildReferencedLessonContext(
+  text: string,
+  catalog: CatalogCourse[],
+): Promise<string> {
+  try {
+    const { findReferencedLessons } = await import("@/lib/jade-catalog.server");
+    const refs = findReferencedLessons(catalog, text);
+    if (!refs.length) return "";
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const blocks: string[] = [];
+    for (const ref of refs) {
+      const { data } = await supabaseAdmin
+        .from("lesson_transcripts")
+        .select("transcript,status")
+        .eq("course_id", ref.courseId)
+        .eq("lesson_id", ref.lessonId)
+        .maybeSingle();
+      const label = [ref.courseTitle, ref.moduleTitle ? `Módulo ${ref.moduleTitle}` : null, ref.lessonTitle]
+        .filter(Boolean)
+        .join(" · ");
+      const transcript = (data?.transcript ?? "").trim();
+      if (transcript) {
+        const cut =
+          transcript.length > LESSON_TRANSCRIPT_MAX_CHARS
+            ? `${transcript.slice(0, LESSON_TRANSCRIPT_MAX_CHARS)}\n[…transcrição cortada por tamanho]`
+            : transcript;
+        blocks.push(`### ${label} (/academia/${ref.courseId}/${ref.lessonId})\n${cut}`);
+      } else {
+        blocks.push(
+          `### ${label} (/academia/${ref.courseId}/${ref.lessonId})\n(A transcrição desta aula ainda não está pronta. Diz isso numa linha e ajuda com base no título e no módulo.)`,
+        );
+      }
+    }
+    return `\n\nTranscrição da aula referida pelo membro (é conteúdo real da Academia; usa-a como fonte principal):\n\n${blocks.join("\n\n")}`;
+  } catch {
+    return "";
+  }
+}
+
 function extractRecentUserText(messages: UIMessage[], take = 3): string {
   const texts: string[] = [];
   for (let i = messages.length - 1; i >= 0 && texts.length < take; i--) {
@@ -198,14 +244,16 @@ export const Route = createFileRoute("/api/chat")({
         const { buildCatalogOutline, detectAmbiguousLessonReference, loadEffectiveCourses } =
           await import("@/lib/jade-catalog.server");
         const catalog = await loadEffectiveCourses();
-        const context = retrievalQuery
-          ? await buildKnowledgeContext(retrievalQuery, key, catalog)
-          : "";
+        const [context, lessonContext] = await Promise.all([
+          retrievalQuery ? buildKnowledgeContext(retrievalQuery, key, catalog) : Promise.resolve(""),
+          buildReferencedLessonContext(lastUser, catalog),
+        ]);
         const ambiguous = detectAmbiguousLessonReference(lastUser, retrievalQuery, catalog);
         const disambiguation = ambiguous
           ? `\n\nINSTRUÇÃO OBRIGATÓRIA PARA ESTA RESPOSTA: o membro referiu uma aula/módulo por número sem dizer o curso, e existem vários cursos. NÃO respondas ao conteúdo e NÃO uses o contexto de aulas abaixo. Responde APENAS com uma frase curta e natural a perguntar de que curso se trata, seguida das opções em botões, uma por linha, exactamente neste formato:\n${ambiguous}`
           : "";
-        const system = BASE_SYSTEM + buildCatalogOutline(catalog) + context + disambiguation;
+        const system =
+          BASE_SYSTEM + buildCatalogOutline(catalog) + lessonContext + context + disambiguation;
 
         const openai = createMMOpenAIProvider(key);
         const model = openai(MM_CHAT_MODEL);

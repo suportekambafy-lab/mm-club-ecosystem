@@ -91,7 +91,15 @@ export function detectAmbiguousLessonReference(
     const title = c.title.toLowerCase();
     return haystack.includes(title) || haystack.includes(c.id.toLowerCase());
   });
-  if (mentioned.length === 1) return null;
+  // "Marca Milionária" está contido em "Marca Milionária Legacy": quando o
+  // título maior aparece, o menor não conta como outro curso referido.
+  const distinct = mentioned.filter(
+    (c) =>
+      !mentioned.some(
+        (o) => o !== c && o.title.length > c.title.length && o.title.toLowerCase().includes(c.title.toLowerCase()),
+      ),
+  );
+  if (distinct.length === 1) return null;
   return courses.map((c) => `[[${c.title}]]`).join("\n");
 }
 
@@ -121,4 +129,61 @@ export function describeLessonRef(
   ].filter(Boolean);
   const label = parts.join(" · ") || "Aula";
   return course && lessonTitle ? `${label} (/academia/${course.id}/${ref.lesson_id})` : label;
+}
+
+export type LessonRef = {
+  courseId: string;
+  courseTitle: string;
+  moduleTitle: string | null;
+  lessonId: string;
+  lessonTitle: string;
+};
+
+function norm(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Aulas citadas pelo nome na mensagem (ex.: o botão "Resumo da aula" envia
+ * «Psicologia dos criativos» … curso «Marca Milionária Legacy»). Títulos
+ * genéricos ("AULA 1") só contam quando o curso também é referido.
+ */
+export function findReferencedLessons(courses: Course[], text: string, max = 2): LessonRef[] {
+  const hay = norm(text);
+  if (!hay) return [];
+  // Cursos referidos: o título mais comprido ganha ("Marca Milionária Legacy"
+  // contém "Marca Milionária").
+  const mentioned = courses
+    .filter((c) => c.title && hay.includes(norm(c.title)))
+    .sort((a, b) => b.title.length - a.title.length);
+  const preferred = mentioned[0]?.id ?? null;
+  const found: Array<LessonRef & { score: number }> = [];
+  for (const course of courses) {
+    for (const mod of course.modules ?? []) {
+      for (const lesson of mod.lessons ?? []) {
+        const title = norm(lesson.title ?? "");
+        if (!title) continue;
+        const generic = title.length < 8 || /^aula\s*\d+$/.test(title);
+        if (generic && course.id !== preferred) continue;
+        if (!hay.includes(title)) continue;
+        let score = title.length;
+        if (course.id === preferred) score += 1000;
+        found.push({
+          courseId: course.id,
+          courseTitle: course.title,
+          moduleTitle: mod.title?.trim() || null,
+          lessonId: lesson.id,
+          lessonTitle: lesson.title.trim(),
+          score,
+        });
+      }
+    }
+  }
+  found.sort((a, b) => b.score - a.score);
+  return found.slice(0, max).map(({ score: _s, ...r }) => r);
 }
