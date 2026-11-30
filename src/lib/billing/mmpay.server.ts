@@ -1,13 +1,13 @@
 /**
  * MMpay — links de pagamento de vendas avulsas com a identidade MM Club.
- * Cada link cria um produto + preço na conta Stripe do MM Club; o checkout
- * aceita cartão, Apple Pay, Google Pay e MB WAY. Sem acessos associados.
+ * O checkout é feito pela Viva (e Klarna direta). O Stripe já não é usado:
+ * criar, editar ou apagar um link não chama o Stripe. Sem acessos associados.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { effectiveMethods, generateMmpayCode, validateMmpayLinkInput, type MmpayMethod } from "@/lib/mmpay/rules";
 import { getPriceById } from "./catalog.server";
 import { installmentAmounts, isValidSchedule, type BillingInterval } from "@/lib/mmpay/subscription-rules";
-import { createStripeProduct, deleteStripeProduct, getStripeCheckout, updateStripeProduct } from "./stripe.server";
+import { getStripeCheckout } from "./stripe.server";
 
 export type MmpayLinkRow = {
   deleted_at?: string | null;
@@ -173,25 +173,6 @@ export async function createMmpayLink(input: {
   }
   if (!row) throw new Error("Não foi possível gerar o link. Tenta novamente.");
 
-  try {
-    const stripe = await createStripeProduct({
-      name: row.title,
-      description: row.description,
-      imageUrl: row.cover_url,
-      amountCents: chargeCents,
-      linkId: row.id,
-    });
-    const { data } = await supabaseAdmin
-      .from("mmpay_links")
-      .update({ stripe_product_id: stripe.productId, stripe_price_id: stripe.priceId })
-      .eq("id", row.id)
-      .select("*")
-      .single();
-    row = data as MmpayLinkRow;
-  } catch (err) {
-    await supabaseAdmin.from("mmpay_links").delete().eq("id", row.id);
-    throw new Error(`Stripe recusou o produto: ${err instanceof Error ? err.message : "erro"}`);
-  }
   return (await toView([row]))[0];
 }
 
@@ -210,7 +191,6 @@ export async function updateMmpayLink(input: {
   if (error) throw new Error(error.message);
   const row = data as MmpayLinkRow | null;
   if (!row) throw new Error("Este link já não existe.");
-  const previous = (await toView([row]))[0];
   const chargeCents = perChargeCents(input.amountCents, input.billing);
   if (chargeCents < 100) throw new Error("Cada prestação tem de ser de pelo menos 1,00 €.");
   const productInput = {
@@ -219,17 +199,12 @@ export async function updateMmpayLink(input: {
     imageUrl: input.coverUrl,
     amountCents: chargeCents,
   };
-  const stripe = row.stripe_product_id && row.stripe_price_id
-    ? await updateStripeProduct({ ...productInput, productId: row.stripe_product_id, priceId: row.stripe_price_id, previousAmountCents: previous.amountCents })
-    : await createStripeProduct({ ...productInput, linkId: row.id });
   const { data: updated, error: updateError } = await supabaseAdmin.from("mmpay_links").update({
     title: productInput.name,
     description: productInput.description,
     custom_description: productInput.description,
     custom_amount_cents: chargeCents,
     cover_url: input.coverUrl,
-    stripe_product_id: stripe.productId,
-    stripe_price_id: stripe.priceId,
     ...(input.paymentMethods ? { payment_methods: input.paymentMethods } : {}),
     ...billingColumns(input.billing),
   }).eq("id", input.id).select("*").single();
@@ -242,14 +217,13 @@ export async function setMmpayLinkActive(id: string, active: boolean): Promise<v
   if (error) throw new Error(error.message);
 }
 
-/** Elimina um link (e os seus pagamentos registados) e o produto Stripe associado. */
+/** Elimina um link (soft delete; os pagamentos registados ficam). */
 export async function deleteMmpayLink(id: string): Promise<void> {
   const { data, error } = await supabaseAdmin.from("mmpay_links").select("*").eq("id", id).maybeSingle();
   if (error) throw new Error(error.message);
   const row = data as MmpayLinkRow | null;
   if (!row || row.deleted_at) throw new Error("Este link já não existe.");
 
-  if (row.stripe_product_id) await deleteStripeProduct(row.stripe_product_id);
   // Duplicated links share cover URLs. Link deletion must not delete their image.
 
   // Soft delete: sales history must survive link deletion (FK is RESTRICT).
