@@ -17,6 +17,14 @@ export const Route = createFileRoute("/api/zz-fal-debug")({
         const op = u.searchParams.get("op");
         const model = u.searchParams.get("model") ?? "";
         const id = u.searchParams.get("id") ?? "";
+        if (op === "sdr") {
+          const { toSdrIfNeeded } = await import("@/lib/video-sdr.server");
+          const { falDownload } = await import("@/lib/fal.server");
+          const t0 = Date.now();
+          const raw = await falDownload(u.searchParams.get("url") ?? "");
+          const r = await toSdrIfNeeded(raw);
+          return new Response(JSON.stringify({ ms: Date.now() - t0, in: raw.byteLength, out: r.bytes.byteLength, hdr: r.hdr, converted: r.converted, note: r.note ?? null }), { headers: { "content-type": "application/json" } });
+        }
         let res: Response;
         if (op === "submit") {
           res = await fetch(`https://queue.fal.run/${model}`, { method: "POST", headers: h, body: u.searchParams.get("body") ?? "{}" });

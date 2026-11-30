@@ -73,6 +73,7 @@
     "date-fns-tz": "^3.2.0",
     "dotted-map": "^3.1.0",
     "embla-carousel-react": "^8.6.0",
+    "ffmpeg-static": "5.2.0",
     "hls.js": "^1.6.16",
     "input-otp": "^1.4.2",
     "jose": "^6.2.3",
@@ -126,5 +127,8 @@
     "overrides": {
       "entities": "4.5.0"
     }
-  }
+  },
+  "trustedDependencies": [
+    "ffmpeg-static"
+  ]
 }

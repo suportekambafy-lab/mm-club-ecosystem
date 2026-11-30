@@ -1944,7 +1944,8 @@ type FalJobRef = { requestId: string; statusUrl: string; responseUrl: string };
 type SwapMeta = {
   provider: "fal_swap";
   status: "pending" | "ready" | "failed";
-  stage: "prep" | "swap" | "voice" | "merge" | "lipsync";
+  stage: "prep" | "convert" | "swap" | "voice" | "merge" | "lipsync";
+  convert_started?: number;
   job: FalJobRef;
   voice: string | null;
   duration: number;
@@ -2131,6 +2132,12 @@ async function pollPersonSwap(supabase: unknown, userId: string, asset: SwapAsse
     return { status: "failed" as const, id: asset.id, error: `${message} Os créditos foram devolvidos.` };
   };
 
+  if (meta.stage === "convert") {
+    // Outro pedido está a converter o vídeo; se demorar demais, desiste e devolve os créditos.
+    if (Date.now() - Number(meta.convert_started ?? 0) > 5 * 60_000) return fail("A preparação do vídeo demorou demasiado.");
+    return { status: "pending" as const, id: asset.id };
+  }
+
   const st = await falStatus(meta.job);
   if (st.state === "pending") return { status: "pending" as const, id: asset.id };
 
@@ -2149,13 +2156,42 @@ async function pollPersonSwap(supabase: unknown, userId: string, asset: SwapAsse
       console.warn("[swap] prep failed, using original", asset.id, st.error);
     }
     if (!videoUrl) return fail("Não consegui abrir o teu vídeo.");
+    // Só um pedido pode avançar daqui (evita converter e cobrar duas vezes).
+    const { data: claimed } = await db
+      .from("mm_studio_assets")
+      .update({ metadata: { ...full, stage: "convert", convert_started: Date.now() } as never })
+      .eq("id", asset.id)
+      .eq("metadata->>stage", "prep")
+      .select("id");
+    if (!claimed || (claimed as unknown[]).length === 0) return { status: "pending" as const, id: asset.id };
+    // Vídeos de iPhone em HDR: o editor não os abre ("Failed to load video"). Converte para cores normais.
+    if (/(^|\.)fal\.media$/.test(new URL(videoUrl).hostname)) {
+      try {
+        const { toSdrIfNeeded } = await import("./video-sdr.server");
+        const t0 = Date.now();
+        const raw = await falDownload(videoUrl);
+        const sdr = await toSdrIfNeeded(raw);
+        console.log("[swap] sdr", { asset: asset.id, hdr: sdr.hdr, converted: sdr.converted, ms: Date.now() - t0, note: sdr.note ?? null });
+        if (sdr.converted) {
+          const store = supabase as unknown as SupabaseCtx;
+          const path = `${userId}/swap-prepared/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.mp4`;
+          const up = await store.storage.from(BUCKET).upload(path, sdr.bytes, { contentType: "video/mp4", upsert: false });
+          if (up.error) throw new Error(up.error.message);
+          const signed = await store.storage.from(BUCKET).createSignedUrl(path, 60 * 60 * 24);
+          if (signed.error || !signed.data) throw new Error(signed.error?.message ?? "URL falhou");
+          videoUrl = signed.data.signedUrl;
+        }
+      } catch (e) {
+        console.warn("[swap] sdr failed, using scaled video", asset.id, e instanceof Error ? e.message.slice(0, 300) : e);
+      }
+    }
     try {
       const store = supabase as unknown as StorageClient;
       const a = full as { avatar_id?: string | null; swap_product_id?: string | null };
       const productId = a.swap_product_id ?? null;
       const { prompt, images } = await buildSwapRequest(supabase, store, userId, a.avatar_id ?? null, productId, meta.notes ?? null);
       const job = await submitSwap(falSubmit, FAL_MODELS, videoUrl, prompt, images, meta.raw_seconds ?? meta.duration, meta.duration);
-      console.log("[swap] swap submitted", { asset: asset.id, seconds: meta.raw_seconds, prepared: !videoUrl.includes("supabase") });
+      console.log("[swap] swap submitted", { asset: asset.id, seconds: meta.raw_seconds, sdr: videoUrl.includes("swap-prepared") });
       await save({ stage: "swap", job, prepared_url: videoUrl });
       return { status: "pending" as const, id: asset.id };
     } catch (err) {
