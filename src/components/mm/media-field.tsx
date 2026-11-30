@@ -29,17 +29,22 @@ export function MediaField({
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [pct, setPct] = useState<number | null>(null);
 
   const handleFile = async (file: File) => {
     setBusy(true);
     setErr(null);
+    setPct(null);
     try {
-      const { url } = await uploadMedia(bucket, file, keyPrefix);
+      const { url } = await uploadMedia(bucket, file, keyPrefix, undefined, (f) =>
+        setPct(Math.round(f * 100)),
+      );
       onChange(url);
     } catch (e) {
       setErr((e as Error).message ?? "Falha no upload");
     } finally {
       setBusy(false);
+      setPct(null);
       if (inputRef.current) inputRef.current.value = "";
     }
   };
@@ -60,7 +65,7 @@ export function MediaField({
             )}
           >
             <Upload className="h-3.5 w-3.5" />
-            {busy ? "A enviar…" : "Upload de ficheiro"}
+            {busy ? (pct !== null && pct < 100 ? `A enviar… ${pct}%` : "A enviar…") : "Upload de ficheiro"}
           </button>
           {value && (
             <button

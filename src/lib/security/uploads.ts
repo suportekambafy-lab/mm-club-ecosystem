@@ -37,11 +37,11 @@ const DOC_TYPES = [
 
 const LIMITS: Record<UploadKind, { types: string[]; maxBytes: number; label: string }> = {
   image: { types: IMAGE_TYPES, maxBytes: 15 * 1024 * 1024, label: "imagem (JPG, PNG, WEBP, GIF) até 15 MB" },
-  video: { types: VIDEO_TYPES, maxBytes: 2 * 1024 * 1024 * 1024, label: "vídeo (MP4, MOV, WEBM) até 2 GB" },
+  video: { types: VIDEO_TYPES, maxBytes: 5 * 1024 * 1024 * 1024, label: "vídeo (MP4, MOV, WEBM) até 5 GB" },
   media: {
     types: [...IMAGE_TYPES, ...VIDEO_TYPES],
-    maxBytes: 2 * 1024 * 1024 * 1024,
-    label: "imagem até 15 MB ou vídeo até 2 GB",
+    maxBytes: 5 * 1024 * 1024 * 1024,
+    label: "imagem até 15 MB ou vídeo até 5 GB",
   },
   document: {
     types: DOC_TYPES,
@@ -68,7 +68,7 @@ export function assertUploadAllowed(file: File, kind: UploadKind) {
   const max = kind === "media" && isImage ? LIMITS.image.maxBytes : rule.maxBytes;
   if (file.size > max) {
     throw new Error(
-      `Ficheiro demasiado grande (máx. ${Math.round(max / (1024 * 1024))} MB).`,
+      `Ficheiro demasiado grande (máx. ${max >= 1024 ** 3 ? `${Math.round(max / 1024 ** 3)} GB` : `${Math.round(max / (1024 * 1024))} MB`}).`,
     );
   }
 }

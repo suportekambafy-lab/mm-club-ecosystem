@@ -640,13 +640,18 @@ export const adminCreateReplayUpload = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     if (!live) throw new Error("Live não encontrada.");
 
-    const { createDirectUpload } = await import("@/lib/cloudflare-stream.server");
+    const { createDirectUpload, createTusDirectUpload } = await import("@/lib/cloudflare-stream.server");
+    // Files over 200 MB need Cloudflare's resumable (tus) upload.
+    if (data.sizeBytes && data.sizeBytes > 190 * 1024 * 1024) {
+      const upload = await createTusDirectUpload(data.sizeBytes, `Replay — ${live.title}`);
+      return { ...upload, tus: true };
+    }
     const upload = await createDirectUpload({
       name: `Replay — ${live.title}`,
       liveId: live.id,
       source: "mm-browser-recorder",
     });
-    return upload;
+    return { ...upload, tus: false };
   });
 
 export const adminAttachReplayRecording = createServerFn({ method: "POST" })

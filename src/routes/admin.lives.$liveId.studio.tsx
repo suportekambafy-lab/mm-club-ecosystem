@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { tusSend } from "@/lib/tus-upload";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -906,7 +907,14 @@ function LiveStudio() {
     setReplayUploadProgress(0);
     try {
       const upload = await createReplayUpload({ data: { id: liveId, sizeBytes: blob.size } });
-      await uploadWithProgress(upload.uploadURL, blob, (progress) => setReplayUploadProgress(progress));
+      if (upload.tus) {
+        await tusSend(upload.uploadURL, blob, {
+          chunkSize: 50 * 1024 * 1024, // multiple of 256 KiB, as Cloudflare requires
+          onProgress: (f) => setReplayUploadProgress(Math.min(99, Math.round(f * 100))),
+        });
+      } else {
+        await uploadWithProgress(upload.uploadURL, blob, (progress) => setReplayUploadProgress(progress));
+      }
       await attachReplayRecording({ data: { id: liveId, videoUid: upload.uid } });
       setReplayUploadProgress(100);
     } finally {

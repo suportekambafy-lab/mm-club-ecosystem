@@ -98,6 +98,42 @@ export async function createDirectUpload(meta: Record<string, string>): Promise<
   });
 }
 
+function tusMeta(meta: Record<string, string | null>): string {
+  return Object.entries(meta)
+    .map(([k, v]) => (v === null ? k : `${k} ${Buffer.from(v, "utf8").toString("base64")}`))
+    .join(",");
+}
+
+/**
+ * Resumable (tus) direct creator upload. The basic direct upload above is
+ * capped at 200 MB by Cloudflare; tus accepts files of any size (we cap at
+ * 5 GB). The browser PATCHes the file in chunks straight to `uploadURL`.
+ */
+export async function createTusDirectUpload(sizeBytes: number, name: string): Promise<CfDirectUpload> {
+  const accountId = requireEnv("CLOUDFLARE_ACCOUNT_ID");
+  const token = requireEnv("CLOUDFLARE_STREAM_API_TOKEN");
+  const res = await fetch(`${API_BASE}/accounts/${accountId}/stream?direct_user=true`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Tus-Resumable": "1.0.0",
+      "Upload-Length": String(sizeBytes),
+      "Upload-Metadata": tusMeta({
+        name: name.slice(0, 200),
+        maxDurationSeconds: "21600",
+        requiresignedurls: null,
+      }),
+    },
+  });
+  const uploadURL = res.headers.get("Location");
+  const uid = res.headers.get("stream-media-id");
+  if (res.status !== 201 || !uploadURL || !uid) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`Cloudflare Stream API error: HTTP ${res.status} ${text.slice(0, 200)}`);
+  }
+  return { uid, uploadURL };
+}
+
 /**
  * Sign a JWT to allow playback of a Cloudflare Stream video / live playback ID.
  * Requires a Stream Signing Key (PEM private key + key ID).
