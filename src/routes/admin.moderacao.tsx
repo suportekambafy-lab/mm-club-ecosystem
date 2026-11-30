@@ -21,6 +21,7 @@ import {
   AlertTriangle,
   Undo2,
   Users,
+  Megaphone,
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { pt } from "date-fns/locale";
@@ -28,6 +29,7 @@ import { toast } from "sonner";
 import {
   listModerationActions,
   revertModerationAction,
+  announceRestoredPost,
   decideAppeal,
   searchMembersForModeration,
   listActiveSanctions,
@@ -97,6 +99,7 @@ function ModerationPage() {
 
   const load = useServerFn(listModerationActions);
   const revert = useServerFn(revertModerationAction);
+  const announce = useServerFn(announceRestoredPost);
   const decide = useServerFn(decideAppeal);
 
   const listQ = useQuery({
@@ -109,11 +112,29 @@ function ModerationPage() {
 
   const revertM = useMutation({
     mutationFn: (vars: { actionId: string; note: string }) => revert({ data: vars }),
-    onSuccess: () => {
-      toast.success("Decisão revertida e sanção levantada.");
+    onSuccess: (res) => {
+      const sent = res?.announced?.sent ?? 0;
+      toast.success(
+        sent > 0
+          ? `Decisão revertida. O post voltou ao ar e ${sent} membros foram avisados por email.`
+          : "Decisão revertida e sanção levantada.",
+      );
       refresh();
     },
     onError: () => toast.error("Não foi possível reverter a decisão."),
+  });
+
+  const announceM = useMutation({
+    mutationFn: (actionId: string) => announce({ data: { actionId } }),
+    onSuccess: (res) => {
+      if (res.sent > 0) toast.success(`${res.sent} membros foram avisados por email.`);
+      else if (res.reason === "too_old") toast.info("Este post tem mais de 7 dias: não foi anunciado.");
+      else if (res.reason === "not_found") toast.error("O post já não está na comunidade.");
+      else if (res.failed > 0) toast.error("O envio falhou. Tenta outra vez daqui a pouco.");
+      else toast.info("Os membros já tinham sido avisados deste post.");
+      refresh();
+    },
+    onError: (e: Error) => toast.error(e.message || "Não foi possível avisar os membros."),
   });
 
   const decideM = useMutation({
@@ -190,8 +211,9 @@ function ModerationPage() {
               row={row}
               note={notes[row.id] ?? ""}
               onNote={(v) => setNotes((s) => ({ ...s, [row.id]: v }))}
-              busy={revertM.isPending || decideM.isPending}
+              busy={revertM.isPending || decideM.isPending || announceM.isPending}
               onRevert={() => revertM.mutate({ actionId: row.id, note: notes[row.id] ?? "" })}
+              onAnnounce={() => announceM.mutate(row.id)}
               onDecide={(decision) =>
                 row.appeal &&
                 decideM.mutate({ appealId: row.appeal.id, decision, note: notes[row.id] ?? "" })
@@ -210,6 +232,7 @@ function ActionCard({
   onNote,
   busy,
   onRevert,
+  onAnnounce,
   onDecide,
 }: {
   row: ModerationActionRow;
@@ -217,6 +240,7 @@ function ActionCard({
   onNote: (v: string) => void;
   busy: boolean;
   onRevert: () => void;
+  onAnnounce: () => void;
   onDecide: (decision: "accepted" | "rejected") => void;
 }) {
   const removed = row.action === "remove";
@@ -347,6 +371,16 @@ function ActionCard({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium transition hover:bg-muted disabled:opacity-50"
               >
                 <RotateCcw className="h-3.5 w-3.5" /> Reverter decisão
+              </button>
+            ) : null}
+            {row.reverted_at && row.kind === "community_post" ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={onAnnounce}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium transition hover:bg-muted disabled:opacity-50"
+              >
+                <Megaphone className="h-3.5 w-3.5" /> Avisar os membros
               </button>
             ) : null}
             {row.reverted_at ? (
