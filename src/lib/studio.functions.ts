@@ -1890,12 +1890,13 @@ type FalJobRef = { requestId: string; statusUrl: string; responseUrl: string };
 type SwapMeta = {
   provider: "fal_swap";
   status: "pending" | "ready" | "failed";
-  stage: "swap" | "voice" | "merge";
+  stage: "swap" | "voice" | "merge" | "lipsync";
   job: FalJobRef;
   voice: string | null;
   duration: number;
   swap_video_url?: string;
   voice_failed?: boolean;
+  lipsync_failed?: boolean;
   segments?: VideoSegment[];
   error?: string;
 };
@@ -1954,7 +1955,7 @@ export const startPersonSwap = createServerFn({ method: "POST" })
       productName = (product as { name?: string } | null)?.name ?? "";
       productLine = `Replace the product the person holds or shows in @Video1 with the product in @Image${images.length}${productName ? ` (${productName})` : ""}: exact same shape, colours, label and size proportions. `;
     }
-    const prompt = `${personLine}${productLine}Keep everything else from @Video1 identical: the gestures, hand movements, lip movements, camera movement, framing, background, lighting and timing.${data.notes ? ` ${data.notes}` : ""}`;
+    const prompt = `${personLine}${productLine}Keep everything else from @Video1 identical: the gestures, hand movements, camera movement, framing, background, lighting and timing. The person keeps talking the whole time, with natural mouth and lip movements that follow the original speech exactly.${data.notes ? ` ${data.notes}` : ""}`;
 
     const signed = await supabase.storage.from(BUCKET).createSignedUrl(data.videoPath, 60 * 60 * 24);
     if (signed.error || !signed.data) throw new Error("Não consegui abrir o teu vídeo. Envia-o outra vez.");
@@ -2049,10 +2050,17 @@ async function pollPersonSwap(supabase: unknown, userId: string, asset: SwapAsse
       return fail(err instanceof Error ? err.message : "A troca falhou.");
     }
     if (!meta.voice) {
+      // A troca pode deixar a boca parada: sincroniza os lábios com o áudio original.
       try {
-        return await finish(swapUrl);
-      } catch (err) {
-        return fail(err instanceof Error ? err.message : "Não consegui guardar o vídeo.");
+        const job = await falSubmit(FAL_MODELS.lipsync, { video_url: swapUrl, audio_url: swapUrl, sync_mode: "cut_off" });
+        await save({ stage: "lipsync", job, swap_video_url: swapUrl });
+        return { status: "pending" as const, id: asset.id };
+      } catch {
+        try {
+          return await finish(swapUrl, { lipsync_failed: true });
+        } catch (err) {
+          return fail(err instanceof Error ? err.message : "Não consegui guardar o vídeo.");
+        }
       }
     }
     try {
@@ -2065,13 +2073,14 @@ async function pollPersonSwap(supabase: unknown, userId: string, asset: SwapAsse
   }
 
   const swapUrl = meta.swap_video_url ?? "";
-  if (st.state === "failed") return finish(swapUrl, { voice_failed: true });
+  if (st.state === "failed") return finish(swapUrl, meta.stage === "lipsync" ? { lipsync_failed: true } : { voice_failed: true });
   try {
     if (meta.stage === "voice") {
       const res = await falResult<{ audio?: { url?: string } }>(meta.job);
       if (!res.audio?.url) throw new Error("sem áudio");
-      const job = await falSubmit(FAL_MODELS.merge, { video_url: swapUrl, audio_url: res.audio.url });
-      await save({ stage: "merge", job });
+      // A nova voz e a boca sincronizada num só passo.
+      const job = await falSubmit(FAL_MODELS.lipsync, { video_url: swapUrl, audio_url: res.audio.url, sync_mode: "cut_off" });
+      await save({ stage: "lipsync", job });
       return { status: "pending" as const, id: asset.id };
     }
     const res = await falResult<{ video?: { url?: string } }>(meta.job);

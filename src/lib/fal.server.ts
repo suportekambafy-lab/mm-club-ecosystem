@@ -8,6 +8,7 @@ export const FAL_MODELS = {
   swapEdit: "kling/v4/video-to-video/edit", // 3–30s
   voice: "fal-ai/elevenlabs/voice-changer",
   merge: "fal-ai/ffmpeg-api/merge-audio-video",
+  lipsync: "fal-ai/sync-lipsync/v2",
 } as const;
 
 export type FalJob = { requestId: string; statusUrl: string; responseUrl: string };
