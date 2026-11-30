@@ -156,7 +156,7 @@ function DashboardPage() {
   const onAir = featuredLive?.status === "live" ? featuredLive : null;
 
   return (
-    <div className="space-y-10 pt-1 md:space-y-12">
+    <div className="space-y-8 md:space-y-10">
       <DashboardGreeting name={user?.name ?? null} />
 
       {!livesLoaded ? null : livesError ? (
@@ -231,7 +231,7 @@ function DashboardGreeting({ name }: { name: string | null }) {
   }).format(now);
   const first = name?.trim().split(/\s+/)[0];
   return (
-    <header className="flex flex-wrap items-end justify-between gap-4 px-1">
+    <header className="px-1">
       <div>
         <p className="text-sm capitalize text-muted-foreground">{date}</p>
         <h1 className="mt-1 font-display text-[32px] leading-none tracking-[-0.04em] text-foreground md:text-[40px]">
