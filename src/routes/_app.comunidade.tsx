@@ -13,6 +13,8 @@ import {
   Heart,
   MessageCircle,
   ImagePlus,
+  Plus,
+  Trophy,
   Send,
   Loader2,
   X,
@@ -34,6 +36,7 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import communityCover from "@/assets/dashboard-hero.jpg";
 import { toast } from "sonner";
 import { VerifiedBadge } from "@/components/mm/verified-badge";
 import { RankBadge } from "@/components/mm/rank-badge";
@@ -356,76 +359,85 @@ function CommunityPageInner() {
 
   return (
     <div className="mx-auto w-full max-w-[1600px] 2xl:max-w-[1760px]">
-      {/* Header — compacto, content-first */}
-      <header
-        className={cn(
-          "sticky top-16 z-20 -mx-3 mb-3 flex items-center justify-between gap-3 border-b border-border/60 bg-background/90 px-3 py-2.5 backdrop-blur-xl transition-all duration-300 ease-out sm:-mx-4 sm:px-4 md:-mx-8 md:px-8 md:py-3",
-          headerHidden && "pointer-events-none -translate-y-4 opacity-0",
-        )}
-      >
-        <div className="min-w-0">
-          <p className="type-eyebrow hidden !text-primary md:block">Clube</p>
-          <h1 className="min-w-0 truncate font-display text-xl tracking-tight text-foreground md:text-[32px] md:leading-tight">
-            {activeCategoryName ?? "Comunidade"}
-          </h1>
+      {/* Capa do grupo + separadores (estilo grupo do Facebook) */}
+      <header className="-mx-3 mb-5 sm:-mx-4 md:mx-0">
+        <div className="relative h-[150px] overflow-hidden md:h-[220px] md:rounded-[28px]">
+          <img src={communityCover} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover object-[center_30%]" />
+          <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-background via-background/30 to-background/5" />
         </div>
-        <div className="inline-flex shrink-0 rounded-full border border-border bg-surface-1 p-0.5">
-          <TabButton
-            active={tab === "feed"}
-            onClick={() => setTab("feed")}
-            icon={<Newspaper className="h-3.5 w-3.5" />}
-            label="Feed"
-          />
-          <TabButton
-            active={tab === "chat"}
-            onClick={() => setTab("chat")}
-            icon={<MessagesSquare className="h-3.5 w-3.5" />}
-            label="Chat"
-          />
+        <div className="relative -mt-14 flex items-end gap-3 px-4 md:-mt-[72px] md:gap-5 md:px-8">
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary font-display text-lg font-extrabold text-primary-foreground shadow-[0_0_0_4px_var(--color-background)] md:h-[104px] md:w-[104px] md:rounded-[28px] md:text-[32px] md:shadow-[0_0_0_6px_var(--color-background)]">
+            MM
+          </span>
+          <div className="min-w-0 flex-1 pb-1 md:pb-2">
+            <h1 className="truncate font-display text-[21px] font-bold leading-tight tracking-tight text-foreground md:text-[34px]">
+              Comunidade MM Club
+            </h1>
+            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground md:text-sm">
+              Grupo privado
+              {onlineMembers.length > 0 && (
+                <>
+                  <span>·</span>
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  <span className="text-emerald-500">{onlineMembers.length} online</span>
+                </>
+              )}
+            </p>
+          </div>
+          {user && !sanction && (
+            <button
+              type="button"
+              onClick={() => {
+                setTab("feed");
+                requestAnimationFrame(() => {
+                  const el = document.querySelector<HTMLElement>("[data-community-composer-open]");
+                  el?.click();
+                  el?.scrollIntoView({ behavior: "smooth", block: "center" });
+                });
+              }}
+              className="mb-1 inline-flex shrink-0 items-center gap-2 rounded-full bg-primary px-3.5 py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90 md:mb-3 md:px-5"
+            >
+              <Plus className="h-4 w-4" />
+              <span className="hidden sm:inline">Publicar</span>
+            </button>
+          )}
         </div>
+        <nav
+          className={cn(
+            "sticky top-16 z-20 mt-3 flex gap-2 overflow-x-auto bg-background/90 px-3 py-2 backdrop-blur-xl [scrollbar-width:none] md:static md:mt-4 md:gap-7 md:border-b md:border-border md:bg-transparent md:px-8 md:py-0 md:backdrop-blur-none",
+            headerHidden && "max-md:pointer-events-none max-md:opacity-0",
+          )}
+        >
+          <GroupTab active={tab === "feed" && activeCategory === null} onClick={() => { setTab("feed"); setActiveCategory(null); }} label="Feed" />
+          {catQ.data?.map((c) => (
+            <GroupTab
+              key={c.id}
+              active={tab === "feed" && activeCategory === c.id}
+              onClick={() => { setTab("feed"); setActiveCategory(c.id); }}
+              label={c.name}
+            />
+          ))}
+          <GroupTab active={tab === "chat"} onClick={() => setTab("chat")} label="Chat" />
+        </nav>
       </header>
 
 
 
-      <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_320px] 2xl:gap-10">
+      <div className="grid items-start gap-8 md:px-8 xl:grid-cols-[minmax(0,1fr)_330px] 2xl:gap-10">
 
         {/* CENTER — feed ou chat */}
         <section className="mx-auto w-full min-w-0 max-w-[860px] space-y-4">
           {tab === "feed" ? (
             <>
               {/* Destaque contextual: live a decorrer ou próximo evento */}
-              {user != null && <CommunitySpotlight enabled={user != null} />}
-
-              {/* Mobile: membros online em linha, como as histórias do Instagram */}
-              <MemberStories members={onlineMembers} onOpen={openMember} />
-
-              {/* Filtros horizontais — fixos ao fazer scroll (mobile) */}
-              <div className="sticky top-[3.9rem] z-10 -mx-3 flex gap-2 overflow-x-auto bg-background/90 px-3 py-2 backdrop-blur-xl sm:-mx-4 sm:px-4 [scrollbar-width:none] lg:static lg:mx-0 lg:bg-transparent lg:p-0">
-                <CategoryPill
-                  active={activeCategory === null}
-                  onClick={() => setActiveCategory(null)}
-                  label="Todas"
-                />
-                {catQ.data?.map((c) => (
-                  <CategoryPill
-                    key={c.id}
-                    active={activeCategory === c.id}
-                    color={c.color ?? undefined}
-                    onClick={() => setActiveCategory(c.id)}
-                    label={c.name}
-                  />
-                ))}
-              </div>
-
-              {/* Sinal de atividade */}
-              {todayCount > 0 && (
-                <p className="flex items-center gap-1.5 px-0.5 text-[11px] text-muted-foreground">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                  {todayCount === 1
-                    ? "1 nova publicação nas últimas 24 h"
-                    : `${todayCount} novas publicações nas últimas 24 h`}
-                </p>
+              {user != null && (
+                <div className="xl:hidden">
+                  <CommunitySpotlight enabled={user != null} />
+                </div>
               )}
+
+
+
 
               {/* Composer or sign-in gate */}
               {user === undefined ? (
@@ -444,7 +456,7 @@ function CommunityPageInner() {
 
 
               {/* Feed */}
-              <div className="-mx-3 divide-y divide-border sm:mx-0 sm:space-y-4 sm:divide-y-0">
+              <div className="space-y-3 sm:space-y-4">
                 {postsQ.isLoading &&
                   Array.from({ length: 3 }).map((_, i) => (
                     <div
@@ -543,10 +555,48 @@ function CommunityPageInner() {
 
         {/* RIGHT SIDEBAR — ranking + últimas atualizações + atalhos */}
         <aside className="hidden space-y-4 xl:sticky xl:top-24 xl:block xl:max-h-[calc(100vh-7rem)] xl:overflow-y-auto xl:pr-1 [scrollbar-width:thin]">
+          <div className="rounded-[24px] bg-surface-1 p-5 ring-1 ring-border">
+            <h3 className="font-display text-lg tracking-tight text-foreground">Sobre o grupo</h3>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              O espaço dos alunos do MM Club para partilhar vitórias, tirar dúvidas e crescer juntos.
+            </p>
+            <div className="my-4 h-px bg-border" />
+            <p className="text-sm font-semibold text-foreground">Regras</p>
+            <ol className="mt-2 space-y-2 text-sm text-foreground">
+              {["Respeito acima de tudo", "Partilha resultados reais", "Sem spam nem vendas diretas"].map((r, i) => (
+                <li key={r} className="flex gap-3">
+                  <span className="font-display font-bold text-primary">{i + 1}</span>
+                  {r}
+                </li>
+              ))}
+            </ol>
+            <Link to="/codigo" className="mt-4 inline-flex text-sm font-semibold text-primary hover:underline">
+              Ler o Código do Clube
+            </Link>
+          </div>
+          {user != null && <CommunitySpotlight enabled={user != null} />}
           <CommunityLeaderboard />
         </aside>
       </div>
     </div>
+  );
+}
+
+/* ---------------- Separador do grupo ---------------- */
+function GroupTab({ active, onClick, label }: { active: boolean; onClick: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-semibold transition md:rounded-none md:px-1 md:py-3.5 md:text-[14.5px]",
+        active
+          ? "bg-primary text-primary-foreground md:bg-transparent md:text-primary md:shadow-[inset_0_-3px_0_var(--color-primary)]"
+          : "bg-surface-1 text-muted-foreground hover:text-foreground md:bg-transparent",
+      )}
+    >
+      {label}
+    </button>
   );
 }
 
@@ -905,51 +955,30 @@ function Composer({
 
   if (!expanded) {
     return (
-      <div className="flex flex-wrap items-center gap-2.5 border-b border-border bg-background px-1 py-3 sm:rounded-[24px] sm:border-b-0 sm:bg-surface-1 sm:p-3 sm:ring-1 sm:ring-border">
-        <Avatar name={displayName} url={myAvatar} size={40} />
-        <button
-          type="button"
-          onClick={() => {
-            setExpanded(true);
-            requestAnimationFrame(() => taRef.current?.focus());
-          }}
-          className="min-w-0 flex-1 truncate rounded-full bg-surface-2 px-4 py-2.5 text-left text-sm text-muted-foreground transition hover:bg-surface-3 hover:text-foreground"
-        >
-          No que estás a pensar?
-        </button>
-        <div className="flex shrink-0 items-center gap-1 text-muted-foreground">
+      <div className="rounded-[22px] bg-surface-1 p-3 ring-1 ring-border sm:rounded-[24px] sm:px-4">
+        <div className="flex items-center gap-3">
+          <Avatar name={displayName} url={myAvatar} size={42} />
           <button
             type="button"
-            aria-label="Adicionar imagem"
-            onClick={() => {
-              setExpanded(true);
-              requestAnimationFrame(() => fileRef.current?.click());
-            }}
-            className="flex h-8 w-8 items-center justify-center rounded-full transition hover:bg-surface-2 hover:text-foreground"
-          >
-            <ImagePlus className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            aria-label="Anexar ficheiro"
-            onClick={() => {
-              setExpanded(true);
-              requestAnimationFrame(() => fileRef.current?.click());
-            }}
-            className="flex h-8 w-8 items-center justify-center rounded-full transition hover:bg-surface-2 hover:text-foreground"
-          >
-            <Paperclip className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            aria-label="Escrever publicação"
+            data-community-composer-open
             onClick={() => {
               setExpanded(true);
               requestAnimationFrame(() => taRef.current?.focus());
             }}
-            className="flex h-8 w-8 items-center justify-center rounded-full transition hover:bg-surface-2 hover:text-foreground"
+            className="min-w-0 flex-1 truncate rounded-full bg-surface-2 px-4 py-3 text-left text-[14.5px] text-muted-foreground transition hover:bg-surface-3 hover:text-foreground"
           >
-            <SmilePlus className="h-4 w-4" />
+            Escreve algo para o grupo…
+          </button>
+          <button
+            type="button"
+            aria-label="Adicionar foto ou vídeo"
+            onClick={() => {
+              setExpanded(true);
+              requestAnimationFrame(() => fileRef.current?.click());
+            }}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-primary transition hover:bg-surface-2"
+          >
+            <ImagePlus className="h-5 w-5" />
           </button>
         </div>
         <input
@@ -1435,8 +1464,8 @@ function PostCard({ post, currentUserId }: { post: Post; currentUserId: string |
     <article
       ref={cardRef}
       className={cn(
-        "relative bg-background px-4 py-4 sm:rounded-[28px] sm:bg-surface-1 sm:px-6 sm:py-5 sm:ring-1 sm:ring-border",
-        isPinned && "sm:ring-primary/40",
+        "relative rounded-[22px] bg-surface-1 px-4 py-4 ring-1 ring-border sm:rounded-[24px] sm:px-6 sm:py-5",
+        isPinned && "ring-primary/40",
       )}
 
     >
@@ -1565,7 +1594,7 @@ function PostCard({ post, currentUserId }: { post: Post; currentUserId: string |
         isPdfUrl(post.image_url) ? (
           <PdfAttachment url={post.image_url} />
         ) : (
-          <div className="-mx-4 mt-4 flex justify-center overflow-hidden bg-black sm:-mx-6">
+          <div className="mt-3.5 flex justify-center overflow-hidden rounded-2xl bg-black">
             {isVideoUrl(post.image_url) ? (
               <video
                 src={post.image_url}
