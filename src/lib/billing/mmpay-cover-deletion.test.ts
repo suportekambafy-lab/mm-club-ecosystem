@@ -1,21 +1,21 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ from: vi.fn(), storageFrom: vi.fn(), deleteProduct: vi.fn() }));
+const mocks = vi.hoisted(() => ({ from: vi.fn(), storageFrom: vi.fn(), stripeRequest: vi.fn() }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: { from: mocks.from, storage: { from: mocks.storageFrom } },
 }));
-vi.mock("./stripe.server", () => ({ deleteStripeProduct: mocks.deleteProduct }));
+vi.mock("./stripe.server", () => ({ getStripeCheckout: mocks.stripeRequest }));
 import { deleteMmpayLink } from "./mmpay.server";
 
 beforeEach(() => vi.clearAllMocks());
 
-it("deletes a duplicated link without deleting the cover shared by surviving products", async () => {
+it("soft-deletes a link without calling Stripe or deleting the shared cover", async () => {
   const row = { id: "duplicate", stripe_product_id: "prod_duplicate", cover_url: "https://example.com/mmpay-covers/shared.png" };
-  const deleteEq = vi.fn().mockResolvedValue({ error: null });
+  const updateEq = vi.fn().mockResolvedValue({ error: null });
   mocks.from.mockReturnValueOnce({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: row, error: null }) }) }) })
-    .mockReturnValueOnce({ delete: () => ({ eq: deleteEq }) });
+    .mockReturnValueOnce({ update: () => ({ eq: updateEq }) });
   await deleteMmpayLink("duplicate");
-  expect(mocks.deleteProduct).toHaveBeenCalledWith("prod_duplicate");
-  expect(deleteEq).toHaveBeenCalledWith("id", "duplicate");
+  expect(mocks.stripeRequest).not.toHaveBeenCalled();
+  expect(updateEq).toHaveBeenCalledWith("id", "duplicate");
   expect(mocks.storageFrom).not.toHaveBeenCalled();
 });
