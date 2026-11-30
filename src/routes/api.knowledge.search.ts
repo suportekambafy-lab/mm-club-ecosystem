@@ -37,10 +37,13 @@ export const Route = createFileRoute("/api/knowledge/search")({
             min_similarity: 0.3,
           });
 
+          // Nome do curso/módulo vem do catálogo (course_title costuma vir vazio).
+          const { loadEffectiveCourses, describeLessonRef } = await import("@/lib/jade-catalog.server");
+          const catalog = Array.isArray(matches) && matches.length ? await loadEffectiveCourses() : [];
           const results = Array.isArray(matches)
             ? matches.map((m: any) => ({
-                course: m.course_title ?? null,
-                lesson: m.lesson_title ?? null,
+                course: catalog.find((c) => c.id === m.course_id)?.title ?? m.course_title ?? null,
+                lesson: describeLessonRef(catalog, m),
                 content: m.content ?? "",
               }))
             : [];
