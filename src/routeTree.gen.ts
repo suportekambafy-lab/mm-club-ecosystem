@@ -122,6 +122,7 @@ import { Route as AppAcademiaCourseIdLessonIdRouteImport } from './routes/_app.a
 import { Route as AppFerramentasProductLabIndexRouteImport } from './routes/_app.ferramentas.product-lab.index'
 import { Route as AppFerramentasProductLabProductIdRouteImport } from './routes/_app.ferramentas.product-lab.$productId'
 import { Route as AppFerramentasStudioIndexRouteImport } from './routes/_app.ferramentas.studio.index'
+import { Route as AppFerramentasStudioAvataresRouteImport } from './routes/_app.ferramentas.studio.avatares'
 import { Route as AppFerramentasStudioCriativosRouteImport } from './routes/_app.ferramentas.studio.criativos'
 import { Route as AppFerramentasStudioImagensRouteImport } from './routes/_app.ferramentas.studio.imagens'
 import { Route as AppFerramentasStudioLogotiposRouteImport } from './routes/_app.ferramentas.studio.logotipos'
@@ -756,6 +757,12 @@ const AppFerramentasStudioIndexRoute =
     path: '/',
     getParentRoute: () => AppFerramentasStudioRoute,
   } as any)
+const AppFerramentasStudioAvataresRoute =
+  AppFerramentasStudioAvataresRouteImport.update({
+    id: '/avatares',
+    path: '/avatares',
+    getParentRoute: () => AppFerramentasStudioRoute,
+  } as any)
 const AppFerramentasStudioCriativosRoute =
   AppFerramentasStudioCriativosRouteImport.update({
     id: '/criativos',
@@ -1142,6 +1149,7 @@ export interface FileRoutesByFullPath {
   '/admin/lives/': typeof AdminLivesIndexRoute
   '/academia/$courseId/$lessonId': typeof AppAcademiaCourseIdLessonIdRoute
   '/ferramentas/product-lab/$productId': typeof AppFerramentasProductLabProductIdRoute
+  '/ferramentas/studio/avatares': typeof AppFerramentasStudioAvataresRoute
   '/ferramentas/studio/criativos': typeof AppFerramentasStudioCriativosRoute
   '/ferramentas/studio/imagens': typeof AppFerramentasStudioImagensRoute
   '/ferramentas/studio/logotipos': typeof AppFerramentasStudioLogotiposRoute
@@ -1293,6 +1301,7 @@ export interface FileRoutesByTo {
   '/admin/lives': typeof AdminLivesIndexRoute
   '/academia/$courseId/$lessonId': typeof AppAcademiaCourseIdLessonIdRoute
   '/ferramentas/product-lab/$productId': typeof AppFerramentasProductLabProductIdRoute
+  '/ferramentas/studio/avatares': typeof AppFerramentasStudioAvataresRoute
   '/ferramentas/studio/criativos': typeof AppFerramentasStudioCriativosRoute
   '/ferramentas/studio/imagens': typeof AppFerramentasStudioImagensRoute
   '/ferramentas/studio/logotipos': typeof AppFerramentasStudioLogotiposRoute
@@ -1456,6 +1465,7 @@ export interface FileRoutesById {
   '/admin/lives/': typeof AdminLivesIndexRoute
   '/_app/academia/$courseId/$lessonId': typeof AppAcademiaCourseIdLessonIdRoute
   '/_app/ferramentas/product-lab/$productId': typeof AppFerramentasProductLabProductIdRoute
+  '/_app/ferramentas/studio/avatares': typeof AppFerramentasStudioAvataresRoute
   '/_app/ferramentas/studio/criativos': typeof AppFerramentasStudioCriativosRoute
   '/_app/ferramentas/studio/imagens': typeof AppFerramentasStudioImagensRoute
   '/_app/ferramentas/studio/logotipos': typeof AppFerramentasStudioLogotiposRoute
@@ -1618,6 +1628,7 @@ export interface FileRouteTypes {
     | '/admin/lives/'
     | '/academia/$courseId/$lessonId'
     | '/ferramentas/product-lab/$productId'
+    | '/ferramentas/studio/avatares'
     | '/ferramentas/studio/criativos'
     | '/ferramentas/studio/imagens'
     | '/ferramentas/studio/logotipos'
@@ -1769,6 +1780,7 @@ export interface FileRouteTypes {
     | '/admin/lives'
     | '/academia/$courseId/$lessonId'
     | '/ferramentas/product-lab/$productId'
+    | '/ferramentas/studio/avatares'
     | '/ferramentas/studio/criativos'
     | '/ferramentas/studio/imagens'
     | '/ferramentas/studio/logotipos'
@@ -1931,6 +1943,7 @@ export interface FileRouteTypes {
     | '/admin/lives/'
     | '/_app/academia/$courseId/$lessonId'
     | '/_app/ferramentas/product-lab/$productId'
+    | '/_app/ferramentas/studio/avatares'
     | '/_app/ferramentas/studio/criativos'
     | '/_app/ferramentas/studio/imagens'
     | '/_app/ferramentas/studio/logotipos'
@@ -2844,6 +2857,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppFerramentasStudioIndexRouteImport
       parentRoute: typeof AppFerramentasStudioRoute
     }
+    '/_app/ferramentas/studio/avatares': {
+      id: '/_app/ferramentas/studio/avatares'
+      path: '/avatares'
+      fullPath: '/ferramentas/studio/avatares'
+      preLoaderRoute: typeof AppFerramentasStudioAvataresRouteImport
+      parentRoute: typeof AppFerramentasStudioRoute
+    }
     '/_app/ferramentas/studio/criativos': {
       id: '/_app/ferramentas/studio/criativos'
       path: '/criativos'
@@ -3262,6 +3282,7 @@ const AppAcademiaRouteWithChildren = AppAcademiaRoute._addFileChildren(
 )
 
 interface AppFerramentasStudioRouteChildren {
+  AppFerramentasStudioAvataresRoute: typeof AppFerramentasStudioAvataresRoute
   AppFerramentasStudioCriativosRoute: typeof AppFerramentasStudioCriativosRoute
   AppFerramentasStudioImagensRoute: typeof AppFerramentasStudioImagensRoute
   AppFerramentasStudioLogotiposRoute: typeof AppFerramentasStudioLogotiposRoute
@@ -3272,6 +3293,7 @@ interface AppFerramentasStudioRouteChildren {
 }
 
 const AppFerramentasStudioRouteChildren: AppFerramentasStudioRouteChildren = {
+  AppFerramentasStudioAvataresRoute: AppFerramentasStudioAvataresRoute,
   AppFerramentasStudioCriativosRoute: AppFerramentasStudioCriativosRoute,
   AppFerramentasStudioImagensRoute: AppFerramentasStudioImagensRoute,
   AppFerramentasStudioLogotiposRoute: AppFerramentasStudioLogotiposRoute,

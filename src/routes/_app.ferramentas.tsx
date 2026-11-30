@@ -17,6 +17,7 @@ import {
   PenTool,
   Play,
   Plus,
+  UserRound,
   Youtube,
   type LucideIcon,
 } from "lucide-react";
@@ -52,6 +53,7 @@ type AssetRow = {
 };
 
 const shortcuts: { to: string; icon: LucideIcon; title: string; desc: string; tag?: string }[] = [
+  { to: "/ferramentas/studio/avatares", icon: UserRound, title: "Avatares", desc: "Pessoas IA com o teu produto", tag: "Novo" },
   { to: "/ferramentas/product-lab", icon: FlaskConical, title: "Encontrar produtos", desc: "Procura e valida produtos", tag: "Grátis" },
   { to: "/ferramentas/studio/criativos", icon: Library, title: "Os meus criativos", desc: "Tudo o que já criaste" },
   { to: "/ferramentas/studio/produtos", icon: Package, title: "Os meus produtos", desc: "Fotos de cada produto" },
@@ -186,7 +188,7 @@ function FerramentasHome() {
       {/* Shortcuts */}
       <section>
         <h2 className="mb-3 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Mais ferramentas</h2>
-        <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
+        <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3">
           {shortcuts.map((s) => (
             <Link
               key={s.to}

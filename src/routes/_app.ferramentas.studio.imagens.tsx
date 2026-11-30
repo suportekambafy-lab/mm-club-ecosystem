@@ -10,6 +10,10 @@ import { cn } from "@/lib/utils";
 import { StudioWizard } from "@/components/mm/studio/studio-wizard";
 import { VisualCard, StyleArt, FormatCard } from "@/components/mm/studio/studio-art";
 import { ProductPicker, ChoiceRow } from "@/components/mm/studio/studio-pickers";
+import { AvatarStep } from "@/components/mm/studio/avatar-picker";
+import { directDownloadUrl, creativeFilename } from "@/lib/download-url";
+import { ProgressTile, useEstimatedProgress } from "@/components/mm/studio/studio-progress";
+import type { AvatarAction } from "@/lib/studio-config";
 
 export const Route = createFileRoute("/_app/ferramentas/studio/imagens")({
   component: ImagensPage,
@@ -26,12 +30,14 @@ function ImagensPage() {
   const [people, setPeople] = useState<PeoplePreset>("none");
   const [hook, setHook] = useState<ConversionHook>("none");
   const [notes, setNotes] = useState("");
+  const [avatarId, setAvatarId] = useState<string | null>(null);
+  const [avatarAction, setAvatarAction] = useState<AvatarAction>("hold");
   const [assets, setAssets] = useState<Asset[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const fn = useServerFn(generateImages);
   const mutation = useMutation({
-    mutationFn: (input: { style: ImageStyle; format: ImageFormat; productId: string | null; notes: string; scene: SceneMode; people: PeoplePreset; hook: ConversionHook }) =>
+    mutationFn: (input: { style: ImageStyle; format: ImageFormat; productId: string | null; notes: string; scene: SceneMode; people: PeoplePreset; hook: ConversionHook; avatarId: string | null; avatarAction: AvatarAction }) =>
       fn({
         data: {
           style: input.style,
@@ -42,6 +48,8 @@ function ImagensPage() {
           productId: input.productId,
           notes: input.notes || undefined,
           count: 2,
+          avatarId: input.avatarId,
+          avatarAction: input.avatarId ? input.avatarAction : undefined,
         },
       }),
     onSuccess: (data) => {
@@ -57,12 +65,14 @@ function ImagensPage() {
   const canGenerate = Boolean(style && format) && !mutation.isPending;
   const cost = STUDIO_COSTS.imageBatch;
   const insufficient = balance < cost;
+  const pct = useEstimatedProgress(mutation.isPending, 45);
+  const fmtAspect = IMAGE_FORMATS.find((f) => f.id === format)?.aspect ?? "1:1";
 
   const handleGenerate = () => {
     if (!style || !format) return;
     setAssets([]);
     setError(null);
-    mutation.mutate({ style, format, productId, notes, scene, people, hook });
+    mutation.mutate({ style, format, productId, notes, scene, people, hook, avatarId, avatarAction });
   };
 
   return (
@@ -76,6 +86,12 @@ function ImagensPage() {
             content: (
               <ProductPicker products={products} value={productId} onChange={setProductId} />
             ),
+          },
+          {
+            label: "Pessoa",
+            title: "Quem mostra o produto?",
+            hint: "Só o produto, ou um dos teus avatares a segurar ou usar o produto.",
+            content: <AvatarStep value={avatarId} onChange={setAvatarId} action={avatarAction} onAction={setAvatarAction} />,
           },
           {
             label: "Estilo",
@@ -121,11 +137,13 @@ function ImagensPage() {
                     <Chip key={s.id} active={scene === s.id} onClick={() => setScene(s.id)} label={s.label} />
                   ))}
                 </ChoiceRow>
-                <ChoiceRow label="Pessoas na foto">
-                  {PEOPLE_OPTIONS.map((p) => (
-                    <Chip key={p.id} active={people === p.id} onClick={() => setPeople(p.id)} label={p.label} />
-                  ))}
-                </ChoiceRow>
+                {!avatarId && (
+                  <ChoiceRow label="Pessoas na foto">
+                    {PEOPLE_OPTIONS.map((p) => (
+                      <Chip key={p.id} active={people === p.id} onClick={() => setPeople(p.id)} label={p.label} />
+                    ))}
+                  </ChoiceRow>
+                )}
                 <ChoiceRow label="Para vender mais">
                   {CONVERSION_HOOKS.map((h) => (
                     <Chip key={h.id} active={hook === h.id} onClick={() => setHook(h.id)} label={h.label} />
@@ -179,17 +197,15 @@ function ImagensPage() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {mutation.isPending && assets.length === 0
               ? Array.from({ length: 2 }).map((_, i) => (
-                  <div key={i} className="aspect-square animate-pulse rounded-[20px] ring-1 ring-border bg-surface-2" />
+                  <ProgressTile key={i} pct={pct} style={{ aspectRatio: fmtAspect.replace(":", " / ") }} />
                 ))
               : assets.map((a) => (
                   <div key={a.id} className="group relative overflow-hidden rounded-[20px] ring-1 ring-border bg-black">
                     <img loading="lazy" decoding="async" src={a.url} alt="" className="h-full w-full object-cover" />
                     <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/80 to-transparent p-3 opacity-0 transition group-hover:opacity-100">
                       <a
-                        href={a.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        download
+                        href={directDownloadUrl(a.url, creativeFilename(a.id, "image", a.url))}
+                        download={creativeFilename(a.id, "image", a.url)}
                         className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-[11px] text-white backdrop-blur hover:bg-white/20"
                       >
                         <Download className="h-3 w-3" /> Download
