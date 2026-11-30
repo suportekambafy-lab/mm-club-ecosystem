@@ -190,7 +190,7 @@ export const CONVERSION_HOOKS: { id: ConversionHook; label: string }[] = [
 // Uma pessoa IA criada uma vez e reutilizada em fotos e vídeos com o produto.
 
 export const AVATAR_PORTRAITS = 4;
-export const AVATAR_COST = 120; // 4 retratos
+export const AVATAR_COST = 160; // 4 retratos
 
 export type AvatarTraits = {
   gender: string;
@@ -312,3 +312,8 @@ export const AVATAR_ACTIONS: { id: AvatarAction; label: string; en: string }[] =
   { id: "unboxing", label: "Abre a embalagem", en: "is unboxing the product with an excited, genuine expression" },
   { id: "pose", label: "Posa com o produto", en: "poses confidently next to the product, editorial look" },
 ];
+
+/** Trocar a pessoa e o produto num vídeo do membro (Kling via fal.ai). */
+export function personSwapCost(seconds: number): number {
+  return seconds <= 15 ? 600 : 1200;
+}
