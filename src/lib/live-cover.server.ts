@@ -72,6 +72,8 @@ export async function generateAndStoreLiveCover({
           },
         ],
         modalities: ["image", "text"],
+        // Wide cover; used when the image is made by OpenAI outside Lovable.
+        size: "1536x1024",
       }),
     });
     if (!res.ok) {

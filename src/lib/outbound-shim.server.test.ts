@@ -144,7 +144,7 @@ describe("direct AI providers", () => {
       }),
     });
     expect(calls[0].url).toBe("https://api.openai.com/v1/images/generations");
-    expect(JSON.parse(calls[0].body)).toEqual({ model: "gpt-image-1", prompt: "a cover", n: 1 });
+    expect(JSON.parse(calls[0].body)).toEqual({ model: "gpt-image-2", prompt: "a cover", n: 1 });
   });
 
   it("runs video jobs on Gemini Omni through the Interactions API", async () => {

@@ -39,11 +39,14 @@ export const Route = createFileRoute("/api/public/hooks/lives-announce-catchup")
           const liveIds = lives.map((l) => l.id as string);
           const { data: logged } = await supabaseAdmin
             .from("email_log")
-            .select("user_id,ref")
+            .select("user_id,ref,provider_id")
             .eq("kind", "live_announcement")
             .in("ref", liveIds);
+          // Rows SAFE_MODE held back (fake "safe-mode-" ids) never reached anyone.
           const seen = new Set(
-            (logged ?? []).map((r) => `${r.user_id ?? ""}:${r.ref ?? ""}`),
+            (logged ?? [])
+              .filter((r) => !String(r.provider_id ?? "").startsWith("safe-mode-"))
+              .map((r) => `${r.user_id ?? ""}:${r.ref ?? ""}`),
           );
 
           const { lapsedUserIds } = await import("@/lib/billing/lapsed-recipients.server");

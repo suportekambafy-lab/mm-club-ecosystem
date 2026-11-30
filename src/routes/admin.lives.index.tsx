@@ -11,6 +11,7 @@ import {
   adminSendLiveStartEmails,
   adminUpdateLive,
   adminRegenerateLiveCover,
+  adminAnnounceLive,
   adminPreviewLiveCover,
 } from "@/lib/lives.functions";
 
@@ -813,6 +814,7 @@ function AdminLives() {
               renderActions={(r) => (
                 <>
                   <EditLiveButton row={r} onSaved={refresh} />
+                  {r.status === "scheduled" && <AnnounceLiveButton row={r} />}
                   <Link
                     to="/admin/lives/$liveId/studio"
                     params={{ liveId: r.id }}
@@ -950,6 +952,64 @@ function LivesSection({
         </ul>
       )}
     </div>
+  );
+}
+
+function AnnounceLiveButton({ row }: { row: LiveRow }) {
+  const announce = useServerFn(adminAnnounceLive);
+  const [busy, setBusy] = useState<"test" | "all" | null>(null);
+
+  async function run(test: boolean) {
+    if (
+      !test &&
+      !window.confirm(
+        `Enviar o email da live "${row.title}" a todos os alunos? Quem já o recebeu não volta a receber.`,
+      )
+    ) {
+      return;
+    }
+    setBusy(test ? "test" : "all");
+    try {
+      const r = (await announce({ data: { id: row.id, test } })) as {
+        sent: number;
+        skipped: number;
+        failed: number;
+        heldBySafeMode: number;
+        to: string | null;
+      };
+      if (test) toast.success(`Email de teste enviado para ${r.to}.`);
+      else if (r.failed > 0) toast.error(`Enviado a ${r.sent} aluno(s). Falhou para ${r.failed}.`);
+      else toast.success(`Enviado a ${r.sent} aluno(s). ${r.skipped} já o tinham recebido.`);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => run(true)}
+        disabled={busy !== null}
+        className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-xs hover:border-primary/40 disabled:opacity-60"
+        title="Envia o email desta live só para ti, para veres como fica"
+      >
+        {busy === "test" ? <Loader2 className="h-3 w-3 animate-spin" /> : <Mail className="h-3 w-3" />}
+        Testar email
+      </button>
+      <button
+        type="button"
+        onClick={() => run(false)}
+        disabled={busy !== null}
+        className="inline-flex items-center gap-1 rounded-full border border-primary/40 px-3 py-1.5 text-xs hover:bg-primary/10 disabled:opacity-60"
+        title="Envia o email desta live a todos os alunos (quem já recebeu não recebe outra vez)"
+      >
+        {busy === "all" ? <Loader2 className="h-3 w-3 animate-spin" /> : <Mail className="h-3 w-3" />}
+        Enviar aviso aos alunos
+      </button>
+    </>
   );
 }
 

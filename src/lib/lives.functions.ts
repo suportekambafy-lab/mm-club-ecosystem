@@ -459,7 +459,6 @@ export const adminCreateLive = createServerFn({ method: "POST" })
     const isTest = data.is_test ?? false;
 
     // Auto-generate a premium MM Club cover when the admin didn't upload one.
-    let finalCoverUrl: string | null = data.cover_url ?? null;
     if (!data.cover_url) {
       let autoCover = `/api/public/lives/${row.id}/cover/svg`;
       if (!isTest) {
@@ -481,7 +480,6 @@ export const adminCreateLive = createServerFn({ method: "POST" })
         .from("lives")
         .update({ cover_url: autoCover })
         .eq("id", row.id);
-      finalCoverUrl = autoCover;
     }
 
     // Test sessions never announce to members.
@@ -489,49 +487,11 @@ export const adminCreateLive = createServerFn({ method: "POST" })
       return { id: row.id, rtmps: input.rtmps, webRTC: input.webRTC ?? null };
     }
 
-    // Fire email announcements to all confirmed users (idempotent via email_log).
+    // Email the members (idempotent via email_log). The admin scheduled it on purpose,
+    // so it goes out even while the site runs with SAFE_MODE=1.
     try {
-
-      const { sendEmail, emailTemplates } = await import("@/lib/email.server");
-      const isScheduled = new Date(startsAt).getTime() > Date.now() + 5 * 60 * 1000;
-      const { lapsedUserIds } = await import("@/lib/billing/lapsed-recipients.server");
-      const lapsed = await lapsedUserIds();
-      let page = 1;
-      // Bounded loop to avoid runaway execution.
-      for (let i = 0; i < 20; i++) {
-        const { data: list, error: listErr } = await supabaseAdmin.auth.admin.listUsers({
-          page,
-          perPage: 100,
-        });
-        if (listErr || !list?.users?.length) break;
-        for (const u of list.users) {
-          if (!u.email || !u.email_confirmed_at) continue;
-          const name =
-            ((u.user_metadata as { display_name?: string } | null)?.display_name) ??
-            u.email.split("@")[0] ??
-            "amigo";
-          const tpl = emailTemplates.liveAnnouncement({
-            name,
-            title: data.title,
-            description: data.description ?? null,
-            startsAt,
-            coverUrl: finalCoverUrl,
-            liveId: row.id,
-            isScheduled,
-            locked: lapsed.has(u.id),
-          });
-          await sendEmail({
-            to: u.email,
-            subject: tpl.subject,
-            html: tpl.html,
-            userId: u.id,
-            kind: "live_announcement",
-            ref: row.id,
-          }).catch(() => console.error("[lives] announce email failed"));
-        }
-        if (list.users.length < 100) break;
-        page += 1;
-      }
+      const { sendLiveAnnouncement } = await import("@/lib/live-announce.server");
+      await sendLiveAnnouncement({ liveId: row.id, deliverInSafeMode: true });
     } catch (e) {
       console.error("[lives] announce dispatch failed", e);
     }
@@ -543,6 +503,25 @@ export const adminCreateLive = createServerFn({ method: "POST" })
     };
   });
 
+
+// "Enviar aviso aos alunos": announce a live by email now (members who already got it
+// are skipped). `test: true` sends only to the admin's own email.
+export const adminAnnounceLive = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ id: z.string().uuid(), test: z.boolean() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    let onlyEmail: string | undefined;
+    if (data.test) {
+      const { data: me } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+      onlyEmail = me?.user?.email ?? undefined;
+      if (!onlyEmail) throw new Error("A tua conta não tem email.");
+    }
+    const { sendLiveAnnouncement } = await import("@/lib/live-announce.server");
+    const r = await sendLiveAnnouncement({ liveId: data.id, deliverInSafeMode: true, onlyEmail });
+    return { ...r, to: onlyEmail ?? null };
+  });
 
 export const adminDeleteLive = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

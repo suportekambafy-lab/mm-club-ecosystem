@@ -30,7 +30,7 @@ export function mapModel(model: string): string {
     return name.startsWith("gpt-image") ? (env("OPENAI_IMAGE_MODEL") ?? name) : name;
   }
   if (model.startsWith("google/")) {
-    if (model.includes("image")) return env("OPENAI_IMAGE_FALLBACK_MODEL") ?? "gpt-image-1";
+    if (model.includes("image")) return env("OPENAI_IMAGE_FALLBACK_MODEL") ?? env("OPENAI_IMAGE_MODEL") ?? "gpt-image-2";
     if (model.includes("lite")) return env("OPENAI_CHAT_MODEL_LITE") ?? "gpt-4.1-nano";
     return env("OPENAI_CHAT_MODEL") ?? "gpt-4.1-mini";
   }
@@ -83,13 +83,14 @@ async function openai(original: Fetch, request: Request, path: string, search: s
       form.append("model", body.model);
       form.append("prompt", prompt);
       form.append("n", "1");
+      if (typeof body.size === "string") form.append("size", body.size);
       images.slice(0, 4).forEach((blob: Blob, i: number) => form.append("image[]", blob, `ref-${i}.${blob.type.includes("jpeg") ? "jpg" : "png"}`));
       return original(`${OPENAI_BASE}/images/edits`, { method: "POST", headers: auth, body: form, signal: request.signal });
     }
     return original(target, {
       method: "POST",
       headers: { ...auth, "content-type": "application/json" },
-      body: JSON.stringify({ model: body.model, prompt, n: 1 }),
+      body: JSON.stringify({ model: body.model, prompt, n: 1, ...(typeof body.size === "string" ? { size: body.size } : {}) }),
       signal: request.signal,
     });
   }

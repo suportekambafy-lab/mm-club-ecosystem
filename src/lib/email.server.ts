@@ -44,8 +44,17 @@ type SendOpts = {
   replyTo?: string;
   /** Anexos Resend; usa content_id para imagens inline (cid:...). */
   attachments?: { filename: string; content: string; content_type?: string; content_id?: string }[];
-
+  /**
+   * Deliver even while the site runs with SAFE_MODE=1 (migration safety switch).
+   * Only for emails the admin sends on purpose, e.g. announcing a live they just scheduled.
+   */
+  deliverInSafeMode?: boolean;
 };
+
+/** A fake id the SAFE_MODE shim returns instead of sending: the email never left. */
+export function isSafeModeFakeId(id: string | null | undefined): boolean {
+  return typeof id === "string" && id.startsWith("safe-mode-");
+}
 
 export async function sendEmail(opts: SendOpts): Promise<{
   sent: boolean;
@@ -53,7 +62,7 @@ export async function sendEmail(opts: SendOpts): Promise<{
   id?: string | null;
   error?: string;
 }> {
-  const { to, subject, html, userId, kind, ref, replyTo, attachments } = opts;
+  const { to, subject, html, userId, kind, ref, replyTo, attachments, deliverInSafeMode } = opts;
 
   if (isCardUpdateEmailDisabled(kind)) return { sent: false, skipped: true };
 
@@ -66,6 +75,9 @@ export async function sendEmail(opts: SendOpts): Promise<{
       .eq("kind", kind)
       .eq("ref", ref)
       .eq("status", "sent")
+      // Emails held back by SAFE_MODE never reached anyone: they don't count as sent.
+      .or("provider_id.is.null,provider_id.not.like.safe-mode-*")
+      .limit(1)
       .maybeSingle();
     if (existing) {
       return { sent: false, skipped: true };
@@ -94,6 +106,7 @@ export async function sendEmail(opts: SendOpts): Promise<{
       "Content-Type": "application/json",
       Authorization: `Bearer ${lovableKey}`,
       "X-Connection-Api-Key": resendKey,
+      ...(deliverInSafeMode ? { "x-mm-access-email": "1" } : {}),
     },
     body: JSON.stringify(payload),
   });
@@ -116,6 +129,9 @@ export async function sendEmail(opts: SendOpts): Promise<{
   try {
     providerId = JSON.parse(body)?.id ?? null;
   } catch {}
+
+  // SAFE_MODE swallowed it: don't log it as sent, so it can still go out later.
+  if (isSafeModeFakeId(providerId)) return { sent: false, skipped: true };
 
   await supabaseAdmin.from("email_log").insert({
     user_id: userId ?? null,
