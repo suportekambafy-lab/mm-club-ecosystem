@@ -10,6 +10,7 @@ export const FAL_MODELS = {
   merge: "fal-ai/ffmpeg-api/merge-audio-video",
   lipsync: "fal-ai/sync-lipsync/v2",
   subtitles: "fal-ai/workflow-utilities/auto-subtitle",
+  scale: "fal-ai/workflow-utilities/scale-video",
 } as const;
 
 export type FalJob = { requestId: string; statusUrl: string; responseUrl: string };

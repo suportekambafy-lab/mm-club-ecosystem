@@ -1944,7 +1944,7 @@ type FalJobRef = { requestId: string; statusUrl: string; responseUrl: string };
 type SwapMeta = {
   provider: "fal_swap";
   status: "pending" | "ready" | "failed";
-  stage: "swap" | "voice" | "merge" | "lipsync";
+  stage: "prep" | "swap" | "voice" | "merge" | "lipsync";
   job: FalJobRef;
   voice: string | null;
   duration: number;
@@ -1953,6 +1953,9 @@ type SwapMeta = {
   lipsync_failed?: boolean;
   segments?: VideoSegment[];
   error?: string;
+  raw_seconds?: number;
+  notes?: string | null;
+  source_url?: string;
 };
 type SwapAsset = { id: string; url: string | null; credits_used: number | null; metadata: unknown };
 
@@ -1970,6 +1973,47 @@ function toDataUrl(ref: { bytes: Uint8Array; mime: string }): string {
   return `data:${mime};base64,${bytesToB64(ref.bytes)}`;
 }
 
+/** Fotos de referência (avatar/produto) e instrução da troca. Lança erro antes de gastar créditos. */
+async function buildSwapRequest(
+  supabase: any,
+  db: StorageClient,
+  userId: string,
+  avatarId: string | null | undefined,
+  productId: string | null | undefined,
+  notes: string | null | undefined,
+) {
+    // Referências primeiro: se falharem, não se gastam créditos.
+    const images: string[] = [];
+    let personLine = "";
+    let productLine = "";
+    if (avatarId) {
+      const avatar = await loadAvatarRef(supabase, userId, avatarId);
+      images.push(toDataUrl(avatar.ref));
+      personLine = `Replace the person in @Video1 with the person shown in @Image${images.length}${avatar.description ? ` (${avatar.description})` : ""}: same face, hair, skin tone and body. `;
+    }
+    let productName = "";
+    if (productId) {
+      const { data: product } = await supabase
+        .from("mm_studio_products")
+        .select("name, photos")
+        .eq("id", productId)
+        .eq("user_id", userId)
+        .maybeSingle();
+      const photo = ((product as { photos?: string[] } | null)?.photos ?? [])[0];
+      if (!photo) throw new Error("Este produto não tem fotos. Adiciona uma foto primeiro (não gastaste créditos).");
+      try {
+        images.push(toDataUrl(await fetchAsBytes(photo, db)));
+      } catch {
+        throw new Error("Não consegui abrir a foto do produto. Tenta outra vez (não gastaste créditos).");
+      }
+      productName = (product as { name?: string } | null)?.name ?? "";
+      productLine = `Replace the product the person holds or shows in @Video1 with the product in @Image${images.length}${productName ? ` (${productName})` : ""}: exact same shape, colours, label and size proportions. `;
+    }
+    const prompt = `${personLine}${productLine}Keep everything else from @Video1 identical: the gestures, hand movements, camera movement, framing, background, lighting and timing. The person keeps talking the whole time, with natural mouth and lip movements that follow the original speech exactly.${notes ? ` ${notes}` : ""}`;
+
+  return { prompt, images, productName };
+}
+
 export const startPersonSwap = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((v: unknown) => StartPersonSwapSchema.parse(v))
@@ -1983,33 +2027,7 @@ export const startPersonSwap = createServerFn({ method: "POST" })
     const db = supabase as unknown as StorageClient;
 
     // Referências primeiro: se falharem, não se gastam créditos.
-    const images: string[] = [];
-    let personLine = "";
-    let productLine = "";
-    if (data.avatarId) {
-      const avatar = await loadAvatarRef(supabase, userId, data.avatarId);
-      images.push(toDataUrl(avatar.ref));
-      personLine = `Replace the person in @Video1 with the person shown in @Image${images.length}${avatar.description ? ` (${avatar.description})` : ""}: same face, hair, skin tone and body. `;
-    }
-    let productName = "";
-    if (data.productId) {
-      const { data: product } = await supabase
-        .from("mm_studio_products")
-        .select("name, photos")
-        .eq("id", data.productId)
-        .eq("user_id", userId)
-        .maybeSingle();
-      const photo = ((product as { photos?: string[] } | null)?.photos ?? [])[0];
-      if (!photo) throw new Error("Este produto não tem fotos. Adiciona uma foto primeiro (não gastaste créditos).");
-      try {
-        images.push(toDataUrl(await fetchAsBytes(photo, db)));
-      } catch {
-        throw new Error("Não consegui abrir a foto do produto. Tenta outra vez (não gastaste créditos).");
-      }
-      productName = (product as { name?: string } | null)?.name ?? "";
-      productLine = `Replace the product the person holds or shows in @Video1 with the product in @Image${images.length}${productName ? ` (${productName})` : ""}: exact same shape, colours, label and size proportions. `;
-    }
-    const prompt = `${personLine}${productLine}Keep everything else from @Video1 identical: the gestures, hand movements, camera movement, framing, background, lighting and timing. The person keeps talking the whole time, with natural mouth and lip movements that follow the original speech exactly.${data.notes ? ` ${data.notes}` : ""}`;
+    const { prompt, images, productName } = await buildSwapRequest(supabase, db, userId, data.avatarId, data.productId, data.notes);
 
     const signed = await supabase.storage.from(BUCKET).createSignedUrl(data.videoPath, 60 * 60 * 24);
     if (signed.error || !signed.data) throw new Error("Não consegui abrir o teu vídeo. Envia-o outra vez.");
@@ -2027,24 +2045,23 @@ export const startPersonSwap = createServerFn({ method: "POST" })
 
     const { falSubmit, FAL_MODELS } = await import("./fal.server");
     let job: FalJobRef;
-    // O modelo rápido só aceita vídeos até 20,05 s reais; com margem, acima de 19,5 s usa o editor (até 30 s).
-    const flash = data.seconds <= 19.5;
+    let stage: SwapMeta["stage"] = "prep";
     try {
-      job = await falSubmit(flash ? FAL_MODELS.swapFlash : FAL_MODELS.swapEdit, {
-        prompt,
-        video_url: signed.data.signedUrl,
-        image_urls: images,
-        keep_audio: true,
-        duration: seconds,
-        ...(flash ? {} : { resolution: "720p", aspect_ratio: "auto" }),
-      });
-    } catch (err) {
-      await supabase.rpc("mm_studio_refund_credits", { _user_id: userId, _amount: cost, _reason: "person_swap_failed" });
-      throw err;
+      // 1.º passo: converter o vídeo para MP4 (H.264) com 1280 px de altura, que o editor abre sempre
+      // (vídeos de iPhone em HEVC/MOV, ou pequenos demais, davam "Failed to load video").
+      job = await falSubmit(FAL_MODELS.scale, { video_url: signed.data.signedUrl, height: 1280, codec: "libx264", crf: 20 });
+    } catch {
+      try {
+        job = await submitSwap(falSubmit, FAL_MODELS, signed.data.signedUrl, prompt, images, data.seconds, seconds);
+        stage = "swap";
+      } catch (err) {
+        await supabase.rpc("mm_studio_refund_credits", { _user_id: userId, _amount: cost, _reason: "person_swap_failed" });
+        throw err;
+      }
     }
 
     const voice = SWAP_VOICES.find((v) => v.id === data.voice)?.voice ?? null;
-    const meta: SwapMeta = { provider: "fal_swap", status: "pending", stage: "swap", job, voice, duration: seconds, segments: [] };
+    const meta: SwapMeta = { provider: "fal_swap", status: "pending", stage, job, voice, duration: seconds, raw_seconds: data.seconds, notes: data.notes ?? null, source_url: signed.data.signedUrl, segments: [] };
     const { data: asset, error: aErr } = await supabase
       .from("mm_studio_assets")
       .insert({
@@ -2054,13 +2071,34 @@ export const startPersonSwap = createServerFn({ method: "POST" })
         format: "person_swap",
         product_id: data.productId ?? null,
         credits_used: cost,
-        metadata: { ...meta, avatar_id: data.avatarId ?? null, source_path: data.videoPath, product_name: productName || null } as never,
+        metadata: { ...meta, avatar_id: data.avatarId ?? null, swap_product_id: data.productId ?? null, source_path: data.videoPath, product_name: productName || null } as never,
       })
       .select("id")
       .single();
     if (aErr) throw new Error(aErr.message);
     return { assetId: asset.id, balance: newBal as number };
   });
+
+async function submitSwap(
+  falSubmit: (model: string, input: Record<string, unknown>) => Promise<FalJobRef>,
+  models: { swapFlash: string; swapEdit: string },
+  videoUrl: string,
+  prompt: string,
+  images: string[],
+  rawSeconds: number,
+  seconds: number,
+) {
+  // O modelo rápido só aceita vídeos até 20,05 s reais; acima de 19,5 s usa o editor (até 30 s).
+  const flash = rawSeconds <= 19.5;
+  return falSubmit(flash ? models.swapFlash : models.swapEdit, {
+    prompt,
+    video_url: videoUrl,
+    image_urls: images,
+    keep_audio: true,
+    duration: seconds,
+    ...(flash ? {} : { resolution: "720p", aspect_ratio: "auto" }),
+  });
+}
 
 async function pollPersonSwap(supabase: unknown, userId: string, asset: SwapAsset, meta: SwapMeta) {
   const db = supabase as { from: (t: string) => any; rpc: (f: string, a: Record<string, unknown>) => Promise<unknown> };
@@ -2093,6 +2131,31 @@ async function pollPersonSwap(supabase: unknown, userId: string, asset: SwapAsse
 
   const st = await falStatus(meta.job);
   if (st.state === "pending") return { status: "pending" as const, id: asset.id };
+
+  if (meta.stage === "prep") {
+    // Vídeo convertido (ou, se a conversão falhar, o original): agora sim, a troca.
+    let videoUrl = meta.source_url ?? "";
+    if (st.state === "completed") {
+      try {
+        const res = await falResult<{ video?: { url?: string } }>(meta.job);
+        if (res.video?.url) videoUrl = res.video.url;
+      } catch {
+        /* usa o original */
+      }
+    }
+    if (!videoUrl) return fail("Não consegui abrir o teu vídeo.");
+    try {
+      const store = supabase as unknown as StorageClient;
+      const a = full as { avatar_id?: string | null; swap_product_id?: string | null };
+      const productId = a.swap_product_id ?? null;
+      const { prompt, images } = await buildSwapRequest(supabase, store, userId, a.avatar_id ?? null, productId, meta.notes ?? null);
+      const job = await submitSwap(falSubmit, FAL_MODELS, videoUrl, prompt, images, meta.raw_seconds ?? meta.duration, meta.duration);
+      await save({ stage: "swap", job, prepared_url: videoUrl });
+      return { status: "pending" as const, id: asset.id };
+    } catch (err) {
+      return fail(err instanceof Error ? err.message : "A troca falhou.");
+    }
+  }
 
   if (meta.stage === "swap") {
     if (st.state === "failed") return fail(st.error ?? "A troca falhou.");
