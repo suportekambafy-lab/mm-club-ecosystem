@@ -229,7 +229,7 @@ export function JadeChat({
         <div className="mx-auto max-w-2xl space-y-6">
           {messages.length === 0 && (
             <div className="space-y-8 py-6 md:py-10">
-              <div className="mm-stage relative overflow-hidden rounded-[28px] px-6 py-10 text-center ring-1 ring-border md:py-14">
+              <div className="hero-theme mm-stage relative overflow-hidden rounded-[28px] px-6 py-10 text-center ring-1 ring-border md:py-14">
                 <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/15 text-primary ring-1 ring-primary/40 shadow-[0_0_60px_-10px_oklch(0.82_0.13_82_/_0.6)]">
                   <Sparkles className="h-7 w-7" />
                 </span>

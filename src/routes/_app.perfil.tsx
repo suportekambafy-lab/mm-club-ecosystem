@@ -334,7 +334,7 @@ function ProfilePage() {
       {/* Identity card */}
       <section className="overflow-hidden rounded-2xl bg-surface-1 ring-1 ring-border">
         <div
-          className="group relative h-36 sm:h-44 bg-gradient-to-br from-primary/40 via-primary/10 to-transparent"
+          className="group relative h-36 sm:h-44 mm-stage"
           style={
             coverUrl
               ? { backgroundImage: `url(${coverUrl})`, backgroundSize: "cover", backgroundPosition: "center" }

@@ -169,7 +169,7 @@ function FerramentasLayout() {
         <SectionTitle index={2} eyebrow="A stack oficial" title="Links úteis" />
         <Link
           to="/ferramentas/links"
-          className="group relative flex flex-col gap-6 overflow-hidden rounded-[28px] bg-surface-1 p-7 ring-1 ring-border transition hover:ring-primary/40 md:flex-row md:items-center md:justify-between md:p-9"
+          className="hero-theme group relative flex flex-col gap-6 overflow-hidden rounded-[28px] bg-surface-1 p-7 ring-1 ring-border transition hover:ring-primary/40 md:flex-row md:items-center md:justify-between md:p-9"
         >
           <div aria-hidden className="mm-stage pointer-events-none absolute inset-0 opacity-60 transition group-hover:opacity-100" />
           <div className="relative max-w-xl">

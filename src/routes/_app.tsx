@@ -590,7 +590,7 @@ function AppLayout() {
                         "group relative flex items-center rounded-xl transition-colors duration-200",
                         compact ? "justify-center px-2 py-3" : "gap-3 px-3 py-2.5 text-[13.5px] font-medium",
                         active
-                          ? "bg-primary/[0.12] text-foreground"
+                          ? "bg-foreground/[0.06] text-foreground dark:bg-primary/[0.12]"
                           : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
                       )}
                     >
@@ -654,7 +654,7 @@ function AppLayout() {
   return (
     <div
       className="h-[100svh] max-h-[100svh] max-w-full overflow-hidden bg-background text-foreground lg:h-dvh lg:max-h-dvh"
-      style={{ ["--mm-sidebar-w" as string]: collapsed ? "76px" : "256px" } as React.CSSProperties}
+      style={{ ["--mm-sidebar-w" as string]: collapsed ? "76px" : "288px" } as React.CSSProperties}
     >
 
       {/* Desktop Sidebar */}
