@@ -32,3 +32,16 @@ describe("Live View com mensagens de presença reais", () => {
     expect(visitorVisible(v.k1, clock + 5 * 60_000)).toBe(false);
   });
 });
+
+describe("página esquecida aberta", () => {
+  it("deixa de aparecer ao fim de 1 hora no checkout, mesmo com atividade", async () => {
+    const { mergeVisitors, visitorVisible, stageCounts } = await import("./checkout-live");
+    const now = Date.parse("2026-11-30T10:00:00Z");
+    const p = { code: "x", title: "MM Club Pro", stage: "viewing" as const, method: "card", amountCents: 100, currency: "EUR", since: "2026-11-30T00:00:00Z", active: "2026-11-30T09:59:00Z" };
+    const v = mergeVisitors({}, { k: [p] }, now);
+    expect(visitorVisible(v.k, now)).toBe(false);
+    expect(stageCounts(Object.values(v), now).viewing).toBe(0);
+    // Quando sai, não fica 5 minutos como "Saiu há".
+    expect(mergeVisitors(v, {}, now + 1000)).toEqual({});
+  });
+});

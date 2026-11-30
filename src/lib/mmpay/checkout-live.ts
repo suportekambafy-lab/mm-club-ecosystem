@@ -8,10 +8,17 @@ export type CheckoutPresence = { code: string; title: string; stage: CheckoutSta
 
 /** Um visitante parado há mais do que isto deixa de contar como "no checkout" (como no Shopify). */
 export const CHECKOUT_IDLE_MS = 5 * 60_000;
+/** Ninguém fica mais de 1 hora no mesmo checkout: depois disso é uma página esquecida aberta. */
+export const CHECKOUT_MAX_MS = 60 * 60_000;
+/** Página aberta há mais de 1 hora: já não conta como visitante. */
+export function expiredPresence(p: Pick<CheckoutPresence, "since">, now: number): boolean {
+  const t = Date.parse(p.since);
+  return Number.isFinite(t) && now - t >= CHECKOUT_MAX_MS;
+}
 /** Visitante ativo: mexeu na página nos últimos 5 minutos (sem "active", conta desde que entrou). */
 export function isActivePresence(p: Pick<CheckoutPresence, "since" | "active">, now: number): boolean {
   const t = Date.parse(p.active ?? p.since);
-  return Number.isFinite(t) && now - t < CHECKOUT_IDLE_MS;
+  return Number.isFinite(t) && now - t < CHECKOUT_IDLE_MS && !expiredPresence(p, now);
 }
 
 type Geo = { country?: string; city?: string; lat?: number; lng?: number };
@@ -39,7 +46,7 @@ export function mergeVisitors(prev: Record<string, CheckoutVisitor>, state: Reco
     next[key] = { key, p, online: true, activeAt: Number.isFinite(activeAt) ? activeAt : now, lastSeen: now, stageAt };
   }
   for (const [key, v] of Object.entries(prev)) {
-    if (next[key]) continue;
+    if (next[key] || (v.online && expiredPresence(v.p, now))) continue;
     // Acabou de sair: se saiu por estar parado, conta desde a última atividade; se fechou a página, conta a partir de agora.
     const gone = v.online ? { ...v, online: false, lastSeen: now - v.activeAt >= CHECKOUT_IDLE_MS - 30_000 ? v.activeAt : now } : v;
     if (now - gone.lastSeen < CHECKOUT_IDLE_MS) next[key] = gone;
@@ -49,6 +56,7 @@ export function mergeVisitors(prev: Record<string, CheckoutVisitor>, state: Reco
 
 /** Visitante a mostrar: está ativo agora, ou saiu há menos de 5 minutos. */
 export function visitorVisible(v: CheckoutVisitor, now: number): boolean {
+  if (v.online && expiredPresence(v.p, now)) return false;
   return v.online ? now - v.activeAt < CHECKOUT_IDLE_MS : now - v.lastSeen < CHECKOUT_IDLE_MS;
 }
 
@@ -81,6 +89,7 @@ export function useTrackCheckoutPresence(info: Omit<CheckoutPresence, "since" | 
   const code = info?.code ?? null;
 
   const send = () => {
+    if (Date.now() - Date.parse(since.current) >= CHECKOUT_MAX_MS) return true;
     const ch = channelRef.current;
     if (!readyRef.current || !ch || !payload.current) return false;
     sentActive.current = lastActive.current;
@@ -95,8 +104,16 @@ export function useTrackCheckoutPresence(info: Omit<CheckoutPresence, "since" | 
     channelRef.current = ch;
     ch.subscribe((s) => { if (s === "SUBSCRIBED") readyRef.current = true; });
     // Atividade na página: volta a aparecer se estava parado; renova no máximo 1x por minuto.
-    const onActivity = () => {
+    // O browser também gera "pointermove" falsos quando a página mexe por baixo do rato parado,
+    // por isso só conta se o rato andou mesmo alguns píxeis.
+    let lastX = -1, lastY = -1;
+    const onActivity = (e?: Event) => {
       if (document.visibilityState === "hidden") return;
+      if (e && e.type === "pointermove") {
+        const pe = e as PointerEvent;
+        if (!pe.isTrusted || (Math.abs(pe.clientX - lastX) < 6 && Math.abs(pe.clientY - lastY) < 6)) return;
+        lastX = pe.clientX; lastY = pe.clientY;
+      } else if (e && !e.isTrusted) return;
       lastActive.current = Date.now();
       if (!tracked.current || lastActive.current - sentActive.current > 60_000) send();
     };
@@ -104,8 +121,10 @@ export function useTrackCheckoutPresence(info: Omit<CheckoutPresence, "since" | 
     events.forEach(e => window.addEventListener(e, onActivity, { passive: true }));
     document.addEventListener("visibilitychange", onActivity);
     // Parado há 5 minutos: sai da lista do Live View.
+    // Também sai ao fim de 1 hora no mesmo checkout, mesmo com atividade (página esquecida aberta).
     const idle = setInterval(() => {
-      if (tracked.current && Date.now() - lastActive.current >= CHECKOUT_IDLE_MS) { tracked.current = false; void channelRef.current?.untrack(); }
+      const stale = Date.now() - lastActive.current >= CHECKOUT_IDLE_MS || Date.now() - Date.parse(since.current) >= CHECKOUT_MAX_MS;
+      if (tracked.current && stale) { tracked.current = false; void channelRef.current?.untrack(); }
     }, 15_000);
     return () => {
       events.forEach(e => window.removeEventListener(e, onActivity));
