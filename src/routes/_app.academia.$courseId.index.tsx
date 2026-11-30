@@ -3,7 +3,7 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ArrowLeft, Check, ChevronDown, Clock, Lock, Play } from "lucide-react";
 import { coursesById, formatCourseRelease } from "@/data/courses";
 import { useCourseAccess } from "@/hooks/use-course-release";
-import "@/data/admin-store";
+import { ensureCourseLoaded } from "@/data/admin-store";
 import { useAdminOverridesVersion } from "@/hooks/use-admin-overrides";
 import { expertsById } from "@/data/experts";
 import { ExpertAvatar } from "@/components/mm/expert-avatar";
@@ -30,8 +30,8 @@ export const Route = createFileRoute("/_app/academia/$courseId/")({
     const quiz = typeof search.quiz === "string" && search.quiz ? search.quiz : undefined;
     return quiz ? { quiz } : {};
   },
-  loader: ({ params }) => {
-    if (!coursesById[params.courseId]) throw notFound();
+  loader: async ({ params }) => {
+    if (!coursesById[params.courseId] && !(await ensureCourseLoaded(params.courseId))) throw notFound();
     return { courseId: params.courseId };
   },
   head: () => ({ meta: [{ title: "Curso — MM Club" }] }),

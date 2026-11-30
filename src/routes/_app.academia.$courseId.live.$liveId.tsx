@@ -2,6 +2,7 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { CalendarDays, ChevronDown, ChevronRight, ChevronUp, Clock, Lock, PlayCircle } from "lucide-react";
 import { coursesById } from "@/data/courses";
+import { ensureCourseLoaded } from "@/data/admin-store";
 import type { Course, Lesson, Module } from "@/data/types";
 import { getLive } from "@/lib/lives.functions";
 import { LivePlayer } from "@/components/mm/live-player";
@@ -12,8 +13,8 @@ import { isFeaturedCourse } from "@/lib/course-order";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/academia/$courseId/live/$liveId")({
-  loader: ({ params }) => {
-    if (!coursesById[params.courseId]) throw notFound();
+  loader: async ({ params }) => {
+    if (!coursesById[params.courseId] && !(await ensureCourseLoaded(params.courseId))) throw notFound();
     return { courseId: params.courseId, liveId: params.liveId };
   },
   head: () => ({

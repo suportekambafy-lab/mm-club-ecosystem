@@ -1,5 +1,6 @@
 import { createFileRoute, notFound, Outlet } from "@tanstack/react-router";
 import { coursesById } from "@/data/courses";
+import { ensureCourseLoaded } from "@/data/admin-store";
 import { useClubProducts } from "@/hooks/use-club-products";
 import { productOfCourse } from "@/lib/club/products";
 import { ProductPaywall } from "@/components/mm/product-paywall";
@@ -8,8 +9,11 @@ import { useEffect } from "react";
 import { useActiveProduct } from "@/hooks/use-active-product";
 
 export const Route = createFileRoute("/_app/academia/$courseId")({
-  loader: ({ params }) => {
-    const course = coursesById[params.courseId];
+  // Os cursos criados no admin só chegam no browser (overrides): sem SSR aqui,
+  // senão um link direto para um curso/aula dá "Página não encontrada".
+  ssr: false,
+  loader: async ({ params }) => {
+    const course = coursesById[params.courseId] ?? (await ensureCourseLoaded(params.courseId));
     if (!course) throw notFound();
     return { course };
   },

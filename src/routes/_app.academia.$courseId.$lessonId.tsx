@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { VideoWatermark } from "@/components/mm/video-watermark";
 import { coursesById } from "@/data/courses";
-import "@/data/admin-store";
+import { ensureCourseLoaded } from "@/data/admin-store";
 import { useAdminOverridesVersion } from "@/hooks/use-admin-overrides";
 import type { Course, Lesson, Module } from "@/data/types";
 import { cn } from "@/lib/utils";
@@ -44,8 +44,8 @@ export const Route = createFileRoute("/_app/academia/$courseId/$lessonId")({
     const t = search.t == null ? undefined : Number(search.t) || undefined;
     return t === undefined ? {} : { t };
   },
-  loader: ({ params }) => {
-    const course = coursesById[params.courseId];
+  loader: async ({ params }) => {
+    const course = coursesById[params.courseId] ?? (await ensureCourseLoaded(params.courseId));
     if (!course) throw notFound();
     return { courseId: params.courseId, lessonId: params.lessonId };
   },
