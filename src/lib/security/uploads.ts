@@ -45,8 +45,8 @@ const LIMITS: Record<UploadKind, { types: string[]; maxBytes: number; label: str
   },
   document: {
     types: DOC_TYPES,
-    maxBytes: 200 * 1024 * 1024,
-    label: "documento (PDF, ZIP, DOC, XLS, PPT, TXT, CSV) até 200 MB",
+    maxBytes: 5 * 1024 * 1024 * 1024,
+    label: "documento (PDF, ZIP, DOC, XLS, PPT, TXT, CSV) até 5 GB",
   },
 };
 
