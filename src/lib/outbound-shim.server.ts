@@ -28,6 +28,11 @@ const LOVABLE_AI = "ai.gateway.lovable.dev";
 /** Marks a single, staff- or purchase-triggered access email that must reach the member even in SAFE_MODE. */
 export const SAFE_MODE_EMAIL_HEADER = "x-mm-access-email";
 const LOVABLE_CONNECTORS = "connector-gateway.lovable.dev";
+/**
+ * Marks a plain public read (GET/HEAD, no credentials) of a page or image, e.g. importing a
+ * product from its shop link. It can't message anyone or move money, so SAFE_MODE lets it through.
+ */
+export const SAFE_MODE_PUBLIC_READ_HEADER = "x-mm-public-read";
 
 const PUSH_HOST_SUFFIXES = [
   "fcm.googleapis.com",
@@ -164,6 +169,15 @@ function safeModeVerdict(url: URL, headers: Headers, method = "GET"): Response |
     return authToken(headers).startsWith("test_") ? null : json(503, { blocked: "mollie live key" });
   }
   if (safeAllowList().some((entry) => matchesHost(host, entry))) return null;
+  if (
+    headers.get(SAFE_MODE_PUBLIC_READ_HEADER) === "1" &&
+    (method === "GET" || method === "HEAD") &&
+    !headers.has("authorization") &&
+    !headers.has("cookie")
+  ) {
+    headers.delete(SAFE_MODE_PUBLIC_READ_HEADER);
+    return null;
+  }
   // Reading a stored file from another Supabase project (e.g. product photos uploaded
   // before the move) is a plain download: it can't message anyone or move money.
   if (isSupabaseStorageRead(url, method)) return null;
@@ -200,6 +214,10 @@ export function installOutboundShim(): void {
     }
 
     headers.delete(SAFE_MODE_EMAIL_HEADER);
+    if (headers.has(SAFE_MODE_PUBLIC_READ_HEADER)) {
+      headers.delete(SAFE_MODE_PUBLIC_READ_HEADER);
+      return original(url.toString(), { method: request.method, headers, redirect: request.redirect, signal: request.signal });
+    }
     if (!rewritten) return original(request);
     const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer();
     return original(url.toString(), {

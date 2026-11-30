@@ -1,9 +1,10 @@
-import { Link } from "@tanstack/react-router";
 import { Check, Plus } from "lucide-react";
 import { StyleArt } from "@/components/mm/studio/studio-art";
 
 const ART_MOODS = ["luxo", "tecnologia", "premium", "fitness", "elegante", "moda"];
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { ProductDrawer } from "@/components/mm/studio/product-drawer";
+import { useStudio } from "@/lib/studio-context";
 import { cn } from "@/lib/utils";
 
 type ProductRow = { id?: unknown; name?: unknown; photos?: unknown };
@@ -19,8 +20,20 @@ export function ProductPicker({
   onChange: (id: string | null) => void;
 }) {
   const rows = products as ProductRow[];
+  const { refresh } = useStudio();
+  const [adding, setAdding] = useState(false);
   return (
     <div className="mx-auto max-w-3xl space-y-4 text-center">
+      {adding && (
+        <ProductDrawer
+          onClose={() => setAdding(false)}
+          onSaved={(id) => {
+            setAdding(false);
+            refresh();
+            if (id) onChange(id);
+          }}
+        />
+      )}
       <div className="grid grid-cols-3 gap-3 text-left sm:grid-cols-4 md:grid-cols-5">
         {rows.map((p, index) => {
           const id = String(p.id);
@@ -51,12 +64,12 @@ export function ProductPicker({
             </button>
           );
         })}
-        <Link to="/ferramentas/studio/produtos" className="group text-left">
+        <button type="button" onClick={() => setAdding(true)} className="group text-left">
           <span className="flex aspect-square items-center justify-center rounded-2xl border-[1.5px] border-dashed border-border text-muted-foreground transition group-hover:border-primary/50 group-hover:text-primary">
             <Plus className="h-5 w-5" />
           </span>
           <span className="mt-1.5 block text-xs font-medium text-muted-foreground">Adicionar</span>
-        </Link>
+        </button>
       </div>
       <button
         type="button"
