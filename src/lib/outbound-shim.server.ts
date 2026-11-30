@@ -18,11 +18,15 @@
  *   success, Stripe/Mollie need test keys, Viva must be the demo environment, and
  *   everything else (old app, CRM, Meta CAPI, partner webhooks...) is blocked with a 503.
  *   Extra hosts: SAFE_MODE_ALLOW_HOSTS="host1,host2".
+ *   Exception: a Resend call marked with the SAFE_MODE_EMAIL_HEADER (set by send-email.ts only
+ *   for one-to-one access emails, e.g. the welcome email with the password) is delivered.
  */
 
 import { directAiEnabled, handleDirectAi } from "./ai-direct.server";
 
 const LOVABLE_AI = "ai.gateway.lovable.dev";
+/** Marks a single, staff- or purchase-triggered access email that must reach the member even in SAFE_MODE. */
+export const SAFE_MODE_EMAIL_HEADER = "x-mm-access-email";
 const LOVABLE_CONNECTORS = "connector-gateway.lovable.dev";
 
 const PUSH_HOST_SUFFIXES = [
@@ -129,6 +133,10 @@ function safeModeVerdict(url: URL, headers: Headers): Response | null {
   const host = url.host;
 
   if (host === "api.resend.com") {
+    if (headers.get(SAFE_MODE_EMAIL_HEADER) === "1") {
+      headers.delete(SAFE_MODE_EMAIL_HEADER);
+      return null;
+    }
     console.warn("[safe-mode] email not sent:", url.pathname);
     return json(200, { id: `safe-mode-${crypto.randomUUID()}` });
   }
@@ -175,6 +183,7 @@ export function installOutboundShim(): void {
       if (verdict) return verdict;
     }
 
+    headers.delete(SAFE_MODE_EMAIL_HEADER);
     if (!rewritten) return original(request);
     const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer();
     return original(url.toString(), {
