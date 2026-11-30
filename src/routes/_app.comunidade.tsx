@@ -387,74 +387,10 @@ function CommunityPageInner() {
 
 
 
-      <div className="grid items-start gap-6 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[250px_minmax(0,1fr)_300px] xl:gap-8">
-        {/* LEFT SIDEBAR — categorias + membros ativos */}
-        <aside className="hidden space-y-4 lg:sticky lg:top-24 lg:block lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:pr-1 [scrollbar-width:thin]">
-          {user && (
-            <Link
-              to="/perfil"
-              className="flex items-center gap-3 rounded-[24px] bg-surface-1 p-3 ring-1 ring-border transition hover:ring-primary/40"
-            >
-              <Avatar
-                name={myProfileQ.data?.display_name ?? user.email?.split("@")[0] ?? "Membro"}
-                url={myProfileQ.data?.avatar_url ?? null}
-                size={44}
-              />
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold text-foreground">
-                  {myProfileQ.data?.display_name ?? user.email?.split("@")[0] ?? "Membro"}
-                </span>
-                <span className="block text-xs text-muted-foreground">Ver o meu perfil</span>
-              </span>
-            </Link>
-          )}
-
-          <SidebarCard title="Categorias">
-            <nav className="space-y-0.5">
-              <CategoryNavItem
-                active={activeCategory === null}
-                onClick={() => setActiveCategory(null)}
-                label="Todas"
-                color={null}
-                count={totalPosts}
-              />
-              {catQ.data?.map((c) => (
-                <CategoryNavItem
-                  key={c.id}
-                  active={activeCategory === c.id}
-                  onClick={() => setActiveCategory(c.id)}
-                  label={c.name}
-                  color={c.color}
-                />
-              ))}
-            </nav>
-          </SidebarCard>
-
-          <SidebarCard title="Membros online" subtitle={`${onlineMembers.length} online`}>
-            <div className="grid grid-cols-5 gap-2">
-              {onlineMembers.slice(0, 15).map((m) => (
-                <button
-                  type="button"
-                  key={m.id}
-                  onClick={() => openMember(m.id)}
-                  className="group relative transition hover:opacity-80"
-                  title={m.display_name ?? "Membro"}
-                >
-                  <Avatar name={m.display_name ?? "Membro"} url={m.avatar_url} size={36} />
-                  <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border-2 border-surface-1 bg-emerald-500" />
-                </button>
-              ))}
-              {onlineMembers.length === 0 && (
-                <p className="col-span-5 text-center text-xs text-muted-foreground">
-                  Ninguém online neste momento.
-                </p>
-              )}
-            </div>
-          </SidebarCard>
-        </aside>
+      <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_320px] 2xl:gap-10">
 
         {/* CENTER — feed ou chat */}
-        <section className="mx-auto w-full min-w-0 max-w-[680px] space-y-3">
+        <section className="mx-auto w-full min-w-0 max-w-[860px] space-y-4">
           {tab === "feed" ? (
             <>
               {/* Destaque contextual: live a decorrer ou próximo evento */}
@@ -464,7 +400,7 @@ function CommunityPageInner() {
               <MemberStories members={onlineMembers} onOpen={openMember} />
 
               {/* Filtros horizontais — fixos ao fazer scroll (mobile) */}
-              <div className="sticky top-[3.9rem] z-10 -mx-3 flex gap-2 overflow-x-auto bg-background/90 px-3 py-2 backdrop-blur-xl sm:-mx-4 sm:px-4 lg:static lg:hidden lg:bg-transparent lg:p-0">
+              <div className="sticky top-[3.9rem] z-10 -mx-3 flex gap-2 overflow-x-auto bg-background/90 px-3 py-2 backdrop-blur-xl sm:-mx-4 sm:px-4 [scrollbar-width:none] lg:static lg:mx-0 lg:bg-transparent lg:p-0">
                 <CategoryPill
                   active={activeCategory === null}
                   onClick={() => setActiveCategory(null)}
@@ -603,21 +539,11 @@ function CommunityPageInner() {
             <ChatRoom user={user} />
           )}
 
-          {/* Cards que só aparecem na sidebar direita a partir de 2xl — em telas menores ficam por baixo do feed */}
-          {tab === "feed" && (
-            <div className="grid gap-4 pt-2 sm:grid-cols-2 xl:hidden">
-              <CommunityLeaderboard />
-              <LatestUpdatesCard posts={posts} />
-              <QuickLinksCard />
-            </div>
-          )}
         </section>
 
         {/* RIGHT SIDEBAR — ranking + últimas atualizações + atalhos */}
         <aside className="hidden space-y-4 xl:sticky xl:top-24 xl:block xl:max-h-[calc(100vh-7rem)] xl:overflow-y-auto xl:pr-1 [scrollbar-width:thin]">
           <CommunityLeaderboard />
-          <LatestUpdatesCard posts={posts} />
-          <QuickLinksCard />
         </aside>
       </div>
     </div>
@@ -634,7 +560,7 @@ function MemberStories({
 }) {
   if (members.length === 0) return null;
   return (
-    <div className="-mx-3 flex gap-3.5 overflow-x-auto px-3 pb-1 pt-1 [scrollbar-width:none] lg:hidden">
+    <div className="-mx-3 flex gap-3.5 overflow-x-auto px-3 pb-1 pt-1 [scrollbar-width:none] sm:mx-0 sm:gap-4 sm:px-0">
       {members.slice(0, 24).map((m) => {
         const name = m.display_name ?? "Membro";
         return (
@@ -1509,7 +1435,7 @@ function PostCard({ post, currentUserId }: { post: Post; currentUserId: string |
     <article
       ref={cardRef}
       className={cn(
-        "relative bg-background px-4 py-4 sm:rounded-[24px] sm:bg-surface-1 sm:px-5 sm:ring-1 sm:ring-border",
+        "relative bg-background px-4 py-4 sm:rounded-[28px] sm:bg-surface-1 sm:px-6 sm:py-5 sm:ring-1 sm:ring-border",
         isPinned && "sm:ring-primary/40",
       )}
 
@@ -1628,7 +1554,7 @@ function PostCard({ post, currentUserId }: { post: Post; currentUserId: string |
         </div>
       ) : (
         <>
-          <div className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-foreground">
+          <div className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed text-foreground">
             <PostText text={post.content} />
           </div>
           {postLinkUrl && <LinkPreview url={postLinkUrl} />}
@@ -1639,7 +1565,7 @@ function PostCard({ post, currentUserId }: { post: Post; currentUserId: string |
         isPdfUrl(post.image_url) ? (
           <PdfAttachment url={post.image_url} />
         ) : (
-          <div className="-mx-4 mt-3 flex justify-center overflow-hidden bg-black sm:-mx-5">
+          <div className="-mx-4 mt-4 flex justify-center overflow-hidden bg-black sm:-mx-6">
             {isVideoUrl(post.image_url) ? (
               <video
                 src={post.image_url}
