@@ -188,7 +188,7 @@ function StudioHome() {
           {inspiration.map((it, i) => (
             <figure
               key={i}
-              className="group relative aspect-[4/5] overflow-hidden rounded-2xl border border-[color:var(--hairline)]"
+              className="group relative aspect-[4/5] overflow-hidden rounded-[20px] ring-1 ring-border"
             >
               <img src={it.src} alt={it.tag} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]" />
               <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent p-3">
@@ -211,7 +211,7 @@ function StudioHome() {
             { icon: Package, n: "02", t: "Guarda os teus produtos", d: "Foto, categoria, descrição, cores." },
             { icon: Zap, n: "03", t: "Gera em paralelo", d: "4 variações a correr ao mesmo tempo." },
           ].map((s) => (
-            <div key={s.n} className="rounded-2xl border border-[color:var(--hairline)] bg-background/50 p-5">
+            <div key={s.n} className="rounded-[20px] ring-1 ring-border bg-background/50 p-5">
               <s.icon className="h-5 w-5 text-primary" />
               <p className="mt-3 font-display text-3xl text-primary/70">{s.n}</p>
               <p className="mt-2 font-medium text-foreground">{s.t}</p>

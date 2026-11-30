@@ -59,9 +59,9 @@ function ProdutosPage() {
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {(products as unknown as Product[]).map((p) => (
-            <div key={p.id} className="group relative overflow-hidden rounded-2xl border border-[color:var(--hairline)] bg-surface-1 p-4">
+            <div key={p.id} className="group relative overflow-hidden rounded-[20px] ring-1 ring-border bg-surface-1 p-4">
               <div className="flex gap-3">
-                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-[color:var(--hairline)] bg-surface-2">
+                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl ring-1 ring-border bg-surface-2">
                   {p.photos?.[0] ? <img loading="lazy" decoding="async" src={p.photos[0]} alt="" className="h-full w-full object-cover" /> : <Package className="m-auto h-6 w-6 text-muted-foreground" />}
                 </div>
                 <div className="min-w-0 flex-1">
@@ -193,7 +193,7 @@ function ProductDrawer({ initial, onClose, onSaved }: { initial?: Product; onClo
           <Field label="Fotos do produto">
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
               {photos.map((p, i) => (
-                <div key={i} className="group relative aspect-square overflow-hidden rounded-xl border border-[color:var(--hairline)]">
+                <div key={i} className="group relative aspect-square overflow-hidden rounded-xl ring-1 ring-border">
                   <img loading="lazy" decoding="async" src={p} alt="" className="h-full w-full object-cover" />
                   <button
                     type="button"

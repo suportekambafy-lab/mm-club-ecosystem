@@ -155,7 +155,7 @@ function ThumbnailBuilder() {
                     "rounded-xl border px-3 py-2.5 text-left transition",
                     style === s.id
                       ? "border-primary/60 bg-primary/10"
-                      : "border-border bg-background/40 hover:border-[color:var(--hairline)]",
+                      : "border-border bg-background/40 hover:border-primary/40",
                   )}
                 >
                   <span className="block text-xs font-semibold text-foreground">{s.label}</span>
@@ -213,13 +213,13 @@ function ThumbnailBuilder() {
                 ? Array.from({ length: 2 }).map((_, i) => (
                     <div
                       key={i}
-                      className="aspect-video animate-pulse rounded-2xl border border-[color:var(--hairline)] bg-surface-2"
+                      className="aspect-video animate-pulse rounded-[20px] ring-1 ring-border bg-surface-2"
                     />
                   ))
                 : results.map((r) => (
                     <figure
                       key={r.id}
-                      className="group relative overflow-hidden rounded-2xl border border-[color:var(--hairline)] bg-black"
+                      className="group relative overflow-hidden rounded-[20px] ring-1 ring-border bg-black"
                     >
                       <img src={r.url} alt="Thumbnail gerada" loading="lazy" className="aspect-video w-full object-cover" />
                       <a

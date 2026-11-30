@@ -65,7 +65,7 @@ function ImagensPage() {
       {/* STEP 1 — PRODUCT */}
       <Step number="01" title="Escolhe o produto" description="Recomendado — as fotos do produto são enviadas à IA como referência real para manter a identidade visual.">
         {products.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-border bg-surface-1 p-6 text-sm text-muted-foreground">
+          <p className="rounded-[20px] border border-dashed border-border bg-surface-1/60 p-6 text-sm text-muted-foreground">
             Ainda não tens produtos. Podes gerar sem produto, ou criar um na aba <span className="text-foreground">Produtos</span>.
           </p>
         ) : (
@@ -118,7 +118,7 @@ function ImagensPage() {
                 "group relative overflow-hidden rounded-2xl border p-4 text-left transition",
                 style === s.id
                   ? "border-primary bg-primary/10 shadow-[0_20px_60px_-25px_oklch(0.82_0.13_82/0.5)]"
-                  : "border-border bg-surface-1 hover:border-[color:var(--hairline)]",
+                  : "border-border bg-surface-1 hover:border-primary/40",
               )}
             >
               {style === s.id && (
@@ -143,7 +143,7 @@ function ImagensPage() {
               onClick={() => setFormat(f.id)}
               className={cn(
                 "group flex items-center gap-3 rounded-2xl border p-4 text-left transition",
-                format === f.id ? "border-primary bg-primary/10" : "border-border bg-surface-1 hover:border-[color:var(--hairline)]",
+                format === f.id ? "border-primary bg-primary/10" : "border-border bg-surface-1 hover:border-primary/40",
               )}
             >
               <FormatIcon aspect={f.aspect} active={format === f.id} />
@@ -211,12 +211,12 @@ function ImagensPage() {
           onChange={(e) => setNotes(e.target.value)}
           placeholder='Ex.: "fundo preto com iluminação premium"'
           rows={3}
-          className="w-full resize-none rounded-2xl border border-border bg-surface-1 px-4 py-3 text-sm text-foreground outline-none transition focus:border-primary/60 focus:ring-2 focus:ring-primary/20"
+          className="w-full resize-none rounded-[20px] bg-surface-1 ring-1 ring-border px-4 py-3 text-sm text-foreground outline-none transition focus:border-primary/60 focus:ring-2 focus:ring-primary/20"
         />
       </Collapsible>
 
       {/* GENERATE */}
-      <div className="sticky bottom-4 z-10 flex flex-col gap-3 rounded-2xl border border-[color:var(--hairline)] bg-background/80 p-4 backdrop-blur-xl md:flex-row md:items-center md:justify-between">
+      <div className="sticky bottom-4 z-10 flex flex-col gap-3 rounded-[20px] ring-1 ring-border bg-background/80 p-4 backdrop-blur-xl md:flex-row md:items-center md:justify-between">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Custo</p>
           <p className="font-display text-xl text-foreground">
@@ -256,10 +256,10 @@ function ImagensPage() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {mutation.isPending && assets.length === 0
               ? Array.from({ length: 2 }).map((_, i) => (
-                  <div key={i} className="aspect-square animate-pulse rounded-2xl border border-[color:var(--hairline)] bg-surface-2" />
+                  <div key={i} className="aspect-square animate-pulse rounded-[20px] ring-1 ring-border bg-surface-2" />
                 ))
               : assets.map((a) => (
-                  <div key={a.id} className="group relative overflow-hidden rounded-2xl border border-[color:var(--hairline)] bg-black">
+                  <div key={a.id} className="group relative overflow-hidden rounded-[20px] ring-1 ring-border bg-black">
                     <img loading="lazy" decoding="async" src={a.url} alt="" className="h-full w-full object-cover" />
                     <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/80 to-transparent p-3 opacity-0 transition group-hover:opacity-100">
                       <a
@@ -290,12 +290,12 @@ function ImagensPage() {
 
 function Step({ number, title, description, children }: { number: string; title: string; description: string; children: React.ReactNode }) {
   return (
-    <section>
-      <div className="mb-4 flex items-end justify-between gap-4">
-        <div>
-          <p className="font-display text-xs text-primary">{number}</p>
-          <h2 className="font-display text-2xl text-foreground">{title}</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
+    <section className="rounded-[24px] bg-surface-1 p-5 ring-1 ring-border md:p-6">
+      <div className="mb-5 flex items-start gap-4">
+        <span aria-hidden className="mm-numeral font-display text-[44px] leading-[0.8]">{number}</span>
+        <div className="min-w-0">
+          <h2 className="font-display text-xl leading-tight tracking-tight text-foreground md:text-2xl">{title}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{description}</p>
         </div>
       </div>
       {children}
@@ -318,22 +318,21 @@ function Collapsible({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <section className="rounded-2xl border border-[color:var(--hairline)] bg-surface-1/40">
+    <section className="rounded-[24px] bg-surface-1 ring-1 ring-border">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left"
       >
         <div className="min-w-0">
-          <p className="font-display text-[11px] text-primary">{number}</p>
-          <h2 className="font-display text-lg text-foreground">{title}</h2>
+          <h2 className="flex items-baseline gap-3 font-display text-lg tracking-tight text-foreground"><span className="mm-numeral text-2xl leading-none">{number}</span>{title}</h2>
           <p className="mt-0.5 truncate text-xs text-muted-foreground">
             {open ? description : summary}
           </p>
         </div>
         <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition", open && "rotate-180")} />
       </button>
-      {open && <div className="border-t border-[color:var(--hairline)] px-5 py-5">{children}</div>}
+      {open && <div className="border-t border-border px-5 py-5">{children}</div>}
     </section>
   );
 }
@@ -345,7 +344,7 @@ function Chip({ active, onClick, label }: { active: boolean; onClick: () => void
       onClick={onClick}
       className={cn(
         "rounded-full border px-4 py-2 text-xs font-medium transition",
-        active ? "border-primary bg-primary/10 text-primary" : "border-border bg-surface-1 text-muted-foreground hover:text-foreground",
+        active ? "border-primary bg-primary text-primary-foreground shadow-[0_10px_30px_-15px_oklch(0.82_0.13_82/0.7)]" : "border-border bg-surface-1 text-muted-foreground hover:text-foreground",
       )}
     >
       {label}

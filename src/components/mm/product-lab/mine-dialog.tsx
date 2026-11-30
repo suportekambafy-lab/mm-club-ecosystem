@@ -403,7 +403,7 @@ export function MineDialog({
             )}
 
             <div className="flex items-start gap-4 rounded-3xl border border-[color:var(--hairline)] bg-background/50 p-4">
-              <div className="h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-[color:var(--hairline)] bg-background">
+              <div className="h-24 w-24 shrink-0 overflow-hidden rounded-[20px] ring-1 ring-border bg-background">
                 {form.image_url ? (
                   <img src={form.image_url} alt={form.name} className="h-full w-full object-cover" />
                 ) : (
@@ -443,7 +443,7 @@ export function MineDialog({
                   <select
                     value={form.source}
                     onChange={(e) => setForm((f) => ({ ...f, source: e.target.value }))}
-                    className="rounded-xl border border-[color:var(--hairline)] bg-background px-3 py-2 text-sm text-foreground"
+                    className="rounded-xl ring-1 ring-border bg-background px-3 py-2 text-sm text-foreground"
                   >
                     <option value="">Fonte</option>
                     {PL_SOURCES.map((s) => (
@@ -514,7 +514,7 @@ export function MineDialog({
                   <div className="mt-2">
                     <AnalysisBody content={result.analysis} />
                   </div>
-                  <p className="mt-4 border-t border-[color:var(--hairline)] pt-3 text-[11px] text-muted-foreground">
+                  <p className="mt-4 border-t border-border pt-3 text-[11px] text-muted-foreground">
                     Análise gerada por IA. Utilize como apoio à decisão e valide sempre no mercado.
                   </p>
                 </div>

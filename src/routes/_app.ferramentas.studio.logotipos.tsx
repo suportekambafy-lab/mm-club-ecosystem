@@ -174,7 +174,7 @@ function LogotiposPage() {
               onChange={(e) => setName(e.target.value)}
               maxLength={60}
               placeholder="Ex.: MM Club"
-              className="w-full rounded-2xl border border-border bg-surface-1 px-4 py-3 text-sm text-foreground outline-none transition focus:border-primary/60 focus:ring-2 focus:ring-primary/20"
+              className="w-full rounded-[20px] bg-surface-1 ring-1 ring-border px-4 py-3 text-sm text-foreground outline-none transition focus:border-primary/60 focus:ring-2 focus:ring-primary/20"
             />
           </Field>
           <Field label="Tagline (opcional)">
@@ -183,7 +183,7 @@ function LogotiposPage() {
               onChange={(e) => setTagline(e.target.value)}
               maxLength={80}
               placeholder="Ex.: Marca Milionária"
-              className="w-full rounded-2xl border border-border bg-surface-1 px-4 py-3 text-sm text-foreground outline-none transition focus:border-primary/60 focus:ring-2 focus:ring-primary/20"
+              className="w-full rounded-[20px] bg-surface-1 ring-1 ring-border px-4 py-3 text-sm text-foreground outline-none transition focus:border-primary/60 focus:ring-2 focus:ring-primary/20"
             />
           </Field>
           <Field label="Setor (opcional)">
@@ -192,7 +192,7 @@ function LogotiposPage() {
               onChange={(e) => setIndustry(e.target.value)}
               maxLength={120}
               placeholder="Ex.: moda premium"
-              className="w-full rounded-2xl border border-border bg-surface-1 px-4 py-3 text-sm text-foreground outline-none transition focus:border-primary/60 focus:ring-2 focus:ring-primary/20"
+              className="w-full rounded-[20px] bg-surface-1 ring-1 ring-border px-4 py-3 text-sm text-foreground outline-none transition focus:border-primary/60 focus:ring-2 focus:ring-primary/20"
             />
           </Field>
         </div>
@@ -210,7 +210,7 @@ function LogotiposPage() {
                 "relative overflow-hidden rounded-2xl border p-4 text-left transition",
                 style === s.id
                   ? "border-primary bg-primary/10 shadow-[0_20px_60px_-25px_oklch(0.82_0.13_82/0.5)]"
-                  : "border-border bg-surface-1 hover:border-[color:var(--hairline)]",
+                  : "border-border bg-surface-1 hover:border-primary/40",
               )}
             >
               {style === s.id && (
@@ -261,14 +261,14 @@ function LogotiposPage() {
               rows={2}
               maxLength={600}
               placeholder='Ex.: "incluir um cubo abstrato inspirado em arquitetura"'
-              className="w-full resize-none rounded-2xl border border-border bg-surface-1 px-4 py-3 text-sm text-foreground outline-none transition focus:border-primary/60 focus:ring-2 focus:ring-primary/20"
+              className="w-full resize-none rounded-[20px] bg-surface-1 ring-1 ring-border px-4 py-3 text-sm text-foreground outline-none transition focus:border-primary/60 focus:ring-2 focus:ring-primary/20"
             />
           </div>
         </div>
       </Step>
 
       {/* GERAR */}
-      <div className="sticky bottom-4 z-10 flex flex-col gap-3 rounded-2xl border border-[color:var(--hairline)] bg-background/80 p-4 backdrop-blur-xl md:flex-row md:items-center md:justify-between">
+      <div className="sticky bottom-4 z-10 flex flex-col gap-3 rounded-[20px] ring-1 ring-border bg-background/80 p-4 backdrop-blur-xl md:flex-row md:items-center md:justify-between">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Custo</p>
           <p className="font-display text-xl text-foreground">
@@ -309,7 +309,7 @@ function LogotiposPage() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {mutation.isPending && assets.length === 0
               ? Array.from({ length: LOGO_VARIANTS }).map((_, i) => (
-                  <div key={i} className="aspect-square animate-pulse rounded-2xl border border-[color:var(--hairline)] bg-surface-2" />
+                  <div key={i} className="aspect-square animate-pulse rounded-[20px] ring-1 ring-border bg-surface-2" />
                 ))
               : assets.map((a) => (
                   <div
@@ -322,7 +322,7 @@ function LogotiposPage() {
                     <button type="button" onClick={() => setBaseLogo(a.url)} className="block w-full">
                       <img src={a.url} alt={`Logotipo ${name}`} loading="lazy" decoding="async" className="aspect-square w-full object-contain" />
                     </button>
-                    <div className="flex items-center justify-between gap-2 border-t border-[color:var(--hairline)] p-3">
+                    <div className="flex items-center justify-between gap-2 border-t border-border p-3">
                       <a
                         href={a.url}
                         target="_blank"
@@ -367,7 +367,7 @@ function LogotiposPage() {
               decoding="async"
               src={baseLogo}
               alt={`Logotipo base ${name}`}
-              className="h-24 w-24 shrink-0 rounded-2xl border border-[color:var(--hairline)] bg-surface-1 object-contain p-2"
+              className="h-24 w-24 shrink-0 rounded-[20px] ring-1 ring-border bg-surface-1 object-contain p-2"
             />
             <div className="flex-1 space-y-3">
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
@@ -380,7 +380,7 @@ function LogotiposPage() {
                       "rounded-2xl border p-3 text-left transition",
                       apps.includes(a.id)
                         ? "border-primary bg-primary/10"
-                        : "border-border bg-surface-1 hover:border-[color:var(--hairline)]",
+                        : "border-border bg-surface-1 hover:border-primary/40",
                     )}
                   >
                     <p className="font-display text-sm text-foreground">{a.label}</p>
@@ -388,7 +388,7 @@ function LogotiposPage() {
                   </button>
                 ))}
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[color:var(--hairline)] bg-surface-1 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] ring-1 ring-border bg-surface-1 p-4">
                 <p className="font-display text-base text-foreground">
                   {appsCost} créditos{" "}
                   <span className="text-xs font-normal text-muted-foreground">· {apps.length} aplicações</span>
@@ -426,12 +426,12 @@ function LogotiposPage() {
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {appsMutation.isPending && appAssets.length === 0
                 ? apps.map((id) => (
-                    <div key={id} className="aspect-[3/2] animate-pulse rounded-2xl border border-[color:var(--hairline)] bg-surface-2" />
+                    <div key={id} className="aspect-[3/2] animate-pulse rounded-[20px] ring-1 ring-border bg-surface-2" />
                   ))
                 : appAssets.map((a) => (
-                    <figure key={a.id} className="overflow-hidden rounded-2xl border border-[color:var(--hairline)] bg-surface-1">
+                    <figure key={a.id} className="overflow-hidden rounded-[20px] ring-1 ring-border bg-surface-1">
                       <img src={a.url} alt={`${a.label} — ${name}`} loading="lazy" decoding="async" className="w-full object-cover" />
-                      <figcaption className="flex items-center justify-between gap-2 border-t border-[color:var(--hairline)] p-3">
+                      <figcaption className="flex items-center justify-between gap-2 border-t border-border p-3">
                         <span className="text-xs text-muted-foreground">{a.label}</span>
                         <a
                           href={a.url}
@@ -461,7 +461,7 @@ function LogotiposPage() {
           </p>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-6">
             {history.data!.map((h) => (
-              <div key={h.id} className="overflow-hidden rounded-2xl border border-[color:var(--hairline)] bg-surface-1">
+              <div key={h.id} className="overflow-hidden rounded-[20px] ring-1 ring-border bg-surface-1">
                 <button type="button" onClick={() => !h.isApplication && setBaseLogo(h.url)} className="block w-full">
                   <img
                     loading="lazy"
@@ -471,7 +471,7 @@ function LogotiposPage() {
                     className="aspect-square w-full object-contain"
                   />
                 </button>
-                <div className="flex items-center justify-between gap-1 border-t border-[color:var(--hairline)] px-2 py-1.5">
+                <div className="flex items-center justify-between gap-1 border-t border-border px-2 py-1.5">
                   <span className="truncate text-[10px] text-muted-foreground">
                     {h.isApplication ? (h.application ?? "mockup") : "logotipo"}
                   </span>
@@ -490,11 +490,13 @@ function LogotiposPage() {
 
 function Step({ number, title, description, children }: { number: string; title: string; description: string; children: React.ReactNode }) {
   return (
-    <section>
-      <div className="mb-4">
-        <p className="font-display text-xs text-primary">{number}</p>
-        <h2 className="font-display text-2xl text-foreground">{title}</h2>
-        <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
+    <section className="rounded-[24px] bg-surface-1 p-5 ring-1 ring-border md:p-6">
+      <div className="mb-5 flex items-start gap-4">
+        <span aria-hidden className="mm-numeral font-display text-[44px] leading-[0.8]">{number}</span>
+        <div className="min-w-0">
+          <h2 className="font-display text-xl leading-tight tracking-tight text-foreground md:text-2xl">{title}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+        </div>
       </div>
       {children}
     </section>
@@ -517,7 +519,7 @@ function Chip({ active, onClick, label }: { active: boolean; onClick: () => void
       onClick={onClick}
       className={cn(
         "rounded-full border px-4 py-2 text-xs font-medium transition",
-        active ? "border-primary bg-primary/10 text-primary" : "border-border bg-surface-1 text-muted-foreground hover:text-foreground",
+        active ? "border-primary bg-primary text-primary-foreground shadow-[0_10px_30px_-15px_oklch(0.82_0.13_82/0.7)]" : "border-border bg-surface-1 text-muted-foreground hover:text-foreground",
       )}
     >
       {label}

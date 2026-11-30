@@ -115,7 +115,7 @@ function CriativosPage() {
               key={a.id}
               type="button"
               onClick={() => setActive(a)}
-              className="group relative block overflow-hidden rounded-2xl border border-[color:var(--hairline)] bg-black text-left"
+              className="group relative block overflow-hidden rounded-[20px] ring-1 ring-border bg-black text-left"
             >
               {a.kind === "image" ? (
                 <img src={a.thumb_url ?? a.url} alt="" loading="lazy" className="aspect-square w-full object-cover" />
@@ -293,7 +293,7 @@ function AssetModal({ asset, onClose, onDelete }: { asset: AssetRow; onClose: ()
             </div>
 
             {asset.kind === "video" && (
-              <div className="mt-2 rounded-2xl border border-[color:var(--hairline)] bg-background/40 p-3">
+              <div className="mt-2 rounded-[20px] ring-1 ring-border bg-background/40 p-3">
                 <div className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-secondary">
                   <Wand2 className="h-3 w-3" /> Remix com prompt
                 </div>
@@ -302,7 +302,7 @@ function AssetModal({ asset, onClose, onDelete }: { asset: AssetRow; onClose: ()
                   onChange={(e) => setPrompt(e.target.value)}
                   rows={3}
                   placeholder="Ex.: refaz com câmara a orbitar, luz dourada ao pôr-do-sol…"
-                  className="w-full rounded-xl border border-[color:var(--hairline)] bg-background/40 px-3 py-2 text-sm"
+                  className="w-full rounded-xl ring-1 ring-border bg-background/40 px-3 py-2 text-sm"
                   disabled={busy}
                 />
                 <button type="button" onClick={onRemix} disabled={busy || !prompt.trim()} className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-40">

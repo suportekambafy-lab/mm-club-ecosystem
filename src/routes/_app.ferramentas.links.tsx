@@ -83,7 +83,7 @@ function LinksPage() {
       </section>
 
       {grouped.length === 0 && (
-        <div className="rounded-2xl border border-dashed border-border bg-surface-1 p-10 text-center">
+        <div className="rounded-[20px] border border-dashed border-border bg-surface-1/60 p-10 text-center">
           <p className="text-sm text-muted-foreground">Nenhuma ferramenta encontrada.</p>
         </div>
       )}
@@ -124,7 +124,7 @@ function LinkCard({ link }: { link: (typeof mmLinks)[number] }) {
       href={link.url}
       target="_blank"
       rel="noreferrer noopener"
-      className="group relative flex gap-3 overflow-hidden rounded-2xl border border-border bg-surface-1 p-4 transition hover:border-primary/50"
+      className="group relative flex gap-3 overflow-hidden rounded-[20px] bg-surface-1 ring-1 ring-border p-4 transition hover:ring-primary/50"
     >
       <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-background ring-1 ring-border/60">
         <img

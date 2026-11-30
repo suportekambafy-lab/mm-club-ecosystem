@@ -205,7 +205,7 @@ function VideosPage() {
             <h1 className="font-display text-3xl text-foreground md:text-4xl">Vídeos</h1>
             <p className="text-sm text-muted-foreground">Vídeos cinematográficos com storyboard, câmara e iluminação automáticos.</p>
           </div>
-          <div className="rounded-2xl border border-[color:var(--hairline)] bg-background/40 px-4 py-3 text-right">
+          <div className="rounded-[20px] ring-1 ring-border bg-background/40 px-4 py-3 text-right">
             <div className="text-[10px] uppercase tracking-widest text-muted-foreground">Custo</div>
             <div className="font-display text-2xl text-foreground">{cost}<span className="text-sm text-muted-foreground"> créditos</span></div>
             <div className="text-[11px] text-muted-foreground">Saldo: {balance}</div>
@@ -219,7 +219,7 @@ function VideosPage() {
             <select
               value={productId ?? ""}
               onChange={(e) => setProductId(e.target.value || null)}
-              className="w-full rounded-xl border border-[color:var(--hairline)] bg-background/40 px-3 py-2 text-sm"
+              className="w-full rounded-xl ring-1 ring-border bg-background/40 px-3 py-2 text-sm"
             >
               <option value="">— Sem produto —</option>
               {(products as Array<{ id: string; name: string }>).map((p) => (
@@ -334,7 +334,7 @@ function VideosPage() {
                     onChange={(e) => setNarrationScript(e.target.value)}
                     rows={2}
                     placeholder="Guião da narração (opcional — se ficar vazio, a IA escreve-o no idioma escolhido)."
-                    className="mt-2 w-full rounded-xl border border-[color:var(--hairline)] bg-background/40 px-3 py-2 text-sm"
+                    className="mt-2 w-full rounded-xl ring-1 ring-border bg-background/40 px-3 py-2 text-sm"
                   />
                 </>
               )}
@@ -356,7 +356,7 @@ function VideosPage() {
                     value={captionText}
                     onChange={(e) => setCaptionText(e.target.value)}
                     placeholder="Texto exato da legenda (opcional)"
-                    className="mt-2 w-full rounded-xl border border-[color:var(--hairline)] bg-background/40 px-3 py-2 text-sm"
+                    className="mt-2 w-full rounded-xl ring-1 ring-border bg-background/40 px-3 py-2 text-sm"
                   />
                 </>
               )}
@@ -387,7 +387,7 @@ function VideosPage() {
                 onChange={(e) => setNotes(e.target.value)}
                 rows={3}
                 placeholder="Ex.: câmara a orbitar, luz dourada ao pôr-do-sol, movimento lento…"
-                className="w-full rounded-xl border border-[color:var(--hairline)] bg-background/40 px-3 py-2 text-sm"
+                className="w-full rounded-xl ring-1 ring-border bg-background/40 px-3 py-2 text-sm"
               />
             </Field>
           </Section>
@@ -396,7 +396,7 @@ function VideosPage() {
             title="Qualidade & Consistência"
             summary={sequential ? "Cadeia contínua + QC automático" : "Paralelo rápido + QC automático"}
           >
-            <label className="flex items-start gap-3 rounded-xl border border-[color:var(--hairline)] bg-background/40 p-3">
+            <label className="flex items-start gap-3 rounded-xl ring-1 ring-border bg-background/40 p-3">
               <input
                 type="checkbox"
                 checked={maxConsistency}
@@ -470,7 +470,7 @@ function VideosPage() {
             </div>
           )}
           {qc?.verdict && (
-            <div className="mt-3 rounded-2xl border border-[color:var(--hairline)] bg-background/40 p-3">
+            <div className="mt-3 rounded-[20px] ring-1 ring-border bg-background/40 p-3">
               <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em]">
                 <span
                   className={
@@ -520,7 +520,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 function Section({ title, summary, children, defaultOpen = false }: { title: string; summary?: string; children: ReactNode; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div className="rounded-2xl border border-[color:var(--hairline)] bg-background/30">
+    <div className="rounded-[20px] ring-1 ring-border bg-background/30">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -532,7 +532,7 @@ function Section({ title, summary, children, defaultOpen = false }: { title: str
         </div>
         <ChevronDown className={"h-4 w-4 shrink-0 text-muted-foreground transition-transform " + (open ? "rotate-180" : "")} />
       </button>
-      {open && <div className="space-y-5 border-t border-[color:var(--hairline)] px-4 py-4">{children}</div>}
+      {open && <div className="space-y-5 border-t border-border px-4 py-4">{children}</div>}
     </div>
   );
 }
@@ -544,10 +544,10 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
     <button
       onClick={onClick}
       className={
-        "rounded-full border px-3 py-1.5 text-xs transition " +
+        "rounded-full border px-4 py-2 text-xs font-medium transition " +
         (active
-          ? "border-secondary bg-secondary/15 text-foreground"
-          : "border-[color:var(--hairline)] bg-background/40 text-muted-foreground hover:text-foreground")
+          ? "border-primary bg-primary text-primary-foreground shadow-[0_10px_30px_-15px_oklch(0.82_0.13_82/0.7)]"
+          : "border-border bg-surface-1 text-muted-foreground hover:text-foreground")
       }
     >
       {children}

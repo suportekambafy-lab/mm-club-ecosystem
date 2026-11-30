@@ -65,7 +65,7 @@ function Section({ title, action, children }: { title: string; action?: React.Re
 
 function Info2({ label, value, href }: { label: string; value?: string | null; href?: string | null }) {
   return (
-    <div className="rounded-2xl border border-[color:var(--hairline)] bg-background/50 p-4">
+    <div className="rounded-[20px] ring-1 ring-border bg-background/50 p-4">
       <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80">{label}</p>
       {href ? (
         <a href={href} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 break-all text-sm text-primary hover:underline">
@@ -191,7 +191,7 @@ function ProductDetail() {
       {/* HEADER */}
       <section className="overflow-hidden rounded-[2rem] border border-[color:var(--hairline)] bg-surface-1">
         <div className="flex flex-col gap-6 p-5 md:flex-row md:items-center md:p-8">
-          <div className="h-28 w-28 shrink-0 overflow-hidden rounded-2xl border border-[color:var(--hairline)] bg-background md:h-36 md:w-36">
+          <div className="h-28 w-28 shrink-0 overflow-hidden rounded-[20px] ring-1 ring-border bg-background md:h-36 md:w-36">
             {product.image_url ? (
               <img loading="lazy" decoding="async" src={product.image_url} alt={product.name} className="h-full w-full object-cover" />
             ) : (
@@ -448,7 +448,7 @@ function CreativeVault({ productId, assets, onChange }: { productId: string; ass
       }
     >
       {open && (
-        <div className="mb-5 space-y-3 rounded-2xl border border-[color:var(--hairline)] bg-background/50 p-4">
+        <div className="mb-5 space-y-3 rounded-[20px] ring-1 ring-border bg-background/50 p-4">
           <div className="flex flex-wrap gap-2">
             {(["image", "video", "screenshot", "link"] as const).map((k) => (
               <button
@@ -487,7 +487,7 @@ function CreativeVault({ productId, assets, onChange }: { productId: string; ass
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {assets.map((a) => (
-            <div key={a.id} className="overflow-hidden rounded-2xl border border-[color:var(--hairline)] bg-background/50">
+            <div key={a.id} className="overflow-hidden rounded-[20px] ring-1 ring-border bg-background/50">
               {a.url && a.kind === "video" ? (
                 <video src={a.url} controls preload="metadata" className="aspect-video w-full bg-black object-contain" />
               ) : a.url && a.kind !== "link" ? (
@@ -546,7 +546,7 @@ function Competitors({ productId, rows, onChange }: { productId: string; rows: R
       }
     >
       {open && (
-        <div className="mb-5 space-y-3 rounded-2xl border border-[color:var(--hairline)] bg-background/50 p-4">
+        <div className="mb-5 space-y-3 rounded-[20px] ring-1 ring-border bg-background/50 p-4">
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome" />
           <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" />
           <MediaField label="Screenshot" bucket="studio-media" keyPrefix={`product-lab/${productId}/concorrentes`} value={shot} onChange={setShot} />
@@ -561,7 +561,7 @@ function Competitors({ productId, rows, onChange }: { productId: string; rows: R
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
           {rows.map((c) => (
-            <div key={c.id} className="flex gap-3 rounded-2xl border border-[color:var(--hairline)] bg-background/50 p-3">
+            <div key={c.id} className="flex gap-3 rounded-[20px] ring-1 ring-border bg-background/50 p-3">
               {c.screenshot_url && (
                 <img loading="lazy" decoding="async" src={c.screenshot_url} alt={c.name} className="h-16 w-16 rounded-xl object-cover" />
               )}
@@ -601,10 +601,10 @@ function Notes({ productId, rows, baseNote, onChange }: { productId: string; row
 
   return (
     <Section title="Observações">
-      {baseNote && <p className="mb-4 rounded-2xl border border-[color:var(--hairline)] bg-background/50 p-4 text-sm text-muted-foreground">{baseNote}</p>}
+      {baseNote && <p className="mb-4 rounded-[20px] ring-1 ring-border bg-background/50 p-4 text-sm text-muted-foreground">{baseNote}</p>}
       <div className="space-y-3">
         {rows.map((n) => (
-          <div key={n.id} className="flex items-start justify-between gap-3 rounded-2xl border border-[color:var(--hairline)] bg-background/50 p-4">
+          <div key={n.id} className="flex items-start justify-between gap-3 rounded-[20px] ring-1 ring-border bg-background/50 p-4">
             <div>
               <p className="text-sm text-foreground">{n.body}</p>
               <p className="mt-1 text-[11px] text-muted-foreground">{new Date(n.created_at).toLocaleString("pt-PT")}</p>

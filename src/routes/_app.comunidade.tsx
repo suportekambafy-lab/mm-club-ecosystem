@@ -387,9 +387,28 @@ function CommunityPageInner() {
 
 
 
-      <div className="grid items-start gap-8 lg:grid-cols-[220px_minmax(0,1fr)] xl:gap-10 2xl:grid-cols-[240px_minmax(0,1fr)_300px]">
+      <div className="grid items-start gap-6 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[250px_minmax(0,1fr)_300px] xl:gap-8">
         {/* LEFT SIDEBAR — categorias + membros ativos */}
         <aside className="hidden space-y-4 lg:sticky lg:top-24 lg:block lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:pr-1 [scrollbar-width:thin]">
+          {user && (
+            <Link
+              to="/perfil"
+              className="flex items-center gap-3 rounded-[24px] bg-surface-1 p-3 ring-1 ring-border transition hover:ring-primary/40"
+            >
+              <Avatar
+                name={myProfileQ.data?.display_name ?? user.email?.split("@")[0] ?? "Membro"}
+                url={myProfileQ.data?.avatar_url ?? null}
+                size={44}
+              />
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-semibold text-foreground">
+                  {myProfileQ.data?.display_name ?? user.email?.split("@")[0] ?? "Membro"}
+                </span>
+                <span className="block text-xs text-muted-foreground">Ver o meu perfil</span>
+              </span>
+            </Link>
+          )}
+
           <SidebarCard title="Categorias">
             <nav className="space-y-0.5">
               <CategoryNavItem
@@ -435,11 +454,14 @@ function CommunityPageInner() {
         </aside>
 
         {/* CENTER — feed ou chat */}
-        <section className="min-w-0 space-y-3">
+        <section className="mx-auto w-full min-w-0 max-w-[680px] space-y-3">
           {tab === "feed" ? (
             <>
               {/* Destaque contextual: live a decorrer ou próximo evento */}
               {user != null && <CommunitySpotlight enabled={user != null} />}
+
+              {/* Mobile: membros online em linha, como as histórias do Instagram */}
+              <MemberStories members={onlineMembers} onOpen={openMember} />
 
               {/* Filtros horizontais — fixos ao fazer scroll (mobile) */}
               <div className="sticky top-[3.9rem] z-10 -mx-3 flex gap-2 overflow-x-auto bg-background/90 px-3 py-2 backdrop-blur-xl sm:-mx-4 sm:px-4 lg:static lg:hidden lg:bg-transparent lg:p-0">
@@ -486,7 +508,7 @@ function CommunityPageInner() {
 
 
               {/* Feed */}
-              <div className="space-y-4">
+              <div className="-mx-3 divide-y divide-border sm:mx-0 sm:space-y-4 sm:divide-y-0">
                 {postsQ.isLoading &&
                   Array.from({ length: 3 }).map((_, i) => (
                     <div
@@ -583,7 +605,7 @@ function CommunityPageInner() {
 
           {/* Cards que só aparecem na sidebar direita a partir de 2xl — em telas menores ficam por baixo do feed */}
           {tab === "feed" && (
-            <div className="grid gap-4 pt-2 sm:grid-cols-2 xl:grid-cols-3 2xl:hidden">
+            <div className="grid gap-4 pt-2 sm:grid-cols-2 xl:hidden">
               <CommunityLeaderboard />
               <LatestUpdatesCard posts={posts} />
               <QuickLinksCard />
@@ -592,12 +614,45 @@ function CommunityPageInner() {
         </section>
 
         {/* RIGHT SIDEBAR — ranking + últimas atualizações + atalhos */}
-        <aside className="hidden space-y-4 2xl:sticky 2xl:top-24 2xl:block 2xl:max-h-[calc(100vh-7rem)] 2xl:overflow-y-auto 2xl:pr-1 [scrollbar-width:thin]">
+        <aside className="hidden space-y-4 xl:sticky xl:top-24 xl:block xl:max-h-[calc(100vh-7rem)] xl:overflow-y-auto xl:pr-1 [scrollbar-width:thin]">
           <CommunityLeaderboard />
           <LatestUpdatesCard posts={posts} />
           <QuickLinksCard />
         </aside>
       </div>
+    </div>
+  );
+}
+
+/* ---------------- Histórias (mobile) ---------------- */
+function MemberStories({
+  members,
+  onOpen,
+}: {
+  members: Array<{ id: string; display_name: string | null; avatar_url: string | null }>;
+  onOpen: (id: string) => void;
+}) {
+  if (members.length === 0) return null;
+  return (
+    <div className="-mx-3 flex gap-3.5 overflow-x-auto px-3 pb-1 pt-1 [scrollbar-width:none] lg:hidden">
+      {members.slice(0, 24).map((m) => {
+        const name = m.display_name ?? "Membro";
+        return (
+          <button
+            type="button"
+            key={m.id}
+            onClick={() => onOpen(m.id)}
+            className="flex w-[66px] shrink-0 flex-col items-center gap-1.5"
+          >
+            <span className="rounded-full bg-[conic-gradient(from_200deg,var(--color-primary),oklch(0.65_0.16_50),var(--color-primary))] p-[2px]">
+              <span className="block rounded-full bg-background p-[2px]">
+                <Avatar name={name} url={m.avatar_url} size={56} />
+              </span>
+            </span>
+            <span className="w-full truncate text-center text-[11px] text-muted-foreground">{name.split(" ")[0]}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -924,15 +979,15 @@ function Composer({
 
   if (!expanded) {
     return (
-      <div className="flex items-center gap-2.5 rounded-[24px] bg-surface-1 ring-1 ring-border p-2.5">
-        <Avatar name={displayName} url={myAvatar} size={34} />
+      <div className="flex flex-wrap items-center gap-2.5 border-b border-border bg-background px-1 py-3 sm:rounded-[24px] sm:border-b-0 sm:bg-surface-1 sm:p-3 sm:ring-1 sm:ring-border">
+        <Avatar name={displayName} url={myAvatar} size={40} />
         <button
           type="button"
           onClick={() => {
             setExpanded(true);
             requestAnimationFrame(() => taRef.current?.focus());
           }}
-          className="min-w-0 flex-1 truncate rounded-full bg-surface-2 px-4 py-2 text-left text-sm text-muted-foreground transition hover:text-foreground"
+          className="min-w-0 flex-1 truncate rounded-full bg-surface-2 px-4 py-2.5 text-left text-sm text-muted-foreground transition hover:bg-surface-3 hover:text-foreground"
         >
           No que estás a pensar?
         </button>
@@ -986,7 +1041,7 @@ function Composer({
   }
 
   return (
-    <div className="rounded-2xl border border-primary/30 bg-surface-1 p-4">
+    <div className="rounded-[24px] bg-surface-1 p-4 ring-1 ring-primary/40">
       <div className="flex gap-3">
         <Avatar name={displayName} url={myAvatar} size={40} />
 
@@ -1454,8 +1509,8 @@ function PostCard({ post, currentUserId }: { post: Post; currentUserId: string |
     <article
       ref={cardRef}
       className={cn(
-        "surface-card p-5",
-        isPinned && "ring-1 ring-primary/25",
+        "relative bg-background px-4 py-4 sm:rounded-[24px] sm:bg-surface-1 sm:px-5 sm:ring-1 sm:ring-border",
+        isPinned && "sm:ring-primary/40",
       )}
 
     >
@@ -1584,14 +1639,14 @@ function PostCard({ post, currentUserId }: { post: Post; currentUserId: string |
         isPdfUrl(post.image_url) ? (
           <PdfAttachment url={post.image_url} />
         ) : (
-          <div className="mt-3 flex justify-center overflow-hidden rounded-xl border border-border bg-surface-2">
+          <div className="-mx-4 mt-3 flex justify-center overflow-hidden bg-black sm:-mx-5">
             {isVideoUrl(post.image_url) ? (
               <video
                 src={post.image_url}
                 controls
                 playsInline
                 preload="metadata"
-                className="max-h-[560px] w-auto max-w-full sm:max-w-[560px]"
+                className="max-h-[680px] w-full"
               />
             ) : (
               <img
@@ -1599,14 +1654,14 @@ function PostCard({ post, currentUserId }: { post: Post; currentUserId: string |
                 decoding="async"
                 src={post.image_url}
                 alt=""
-                className="max-h-[560px] w-auto max-w-full object-contain sm:max-w-[560px]"
+                className="max-h-[680px] w-full object-contain"
               />
             )}
           </div>
         )
       )}
 
-      <div className="mt-4 flex items-center gap-2 border-t border-border pt-3">
+      <div className="mt-3 flex items-center gap-1 border-t border-border pt-2.5">
         <ReactionBar
           target="post"
           targetId={post.id}

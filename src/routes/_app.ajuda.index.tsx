@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { PageHero } from "@/components/mm/page-hero";
 import { useMemo, useState } from "react";
 import { ArrowRight, LifeBuoy, Search } from "lucide-react";
 import { helpArticles, helpCategories, type HelpCategory } from "@/data/help-articles";
@@ -39,17 +40,11 @@ function AjudaIndex() {
 
   return (
     <div className="space-y-8">
-      <section className="space-y-3">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-primary">
-          Centro de Ajuda
-        </p>
-        <h1 className="font-display text-4xl leading-[1] text-foreground md:text-5xl">
-          Respostas rápidas
-        </h1>
-        <p className="max-w-2xl text-sm text-muted-foreground md:text-base">
-          Artigos curtos sobre cada função do clube, com link direto para o sítio onde a usas.
-        </p>
-      </section>
+      <PageHero
+        eyebrow="Centro de Ajuda"
+        title="Respostas rápidas"
+        description="Artigos curtos sobre cada função do clube, com link direto para o sítio onde a usas."
+      />
 
       <section className="space-y-4">
         <label className="relative block">

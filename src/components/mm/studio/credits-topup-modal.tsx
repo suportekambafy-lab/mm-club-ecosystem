@@ -243,7 +243,7 @@ export function CreditsTopupModal({ open, onClose }: Props) {
                         onClick={() => setDropOpen((v) => !v)}
                         aria-haspopup="listbox"
                         aria-expanded={dropOpen}
-                        className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border border-[color:var(--hairline)] bg-background/40 px-4 py-3.5 text-left transition hover:border-primary/50"
+                        className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[20px] ring-1 ring-border bg-background/40 px-4 py-3.5 text-left transition hover:ring-primary/50"
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
@@ -284,7 +284,7 @@ export function CreditsTopupModal({ open, onClose }: Props) {
                       {dropOpen && (
                         <div
                           role="listbox"
-                          className="absolute left-0 right-0 top-[calc(100%+6px)] z-20 max-h-72 overflow-auto rounded-2xl border border-[color:var(--hairline)] bg-surface-1 p-1 shadow-2xl"
+                          className="absolute left-0 right-0 top-[calc(100%+6px)] z-20 max-h-72 overflow-auto rounded-[20px] ring-1 ring-border bg-surface-1 p-1 shadow-2xl"
                         >
                           {packs.map((pack) => {
                             const active = pack.slug === selected.slug;
@@ -348,7 +348,7 @@ export function CreditsTopupModal({ open, onClose }: Props) {
                   </div>
 
                   {/* Summary */}
-                  <div className="rounded-2xl border border-[color:var(--hairline)] bg-background/40 p-4">
+                  <div className="rounded-[20px] ring-1 ring-border bg-background/40 p-4">
                     <div className="flex items-center justify-between text-sm">
                       <span className="text-muted-foreground">A adicionar</span>
                       <span className="inline-flex items-center gap-1 font-semibold text-foreground">
@@ -362,7 +362,7 @@ export function CreditsTopupModal({ open, onClose }: Props) {
                         {((balance ?? 0) + selected.credits).toLocaleString("pt-PT")}
                       </span>
                     </div>
-                    <div className="mt-3 flex items-center justify-between border-t border-[color:var(--hairline)] pt-3">
+                    <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
                       <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
                         Total
                       </span>
