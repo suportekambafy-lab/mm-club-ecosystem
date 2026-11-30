@@ -67,7 +67,7 @@ function VideosPage() {
   const [narrationLocale, setNarrationLocale] = useState<StudioLocale>("pt-PT");
   const [narrationScript, setNarrationScript] = useState("");
   const [music, setMusic] = useState<"none" | "cinematic" | "upbeat" | "elegant" | "epic" | "chill" | "corporate">("none");
-  const [maxConsistency, setMaxConsistency] = useState(false);
+  const maxConsistency = false;
   const [avatarId, setAvatarId] = useState<string | null>(null);
   const [step, setStep] = useState(0);
   const [avatarAction, setAvatarAction] = useState<AvatarAction>("hold");
@@ -86,14 +86,10 @@ function VideosPage() {
   const cost = useMemo(() => videoCost(duration), [duration]);
   const canPay = balance >= cost;
   const generating = busy && !(videoUrls && videoUrls.length > 0);
-  const pct = useEstimatedProgress(generating, 55 + 30 * (segments.length - 1));
+  const pct = useEstimatedProgress(generating, 70 + 75 * (segments.length - 1));
 
   const aspect = useMemo(() => VIDEO_FORMATS.find((f) => f.id === format)?.aspect ?? "9:16", [format]);
 
-  const sequential = useMemo(
-    () => segments.length > 1 && (maxConsistency || people !== "none"),
-    [segments.length, maxConsistency, people],
-  );
 
   async function loopPoll(assetId: string) {
     if (pollTimer.current) clearTimeout(pollTimer.current);
@@ -120,9 +116,7 @@ function VideosPage() {
       } else {
         setStatusText(
           segments.length > 1
-            ? sequential
-              ? `A renderizar ${segments.length} segmentos em cadeia para máxima consistência (${duration}s totais)…`
-              : `A renderizar ${segments.length} segmentos em paralelo (${duration}s totais)…`
+            ? `A criar o vídeo de ${duration}s numa só peça… pode demorar ${segments.length + 1}–${segments.length * 2 + 1} minutos.`
             : "A renderizar vídeo… pode demorar 1–3 minutos.",
         );
       }
@@ -266,17 +260,16 @@ function VideosPage() {
                       <p className="mb-3 text-center text-sm font-semibold text-foreground">Quanto tempo</p>
             <div className="flex flex-wrap justify-center gap-2">
               {VIDEO_DURATIONS.map((d) => {
-                const segs = videoSegments(d);
                 return (
                   <Chip key={d} active={duration === d} onClick={() => setDuration(d)}>
-                    {d}s{segs.length > 1 ? ` · ${segs.length}×` : ""}
+                    {d}s
                   </Chip>
                 );
               })}
             </div>
             {segments.length > 1 && (
               <p className="mt-2 text-[11px] text-muted-foreground">
-                Gerado em {segments.length} segmentos ({segments.join("+")}s) em paralelo, com continuidade de cena. Reproduz em playlist contínua.
+                A IA faz os primeiros {segments[0]}s e depois continua o mesmo vídeo até aos {duration}s. Sai um único ficheiro, sem cortes.
               </p>
             )}
           </div>
@@ -400,28 +393,10 @@ function VideosPage() {
 
           <Section
             title="Qualidade & Consistência"
-            summary={sequential ? "Cadeia contínua + QC automático" : "Paralelo rápido + QC automático"}
+            summary="Vídeo contínuo + QC automático"
           >
-            <label className="flex items-start gap-3 rounded-xl ring-1 ring-border bg-background/40 p-3">
-              <input
-                type="checkbox"
-                checked={maxConsistency}
-                onChange={(e) => setMaxConsistency(e.target.checked)}
-                className="mt-1 h-4 w-4 accent-[color:var(--secondary)]"
-              />
-              <span className="text-sm">
-                Máxima consistência
-                <span className="block text-[11px] text-muted-foreground">
-                  Gera os segmentos em cadeia (um após o outro) para bloquear rosto, roupa, unhas, adereços e luz. Fica mais lento, mas elimina saltos visuais.
-                </span>
-              </span>
-            </label>
             <p className="text-[11px] text-muted-foreground">
-              {segments.length > 1
-                ? sequential
-                  ? "Modo em cadeia activo — continuidade garantida entre os segmentos."
-                  : "Cenas independentes de produto: geração em paralelo (mais rápida)."
-                : "Segmento único — consistência interna garantida pelo Consistency Lock."}
+              O vídeo sai sempre numa só peça: a mesma pessoa, o mesmo produto e a mesma luz do princípio ao fim.
               {" "}Cada vídeo passa por controlo de qualidade automático (narração, legendas, anatomia, continuidade) antes da entrega.
             </p>
           </Section>

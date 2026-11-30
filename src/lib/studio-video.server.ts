@@ -7,11 +7,9 @@ export const VIDEO_MODEL = "google/veo-3.1-fast";
 
 export type VideoAspect = "9:16" | "1:1" | "16:9";
 
-/** Veo aceita apenas 4, 6 ou 8 segundos por clipe. */
-export function normalizeSeconds(seconds: number): "4" | "6" | "8" {
-  if (seconds <= 4) return "4";
-  if (seconds <= 6) return "6";
-  return "8";
+/** O Gemini Omni aceita 3 a 15 segundos por chamada. */
+export function normalizeSeconds(seconds: number): string {
+  return String(Math.min(15, Math.max(3, Math.round(seconds || 8))));
 }
 
 /** Veo aceita apenas tamanhos fixos; 1:1 cai para paisagem. */
@@ -37,6 +35,8 @@ export async function startVideoJob(opts: {
   ref?: { bytes: Uint8Array; mime: string } | null;
   /** More reference images (e.g. the avatar portrait), sent after `ref`. */
   extraRefs?: { bytes: Uint8Array; mime: string }[];
+  /** Id do job anterior: continua esse vídeo (o resultado é o vídeo inteiro). */
+  extendFrom?: string;
 }): Promise<string> {
   const body: Record<string, unknown> = {
     model: VIDEO_MODEL,
@@ -44,11 +44,12 @@ export async function startVideoJob(opts: {
     seconds: normalizeSeconds(opts.seconds),
     size: sizeFromAspect(opts.aspect),
   };
-  if (opts.ref) {
+  if (opts.extendFrom) body.extend_from = opts.extendFrom;
+  if (opts.ref && !opts.extendFrom) {
     const mime = opts.ref.mime.startsWith("image/") ? opts.ref.mime : "image/jpeg";
     body.input_reference = `data:${mime};base64,${b64(opts.ref.bytes)}`;
   }
-  if (opts.extraRefs?.length) {
+  if (opts.extraRefs?.length && !opts.extendFrom) {
     body.input_references = opts.extraRefs.map((r) => `data:${r.mime.startsWith("image/") ? r.mime : "image/jpeg"};base64,${b64(r.bytes)}`);
   }
 

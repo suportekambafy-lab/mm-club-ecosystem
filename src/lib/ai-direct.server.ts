@@ -111,13 +111,14 @@ async function openai(original: Fetch, request: Request, path: string, search: s
 const ASPECTS: Record<string, string> = { "720x1280": "9:16", "1280x720": "16:9", "1024x1024": "1:1" };
 
 function videoOf(interaction: any): { data: string; mime: string } | null {
+  let found: { data: string; mime: string } | null = null;
   for (const step of interaction?.steps ?? []) {
     if (step?.type !== "model_output") continue;
     for (const c of step.content ?? []) {
-      if (c?.type === "video" && typeof c.data === "string" && c.data) return { data: c.data, mime: c.mime_type ?? "video/mp4" };
+      if (c?.type === "video" && typeof c.data === "string" && c.data) found = { data: c.data, mime: c.mime_type ?? "video/mp4" };
     }
   }
-  return null;
+  return found;
 }
 
 async function geminiVideo(original: Fetch, request: Request, path: string): Promise<Response> {
@@ -130,6 +131,22 @@ async function geminiVideo(original: Fetch, request: Request, path: string): Pro
     const body = JSON.parse((await request.text()) || "{}") as Record<string, any>;
     const seconds = Number(body.seconds ?? 8) || 8;
     const aspect = ASPECTS[String(body.size ?? "")] ?? "16:9";
+    const extendFrom = typeof body.extend_from === "string" && /^[A-Za-z0-9_-]+$/.test(body.extend_from) ? body.extend_from : null;
+    if (extendFrom) {
+      const res = await original(`${GEMINI_BASE}/interactions`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          model,
+          background: true,
+          previous_interaction_id: extendFrom,
+          input: `Continue this exact video seamlessly for ${seconds} more seconds, with no cut or visual reset: same people, same product, same place, same lighting, same camera style and same voice. ${String(body.prompt ?? "")}`,
+        }),
+      });
+      const out: any = await res.json().catch(() => null);
+      if (!res.ok || !out?.id) return json(res.ok ? 502 : res.status, { error: { message: out?.error?.message ?? "Gemini video extension failed" } });
+      return json(200, { id: out.id, status: "queued" });
+    }
     const text = `Generate a ${seconds} second video in ${aspect} aspect ratio, no on-screen text unless asked. ${String(body.prompt ?? "")}`;
     const dataUrls = [body.input_reference, ...(Array.isArray(body.input_references) ? body.input_references : [])];
     const images = dataUrls

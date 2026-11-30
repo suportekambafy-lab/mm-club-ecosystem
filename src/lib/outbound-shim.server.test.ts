@@ -175,6 +175,30 @@ describe("direct AI providers", () => {
     expect(await content.text()).toBe("mp4");
   });
 
+  it("continues a Gemini video with previous_interaction_id and returns the last video", async () => {
+    const done = {
+      id: "v1_ext",
+      status: "completed",
+      steps: [
+        { type: "model_output", content: [{ type: "video", mime_type: "video/mp4", data: Buffer.from("old").toString("base64") }] },
+        { type: "model_output", content: [{ type: "video", mime_type: "video/mp4", data: Buffer.from("full").toString("base64") }] },
+      ],
+    };
+    const calls = await loadWithBodies({ ...base, GEMINI_API_KEY: "g-test" }, (url) =>
+      url.endsWith("/interactions") ? new Response(JSON.stringify({ id: "v1_ext", status: "in_progress" })) : new Response(JSON.stringify(done)),
+    );
+    await fetch("https://ai.gateway.lovable.dev/v1/videos", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt: "close", seconds: "10", size: "720x1280", extend_from: "v1_first" }),
+    });
+    const sent = JSON.parse(calls[0].body);
+    expect(sent.previous_interaction_id).toBe("v1_first");
+    expect(sent.input).toContain("Continue this exact video seamlessly for 10 more seconds");
+    const content = await fetch("https://ai.gateway.lovable.dev/v1/videos/v1_ext/content");
+    expect(await content.text()).toBe("full");
+  });
+
   it("in safe mode delivers only access emails marked by send-email", async () => {
     const calls = await load({ OFF_LOVABLE: "1", SAFE_MODE: "1" });
     await fetch("https://connector-gateway.lovable.dev/resend/emails", {

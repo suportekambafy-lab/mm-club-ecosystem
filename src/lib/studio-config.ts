@@ -105,31 +105,27 @@ export const VIDEO_FORMATS: { id: VideoFormat; label: string; aspect: "9:16" | "
 
 export const VIDEO_DURATIONS = [8, 10, 15, 30] as const;
 
-// Split target duration into API segments (motor de vídeo aceita 4, 6 ou 8s por clipe).
+// Partes de geração. O Gemini faz até 15s numa chamada e depois "continua" o
+// mesmo vídeo (até ~10s de cada vez). Cada continuação devolve o vídeo inteiro,
+// por isso o resultado final é um único ficheiro, sem junções.
+export const VIDEO_FIRST_MAX = 15;
+export const VIDEO_EXTEND_MAX = 10;
 export function videoSegments(duration: number): number[] {
-  if (duration <= 4) return [4];
-  if (duration <= 6) return [6];
-  if (duration <= 8) return [8];
-  const out: number[] = [];
-  let left = duration;
+  const d = Math.max(3, Math.round(duration));
+  if (d <= VIDEO_FIRST_MAX) return [d];
+  const out = [VIDEO_FIRST_MAX];
+  let left = d - VIDEO_FIRST_MAX;
   while (left > 0) {
-    if (left >= 8 || left > 6) {
-      out.push(8);
-      left -= 8;
-    } else if (left > 4) {
-      out.push(6);
-      left -= 6;
-    } else {
-      out.push(4);
-      left -= 4;
-    }
+    const part = Math.min(VIDEO_EXTEND_MAX, left);
+    out.push(part);
+    left -= part;
   }
   return out;
 }
 
-
+/** Créditos: 1 unidade por cada 8s (mantém os preços de antes: 8s=1, 10s/15s=2, 30s=4). */
 export function videoCost(duration: number): number {
-  return videoSegments(duration).length * STUDIO_COSTS.video;
+  return Math.max(1, Math.ceil(duration / 8)) * STUDIO_COSTS.video;
 }
 
 export const VIDEO_OBJECTIVES: { id: string; label: string }[] = [

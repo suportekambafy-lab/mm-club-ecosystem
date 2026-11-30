@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { STUDIO_COSTS, IMAGE_FORMATS, videoSegments, type ImageFormat, type ImageStyle, type PeoplePreset, type SceneMode, type ConversionHook, type VideoStyle, type VideoFormat } from "./studio-config";
+import { STUDIO_COSTS, IMAGE_FORMATS, videoSegments, videoCost, type ImageFormat, type ImageStyle, type PeoplePreset, type SceneMode, type ConversionHook, type VideoStyle, type VideoFormat } from "./studio-config";
 import { buildImagePrompt, buildVideoPrompt, type BrandDna, type ProductCtx } from "./studio-prompt";
 import { consistencyBlock, pickContinuityStrategy, type ConsistencyLock } from "./studio-consistency";
 import { localeDirective, normalizeLegacyLocale, normalizeLegacyVoice, VOICE_GENDERS } from "./studio-languages";
@@ -541,7 +541,7 @@ type VideoMeta = {
   aspect?: string;
   duration?: number;
   multi_segment?: boolean;
-  strategy?: "sequential" | "parallel";
+  strategy?: "sequential" | "parallel" | "extend";
   strategy_reason?: string;
   requirements?: {
     narration: boolean;
@@ -577,9 +577,19 @@ async function startSegmentJob(
   aspect: "9:16" | "1:1" | "16:9",
   seconds: number,
   refs: { bytes: Uint8Array; mime: string }[] = [],
+  extendFrom?: string,
 ): Promise<string> {
   const { startVideoJob } = await import("./studio-video.server");
-  return startVideoJob({ prompt, aspect, seconds, ref: refs[0] ?? null, extraRefs: refs.slice(1) });
+  return startVideoJob({ prompt, aspect, seconds, ref: refs[0] ?? null, extraRefs: refs.slice(1), extendFrom });
+}
+
+/** Instrução para continuar o vídeo (parte 2, 3…). */
+function extendPrompt(base: string, index: number, total: number): string {
+  const position =
+    index === total - 1
+      ? "This is the final part: close the scene naturally and end on a clean hero shot of the product."
+      : "Keep the action going; the video will be continued again afterwards.";
+  return `${position} Original brief, for context only (keep the same people, product, language and voice): ${base}`;
 }
 
 
@@ -619,7 +629,7 @@ export const startVideoGeneration = createServerFn({ method: "POST" })
 
     const segments = videoSegments(data.duration);
     const multi = segments.length > 1;
-    const totalCost = segments.length * STUDIO_COSTS.video;
+    const totalCost = videoCost(data.duration);
     const aspect = aspectFromFormat(data.format);
 
     // ---- idiomas (pt-PT ≠ pt-BR) ----
@@ -721,13 +731,16 @@ export const startVideoGeneration = createServerFn({ method: "POST" })
       .filter(Boolean)
       .join(". ");
 
-    const { strategy, reason } = pickContinuityStrategy({
+    const picked = pickContinuityStrategy({
       people: cast,
       objective: data.objective,
       hook: data.hook as ConversionHook,
       force: data.maxConsistency,
       segments: segments.length,
     });
+    // Vídeos longos: o Gemini continua o mesmo vídeo (um só ficheiro, sem junções).
+    const strategy: "sequential" | "parallel" | "extend" = multi ? "extend" : picked.strategy;
+    const reason = multi ? "gemini_extend_single_file" : picked.reason;
 
     // Débito total antecipado
     const { data: newBal, error: spendErr } = await supabase.rpc("mm_studio_spend_credits", {
@@ -745,9 +758,11 @@ export const startVideoGeneration = createServerFn({ method: "POST" })
     // Sequencial: arranca só o primeiro; os seguintes são encadeados no poll.
     let segArr: VideoSegment[] = [];
     try {
-      if (strategy === "sequential") {
+      if (strategy === "sequential" || strategy === "extend") {
         const firstId = await startSegmentJob(
-          segmentPrompt(basePrompt, 0, segments.length, segments[0], strategy),
+          strategy === "extend"
+            ? `${basePrompt}. This first part lasts ${segments[0]}s; the video will be continued afterwards, so do not end the scene yet.`
+            : segmentPrompt(basePrompt, 0, segments.length, segments[0], strategy),
           aspect,
           segments[0],
           refs,
@@ -878,7 +893,9 @@ export const pollVideoGeneration = createServerFn({ method: "POST" })
     const meta = (asset.metadata ?? {}) as VideoMeta & {
       consistency_lock?: ConsistencyLock | null;
     };
-    const strategy: "sequential" | "parallel" = meta.strategy === "sequential" ? "sequential" : "parallel";
+    const strategy: "sequential" | "parallel" | "extend" =
+      meta.strategy === "sequential" || meta.strategy === "extend" ? meta.strategy : "parallel";
+    const extendMode = strategy === "extend";
     const basePrompt = meta.prompt ?? "";
     const aspect = (meta.aspect as "9:16" | "1:1" | "16:9") ?? "9:16";
 
@@ -924,6 +941,11 @@ export const pollVideoGeneration = createServerFn({ method: "POST" })
         continue;
       }
       if (op.status !== "completed") continue;
+      if (extendMode && seg.index < segs.length - 1) {
+        // Parte intermédia: o vídeo final já a inclui. Só se guarda se a cadeia partir.
+        seg.status = "ready";
+        continue;
+      }
       try {
         const mat = await materializeSegment(supabase as unknown as SupabaseCtx, userId, seg.interaction_id);
 
@@ -939,16 +961,24 @@ export const pollVideoGeneration = createServerFn({ method: "POST" })
     }
 
     // Cadeia sequencial: arrancar o próximo segmento quando o anterior fica pronto.
-    if (strategy === "sequential" && !anyFailed) {
+    if ((strategy === "sequential" || extendMode) && !anyFailed) {
       const next = segs.find((s) => s.status === "queued");
       const prevDone = next ? segs[next.index - 1]?.status === "ready" : false;
       if (next && prevDone) {
         try {
-          next.interaction_id = await startSegmentJob(
-            segmentPrompt(basePrompt, next.index, segs.length, next.duration, "sequential"),
-            aspect,
-            next.duration,
-          );
+          next.interaction_id = extendMode
+            ? await startSegmentJob(
+                extendPrompt(basePrompt, next.index, segs.length),
+                aspect,
+                next.duration,
+                [],
+                segs[next.index - 1].interaction_id,
+              )
+            : await startSegmentJob(
+                segmentPrompt(basePrompt, next.index, segs.length, next.duration, "sequential"),
+                aspect,
+                next.duration,
+              );
 
           next.status = "pending";
         } catch (err) {
@@ -958,6 +988,52 @@ export const pollVideoGeneration = createServerFn({ method: "POST" })
           failureMsg = next.error;
         }
       }
+    }
+
+    if (anyFailed && extendMode) {
+      // Cadeia de continuação partida: entrega o vídeo até onde chegou e devolve
+      // os créditos da parte que falta.
+      for (const q of segs.filter((s) => s.status === "queued")) {
+        q.status = "failed";
+        q.error = "Cadeia interrompida.";
+      }
+      const done = segs.filter((s) => s.status === "ready");
+      const last = done[done.length - 1];
+      const doneSecs = done.reduce((n, s) => n + s.duration, 0);
+      const totalSecs = segs.reduce((n, s) => n + s.duration, 0) || 1;
+      const paid = Number(asset.credits_used ?? 0);
+      const refund = last ? Math.floor((paid * (totalSecs - doneSecs)) / totalSecs) : paid;
+      if (refund > 0) {
+        await supabase.rpc("mm_studio_refund_credits", {
+          _user_id: userId,
+          _amount: refund,
+          _reason: "video_generation_failed_partial",
+        });
+      }
+      if (!last) {
+        await saveMeta({ segments: segs, status: "failed", error: failureMsg });
+        return { status: "failed" as const, id: asset.id, error: failureMsg };
+      }
+      try {
+        if (!last.url) {
+          const mat = await materializeSegment(supabase as unknown as SupabaseCtx, userId, last.interaction_id);
+          last.url = mat.url;
+          last.storage_path = mat.path;
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        await saveMeta({ segments: segs, status: "failed", error: msg });
+        return { status: "failed" as const, id: asset.id, error: msg };
+      }
+      await supabase
+        .from("mm_studio_assets")
+        .update({
+          url: last.url ?? asset.url,
+          thumb_url: last.url ?? null,
+          metadata: { ...meta, segments: segs, status: "ready", partial: true } as never,
+        })
+        .eq("id", asset.id);
+      return { status: "ready" as const, url: last.url ?? asset.url, urls: [last.url!], id: asset.id, partial: true, qc: null };
     }
 
     if (anyFailed) {
@@ -1018,12 +1094,12 @@ export const pollVideoGeneration = createServerFn({ method: "POST" })
       const req = meta.requirements ?? { narration: false, captions: false, music: false, hasPeople: false };
       const report = await runVideoQc(
         segs.map((s) => s.url!).filter(Boolean),
-        { ...req, expectedSegments: segs.length },
+        { ...req, expectedSegments: extendMode ? 1 : segs.length },
       );
       qcReport = report;
 
       const retries = meta.auto_retry_count ?? 0;
-      const canRetry = report.verdict === "failed" && report.badSegments.length > 0 && retries < 1;
+      const canRetry = !extendMode && report.verdict === "failed" && report.badSegments.length > 0 && retries < 1;
 
       if (canRetry) {
         const budget = await absorbedBudget(supabase as never);
@@ -1095,7 +1171,7 @@ export const pollVideoGeneration = createServerFn({ method: "POST" })
       }
     }
 
-    const first = segs[0];
+    const first = extendMode ? segs[segs.length - 1] : segs[0];
     await supabase
       .from("mm_studio_assets")
       .update({
