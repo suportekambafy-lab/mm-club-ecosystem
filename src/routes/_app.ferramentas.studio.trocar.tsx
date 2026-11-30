@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_app/ferramentas/studio/trocar")({
   component: SwapPage,
 });
 
-const MAX_UPLOAD_MB = 200;
+const MAX_UPLOAD_MB = 5 * 1024; // 5 GB (envio em pedaços, ver lib/tus-upload)
 
 type Source = { path: string; previewUrl: string; seconds: number };
 
@@ -59,7 +59,7 @@ function SwapPage() {
     setError(null);
     setSource(null);
     if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
-      setError(`O vídeo é demasiado grande (máximo ${MAX_UPLOAD_MB} MB).`);
+      setError("O vídeo é demasiado grande (máximo 5 GB).");
       return;
     }
     const previewUrl = URL.createObjectURL(file);
@@ -176,7 +176,7 @@ function SwapPage() {
                   >
                     {uploading ? <Loader2 className="h-7 w-7 animate-spin" /> : <Upload className="h-7 w-7" />}
                     <span className="px-6 text-sm font-medium">{uploading ? "A enviar o vídeo…" : "Escolher vídeo"}</span>
-                    <span className="px-6 text-[11px]">MP4 ou MOV, até {MAX_UPLOAD_MB} MB</span>
+                    <span className="px-6 text-[11px]">MP4 ou MOV, até 5 GB</span>
                   </button>
                 )}
               </div>
