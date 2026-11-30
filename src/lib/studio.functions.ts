@@ -2050,7 +2050,9 @@ export const startPersonSwap = createServerFn({ method: "POST" })
       // 1.º passo: converter o vídeo para MP4 (H.264) com 1280 px de altura, que o editor abre sempre
       // (vídeos de iPhone em HEVC/MOV, ou pequenos demais, davam "Failed to load video").
       job = await falSubmit(FAL_MODELS.scale, { video_url: signed.data.signedUrl, height: 1280, codec: "libx264", crf: 20 });
-    } catch {
+      console.log("[swap] prep submitted", { seconds: data.seconds, request: job.requestId });
+    } catch (e) {
+      console.warn("[swap] prep submit failed, using original", e instanceof Error ? e.message : e);
       try {
         job = await submitSwap(falSubmit, FAL_MODELS, signed.data.signedUrl, prompt, images, data.seconds, seconds);
         stage = "swap";
@@ -2137,11 +2139,14 @@ async function pollPersonSwap(supabase: unknown, userId: string, asset: SwapAsse
     let videoUrl = meta.source_url ?? "";
     if (st.state === "completed") {
       try {
-        const res = await falResult<{ video?: { url?: string } }>(meta.job);
+        const res = await falResult<{ video?: { url?: string }; original_width?: number; original_height?: number; scaled_width?: number; scaled_height?: number }>(meta.job);
+        console.log("[swap] prep done", { asset: asset.id, from: `${res.original_width}x${res.original_height}`, to: `${res.scaled_width}x${res.scaled_height}`, ok: Boolean(res.video?.url) });
         if (res.video?.url) videoUrl = res.video.url;
-      } catch {
-        /* usa o original */
+      } catch (e) {
+        console.warn("[swap] prep result failed, using original", asset.id, e instanceof Error ? e.message : e);
       }
+    } else {
+      console.warn("[swap] prep failed, using original", asset.id, st.error);
     }
     if (!videoUrl) return fail("Não consegui abrir o teu vídeo.");
     try {
@@ -2150,21 +2155,27 @@ async function pollPersonSwap(supabase: unknown, userId: string, asset: SwapAsse
       const productId = a.swap_product_id ?? null;
       const { prompt, images } = await buildSwapRequest(supabase, store, userId, a.avatar_id ?? null, productId, meta.notes ?? null);
       const job = await submitSwap(falSubmit, FAL_MODELS, videoUrl, prompt, images, meta.raw_seconds ?? meta.duration, meta.duration);
+      console.log("[swap] swap submitted", { asset: asset.id, seconds: meta.raw_seconds, prepared: !videoUrl.includes("supabase") });
       await save({ stage: "swap", job, prepared_url: videoUrl });
       return { status: "pending" as const, id: asset.id };
     } catch (err) {
+      console.warn("[swap] swap submit failed", asset.id, err instanceof Error ? err.message.slice(0, 300) : err);
       return fail(err instanceof Error ? err.message : "A troca falhou.");
     }
   }
 
   if (meta.stage === "swap") {
-    if (st.state === "failed") return fail(st.error ?? "A troca falhou.");
+    if (st.state === "failed") {
+      console.warn("[swap] swap failed", asset.id, st.error);
+      return fail(st.error ?? "A troca falhou.");
+    }
     let swapUrl: string;
     try {
       const res = await falResult<{ video?: { url?: string } }>(meta.job);
       if (!res.video?.url) throw new Error("O editor não devolveu vídeo.");
       swapUrl = res.video.url;
     } catch (err) {
+      console.warn("[swap] swap result failed", asset.id, err instanceof Error ? err.message.slice(0, 300) : err);
       return fail(err instanceof Error ? err.message : "A troca falhou.");
     }
     if (!meta.voice) {
