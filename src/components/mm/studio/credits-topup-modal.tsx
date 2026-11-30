@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { X, ChevronDown, Check, Zap, Image as ImageIcon, Video } from "lucide-react";
 import { STUDIO_COSTS } from "@/lib/studio-config";
 import { supabase } from "@/integrations/supabase/client";
 import { getCatalog, startCheckout, syncCheckout } from "@/lib/billing.functions";
 import { formatMoney } from "@/lib/billing/types";
-import { useStudio } from "@/lib/studio-context";
+import { StudioContext } from "@/lib/studio-context";
 import { CreditsCelebration } from "./credits-celebration";
 
 type Props = {
@@ -29,8 +29,12 @@ type Pack = {
 };
 
 export function CreditsTopupModal({ open, onClose }: Props) {
-  const { refresh, balance } = useStudio();
   const qc = useQueryClient();
+  // Works inside MM Studio (context) and on pages outside it, like Ferramentas or Thumbnails.
+  const studio = useContext(StudioContext);
+  const balance =
+    studio?.balance ?? qc.getQueryData<StudioContextData>(["studio", "context"])?.credits?.balance ?? 0;
+  const refresh = studio?.refresh ?? (() => qc.invalidateQueries({ queryKey: ["studio"] }));
   const [user, setUser] = useState<{ id: string; email?: string } | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
