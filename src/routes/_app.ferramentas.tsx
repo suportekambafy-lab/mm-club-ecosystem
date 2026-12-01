@@ -353,7 +353,7 @@ function ToolCard({
 /* ---------- previews (no stock photos: the member's own product/creations, or drawn art) ---------- */
 
 function PhotoPreview({ photo, last }: { photo: string | null; last: string | null }) {
-  if (last) return <img src={last} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />;
+  if (last) return <img src={last} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover object-[center_25%]" />;
   return (
     <div className="relative h-full w-full" style={{ background: "radial-gradient(90% 80% at 50% 10%, #3a2a17, #0d0c0b 70%)" }}>
       {(["beleza", "luxo", "tecnologia"] as const).map((id, i) => (

@@ -14,6 +14,8 @@ export type StudioShowcase = {
 
 const EMPTY: StudioShowcase = { photo: [], video: [], logo: [], thumbnail: [], swap: [], avatar: [] };
 const PER_TOOL = 6;
+/** Pedido do victor (01/12/2026): os exemplos ficam fixos com o que existia nesta hora; criações novas não entram. */
+const FROZEN_AT = "2026-12-01T00:25:19Z";
 
 /**
  * Exemplos para todos os membros: as criações mais recentes das contas de administrador
@@ -32,6 +34,7 @@ export const getStudioShowcase = createServerFn({ method: "GET" })
         .from("mm_studio_assets")
         .select("id, kind, format, url, thumb_url, metadata, created_at")
         .in("user_id", ids)
+        .lte("created_at", FROZEN_AT)
         .order("created_at", { ascending: false })
         .limit(400);
       const out: StudioShowcase = { photo: [], video: [], logo: [], thumbnail: [], swap: [], avatar: [] };
