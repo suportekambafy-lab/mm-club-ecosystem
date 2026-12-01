@@ -49,7 +49,8 @@ export function Thumb({
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [src]);
   if (!src) return null;
-  if (failed && video) return <span className={cn("block h-full w-full bg-black", className)} />;
+  // Vídeo ainda por criar (o "url" guarda um id do serviço): fundo escuro.
+  if (!/^(https?:|blob:|data:|\/)/.test(src) || (failed && video)) return <span className={cn("block h-full w-full bg-black", className)} />;
   return (
     <img
       src={failed ? src : thumbSrc(src, w)}

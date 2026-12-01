@@ -9,6 +9,7 @@ import { CLUB_PRODUCTS, type ClubProductId } from "@/lib/club/products";
 import { useActiveProduct } from "@/hooks/use-active-product";
 import { useClubProducts } from "@/hooks/use-club-products";
 import { cn } from "@/lib/utils";
+import { thumbSrc } from "@/components/mm/studio/media-thumb";
 
 const ICONS: Record<ClubProductId, typeof ShoppingCart> = { ecommerce: ShoppingCart, infoprodutos: Package, ia: Bot, cod: Truck };
 
@@ -29,7 +30,7 @@ export function AccountMenu({ avatarSrc, initials, displayName, planLabel, expan
         <Button variant="ghost" aria-label="Abrir menu da conta" title={displayName}
           className={cn("p-0 hover:bg-sidebar-accent", expanded ? "h-auto min-w-0 flex-1 justify-start rounded-lg px-1 py-1 text-left" : "h-9 w-9 shrink-0 rounded-full sm:h-10 sm:w-10")}>
           <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary text-xs font-semibold text-primary-foreground">
-            {avatarSrc ? <img src={avatarSrc} alt="" decoding="async" className="h-full w-full object-cover" /> : initials}
+            {avatarSrc ? <img src={thumbSrc(avatarSrc, 128)} alt="" decoding="async" className="h-full w-full object-cover" /> : initials}
           </span>
           {expanded && <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-medium text-foreground">{displayName}</span>

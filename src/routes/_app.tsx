@@ -61,6 +61,7 @@ import { endLocalSession, useSessionGuard } from "@/lib/security/session-guard";
 import { pingLastSeen } from "@/lib/last-seen";
 import { dropLocalSession, ensureLiveSession } from "@/lib/session-health";
 import { reportSessionDiagnostic } from "@/lib/security.functions";
+import { thumbSrc } from "@/components/mm/studio/media-thumb";
 
 
 
@@ -919,7 +920,7 @@ function MobileTabBar({
           >
             {avatarSrc ? (
               <span className="h-[21px] w-[21px] overflow-hidden rounded-full ring-1 ring-border">
-                <img decoding="async" src={avatarSrc} alt="" className="h-full w-full object-cover" />
+                <img decoding="async" src={thumbSrc(avatarSrc, 128)} alt="" className="h-full w-full object-cover" />
               </span>
             ) : initials ? (
               <span className="flex h-[21px] w-[21px] items-center justify-center rounded-full bg-surface-2 text-[8.5px] font-bold">{initials}</span>
