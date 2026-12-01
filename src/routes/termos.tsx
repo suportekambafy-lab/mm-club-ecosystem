@@ -359,6 +359,12 @@ const IDS = SECTIONS.map((s) => s.id);
 function TermsPage() {
   const active = useActiveSection(IDS);
 
+  // Ao chegar com #s3 (ex.: vindo de /reembolsos), ir direto à secção.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (id) requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView());
+  }, []);
+
   const nav = (
     <ul className="space-y-1">
       {SECTIONS.map((s) => (
