@@ -75,6 +75,7 @@ function MmpayPage() {
   const [method, setMethod] = useState<PayMethod>("card");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [klarna, setKlarna] = useState<{ clientToken: string; sessionRef: string } | null>(null);
   const [klarnaPaid, setKlarnaPaid] = useState(false);
 
@@ -125,6 +126,10 @@ function MmpayPage() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!acceptedTerms) {
+      setError("Para continuar, aceita os termos e o acesso imediato ao conteúdo digital.");
+      return;
+    }
     setPending(true);
     setError(null);
     if (metaData) {
@@ -409,6 +414,27 @@ function MmpayPage() {
                 </motion.p>
               </AnimatePresence>
 
+              <label className="mt-4 flex cursor-pointer items-start gap-2.5 text-left text-[11px] leading-snug text-muted-foreground">
+                <input
+                  type="checkbox"
+                  required
+                  checked={acceptedTerms}
+                  onChange={(e) => {
+                    setAcceptedTerms(e.target.checked);
+                    if (e.target.checked) setError(null);
+                  }}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--primary)]"
+                />
+                <span>
+                  Li e aceito os{" "}
+                  <Link to="/termos" target="_blank" className="font-medium text-foreground underline">
+                    Termos do Contrato
+                  </Link>
+                  . Peço o acesso imediato ao conteúdo digital e sei que perco o direito de desistência de 14 dias
+                  assim que começar a usar qualquer conteúdo.
+                </span>
+              </label>
+
               {error ? (
                 <p className="mt-4 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
                   {error}
@@ -451,9 +477,8 @@ function MmpayPage() {
 
         <footer className="mt-5 text-center text-xs text-muted-foreground sm:mt-6">
           <nav className="flex flex-wrap justify-center gap-x-5 gap-y-2">
-            <Link to="/termos" className="underline hover:text-foreground">Termos</Link>
+            <Link to="/termos" className="underline hover:text-foreground">Termos do Contrato</Link>
             <Link to="/privacidade" className="underline hover:text-foreground">Privacidade</Link>
-            <Link to="/reembolsos" className="underline hover:text-foreground">Reembolsos</Link>
           </nav>
           <p className="mt-3">© {new Date().getFullYear()} MM Club · Kambafy, LLC</p>
         </footer>
