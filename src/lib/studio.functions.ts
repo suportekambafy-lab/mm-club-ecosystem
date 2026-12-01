@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { STUDIO_COSTS, IMAGE_FORMATS, videoSegments, videoCost, personSwapCost, SWAP_VOICES, SWAP_MAX_SECONDS, SWAP_MIN_SECONDS, type ImageFormat, type ImageStyle, type PeoplePreset, type SceneMode, type ConversionHook, type VideoStyle, type VideoFormat } from "./studio-config";
-import { buildImagePrompt, buildVideoPrompt, IMAGE_VARIATIONS, type BrandDna, type ProductCtx } from "./studio-prompt";
+import { buildImagePrompt, buildVideoPrompt, type BrandDna, type ProductCtx } from "./studio-prompt";
 import { consistencyBlock, pickContinuityStrategy, type ConsistencyLock } from "./studio-consistency";
 import { localeDirective, normalizeLegacyLocale, normalizeLegacyVoice, VOICE_GENDERS } from "./studio-languages";
 
@@ -436,8 +436,7 @@ export const generateImages = createServerFn({ method: "POST" })
     }
 
     const generateOne = async (i: number) => {
-      // Cada foto com um enquadramento diferente: escolha real em vez de 4 quase iguais.
-      const b64 = await callImageModel(`${refPrompt} ${IMAGE_VARIATIONS[i % IMAGE_VARIATIONS.length]}`, fmt.size, refs);
+      const b64 = await callImageModel(refPrompt, fmt.size, refs);
       const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
       const path = `${userId}/images/${Date.now()}-${i}-${Math.random().toString(36).slice(2, 8)}.png`;
       const up = await supabase.storage.from(BUCKET).upload(path, bytes, {
@@ -1867,20 +1866,18 @@ export const generateAvatarPortraits = createServerFn({ method: "POST" })
 
     const person = describeAvatar(data.traits);
     const base =
-      `A real, unretouched photo of one ordinary fictional person (not a model): ${person}. ` +
-      "Waist-up, looking at the camera, taken with a good smartphone by a friend at home or in a café, soft daylight from a window, " +
-      "slightly lived-in background that is still recognisable. Real skin with visible pores, fine lines and small imperfections, " +
-      "a slightly asymmetric face, natural eyebrows, a few loose or flyaway hairs, natural teeth, true-to-life colours with neutral white balance. " +
-      "No beauty retouching, no plastic or airbrushed skin, no glossy CGI look, no studio backdrop, no perfect symmetry. No text, no logos, no product.";
+      `Photorealistic studio portrait of one fictional brand ambassador: ${person}. ` +
+      "Waist-up, facing the camera, relaxed natural smile, soft key light, clean warm neutral backdrop, " +
+      "sharp detail on face and hair, real skin texture, 85mm lens look. No text, no logos, no product.";
     const prompt = refs.length > 0
       ? `${base} Use the attached photo only as a look reference: match the hair colour and style, skin tone, body type and overall vibe, but create a new, fictional person (not the same identity).`
       : base;
 
     const variations = [
-      "Slight three-quarter angle, calm half smile.",
-      "Straight-on, relaxed neutral expression.",
-      "Head slightly tilted, friendly expression, mid-conversation.",
-      "Candid laugh caught naturally, slightly off-centre framing.",
+      "Slight three-quarter angle.",
+      "Straight-on, confident expression.",
+      "Head slightly tilted, friendly expression.",
+      "Candid laugh, natural moment.",
     ];
 
     const results = await Promise.allSettled(
