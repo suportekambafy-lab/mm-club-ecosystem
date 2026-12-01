@@ -6,6 +6,7 @@ const QUEUE = "https://queue.fal.run";
 export const FAL_MODELS = {
   swapFlash: "kling/v4/flash/video-to-video", // 720p, 3–20s
   swapEdit: "kling/v4/video-to-video/edit", // 3–30s
+  swapO3: "fal-ai/kling-video/o3/pro/video-to-video/edit", // 3–15s, mais realista ($0.168/s de saída)
   voice: "fal-ai/elevenlabs/voice-changer",
   merge: "fal-ai/ffmpeg-api/merge-audio-video",
   lipsync: "fal-ai/sync-lipsync/v2",

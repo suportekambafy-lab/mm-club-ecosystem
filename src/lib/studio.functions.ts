@@ -2133,22 +2133,19 @@ export const startPersonSwap = createServerFn({ method: "POST" })
 
 async function submitSwap(
   falSubmit: (model: string, input: Record<string, unknown>) => Promise<FalJobRef>,
-  models: { swapFlash: string; swapEdit: string },
+  models: { swapO3: string },
   videoUrl: string,
   prompt: string,
   images: string[],
-  rawSeconds: number,
-  seconds: number,
+  _rawSeconds: number,
+  _seconds: number,
 ) {
-  // O modelo rápido só aceita vídeos até 20,05 s reais; acima de 19,5 s usa o editor (até 30 s).
-  const flash = rawSeconds <= 19.5;
-  return falSubmit(flash ? models.swapFlash : models.swapEdit, {
+  // Kling O3 Pro (escolhido pelo victor a 01/12: mais realista). Vídeos de 3 a 15 s, até 4 imagens.
+  return falSubmit(models.swapO3, {
     prompt,
     video_url: videoUrl,
-    image_urls: images,
+    image_urls: images.slice(0, 4),
     keep_audio: true,
-    duration: seconds,
-    ...(flash ? {} : { resolution: "720p", aspect_ratio: "auto" }),
   });
 }
 

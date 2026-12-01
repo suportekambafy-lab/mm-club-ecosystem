@@ -315,7 +315,7 @@ export const AVATAR_ACTIONS: { id: AvatarAction; label: string; en: string }[] =
 
 /** Trocar a pessoa e o produto num vídeo do membro (Kling via fal.ai). */
 export function personSwapCost(seconds: number): number {
-  return seconds <= 15 ? 600 : 1200;
+  return seconds <= 15 ? 600 : 1200; // a troca vai até 15 s (O3 Pro): na prática sempre 600
 }
 
 /** Vozes para a troca de pessoa (ElevenLabs via fal.ai; o texto e o ritmo mantêm-se). */
@@ -342,5 +342,5 @@ export const SWAP_VOICES: SwapVoiceOption[] = [
   { id: "george", label: "George", desc: "Caloroso e maduro", voice: "George", gender: "m" },
   { id: "daniel", label: "Daniel", desc: "Firme, voz de locutor", voice: "Daniel", gender: "m" },
 ];
-export const SWAP_MAX_SECONDS = 30;
+export const SWAP_MAX_SECONDS = 15; // Kling O3 Pro aceita no máximo 15 s (decisão do victor, 01/12)
 export const SWAP_MIN_SECONDS = 3;
