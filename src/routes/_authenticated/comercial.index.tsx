@@ -28,8 +28,8 @@ export const Route = createFileRoute("/_authenticated/comercial/")({
   pendingComponent: HomeSkeleton,
 });
 
-type Period = "today" | "7" | "30" | "month" | "90" | "custom";
-const PERIODS: [Period, string][] = [["today", "Hoje"], ["7", "7 dias"], ["30", "30 dias"], ["month", "Este mês"], ["90", "90 dias"], ["custom", "Personalizado"]];
+type Period = "today" | "yesterday" | "7" | "30" | "month" | "90" | "custom";
+const PERIODS: [Period, string][] = [["today", "Hoje"], ["yesterday", "Ontem"], ["7", "7 dias"], ["30", "30 dias"], ["month", "Este mês"], ["90", "90 dias"], ["custom", "Personalizado"]];
 const lisbonDay = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Lisbon" });
 
 function CommercialHome() {
@@ -192,6 +192,7 @@ function periodRange(p: Period, from: string, to: string): { fromIso: string; to
   const now = new Date(); const day = (d: Date) => dayWindow(d);
   const at = (ymd: string) => new Date(`${ymd}T12:00:00Z`);
   if (p === "today") { const w = day(now); return { fromIso: w.startIso, toIso: w.endIso }; }
+  if (p === "yesterday") { const w = day(new Date(at(lisbonDay(now)).getTime() - 864e5)); return { fromIso: w.startIso, toIso: w.endIso }; }
   if (p === "month") { const first = `${lisbonDay(now).slice(0, 8)}01`; return { fromIso: day(at(first)).startIso, toIso: day(now).endIso }; }
   if (p === "custom") { if (!from || !to || from > to) return null; return { fromIso: day(at(from)).startIso, toIso: day(at(to)).endIso }; }
   return { fromIso: day(new Date(now.getTime() - (Number(p) - 1) * 864e5)).startIso, toIso: day(now).endIso };
