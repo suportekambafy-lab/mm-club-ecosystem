@@ -80,14 +80,14 @@ export function buildThumbnailPrompt(
     hasFrame
       ? [
           "The attached image is a frame from the actual video. Use the real person/scene from it as the hero subject and keep their face, hairstyle, skin tone, body type, clothing and identity 100% recognizable — never invent a different person and never stylize into illustration or cartoon.",
-          "Cut the subject out of the original frame and rebuild the background from scratch with the art direction below: clean professional cut-out with a subtle rim light or thin outline for separation, retouched skin, corrected exposure and colour, sharp eyes.",
+          "Cut the subject out of the original frame and rebuild the background from scratch with the art direction below: clean professional cut-out with natural separation from the background, corrected exposure and colour, sharp eyes, and the person's real skin texture kept (no smoothing, no beauty filter, no plastic look).",
           "Discard everything else from the frame — original background clutter, any existing text, captions, logos, watermarks, subtitles, UI or player elements must not appear.",
         ].join(" ")
-      : "Invent a single striking hero subject that instantly communicates the topic — a real, photographic human or object, never flat vector art.",
+      : "Invent a single striking hero subject that instantly communicates the topic — a real, photographic human or object that looks like a genuine photo (natural skin texture, real materials), never flat vector art or a glossy 3D render.",
     `Video topic: ${input.topic}.`,
     input.channel ? `Channel/brand context: ${input.channel}.` : "",
     `Art direction: ${style.prompt}.`,
-    "Craft: professional studio lighting, cinematic colour grading, crisp micro-contrast, believable shadows and depth of field, high dynamic range, no muddy tones, no plastic AI sheen, no blurry or melted details, no extra fingers or distorted faces.",
+    "Craft: professional studio lighting, cinematic colour grading, crisp micro-contrast, believable shadows and depth of field, natural skin with visible texture, no HDR look, no muddy tones, no plastic AI sheen, no airbrushed faces, no blurry or melted details, no extra fingers or distorted faces.",
     `Render this EXACT short headline as the only text in the image, spelled character by character exactly as written: "${headline}".`,
     "Typography: heavy condensed sans-serif, huge (headline height around 22-30% of the image), tight tracking, pure white or the single accent colour, with a hard drop shadow or thick outline so it stays legible over anything. Keep it fully inside the frame with generous margin, on the opposite side of the subject's face, never covering the eyes. Maximum 5 words on at most 2 lines.",
     "Spelling must be perfect — no invented, duplicated, cropped or garbled letters. No second block of text, no watermark, no logo, no channel name, no play button, no YouTube UI, no progress bar, no duration badge, no emoji.",

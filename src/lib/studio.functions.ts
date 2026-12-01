@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { STUDIO_COSTS, IMAGE_FORMATS, videoSegments, videoCost, personSwapCost, SWAP_VOICES, SWAP_MAX_SECONDS, SWAP_MIN_SECONDS, type ImageFormat, type ImageStyle, type PeoplePreset, type SceneMode, type ConversionHook, type VideoStyle, type VideoFormat } from "./studio-config";
-import { buildImagePrompt, buildVideoPrompt, type BrandDna, type ProductCtx } from "./studio-prompt";
+import { buildImagePrompt, buildVideoPrompt, IMAGE_VARIATIONS, type BrandDna, type ProductCtx } from "./studio-prompt";
 import { consistencyBlock, pickContinuityStrategy, type ConsistencyLock } from "./studio-consistency";
 import { localeDirective, normalizeLegacyLocale, normalizeLegacyVoice, VOICE_GENDERS } from "./studio-languages";
 
@@ -234,7 +234,7 @@ function isBillingError(status: number, body: string): boolean {
 async function callGeminiImageModel(
   prompt: string,
   refs: { bytes: Uint8Array; mime: string }[] = [],
-  opts: { safetySuffix?: boolean } = {},
+  opts: { safetySuffix?: boolean; size?: string } = {},
 ): Promise<string> {
   const key = process.env.LOVABLE_API_KEY;
   if (!key) throw new Error("Fallback de imagem indisponível (LOVABLE_API_KEY não configurada).");
@@ -249,7 +249,9 @@ async function callGeminiImageModel(
       text: `${prompt}${suffix}`,
     },
   ];
-  for (const r of refs.slice(0, 3)) {
+  // Até 4 referências; se houver mais, a última (o avatar) fica sempre.
+  const kept = refs.length > 4 ? [...refs.slice(0, 3), refs[refs.length - 1]] : refs;
+  for (const r of kept) {
     content.push({ type: "image_url", image_url: { url: `data:${r.mime};base64,${bytesToB64(r.bytes)}` } });
   }
 
@@ -265,6 +267,8 @@ async function callGeminiImageModel(
       model: GEMINI_IMAGE_MODEL,
       messages: [{ role: "user", content }],
       modalities: ["image", "text"],
+      // Mantém o formato pedido (vertical/horizontal) também na segunda tentativa.
+      ...(opts.size ? { size: opts.size } : {}),
     }),
   });
   if (!res.ok) {
@@ -330,14 +334,14 @@ async function callImageModel(
     const json = (await res.json()) as { data?: { b64_json?: string }[] };
     const b64 = json.data?.[0]?.b64_json;
     if (b64) return b64;
-    return callGeminiImageModel(prompt, refs);
+    return callGeminiImageModel(prompt, refs, { size });
   }
   const text = await res.text().catch(() => "");
   if (res.status === 402) throw new Error("Créditos de IA esgotados de momento. Tenta mais tarde.");
   if (res.status === 429) throw new Error("Muitos pedidos ao mesmo tempo. Tenta daqui a pouco.");
   console.error("[studio] image gen failed", res.status, text.slice(0, 300));
   // Moderação ou outra falha: motor alternativo.
-  return callGeminiImageModel(prompt, refs);
+  return callGeminiImageModel(prompt, refs, { size });
 }
 
 
@@ -432,7 +436,8 @@ export const generateImages = createServerFn({ method: "POST" })
     }
 
     const generateOne = async (i: number) => {
-      const b64 = await callImageModel(refPrompt, fmt.size, refs);
+      // Cada foto com um enquadramento diferente: escolha real em vez de 4 quase iguais.
+      const b64 = await callImageModel(`${refPrompt} ${IMAGE_VARIATIONS[i % IMAGE_VARIATIONS.length]}`, fmt.size, refs);
       const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
       const path = `${userId}/images/${Date.now()}-${i}-${Math.random().toString(36).slice(2, 8)}.png`;
       const up = await supabase.storage.from(BUCKET).upload(path, bytes, {
@@ -878,7 +883,7 @@ export const startVideoGeneration = createServerFn({ method: "POST" })
         narration: Boolean(narrationVoice && narrationLocale),
         captions: false, // acrescentadas depois, fora do modelo de vídeo
         music: data.music !== "none",
-        hasPeople: data.people !== "none",
+        hasPeople: data.people !== "none" || Boolean(avatar),
       },
       auto_retry_count: 0,
     };
@@ -1740,7 +1745,7 @@ export const generateThumbnails = createServerFn({ method: "POST" })
       let b64: string;
       if (frame) {
         try {
-          b64 = await callGeminiImageModel(prompt, [frame], { safetySuffix: false });
+          b64 = await callGeminiImageModel(prompt, [frame], { safetySuffix: false, size: THUMB_SIZE });
         } catch {
           b64 = await callImageModel(prompt, THUMB_SIZE, [frame]);
         }
@@ -1862,18 +1867,20 @@ export const generateAvatarPortraits = createServerFn({ method: "POST" })
 
     const person = describeAvatar(data.traits);
     const base =
-      `Photorealistic studio portrait of one fictional brand ambassador: ${person}. ` +
-      "Waist-up, facing the camera, relaxed natural smile, soft key light, clean warm neutral backdrop, " +
-      "sharp detail on face and hair, real skin texture, 85mm lens look. No text, no logos, no product.";
+      `A real, unretouched photo of one ordinary fictional person (not a model): ${person}. ` +
+      "Waist-up, looking at the camera, taken with a good smartphone by a friend at home or in a café, soft daylight from a window, " +
+      "slightly lived-in background that is still recognisable. Real skin with visible pores, fine lines and small imperfections, " +
+      "a slightly asymmetric face, natural eyebrows, a few loose or flyaway hairs, natural teeth, true-to-life colours with neutral white balance. " +
+      "No beauty retouching, no plastic or airbrushed skin, no glossy CGI look, no studio backdrop, no perfect symmetry. No text, no logos, no product.";
     const prompt = refs.length > 0
       ? `${base} Use the attached photo only as a look reference: match the hair colour and style, skin tone, body type and overall vibe, but create a new, fictional person (not the same identity).`
       : base;
 
     const variations = [
-      "Slight three-quarter angle.",
-      "Straight-on, confident expression.",
-      "Head slightly tilted, friendly expression.",
-      "Candid laugh, natural moment.",
+      "Slight three-quarter angle, calm half smile.",
+      "Straight-on, relaxed neutral expression.",
+      "Head slightly tilted, friendly expression, mid-conversation.",
+      "Candid laugh caught naturally, slightly off-centre framing.",
     ];
 
     const results = await Promise.allSettled(

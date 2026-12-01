@@ -3,6 +3,8 @@
 import type { ConsistencyLock } from "./studio-consistency";
 
 const TEXT_MODEL = "google/gemini-3.1-flash-lite";
+/** Guião falado: modelo mais capaz (texto curto, custo de cêntimos), para soar a pessoa real. */
+const SCRIPT_MODEL = "google/gemini-3.6-flash";
 const GEMINI_QC_MODEL = "google/gemini-3.6-flash";
 const MAX_QC_BYTES = 18 * 1024 * 1024; // acima disto salta-se o QC visual
 
@@ -90,12 +92,15 @@ export async function generateNarrationScript(input: {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: TEXT_MODEL,
+        model: SCRIPT_MODEL,
         messages: [
           {
             role: "system",
             content:
-              "You write short, high-conversion advertising voice-over scripts. Return ONLY the spoken words, no scene directions, no quotes, no markdown.",
+              "You write what a real person says on camera when recommending a product to a friend in a short social video. " +
+              "It must sound spoken and natural, not like an advert: short sentences, everyday words, one concrete detail about the product, " +
+              "no slogans, no hype words (like 'incrível', 'revolucionário', 'descubra já'), no exclamation marks in every sentence. " +
+              "Return ONLY the spoken words, no scene directions, no quotes, no markdown.",
           },
           {
             role: "user",
@@ -107,7 +112,7 @@ export async function generateNarrationScript(input: {
               input.brand?.brand_name ? `Brand: ${input.brand.brand_name}.` : "",
               input.brand?.tone ? `Tone: ${input.brand.tone}.` : "",
               input.notes ? `Creative direction: ${input.notes}.` : "",
-              "Structure: hook, desire, close. End with a short call to action.",
+              "Structure: a natural first line that makes people keep watching, then why you like it, then a short, casual suggestion to try it.",
             ]
               .filter(Boolean)
               .join("\n"),
