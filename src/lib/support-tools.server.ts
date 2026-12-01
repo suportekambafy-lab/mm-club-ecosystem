@@ -4,7 +4,8 @@
  * Segurança: cada ação actua SEMPRE sobre o membro autenticado que está a
  * escrever no chat — o modelo nunca recebe nem escolhe um userId. Não existem
  * ações destrutivas nem de dinheiro (não altera planos, não cria créditos, não
- * cancela nada). Tudo é registado em `support_actions`, que também serve de
+ * cancela nada). A IA pode enviar um link MMpay ativo quando o membro quer
+ * comprar; o pagamento é feito pelo próprio membro no checkout. Tudo é registado em `support_actions`, que também serve de
  * travão de repetição (rate limit).
  */
 import { tool } from "ai";
@@ -239,6 +240,63 @@ export function buildSupportTools(actor: Actor, origin: string) {
           ok: true,
           message: `Link de entrada enviado para ${actor.email}.`,
         };
+      },
+    }),
+
+    /** Lista os links de pagamento ativos (o que se pode vender pelo chat). */
+    ver_links_de_pagamento: tool({
+      description:
+        "Lista os produtos à venda com link de pagamento ativo (nome, preço e código). Usa só quando o membro quer comprar, pede um link de pagamento ou pergunta o preço de um produto/serviço.",
+      inputSchema: z.object({}),
+      execute: async () => {
+        try {
+          const { activeSupportPayLinks } = await import("@/lib/support-payment.server");
+          const { supportLinkPrice } = await import("@/lib/support-payment");
+          const links = await activeSupportPayLinks();
+          if (!links.length) return { ok: false, message: "Não há links de pagamento ativos. Escala para humano." };
+          return {
+            ok: true,
+            links: links.slice(0, 40).map((l) => ({ codigo: l.code, produto: l.title, preco: supportLinkPrice(l) })),
+          };
+        } catch (err) {
+          console.error("[support-tools] list pay links failed", err);
+          return { ok: false, message: "Não consegui ver os links agora. Escala para humano." };
+        }
+      },
+    }),
+
+    /** Prepara o link de pagamento deste membro (a venda fica registada no suporte). */
+    enviar_link_de_pagamento: tool({
+      description:
+        "Prepara o link de pagamento de UM produto (pelo código de ver_links_de_pagamento) para o membro pagar. Usa só quando o membro confirmou o produto que quer comprar. Devolve a linha exacta a colar na resposta.",
+      inputSchema: z.object({
+        codigo: z.string().min(4).max(20).describe("Código do link, tal como veio de ver_links_de_pagamento"),
+      }),
+      execute: async ({ codigo }) => {
+        const gate = await tooSoon(actor.id, "payment_link", 0, 10);
+        if (gate.blocked) return { ok: false, message: `Não enviei: ${gate.reason}. Escala para humano.` };
+        try {
+          const { activeSupportPayLinks, createSupportPaymentRef } = await import("@/lib/support-payment.server");
+          const { supportLinkMarkdown, supportPaymentUrl, supportLinkPrice } = await import("@/lib/support-payment");
+          const link = (await activeSupportPayLinks()).find((l) => l.code === codigo.trim());
+          if (!link) return { ok: false, message: "Esse código não existe ou o link não está ativo. Vê de novo ver_links_de_pagamento." };
+          const db = await admin();
+          const { data: thread } = await db.from("support_threads").select("id").eq("user_id", actor.id).maybeSingle();
+          if (!thread?.id) return { ok: false, message: "Não encontrei esta conversa. Escala para humano." };
+          const token = await createSupportPaymentRef({ linkId: link.id, threadId: thread.id, agentId: null });
+          const url = supportPaymentUrl(origin, link.code, token);
+          await logAction(actor.id, "payment_link", { code: link.code, token });
+          return {
+            ok: true,
+            produto: link.title,
+            preco: supportLinkPrice(link),
+            linha_para_colar: supportLinkMarkdown(link, url),
+            message: "Cola a linha_para_colar exactamente como está (é um link clicável). Não alteres o endereço.",
+          };
+        } catch (err) {
+          console.error("[support-tools] pay link failed", err);
+          return { ok: false, message: "Não consegui preparar o link. Escala para humano." };
+        }
       },
     }),
 

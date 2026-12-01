@@ -273,12 +273,22 @@ async function insertPendingPayment(row: Record<string, unknown>): Promise<void>
   if (error) console.error("mmpay_payments insert failed", error.message);
 }
 
-/** Canal e vendedor de um pagamento: um ?ref= válido para este link torna a venda do closer. */
-async function attributionFor(linkId: string, ref?: string | null): Promise<{ lead_id: string | null; seller_id: string | null; sale_channel: "direta" | "closer" }> {
-  const direct = { lead_id: null, seller_id: null, sale_channel: "direta" as const };
+type SaleAttribution = { lead_id: string | null; seller_id: string | null; sale_channel: "direta" | "closer" | "suporte"; support_thread_id?: string | null };
+
+/**
+ * Canal e vendedor de um pagamento: um ?ref= de um lead torna a venda do closer;
+ * um ?ref= enviado no chat de suporte torna-a do suporte (atendente, ou nenhum quando foi a IA).
+ */
+async function attributionFor(linkId: string, ref?: string | null): Promise<SaleAttribution> {
+  const direct: SaleAttribution = { lead_id: null, seller_id: null, sale_channel: "direta" };
   if (!ref) return direct;
   const { data } = await supabaseAdmin.from("mmpay_lead_refs").select("lead_id, seller_id").eq("token", ref).eq("link_id", linkId).maybeSingle();
-  return data ? { lead_id: data.lead_id, seller_id: data.seller_id, sale_channel: "closer" } : direct;
+  if (data) return { lead_id: data.lead_id, seller_id: data.seller_id, sale_channel: "closer" };
+  try {
+    const { data: s, error } = await (supabaseAdmin as any).from("support_payment_refs").select("thread_id, agent_id").eq("token", ref).eq("link_id", linkId).maybeSingle();
+    if (!error && s) return { lead_id: null, seller_id: s.agent_id ?? null, sale_channel: "suporte", support_thread_id: s.thread_id };
+  } catch { /* tabela ainda por criar: venda direta */ }
+  return direct;
 }
 
 /** Abre o checkout Viva.com (cartão, MB WAY, Apple Pay e Google Pay). */

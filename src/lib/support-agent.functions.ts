@@ -430,6 +430,102 @@ export const agentSendMessage = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export type SupportSentLink = {
+  token: string;
+  title: string;
+  byAi: boolean;
+  agentName: string | null;
+  createdAt: string;
+  paid: boolean;
+};
+
+/** Todos os links de pagamento ativos + os já enviados nesta conversa (e se foram pagos). */
+export const listSupportPayLinks = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ threadId: z.string().uuid() }).parse(input))
+  .handler(async ({ context, data }) => {
+    await assertAgent(context as Ctx);
+    const { activeSupportPayLinks } = await import("@/lib/support-payment.server");
+    const links = await activeSupportPayLinks();
+    const db = await admin();
+    let sent: SupportSentLink[] = [];
+    const { data: refs, error } = await db
+      .from("support_payment_refs")
+      .select("token, link_id, agent_id, sent_by_ai, created_at, mmpay_links(title)")
+      .eq("thread_id", data.threadId)
+      .order("created_at", { ascending: false })
+      .limit(20);
+    if (!error && refs?.length) {
+      const { data: paid } = await db
+        .from("mmpay_payments")
+        .select("link_id")
+        .eq("support_thread_id", data.threadId)
+        .eq("status", "paid");
+      const paidLinks = new Set((paid ?? []).map((p: any) => p.link_id));
+      const store = await import("@/lib/support-store.server");
+      const people = await store.profilesById(refs.map((r: any) => r.agent_id ?? ""));
+      sent = refs.map((r: any) => ({
+        token: r.token,
+        title: r.mmpay_links?.title ?? "Link de pagamento",
+        byAi: Boolean(r.sent_by_ai),
+        agentName: r.agent_id ? (people.get(r.agent_id)?.display_name ?? "Atendente") : null,
+        createdAt: r.created_at,
+        paid: paidLinks.has(r.link_id),
+      }));
+    }
+    return { links, sent, ready: !error };
+  });
+
+/** Envia um link de pagamento ao membro: a venda fica do suporte (de quem enviou). */
+export const agentSendPaymentLink = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        threadId: z.string().uuid(),
+        linkId: z.string().uuid(),
+        note: z.string().trim().max(500).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ context, data }) => {
+    await assertAgent(context as Ctx);
+    await touchAgent(context.userId);
+    const { activeSupportPayLinks, createSupportPaymentRef } = await import(
+      "@/lib/support-payment.server"
+    );
+    const { supportLinkMessage, supportPaymentUrl } = await import("@/lib/support-payment");
+    const link = (await activeSupportPayLinks()).find((l) => l.id === data.linkId);
+    if (!link) throw new Error("Este link já não está ativo.");
+    const thread = await claim(data.threadId, context.userId, false);
+    const token = await createSupportPaymentRef({
+      linkId: link.id,
+      threadId: thread.id,
+      agentId: context.userId,
+    });
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const origin = new URL(getRequest().url).origin;
+    const store = await import("@/lib/support-store.server");
+    await store.insertMessage({
+      threadId: thread.id,
+      userId: thread.user_id,
+      clientId: `agent-pay-${token}`,
+      role: "agent",
+      content: supportLinkMessage(link, supportPaymentUrl(origin, link.code, token), data.note),
+      senderId: context.userId,
+    });
+    await store.updateThread(thread.id, { last_message_at: new Date().toISOString() });
+    await store.refreshMessageCount(thread.id);
+    await (await admin()).from("admin_action_log").insert({
+      actor_id: context.userId,
+      action: "support.send_payment_link",
+      entity_type: "support_thread",
+      entity_id: thread.id,
+      after: { code: link.code, token },
+    });
+    return { ok: true };
+  });
+
 /** Devolve a conversa à fila (outro atendente pode pegar). */
 export const agentReleaseThread = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -559,7 +655,33 @@ export type SupportDashboardResult = import("@/lib/support-dashboard").SupportDa
   activeNow: number;
   team: Array<AgentTeamMember & { conversations: number; messages: number; avgFirstReplySec: number | null }>;
   truncated: boolean;
+  /** Vendas pagas por links enviados no chat (atendentes + IA) no período. */
+  sales: { count: number; cents: number; aiCount: number };
 };
+
+/** Vendas do canal suporte no período (0 enquanto a migração 0045 não estiver aplicada). */
+async function supportSales(db: any, fromIso: string, toIso: string) {
+  const out = { count: 0, cents: 0, aiCount: 0 };
+  try {
+    const { data, error } = await db
+      .from("mmpay_payments")
+      .select("amount_cents, seller_id")
+      .eq("status", "paid")
+      .eq("sale_channel", "suporte")
+      .gte("paid_at", fromIso)
+      .lt("paid_at", toIso)
+      .limit(5000);
+    if (error) return out;
+    for (const p of data ?? []) {
+      out.count += 1;
+      out.cents += p.amount_cents ?? 0;
+      if (!p.seller_id) out.aiCount += 1;
+    }
+  } catch {
+    /* sem vendas */
+  }
+  return out;
+}
 
 export const agentDashboard = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -596,10 +718,11 @@ export const agentDashboard = createServerFn({ method: "GET" })
       if (page === MAX_PAGES - 1) truncated = true;
     }
 
-    const [queued, active, members] = await Promise.all([
+    const [queued, active, members, sales] = await Promise.all([
       db.from("support_threads").select("id", { count: "exact", head: true }).eq("status", "queued"),
       db.from("support_threads").select("id", { count: "exact", head: true }).eq("status", "active"),
       team(),
+      supportSales(db, data.fromIso, data.toIso),
     ]);
     const dash = buildDashboard(rows, data, data.by);
     const stats = new Map(dash.agents.map((a) => [a.agentId, a]));
@@ -622,6 +745,7 @@ export const agentDashboard = createServerFn({ method: "GET" })
       queueNow: queued.count ?? 0,
       activeNow: active.count ?? 0,
       truncated,
+      sales,
       team: everyone
         .map((m) => ({
           ...m,

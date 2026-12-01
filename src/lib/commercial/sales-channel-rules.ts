@@ -3,8 +3,10 @@
  * - "direta": o cliente pagou um link MMpay genérico, sem passar por um closer.
  * - "closer": o cliente pagou um link gerado a partir do seu lead, ou o closer fechou o lead à mão
  *   (ex.: transferência). Um lead fechado por um pagamento conta só pelo pagamento.
+ * - "suporte": o cliente pagou um link enviado no chat de suporte, por um atendente
+ *   (seller_id) ou pela IA (seller_id nulo).
  */
-export type SaleChannel = "direta" | "closer";
+export type SaleChannel = "direta" | "closer" | "suporte";
 
 export const LEAD_REF_PATTERN = /^[A-Za-z0-9]{10}$/;
 
@@ -37,6 +39,8 @@ export type SalesByChannel = {
   direct: ChannelTotals;
   closer: ChannelTotals & { viaLink: ChannelTotals; manual: ChannelTotals };
   sellers: SellerTotals[];
+  /** Vendas por links enviados no chat de suporte; `ai` = enviados pela IA. */
+  support: ChannelTotals & { ai: ChannelTotals; agents: SellerTotals[] };
 };
 
 const add = (t: ChannelTotals, cents: number) => {
@@ -56,7 +60,9 @@ export function summarizeByChannel(
     direct: { count: 0, cents: 0 },
     closer: { count: 0, cents: 0, viaLink: { count: 0, cents: 0 }, manual: { count: 0, cents: 0 } },
     sellers: [],
+    support: { count: 0, cents: 0, ai: { count: 0, cents: 0 }, agents: [] },
   };
+  const agents = new Map<string, SellerTotals>();
   const sellers = new Map<string | null, SellerTotals>();
   const credit = (id: string | null, cents: number) => {
     const s = sellers.get(id) ?? { id, count: 0, cents: 0 };
@@ -64,7 +70,15 @@ export function summarizeByChannel(
     sellers.set(id, s);
   };
   for (const p of payments) {
-    if (p.sale_channel === "closer") {
+    if (p.sale_channel === "suporte") {
+      add(out.support, p.amount_cents);
+      if (!p.seller_id) add(out.support.ai, p.amount_cents);
+      else {
+        const a = agents.get(p.seller_id) ?? { id: p.seller_id, count: 0, cents: 0 };
+        add(a, p.amount_cents);
+        agents.set(p.seller_id, a);
+      }
+    } else if (p.sale_channel === "closer") {
       add(out.closer, p.amount_cents);
       add(out.closer.viaLink, p.amount_cents);
       credit(p.seller_id, p.amount_cents);
@@ -77,5 +91,6 @@ export function summarizeByChannel(
     credit(l.sale_closed_by, cents);
   }
   out.sellers = [...sellers.values()].sort((a, b) => b.cents - a.cents);
+  out.support.agents = [...agents.values()].sort((a, b) => b.cents - a.cents);
   return out;
 }
