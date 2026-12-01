@@ -552,6 +552,8 @@ type VideoMeta = {
   qc?: unknown;
   auto_retry_count?: number;
   captions_locale?: string | null;
+  /** Falas de cada parte (vídeos longos): cada parte diz só a sua, sem repetir. */
+  narration_parts?: string[] | null;
   caption_job?: { requestId: string; statusUrl: string; responseUrl: string } | null;
   caption_done?: boolean;
   partial?: boolean;
@@ -566,7 +568,7 @@ function captionInput(videoUrl: string, locale: string): Record<string, unknown>
     language,
     font_name: "Montserrat",
     font_weight: "black",
-    font_size: 70,
+    font_size: 54,
     font_color: "white",
     highlight_color: "yellow",
     stroke_color: "black",
@@ -605,13 +607,57 @@ async function startSegmentJob(
   return startVideoJob({ prompt, aspect, seconds, ref: refs[0] ?? null, extraRefs: refs.slice(1), extendFrom });
 }
 
+/** Divide o guião pelas partes do vídeo, proporcional à duração de cada uma, cortando de preferência no fim de frases. */
+export function splitScript(script: string, durations: number[]): string[] {
+  const words = script.trim().split(/\s+/).filter(Boolean);
+  if (durations.length <= 1 || words.length === 0) return [words.join(" ")];
+  const total = durations.reduce((a, b) => a + b, 0);
+  const parts: string[] = [];
+  let start = 0;
+  let acc = 0;
+  for (let i = 0; i < durations.length; i++) {
+    if (i === durations.length - 1) {
+      parts.push(words.slice(start).join(" "));
+      break;
+    }
+    acc += durations[i];
+    const target = Math.round((acc / total) * words.length);
+    // procura o fim de frase mais próximo (até 4 palavras para cada lado)
+    let cut = Math.min(Math.max(target, start + 1), words.length);
+    let best = -1;
+    for (let d = 0; d <= 4 && best < 0; d++) {
+      for (const c of [cut + d, cut - d]) {
+        if (c > start && c < words.length && /[.!?…]$/.test(words[c - 1])) { best = c; break; }
+      }
+    }
+    if (best < 0) for (let d = 0; d <= 3 && best < 0; d++) {
+      for (const c of [cut + d, cut - d]) {
+        if (c > start && c < words.length && /[,;:]$/.test(words[c - 1])) { best = c; break; }
+      }
+    }
+    cut = best > 0 ? best : cut;
+    parts.push(words.slice(start, cut).join(" "));
+    start = cut;
+  }
+  return parts;
+}
+
+/** Fala obrigatória de uma parte (vídeos longos). */
+function partSpeech(parts: string[] | null | undefined, index: number): string {
+  if (!parts || parts.length <= 1) return "";
+  const line = parts[index]?.trim();
+  if (!line) return " In this part the person does not say anything new: no speech, only natural gestures and ambient sound.";
+  return ` SPOKEN LINES FOR THIS PART ONLY: the voice says exactly "${line}" — word for word, once, clearly, and nothing else. Do not repeat or rephrase anything said in other parts, do not continue talking after this line, and never cut a word in the middle.`;
+}
+
 /** Instrução para continuar o vídeo (parte 2, 3…). */
-function extendPrompt(base: string, index: number, total: number): string {
+function extendPrompt(base: string, index: number, total: number, speech = ""): string {
   const position =
     index === total - 1
-      ? "This is the final part: close the scene naturally and end on a clean hero shot of the product."
+      ? "This is the final part: close the scene naturally, with the person still in frame showing the product (no cut to a separate product shot)."
       : "Keep the action going; the video will be continued again afterwards.";
-  return `${position} Continuity is critical: start exactly where the previous part ended, with the same person holding the same product in the same hand. The product never appears, disappears, jumps or changes between frames. No captions or on-screen text. Original brief, for context only (keep the same people, product, language and voice): ${base}`;
+  const take = " One continuous take: no cuts, no jump to a close-up, no change of camera angle or framing.";
+  return `${position}${take} Continuity is critical: start exactly where the previous part ended, with the same person holding the same product in the same hand. The product never appears, disappears, jumps or changes between frames. No captions or on-screen text. Original brief, for context only (keep the same people, product, language and voice): ${base}.${speech}`;
 }
 
 
@@ -676,6 +722,8 @@ export const startVideoGeneration = createServerFn({ method: "POST" })
         })) ?? "";
     }
 
+    const narrationParts = narrationScript && multi ? splitScript(narrationScript, segments) : null;
+
     // ---- bíblia de consistência ----
     const { generateConsistencyLock } = await import("./studio-qc.server");
     const lock = await generateConsistencyLock({
@@ -694,7 +742,11 @@ export const startVideoGeneration = createServerFn({ method: "POST" })
       const voice = VOICE_GENDERS.find((v) => v.id === narrationVoice)?.directive ?? "premium voice-over";
       hardRequirements.push(
         `MANDATORY spoken voice-over: a ${voice} speaking ${localeDirective(narrationLocale)} Audio must be clearly audible, well mixed and perfectly synced with the picture.${
-          narrationScript ? ` The voice-over MUST say exactly this script: "${narrationScript}"` : ""
+          narrationScript
+            ? multi
+              ? " The script is split across the parts of the video: each part says ONLY the lines given for that part, so the whole video says the script exactly once, without repetitions."
+              : ` The voice-over MUST say exactly this script: "${narrationScript}"`
+            : ""
         }`,
       );
     } else {
@@ -777,7 +829,7 @@ export const startVideoGeneration = createServerFn({ method: "POST" })
       if (strategy === "sequential" || strategy === "extend") {
         const firstId = await startSegmentJob(
           strategy === "extend"
-            ? `${basePrompt}. This first part lasts ${segments[0]}s; the video will be continued afterwards, so do not end the scene yet.`
+            ? `${basePrompt}. This first part lasts ${segments[0]}s; the video will be continued afterwards, so do not end the scene yet. One continuous take: no cuts, no jump to a close-up, no change of camera angle or framing.${partSpeech(narrationParts, 0)}`
             : segmentPrompt(basePrompt, 0, segments.length, segments[0], strategy),
           aspect,
           segments[0],
@@ -849,6 +901,7 @@ export const startVideoGeneration = createServerFn({ method: "POST" })
           narration_locale: narrationLocale,
           narration_voice: narrationVoice,
           narration_script: narrationScript || null,
+          narration_parts: narrationParts,
           captions_locale: captionLocale,
         } as never,
 
@@ -988,7 +1041,7 @@ export const pollVideoGeneration = createServerFn({ method: "POST" })
         try {
           next.interaction_id = extendMode
             ? await startSegmentJob(
-                extendPrompt(basePrompt, next.index, segs.length),
+                extendPrompt(basePrompt, next.index, segs.length, partSpeech(meta.narration_parts, next.index)),
                 aspect,
                 next.duration,
                 [],
