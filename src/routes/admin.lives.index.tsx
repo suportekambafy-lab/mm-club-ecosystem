@@ -20,6 +20,7 @@ import { uploadMedia } from "@/lib/media-upload";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { resolveLiveCoverUrl } from "@/lib/live-cover-url";
+import { LIVE_NOTICE_LABEL, liveNoticeBlockedReason, type LiveNotice } from "@/lib/live-notice-window";
 
 const GUEST_LINK_ORIGIN = "https://mmclub.pt";
 
@@ -960,28 +961,34 @@ function LivesSection({
 function AnnounceLiveButton({ row }: { row: LiveRow }) {
   const announce = useServerFn(adminAnnounceLive);
   const [busy, setBusy] = useState<"test" | "all" | null>(null);
+  const notices: LiveNotice[] = ["scheduled", "tomorrow", "today"];
+  const blocked = (n: LiveNotice) => liveNoticeBlockedReason(n, row.starts_at);
+  const firstOpen = notices.slice().reverse().find((n) => !blocked(n)) ?? "scheduled";
+  const [notice, setNotice] = useState<LiveNotice>(firstOpen);
+  const why = blocked(notice);
 
   async function run(test: boolean) {
+    const label = LIVE_NOTICE_LABEL[notice];
     if (
       !test &&
       !window.confirm(
-        `Enviar o email da live "${row.title}" a todos os alunos? Quem já o recebeu não volta a receber.`,
+        `Enviar o aviso "${label}" da live "${row.title}" a todos os alunos?\nCada pessoa só recebe este aviso uma vez: quem já o recebeu não volta a receber.`,
       )
     ) {
       return;
     }
     setBusy(test ? "test" : "all");
     try {
-      const r = (await announce({ data: { id: row.id, test } })) as {
+      const r = (await announce({ data: { id: row.id, test, notice } })) as {
         sent: number;
         skipped: number;
         failed: number;
         heldBySafeMode: number;
         to: string | null;
       };
-      if (test) toast.success(`Email de teste enviado para ${r.to}.`);
-      else if (r.failed > 0) toast.error(`Enviado a ${r.sent} aluno(s). Falhou para ${r.failed}.`);
-      else toast.success(`Enviado a ${r.sent} aluno(s). ${r.skipped} já o tinham recebido.`);
+      if (test) toast.success(`Email de teste ("${label}") enviado para ${r.to}.`);
+      else if (r.failed > 0) toast.error(`"${label}": enviado a ${r.sent} aluno(s). Falhou para ${r.failed}.`);
+      else toast.success(`"${label}": enviado a ${r.sent} aluno(s). ${r.skipped} já o tinham recebido.`);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -991,12 +998,26 @@ function AnnounceLiveButton({ row }: { row: LiveRow }) {
 
   return (
     <>
+      <select
+        value={notice}
+        onChange={(e) => setNotice(e.target.value as LiveNotice)}
+        disabled={busy !== null}
+        className="rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs outline-none focus:border-primary/50"
+        title="Tipo de aviso por email"
+      >
+        {notices.map((n) => (
+          <option key={n} value={n}>
+            Aviso: {LIVE_NOTICE_LABEL[n]}
+            {blocked(n) ? " (indisponível hoje)" : ""}
+          </option>
+        ))}
+      </select>
       <button
         type="button"
         onClick={() => run(true)}
         disabled={busy !== null}
         className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-xs hover:border-primary/40 disabled:opacity-60"
-        title="Envia o email desta live só para ti, para veres como fica"
+        title="Envia este aviso só para ti, para veres como fica"
       >
         {busy === "test" ? <Loader2 className="h-3 w-3 animate-spin" /> : <Mail className="h-3 w-3" />}
         Testar email
@@ -1004,9 +1025,9 @@ function AnnounceLiveButton({ row }: { row: LiveRow }) {
       <button
         type="button"
         onClick={() => run(false)}
-        disabled={busy !== null}
-        className="inline-flex items-center gap-1 rounded-full border border-primary/40 px-3 py-1.5 text-xs hover:bg-primary/10 disabled:opacity-60"
-        title="Envia o email desta live a todos os alunos (quem já recebeu não recebe outra vez)"
+        disabled={busy !== null || Boolean(why)}
+        className="inline-flex items-center gap-1 rounded-full border border-primary/40 px-3 py-1.5 text-xs hover:bg-primary/10 disabled:opacity-50"
+        title={why ?? "Envia este aviso a todos os alunos (cada pessoa recebe-o só uma vez)"}
       >
         {busy === "all" ? <Loader2 className="h-3 w-3 animate-spin" /> : <Mail className="h-3 w-3" />}
         Enviar aviso aos alunos

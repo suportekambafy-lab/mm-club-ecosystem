@@ -508,7 +508,15 @@ export const adminCreateLive = createServerFn({ method: "POST" })
 // are skipped). `test: true` sends only to the admin's own email.
 export const adminAnnounceLive = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i) => z.object({ id: z.string().uuid(), test: z.boolean() }).parse(i))
+  .inputValidator((i) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        test: z.boolean(),
+        notice: z.enum(["scheduled", "tomorrow", "today"]).optional(),
+      })
+      .parse(i),
+  )
   .handler(async ({ data, context }) => {
     await requireAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -519,7 +527,12 @@ export const adminAnnounceLive = createServerFn({ method: "POST" })
       if (!onlyEmail) throw new Error("A tua conta não tem email.");
     }
     const { sendLiveAnnouncement } = await import("@/lib/live-announce.server");
-    const r = await sendLiveAnnouncement({ liveId: data.id, deliverInSafeMode: true, onlyEmail });
+    const r = await sendLiveAnnouncement({
+      liveId: data.id,
+      deliverInSafeMode: true,
+      onlyEmail,
+      notice: data.notice ?? "scheduled",
+    });
     return { ...r, to: onlyEmail ?? null };
   });
 
