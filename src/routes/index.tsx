@@ -1036,9 +1036,8 @@ function Footer() {
         <div className="flex flex-col items-center gap-6 sm:flex-row sm:justify-between">
           <MMLogo />
           <nav className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs text-muted-foreground">
-            <Link to="/termos" className="hover:text-foreground">Termos</Link>
+            <Link to="/termos" className="hover:text-foreground">Termos do Contrato</Link>
             <Link to="/privacidade" className="hover:text-foreground">Privacidade</Link>
-            <Link to="/reembolsos" className="hover:text-foreground">Reembolsos</Link>
             <Link to="/suporte" className="hover:text-foreground">Suporte</Link>
           </nav>
         </div>
