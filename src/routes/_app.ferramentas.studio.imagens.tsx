@@ -202,7 +202,7 @@ function ImagensPage() {
                 ))
               : assets.map((a) => (
                   <div key={a.id} className="group relative overflow-hidden rounded-[20px] ring-1 ring-border bg-black">
-                    <Thumb src={a.url} w={720} eager />
+                    <Thumb src={a.url} eager />
                     <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/80 to-transparent p-3 opacity-0 transition group-hover:opacity-100">
                       <a
                         href={directDownloadUrl(a.url, creativeFilename(a.id, "image", a.url))}

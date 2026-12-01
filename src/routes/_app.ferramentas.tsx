@@ -34,7 +34,7 @@ import { CreditsTopupModal } from "@/components/mm/studio/credits-topup-modal";
 import { LogoArt, StyleArt, moodOf } from "@/components/mm/studio/studio-art";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { Thumb } from "@/components/mm/studio/media-thumb";
+import { Thumb, thumbSrc } from "@/components/mm/studio/media-thumb";
 
 export const Route = createFileRoute("/_app/ferramentas")({
   head: () => ({
@@ -354,7 +354,7 @@ function ToolCard({
 /* ---------- previews (no stock photos: the member's own product/creations, or drawn art) ---------- */
 
 function PhotoPreview({ photo, last }: { photo: string | null; last: string | null }) {
-  if (last) return <Thumb src={last} w={640} className="object-[center_25%]" />;
+  if (last) return <Thumb src={last} className="object-[center_25%]" />;
   return (
     <div className="relative h-full w-full" style={{ background: "radial-gradient(90% 80% at 50% 10%, #3a2a17, #0d0c0b 70%)" }}>
       {(["beleza", "luxo", "tecnologia"] as const).map((id, i) => (
@@ -488,7 +488,7 @@ function SwapPreview({ avatar, example }: { avatar: string | null; example: Show
         <Repeat className="h-4 w-4" />
       </span>
       <div className="relative h-[66%] overflow-hidden rounded-xl shadow md:h-[84%]-[0_20px_40px_-12px_rgba(0,0,0,0.8)] ring-1 ring-primary/60" style={{ aspectRatio: "9 / 16" }}>
-        {example ? <ShowcaseMedia item={example} /> : avatar ? <Thumb src={avatar} w={360} /> : <PersonArt tone="#5a3d24" className="h-full w-full" />}
+        {example ? <ShowcaseMedia item={example} /> : avatar ? <Thumb src={avatar} /> : <PersonArt tone="#5a3d24" className="h-full w-full" />}
         <span className="absolute inset-x-0 bottom-1 text-center text-[9px] font-semibold text-white">Depois</span>
       </div>
     </div>
@@ -511,7 +511,7 @@ function AvatarPreview({ avatars }: { avatars: string[] }) {
           }}
         >
           {avatars[i] ? (
-            <Thumb src={avatars[i]} w={360} />
+            <Thumb src={avatars[i]} />
           ) : (
             <PersonArt tone={tone} className="h-full w-full" />
           )}
@@ -522,7 +522,10 @@ function AvatarPreview({ avatars }: { avatars: string[] }) {
 }
 
 function AssetThumb({ asset, className }: { asset: AssetRow; className?: string }) {
-  return <Thumb src={asset.url} w={360} className={className} />;
+  if (asset.kind === "video") {
+    return <video src={asset.url ?? undefined} poster={thumbSrc(asset.url)} muted playsInline preload="none" className={cn("h-full w-full object-cover", className)} />;
+  }
+  return <Thumb src={asset.url} className={className} />;
 }
 
 function SetupPill({ done, to, label }: { done: boolean; to: string; label: string }) {

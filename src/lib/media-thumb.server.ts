@@ -82,8 +82,8 @@ export async function makeThumb(sourceUrl: string, width: number): Promise<Thumb
       if (isVideo) args.push("-ss", "0.5");
       args.push("-i", src, "-frames:v", "1", "-vf", vf);
       // Fotos podem ter fundo transparente (logotipos): manter a transparência no WebP.
-      if (fmt === "webp") args.push("-c:v", "libwebp", "-quality", "74", "-compression_level", "4", ...(isVideo ? [] : ["-pix_fmt", "yuva420p"]));
-      else args.push("-q:v", "5");
+      if (fmt === "webp") args.push("-c:v", "libwebp", "-quality", "85", "-compression_level", "4", ...(isVideo ? [] : ["-pix_fmt", "yuva420p"]));
+      else args.push("-q:v", "3");
       args.push(out);
       const res = await run(bin, args, 25_000);
       if (res.code !== 0) return null;

@@ -49,7 +49,7 @@ export function ProductPicker({
                 )}
               >
                 {photo ? (
-                  <Thumb src={photo} w={320} />
+                  <Thumb src={photo} />
                 ) : (
                   <StyleArt id={ART_MOODS[index % ART_MOODS.length]} className="h-full w-full" />
                 )}

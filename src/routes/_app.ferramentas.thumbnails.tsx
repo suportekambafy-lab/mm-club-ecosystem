@@ -225,7 +225,7 @@ function ThumbnailBuilder() {
                       key={r.id}
                       className="group relative overflow-hidden rounded-[20px] ring-1 ring-border bg-black"
                     >
-                      <Thumb src={r.url} w={720} alt="Thumbnail gerada" className="aspect-video" />
+                      <Thumb src={r.url} alt="Thumbnail gerada" className="aspect-video" />
                       <a
                         href={r.url}
                         download

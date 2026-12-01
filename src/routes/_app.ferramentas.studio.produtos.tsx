@@ -53,7 +53,7 @@ function ProdutosPage() {
             <div key={p.id} className="group relative overflow-hidden rounded-[20px] ring-1 ring-border bg-surface-1 p-4">
               <div className="flex gap-3">
                 <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl ring-1 ring-border bg-surface-2">
-                  {p.photos?.[0] ? <Thumb src={p.photos[0]} w={360} /> : <Package className="m-auto h-6 w-6 text-muted-foreground" />}
+                  {p.photos?.[0] ? <Thumb src={p.photos[0]} /> : <Package className="m-auto h-6 w-6 text-muted-foreground" />}
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium text-foreground">{p.name}</p>

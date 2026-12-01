@@ -12,7 +12,7 @@ export const Route = createFileRoute("/api/public/studio-thumb")({
       GET: async ({ request }) => {
         const q = new URL(request.url).searchParams;
         const src = q.get("u") ?? "";
-        const w = Math.min(960, Math.max(120, Math.round(Number(q.get("w")) || 480)));
+        const w = Math.min(960, Math.max(120, Math.round(Number(q.get("w")) || 960)));
         const { isAllowedSource, makeThumb, VIDEO_RE } = await import("@/lib/media-thumb.server");
         if (!isAllowedSource(src)) return new Response("Bad source", { status: 400 });
         const thumb = await makeThumb(src, w);

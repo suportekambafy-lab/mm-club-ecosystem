@@ -6,7 +6,7 @@ import { listAssets } from "@/lib/studio.functions";
 import { VideoPlaylist } from "@/components/mm/video-playlist";
 import { MergedDownloadButton } from "@/components/mm/merged-download-button";
 import { directDownloadUrl } from "@/lib/download-url";
-import { Thumb, thumbSrc } from "@/components/mm/studio/media-thumb";
+import { thumbSrc } from "@/components/mm/studio/media-thumb";
 
 type Row = {
   id: string;
@@ -55,7 +55,7 @@ export function VideoHistory() {
                 >
                   {ready && first ? (
                     <>
-                      <Thumb src={first} />
+                      <video src={first} poster={thumbSrc(first)} muted playsInline preload="none" className="h-full w-full object-cover" />
                       <span className="absolute inset-0 flex items-center justify-center">
                         <span className="flex h-11 w-11 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur transition group-hover:scale-110">
                           <Play className="h-5 w-5 fill-current" />

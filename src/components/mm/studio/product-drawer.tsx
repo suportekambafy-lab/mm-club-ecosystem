@@ -151,7 +151,7 @@ export function ProductDrawer({ initial, onClose, onSaved }: { initial?: Product
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
               {photos.map((p, i) => (
                 <div key={i} className="group relative aspect-square overflow-hidden rounded-xl ring-1 ring-border">
-                  <Thumb src={p} w={320} />
+                  <Thumb src={p} />
                   <button
                     type="button"
                     onClick={() => setPhotos(photos.filter((_, idx) => idx !== i))}

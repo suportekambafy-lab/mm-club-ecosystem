@@ -395,7 +395,7 @@ function LogotiposPage() {
                   ))
                 : appAssets.map((a) => (
                     <figure key={a.id} className="overflow-hidden rounded-[20px] ring-1 ring-border bg-surface-1">
-                      <Thumb src={a.url} w={720} alt={`${a.label} — ${name}`} className="h-auto" />
+                      <Thumb src={a.url} alt={`${a.label} — ${name}`} className="h-auto" />
                       <figcaption className="flex items-center justify-between gap-2 border-t border-border p-3">
                         <span className="text-xs text-muted-foreground">{a.label}</span>
                         <a

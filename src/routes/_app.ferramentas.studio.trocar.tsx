@@ -250,7 +250,7 @@ function SwapPage() {
                           onClick={() => void onPickSaved(s)}
                           className="relative aspect-[9/16] w-24 shrink-0 overflow-hidden rounded-xl bg-black ring-1 ring-border transition hover:ring-2 hover:ring-primary sm:w-28"
                         >
-                          <Thumb src={s.url} w={240} />
+                          <Thumb src={s.url} />
                           {picking === s.path && (
                             <span className="absolute inset-0 flex items-center justify-center bg-black/50">
                               <Loader2 className="h-5 w-5 animate-spin text-white" />

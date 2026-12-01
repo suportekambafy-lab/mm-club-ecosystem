@@ -12,7 +12,6 @@ import { cn } from "@/lib/utils";
 import { useConfirm } from "@/components/mm/confirm-dialog";
 import { Thumb, thumbSrc } from "@/components/mm/studio/media-thumb";
 
-const PAGE = 24;
 
 export const Route = createFileRoute("/_app/ferramentas/studio/criativos")({
   component: CriativosPage,
@@ -34,8 +33,6 @@ type AssetRow = {
 function CriativosPage() {
   const [tab, setTab] = useState<"all" | "image" | "video">("all");
   const [active, setActive] = useState<AssetRow | null>(null);
-  const [shown, setShown] = useState(PAGE);
-  useEffect(() => setShown(PAGE), [tab]);
   const fn = useServerFn(listAssets);
   const del = useServerFn(deleteAsset);
   const poll = useServerFn(pollVideoGeneration);
@@ -116,7 +113,7 @@ function CriativosPage() {
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-          {rows.slice(0, shown).map((a) => (
+          {rows.map((a) => (
             <button
               key={a.id}
               type="button"
@@ -145,17 +142,6 @@ function CriativosPage() {
           ))}
         </div>
       )}
-      {!isLoading && rows.length > shown && (
-        <div className="flex justify-center">
-          <button
-            type="button"
-            onClick={() => setShown((n) => n + PAGE)}
-            className="rounded-full border border-border bg-surface-1 px-5 py-2.5 text-sm font-medium text-foreground transition hover:border-primary/50"
-          >
-            Ver mais ({rows.length - shown})
-          </button>
-        </div>
-      )}
 
       {active && (
         <AssetModal
@@ -168,19 +154,25 @@ function CriativosPage() {
   );
 }
 
-/** Miniatura leve; o vídeo só é descarregado quando se passa o rato por cima (computador). */
 function VideoThumb({ src }: { src: string }) {
-  const [hover, setHover] = useState(false);
+  const ref = useRef<HTMLVideoElement | null>(null);
   return (
     <div
       className="relative aspect-square w-full overflow-hidden bg-surface-2"
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
+      onMouseEnter={() => { const v = ref.current; if (v) { v.currentTime = 0; v.play().catch(() => {}); } }}
+      onMouseLeave={() => { const v = ref.current; if (v) { v.pause(); v.currentTime = 0; } }}
     >
-      <Thumb src={src} />
-      {hover && src && (
-        <video src={src} muted playsInline loop autoPlay preload="auto" className="absolute inset-0 h-full w-full object-cover" />
-      )}
+      <video
+        ref={ref}
+        src={src}
+        // Capa leve (imagem do próprio vídeo); o vídeo só descarrega quando toca.
+        poster={thumbSrc(src)}
+        muted
+        playsInline
+        loop
+        preload="none"
+        className="h-full w-full object-cover"
+      />
     </div>
   );
 }
@@ -277,7 +269,7 @@ function AssetModal({ asset, onClose, onDelete }: { asset: AssetRow; onClose: ()
                   return (
                     <VideoPlaylist
                       urls={segUrls}
-                      poster={thumbSrc(asset.url, 720)}
+                      poster={thumbSrc(asset.url)}
                       className={(square ? "aspect-square" : "aspect-[9/16]") + " h-[60vh] max-h-[70vh] max-w-full"}
                     />
                   );
@@ -287,7 +279,7 @@ function AssetModal({ asset, onClose, onDelete }: { asset: AssetRow; onClose: ()
                   <video
                     key={asset.url}
                     src={asset.url}
-                    poster={thumbSrc(asset.url, 720)}
+                    poster={thumbSrc(asset.url)}
                     controls
                     autoPlay
                     muted

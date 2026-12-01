@@ -40,7 +40,7 @@ export function StyleArt({ id, photo, className }: { id: string; photo?: string 
     >
       {photo ? (
         <img
-          src={thumbSrc(photo, 320)}
+          src={thumbSrc(photo, 640)}
           alt=""
           loading="lazy"
           decoding="async"

@@ -65,7 +65,7 @@ export function AvatarStep({
                   active ? "ring-2 ring-primary ring-offset-2 ring-offset-[color:var(--surface-1)]" : "ring-border group-hover:ring-primary/40",
                 )}
               >
-                <Thumb src={a.url} w={320} />
+                <Thumb src={a.url} />
                 {active && <Tick />}
               </span>
               <span className={cn("mt-1.5 block truncate text-xs font-medium", active ? "text-foreground" : "text-muted-foreground")}>{a.name}</span>

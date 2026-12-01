@@ -22,7 +22,7 @@ export function isVideoUrl(src: string | null | undefined): boolean {
  * As fotos do Studio têm ~2300×3500 px (1–2 MB); a miniatura de 480 px tem ~30–60 KB.
  * Para vídeos devolve uma imagem do primeiro segundo.
  */
-export function thumbSrc(src: string | null | undefined, w = 480): string | undefined {
+export function thumbSrc(src: string | null | undefined, w = 960): string | undefined {
   if (!src) return undefined;
   if (!isStorageUrl(src)) return src;
   return `/api/public/studio-thumb?w=${w}&u=${encodeURIComponent(src)}`;
@@ -34,7 +34,7 @@ export function thumbSrc(src: string | null | undefined, w = 480): string | unde
  */
 export function Thumb({
   src,
-  w = 480,
+  w = 960,
   className,
   alt = "",
   eager = false,
@@ -94,7 +94,7 @@ export function LazyAutoplayVideo({ src, poster, className }: { src: string; pos
     <video
       ref={ref}
       src={seen ? src : undefined}
-      poster={thumbSrc(poster && !isVideoUrl(poster) ? poster : src, 480)}
+      poster={thumbSrc(poster && !isVideoUrl(poster) ? poster : src)}
       muted
       loop
       playsInline
