@@ -46,8 +46,9 @@ export function isAllowedSource(raw: string): boolean {
     const u = new URL(raw);
     const base = process.env.SUPABASE_URL ? new URL(process.env.SUPABASE_URL) : null;
     if (u.protocol !== "https:") return false;
-    if (base && u.host !== base.host) return false;
-    if (!base && !u.host.endsWith(".supabase.co")) return false;
+    // O projeto antigo (Lovable) ainda guarda muitos ficheiros antigos dos membros.
+    const hosts = [base?.host, "yarjxrbhxaawzdizmvlh.supabase.co"].filter(Boolean);
+    if (!hosts.includes(u.host)) return false;
     return u.pathname.startsWith("/storage/v1/object/");
   } catch {
     return false;

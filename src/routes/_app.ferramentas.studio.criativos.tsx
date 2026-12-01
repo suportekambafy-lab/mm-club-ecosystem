@@ -178,7 +178,7 @@ function VideoThumb({ src }: { src: string }) {
       onMouseLeave={() => setHover(false)}
     >
       <Thumb src={src} />
-      {hover && (
+      {hover && src && (
         <video src={src} muted playsInline loop autoPlay preload="auto" className="absolute inset-0 h-full w-full object-cover" />
       )}
     </div>
