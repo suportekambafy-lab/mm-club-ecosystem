@@ -18,6 +18,8 @@ import {
 import { adminGetGuestLink } from "@/lib/live-guest.functions";
 import { uploadMedia } from "@/lib/media-upload";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { resolveLiveCoverUrl } from "@/lib/live-cover-url";
 
 const GUEST_LINK_ORIGIN = "https://mmclub.pt";
 
@@ -1016,7 +1018,9 @@ function AnnounceLiveButton({ row }: { row: LiveRow }) {
 function EditLiveButton({ row, onSaved }: { row: LiveRow; onSaved: () => void }) {
   const update = useServerFn(adminUpdateLive);
   const regenCover = useServerFn(adminRegenerateLiveCover);
+  const previewCoverFn = useServerFn(adminPreviewLiveCover);
   const [open, setOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [title, setTitle] = useState(row.title);
@@ -1047,6 +1051,7 @@ function EditLiveButton({ row, onSaved }: { row: LiveRow; onSaved: () => void })
     setNotify(true);
     setAskCover(false);
     setSpeakerUrl("");
+    setAiOpen(false);
   }
 
   async function handleSave(regenerateCover: boolean) {
@@ -1207,11 +1212,32 @@ function EditLiveButton({ row, onSaved }: { row: LiveRow; onSaved: () => void })
                 <img
                   loading="lazy"
                   decoding="async"
-                  src={coverUrl}
+                  src={resolveLiveCoverUrl(coverUrl) ?? coverUrl}
                   alt="Capa da live"
                   className="h-32 w-full rounded-lg object-cover"
                 />
               ) : null}
+              {aiOpen ? (
+                <AiCoverPanel
+                  title={title}
+                  startsAt={startsAt}
+                  generate={previewCoverFn}
+                  onUse={(url) => {
+                    setCoverUrl(url);
+                    setAiOpen(false);
+                    toast.success("Capa nova escolhida. Carrega em Guardar para a gravar.");
+                  }}
+                  onClose={() => setAiOpen(false)}
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAiOpen(true)}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-primary/50 bg-primary/5 px-3 py-2.5 text-xs font-medium text-primary hover:bg-primary/10"
+                >
+                  <Sparkles className="h-3.5 w-3.5" /> Gerar nova capa com IA (com a tua foto)
+                </button>
+              )}
               {timeChanged && row.status === "scheduled" ? (
                 <label className="flex items-start gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs">
                   <input
@@ -1330,6 +1356,188 @@ function EditLiveButton({ row, onSaved }: { row: LiveRow; onSaved: () => void })
       )}
 
     </>
+  );
+}
+
+// Painel para gerar uma capa nova com IA a partir de uma foto (perfil ou carregada).
+// Só gera uma pré-visualização: a capa da live só muda quando o admin carrega em Guardar.
+function AiCoverPanel({
+  title,
+  startsAt,
+  generate,
+  onUse,
+  onClose,
+}: {
+  title: string;
+  startsAt: string;
+  generate: (args: {
+    data: { title: string; starts_at?: string; speaker_image_url?: string; guest_image_url?: string };
+  }) => Promise<{ cover_url: string }>;
+  onUse: (url: string) => void;
+  onClose: () => void;
+}) {
+  const [speakerUrl, setSpeakerUrl] = useState("");
+  const [guestUrl, setGuestUrl] = useState("");
+  const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
+  const [uploading, setUploading] = useState<"speaker" | "guest" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const { data: auth } = await supabase.auth.getUser();
+      const uid = auth.user?.id;
+      if (!uid) return;
+      const { data } = await supabase.from("profiles").select("avatar_url").eq("id", uid).maybeSingle();
+      const url = (data as { avatar_url?: string | null } | null)?.avatar_url ?? null;
+      if (alive && url && /^https?:\/\//.test(url)) {
+        setProfilePhoto(url);
+        setSpeakerUrl((cur) => cur || url);
+      }
+    })().catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  async function upload(kind: "speaker" | "guest", file: File) {
+    setErr(null);
+    setUploading(kind);
+    try {
+      const { url } = await uploadMedia("course-media", file, "lives-speakers");
+      if (kind === "speaker") setSpeakerUrl(url);
+      else setGuestUrl(url);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setUploading(null);
+    }
+  }
+
+  async function run() {
+    setErr(null);
+    if (!speakerUrl) {
+      setErr("Escolhe primeiro a foto que vai aparecer na capa.");
+      return;
+    }
+    if (title.trim().length < 3) {
+      setErr("O título tem de ter pelo menos 3 letras.");
+      return;
+    }
+    setBusy(true);
+    setPreview(null);
+    try {
+      const r = await generate({
+        data: {
+          title: title.trim(),
+          starts_at: startsAt ? new Date(startsAt).toISOString() : undefined,
+          speaker_image_url: speakerUrl,
+          guest_image_url: guestUrl || undefined,
+        },
+      });
+      setPreview(r.cover_url);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const photoSlot = (kind: "speaker" | "guest") => {
+    const url = kind === "speaker" ? speakerUrl : guestUrl;
+    return (
+      <div className="flex items-center gap-3">
+        <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-1">
+          {url ? (
+            <img src={url} alt="" className="h-full w-full object-cover" />
+          ) : (
+            <Sparkles className="h-4 w-4 text-primary" />
+          )}
+        </div>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <label className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border bg-surface-1 px-3 py-1.5 text-xs hover:border-primary/40">
+            {uploading === kind ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />}
+            {url ? "Trocar foto" : "Carregar foto"}
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void upload(kind, f);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          {kind === "speaker" && profilePhoto && url !== profilePhoto ? (
+            <button
+              type="button"
+              onClick={() => setSpeakerUrl(profilePhoto)}
+              className="text-[11px] text-primary underline"
+            >
+              Usar a minha foto de perfil
+            </button>
+          ) : null}
+          {url ? (
+            <button
+              type="button"
+              onClick={() => (kind === "speaker" ? setSpeakerUrl("") : setGuestUrl(""))}
+              className="text-[11px] text-muted-foreground underline"
+            >
+              Remover
+            </button>
+          ) : null}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-3 rounded-xl border border-primary/40 bg-primary/5 p-3">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="text-sm font-medium">Nova capa com IA</p>
+          <p className="text-[11px] text-muted-foreground">
+            Usa um retrato nítido, de frente. A IA mantém a cara e cria a capa MM Club.
+          </p>
+        </div>
+        <button type="button" onClick={onClose} className="text-[11px] text-muted-foreground underline">
+          Fechar
+        </button>
+      </div>
+      <div>
+        <p className="mb-1 text-[11px] uppercase tracking-widest text-muted-foreground">Foto do palestrante</p>
+        {photoSlot("speaker")}
+      </div>
+      <div>
+        <p className="mb-1 text-[11px] uppercase tracking-widest text-muted-foreground">Foto do convidado (opcional)</p>
+        {photoSlot("guest")}
+      </div>
+      <button
+        type="button"
+        onClick={() => void run()}
+        disabled={busy || uploading !== null || !speakerUrl}
+        className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-medium text-primary-foreground disabled:opacity-60"
+      >
+        {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
+        {busy ? "A gerar a capa… (pode levar 1 minuto)" : preview ? "Gerar outra versão" : "Gerar capa"}
+      </button>
+      {err ? <p className="text-xs text-destructive">{err}</p> : null}
+      {preview ? (
+        <div className="space-y-2">
+          <img src={preview} alt="Nova capa" className="w-full rounded-lg border border-border object-cover" />
+          <button
+            type="button"
+            onClick={() => onUse(preview)}
+            className="inline-flex w-full items-center justify-center rounded-full border border-primary/60 bg-surface-1 px-4 py-2 text-xs font-medium text-primary hover:bg-primary/10"
+          >
+            Usar esta capa
+          </button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
