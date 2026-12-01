@@ -335,7 +335,7 @@ function AuthPage() {
             <footer className="mt-12 text-center text-[11px] text-muted-foreground">
               <nav className="flex flex-wrap justify-center gap-x-4 gap-y-1.5">
                 <Link to="/" className="hover:text-foreground">Início</Link>
-                <Link to="/termos" className="hover:text-foreground">Termos</Link>
+                <Link to="/termos" className="hover:text-foreground">Termos do Contrato</Link>
                 <Link to="/privacidade" className="hover:text-foreground">Privacidade</Link>
               </nav>
               <p className="mt-3">© {new Date().getFullYear()} MM Club · Marca Milionária · Kambafy, LLC</p>
