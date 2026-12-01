@@ -31,21 +31,26 @@ const BACKOFF_SECONDS = [10, 60, 300, 1800, 7200];
 export type DrainResult = { processed: number; failed: number };
 
 /** Claims and runs up to `limit` due jobs. Safe to call concurrently. */
-export async function drainQueue(limit = 25): Promise<DrainResult> {
+export async function drainQueue(
+  limit = 25,
+  opts: { consumers?: readonly ConsumerName[] } = {},
+): Promise<DrainResult> {
   // Test deployments (e.g. a copy of production data) must never run real jobs.
-  if (process.env.QUEUE_DISABLED === "1") {
+  // A caller may still drain an explicit list of consumers (sale notifications)
+  // without touching anything else in the queue.
+  if (process.env.QUEUE_DISABLED === "1" && !opts.consumers?.length) {
     console.warn("[queue] QUEUE_DISABLED=1, not draining");
     return { processed: 0, failed: 0 };
   }
   const nowIso = new Date().toISOString();
 
-  const { data: candidates } = await supabaseAdmin
+  let query = supabaseAdmin
     .from("job_queue")
     .select("id, consumer, job_type, payload, attempts, max_attempts")
     .eq("status", "pending")
-    .lte("run_after", nowIso)
-    .order("run_after")
-    .limit(limit);
+    .lte("run_after", nowIso);
+  if (opts.consumers?.length) query = query.in("consumer", [...opts.consumers]);
+  const { data: candidates } = await query.order("run_after").limit(limit);
 
   let processed = 0;
   let failed = 0;
@@ -65,6 +70,7 @@ export async function drainQueue(limit = 25): Promise<DrainResult> {
       .maybeSingle();
     if (!claimed) continue;
 
+    if (opts.consumers?.length && !opts.consumers.includes(raw.consumer as ConsumerName)) continue;
     const handler = HANDLERS[raw.consumer as ConsumerName];
     try {
       if (!handler) throw new Error(`Unknown consumer: ${raw.consumer}`);
