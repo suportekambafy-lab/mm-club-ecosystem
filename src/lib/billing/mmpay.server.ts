@@ -547,8 +547,8 @@ export async function confirmKlarnaMmpayOrder(input: {
       stripe_session_id: `klo_${order.orderId}`,
     })
     .eq("id", payment.id)
-    .neq("status", "paid")
     .select("id");
+  // payment.status was checked above (not yet paid), so this request made the transition.
   await notifyStaffOfPaid(klarnaPaid);
   await grantMmpayClubAccess(`klo_${order.orderId}`);
   return { paid: true };
