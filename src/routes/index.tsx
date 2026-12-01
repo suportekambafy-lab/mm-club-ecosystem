@@ -1039,7 +1039,7 @@ function Footer() {
             <Link to="/termos" className="hover:text-foreground">Termos</Link>
             <Link to="/privacidade" className="hover:text-foreground">Privacidade</Link>
             <Link to="/reembolsos" className="hover:text-foreground">Reembolsos</Link>
-            <a href="mailto:geral@mmclub.pt" className="hover:text-foreground">Contacto</a>
+            <Link to="/suporte" className="hover:text-foreground">Suporte</Link>
           </nav>
         </div>
         <div className="mt-8 border-t border-border pt-6 text-center text-xs leading-relaxed text-muted-foreground">

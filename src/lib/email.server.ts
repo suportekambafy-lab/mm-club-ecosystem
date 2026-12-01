@@ -32,7 +32,8 @@ export type EmailKind =
   | "partner_approved"
   | "partner_rejected"
   | "winback"
-  | "payment_method_update";
+  | "payment_method_update"
+  | "support_contact";
 
 type SendOpts = {
   to: string;

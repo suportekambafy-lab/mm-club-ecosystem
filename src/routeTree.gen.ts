@@ -22,6 +22,7 @@ import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as QuizRouteImport } from './routes/quiz'
 import { Route as ReembolsosRouteImport } from './routes/reembolsos'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as SuporteRouteImport } from './routes/suporte'
 import { Route as TermosRouteImport } from './routes/termos'
 import { Route as Trial14RouteImport } from './routes/trial14'
 import { Route as VipRouteImport } from './routes/vip'
@@ -235,6 +236,11 @@ const ReembolsosRoute = ReembolsosRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SuporteRoute = SuporteRouteImport.update({
+  id: '/suporte',
+  path: '/suporte',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TermosRoute = TermosRouteImport.update({
@@ -1072,6 +1078,7 @@ export interface FileRoutesByFullPath {
   '/quiz': typeof QuizRoute
   '/reembolsos': typeof ReembolsosRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/suporte': typeof SuporteRoute
   '/termos': typeof TermosRoute
   '/trial14': typeof Trial14Route
   '/vip': typeof VipRoute
@@ -1235,6 +1242,7 @@ export interface FileRoutesByTo {
   '/quiz': typeof QuizRoute
   '/reembolsos': typeof ReembolsosRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/suporte': typeof SuporteRoute
   '/termos': typeof TermosRoute
   '/trial14': typeof Trial14Route
   '/vip': typeof VipRoute
@@ -1394,6 +1402,7 @@ export interface FileRoutesById {
   '/quiz': typeof QuizRoute
   '/reembolsos': typeof ReembolsosRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/suporte': typeof SuporteRoute
   '/termos': typeof TermosRoute
   '/trial14': typeof Trial14Route
   '/vip': typeof VipRoute
@@ -1560,6 +1569,7 @@ export interface FileRouteTypes {
     | '/quiz'
     | '/reembolsos'
     | '/reset-password'
+    | '/suporte'
     | '/termos'
     | '/trial14'
     | '/vip'
@@ -1723,6 +1733,7 @@ export interface FileRouteTypes {
     | '/quiz'
     | '/reembolsos'
     | '/reset-password'
+    | '/suporte'
     | '/termos'
     | '/trial14'
     | '/vip'
@@ -1881,6 +1892,7 @@ export interface FileRouteTypes {
     | '/quiz'
     | '/reembolsos'
     | '/reset-password'
+    | '/suporte'
     | '/termos'
     | '/trial14'
     | '/vip'
@@ -2048,6 +2060,7 @@ export interface RootRouteChildren {
   QuizRoute: typeof QuizRoute
   ReembolsosRoute: typeof ReembolsosRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  SuporteRoute: typeof SuporteRoute
   TermosRoute: typeof TermosRoute
   Trial14Route: typeof Trial14Route
   VipRoute: typeof VipRoute
@@ -2195,6 +2208,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/suporte': {
+      id: '/suporte'
+      path: '/suporte'
+      fullPath: '/suporte'
+      preLoaderRoute: typeof SuporteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/termos': {
@@ -3585,6 +3605,7 @@ const rootRouteChildren: RootRouteChildren = {
   QuizRoute: QuizRoute,
   ReembolsosRoute: ReembolsosRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  SuporteRoute: SuporteRoute,
   TermosRoute: TermosRoute,
   Trial14Route: Trial14Route,
   VipRoute: VipRoute,
@@ -3646,13 +3667,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
