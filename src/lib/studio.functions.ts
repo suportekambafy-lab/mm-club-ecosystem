@@ -2046,21 +2046,17 @@ export const startPersonSwap = createServerFn({ method: "POST" })
 
     const { falSubmit, FAL_MODELS } = await import("./fal.server");
     let job: FalJobRef;
-    let stage: SwapMeta["stage"] = "prep";
+    const stage: SwapMeta["stage"] = "prep";
     try {
       // 1.º passo: converter o vídeo para MP4 (H.264) com 1280 px de altura, que o editor abre sempre
       // (vídeos de iPhone em HEVC/MOV, ou pequenos demais, davam "Failed to load video").
       job = await falSubmit(FAL_MODELS.scale, { video_url: signed.data.signedUrl, height: 1280, codec: "libx264", crf: 20 });
       console.log("[swap] prep submitted", { seconds: data.seconds, request: job.requestId });
     } catch (e) {
-      console.warn("[swap] prep submit failed, using original", e instanceof Error ? e.message : e);
-      try {
-        job = await submitSwap(falSubmit, FAL_MODELS, signed.data.signedUrl, prompt, images, data.seconds, seconds);
-        stage = "swap";
-      } catch (err) {
-        await supabase.rpc("mm_studio_refund_credits", { _user_id: userId, _amount: cost, _reason: "person_swap_failed" });
-        throw err;
-      }
+      // Sem o vídeo preparado o editor recusa vídeos de iPhone: não avança (nada pago corre) e devolve os créditos.
+      console.warn("[swap] prep submit failed, stopping", e instanceof Error ? e.message : e);
+      await supabase.rpc("mm_studio_refund_credits", { _user_id: userId, _amount: cost, _reason: "person_swap_failed" });
+      throw e instanceof Error ? e : new Error("Não consegui preparar o vídeo. Tenta daqui a pouco.");
     }
 
     const voice = SWAP_VOICES.find((v) => v.id === data.voice)?.voice ?? null;
@@ -2142,20 +2138,20 @@ async function pollPersonSwap(supabase: unknown, userId: string, asset: SwapAsse
   if (st.state === "pending") return { status: "pending" as const, id: asset.id };
 
   if (meta.stage === "prep") {
-    // Vídeo convertido (ou, se a conversão falhar, o original): agora sim, a troca.
-    let videoUrl = meta.source_url ?? "";
+    // Só com o vídeo preparado: o original de iPhone é recusado pelo editor (e não vale a pena gastar).
+    let videoUrl = "";
     if (st.state === "completed") {
       try {
         const res = await falResult<{ video?: { url?: string }; original_width?: number; original_height?: number; scaled_width?: number; scaled_height?: number }>(meta.job);
         console.log("[swap] prep done", { asset: asset.id, from: `${res.original_width}x${res.original_height}`, to: `${res.scaled_width}x${res.scaled_height}`, ok: Boolean(res.video?.url) });
         if (res.video?.url) videoUrl = res.video.url;
       } catch (e) {
-        console.warn("[swap] prep result failed, using original", asset.id, e instanceof Error ? e.message : e);
+        console.warn("[swap] prep result failed", asset.id, e instanceof Error ? e.message : e);
       }
     } else {
-      console.warn("[swap] prep failed, using original", asset.id, st.error);
+      console.warn("[swap] prep failed", asset.id, st.error);
     }
-    if (!videoUrl) return fail("Não consegui abrir o teu vídeo.");
+    if (!videoUrl) return fail("Não consegui preparar o teu vídeo.");
     // Só um pedido pode avançar daqui (evita converter e cobrar duas vezes).
     const { data: claimed } = await db
       .from("mm_studio_assets")
@@ -2172,6 +2168,7 @@ async function pollPersonSwap(supabase: unknown, userId: string, asset: SwapAsse
         const raw = await falDownload(videoUrl);
         const sdr = await toSdrIfNeeded(raw);
         console.log("[swap] sdr", { asset: asset.id, hdr: sdr.hdr, converted: sdr.converted, ms: Date.now() - t0, note: sdr.note ?? null });
+        if (!sdr.converted && (sdr.hdr || sdr.note)) throw new Error(sdr.note ?? "conversão falhou");
         if (sdr.converted) {
           const store = supabase as unknown as SupabaseCtx;
           const path = `${userId}/swap-prepared/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.mp4`;
@@ -2182,7 +2179,8 @@ async function pollPersonSwap(supabase: unknown, userId: string, asset: SwapAsse
           videoUrl = signed.data.signedUrl;
         }
       } catch (e) {
-        console.warn("[swap] sdr failed, using scaled video", asset.id, e instanceof Error ? e.message.slice(0, 300) : e);
+        console.warn("[swap] sdr failed, stopping", asset.id, e instanceof Error ? e.message.slice(0, 300) : e);
+        return fail("Não consegui converter as cores do vídeo.");
       }
     }
     try {
