@@ -700,7 +700,12 @@ export const adminUpdateLive = createServerFn({ method: "POST" })
         starts_at: z.string().min(4),
         duration_minutes: z.number().int().min(5).max(600),
         visibility: z.enum(["public", "club", "premium"]),
-        cover_url: z.string().url().nullable().optional(),
+        // URL completo ou a capa automática interna (/api/public/lives/<id>/cover/svg).
+        cover_url: z
+          .string()
+          .refine((v) => /^https?:\/\//.test(v) || /^\/api\/public\/lives\//.test(v), "URL da capa inválido")
+          .nullable()
+          .optional(),
         notify_reschedule: z.boolean().optional(),
       })
       .parse(i),
