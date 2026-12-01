@@ -8,7 +8,8 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 
-const SALE_CONSUMERS = ["globalstream", "crm"] as const;
+// Por agora só a NovaWebinar (o CRM ainda não tem chave no site novo).
+const SALE_CONSUMERS = ["globalstream"] as const;
 
 async function run(request: Request): Promise<Response> {
   const { verifyCronRequest } = await import("@/lib/cron-auth.server");
