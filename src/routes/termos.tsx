@@ -211,16 +211,22 @@ const SECTIONS: Section[] = [
           mantém-se até ao fim do período já pago.
         </li>
         <li>
-          <strong>4.3</strong> O pagamento em prestações é apenas uma facilidade e não altera o valor total
+          <strong>4.3</strong> Se o cancelamento for pedido antes de o plano de pagamento em prestações estar
+          totalmente pago, o Membro aceita pagar uma compensação de <strong>50% do valor que falta pagar</strong>.
+          Depois desse pagamento, o MM Club anula as prestações restantes, retira o acesso aos conteúdos e à
+          comunidade, e o contrato termina.
+        </li>
+        <li>
+          <strong>4.4</strong> O pagamento em prestações é apenas uma facilidade e não altera o valor total
           contratado. Se uma prestação não for paga na data prevista, o MM Club pode suspender o acesso até a
           situação ficar regularizada e exigir o valor em falta.
         </li>
         <li>
-          <strong>4.4</strong> Nos pagamentos feitos com Klarna, as prestações são devidas à Klarna, nos termos
+          <strong>4.5</strong> Nos pagamentos feitos com Klarna, as prestações são devidas à Klarna, nos termos
           do contrato que o Membro celebra diretamente com ela.
         </li>
         <li>
-          <strong>4.5</strong> O MM Club pode cancelar o contrato com efeito imediato em caso de incumprimento
+          <strong>4.6</strong> O MM Club pode cancelar o contrato com efeito imediato em caso de incumprimento
           grave das Regras da Comunidade.
         </li>
       </ol>
@@ -290,7 +296,7 @@ const SECTIONS: Section[] = [
             pede o acesso imediato aos conteúdos e reconhece que perde o direito de livre resolução de 14 dias
             assim que começar a usá-los;
           </li>
-          <li>aceita a política de reembolso da Cláusula 3;</li>
+          <li>aceita a política de reembolso da Cláusula 3 e a compensação de 50% em caso de cancelamento antecipado de um plano em prestações (Cláusula 4);</li>
           <li>sabe que o acesso dura 6 meses, salvo outro prazo indicado na oferta, e conhece o que está incluído;</li>
           <li>
             autoriza, sem qualquer pagamento, o uso da sua imagem e voz quando participar em lives ou encontros
