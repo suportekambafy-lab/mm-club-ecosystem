@@ -27,6 +27,8 @@ export const Route = createFileRoute("/api/public/studio-thumb")({
             "Content-Type": thumb.type,
             "Cache-Control": "public, max-age=31536000, immutable",
             "CDN-Cache-Control": "public, max-age=31536000, immutable",
+            "Access-Control-Allow-Origin": "*",
+            "Timing-Allow-Origin": "*",
           },
         });
       },
