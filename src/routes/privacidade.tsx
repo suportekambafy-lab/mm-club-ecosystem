@@ -99,7 +99,7 @@ const SECTIONS: LegalSection[] = [
         <p>Não vendemos os teus dados. Partilhamo-los apenas com quem nos ajuda a prestar o serviço:</p>
         <ul className="list-disc space-y-2 pl-6">
           <li>
-            <strong>Pagamentos:</strong> Viva.com e Klarna, para processar pagamentos e reembolsos.
+            <strong>Pagamentos:</strong> Viva.com e Stripe, para processar pagamentos e reembolsos, e Klarna quando escolhes pagar em prestações.
           </li>
           <li>
             <strong>Alojamento e base de dados:</strong> Vercel e Supabase.
