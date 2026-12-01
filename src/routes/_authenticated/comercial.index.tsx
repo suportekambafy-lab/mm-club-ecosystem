@@ -14,7 +14,8 @@ import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
 import { DayBars } from "@/components/commercial/day-bars";
 import { StaffAvatar } from "@/components/commercial/staff-avatar";
 import { cn } from "@/lib/utils";
-import { ArrowRight, ArrowUpRight, Kanban } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CalendarDays, Kanban } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const Route = createFileRoute("/_authenticated/comercial/")({
   loader: ({ context }) => {
@@ -28,8 +29,8 @@ export const Route = createFileRoute("/_authenticated/comercial/")({
   pendingComponent: HomeSkeleton,
 });
 
-type Period = "today" | "yesterday" | "7" | "30" | "month" | "90" | "custom";
-const PERIODS: [Period, string][] = [["today", "Hoje"], ["yesterday", "Ontem"], ["7", "7 dias"], ["30", "30 dias"], ["month", "Este mês"], ["90", "90 dias"], ["custom", "Personalizado"]];
+type Period = "today" | "yesterday" | "7" | "30" | "month" | "lastMonth" | "90" | "year" | "lastYear" | "custom";
+const PERIODS: [Period, string][] = [["today", "Hoje"], ["yesterday", "Ontem"], ["7", "Últimos 7 dias"], ["30", "Últimos 30 dias"], ["month", "Este mês"], ["lastMonth", "Mês passado"], ["90", "Últimos 90 dias"], ["year", "Este ano"], ["lastYear", "Ano passado"], ["custom", "Personalizado"]];
 const lisbonDay = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Lisbon" });
 
 function CommercialHome() {
@@ -94,7 +95,10 @@ function CommercialHome() {
         <p className="mt-1 text-sm text-muted-foreground">{tasks.length ? `Tens ${tasks.length} ${tasks.length === 1 ? "tarefa" : "tarefas"} em destaque.` : "Está tudo em dia."}</p>
       </div>
       <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" aria-label="Filtrar período">
-        {PERIODS.map(([k, l]) => <Button key={k} size="sm" variant={period === k ? "default" : "outline"} className="h-8 shrink-0 rounded-lg px-3 text-xs" onClick={() => setPeriod(k)}>{l}</Button>)}
+        <Select value={period} onValueChange={v => setPeriod(v as Period)}>
+          <SelectTrigger aria-label="Período" className="h-8 w-[170px] shrink-0 rounded-lg text-xs"><CalendarDays className="mr-1.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" /><SelectValue /></SelectTrigger>
+          <SelectContent>{PERIODS.map(([k, l]) => <SelectItem key={k} value={k} className="text-xs">{l}</SelectItem>)}</SelectContent>
+        </Select>
         {period === "custom" && <span className="flex shrink-0 items-center gap-2 text-xs"><input type="date" aria-label="Desde" value={from} onChange={e => setFrom(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2" />até<input type="date" aria-label="Até" value={to} onChange={e => setTo(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2" /></span>}
       </div>
     </section>
@@ -193,6 +197,12 @@ function periodRange(p: Period, from: string, to: string): { fromIso: string; to
   const at = (ymd: string) => new Date(`${ymd}T12:00:00Z`);
   if (p === "today") { const w = day(now); return { fromIso: w.startIso, toIso: w.endIso }; }
   if (p === "yesterday") { const w = day(new Date(at(lisbonDay(now)).getTime() - 864e5)); return { fromIso: w.startIso, toIso: w.endIso }; }
+  const today = lisbonDay(now); const [y, m] = today.split("-").map(Number);
+  const ymd = (yy: number, mm: number, dd: number) => new Date(Date.UTC(yy, mm - 1, dd, 12)).toISOString().slice(0, 10);
+  const span = (a: string, b: string) => ({ fromIso: day(at(a)).startIso, toIso: day(at(b)).endIso });
+  if (p === "lastMonth") return span(ymd(y, m - 1, 1), ymd(y, m, 0));
+  if (p === "year") return span(`${y}-01-01`, today);
+  if (p === "lastYear") return span(`${y - 1}-01-01`, `${y - 1}-12-31`);
   if (p === "month") { const first = `${lisbonDay(now).slice(0, 8)}01`; return { fromIso: day(at(first)).startIso, toIso: day(now).endIso }; }
   if (p === "custom") { if (!from || !to || from > to) return null; return { fromIso: day(at(from)).startIso, toIso: day(at(to)).endIso }; }
   return { fromIso: day(new Date(now.getTime() - (Number(p) - 1) * 864e5)).startIso, toIso: day(now).endIso };
