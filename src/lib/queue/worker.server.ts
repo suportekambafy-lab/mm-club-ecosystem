@@ -33,7 +33,7 @@ export type DrainResult = { processed: number; failed: number };
 /** Claims and runs up to `limit` due jobs. Safe to call concurrently. */
 export async function drainQueue(
   limit = 25,
-  opts: { consumers?: readonly ConsumerName[] } = {},
+  opts: { consumers?: readonly ConsumerName[]; jobIds?: readonly string[] } = {},
 ): Promise<DrainResult> {
   // Test deployments (e.g. a copy of production data) must never run real jobs.
   // A caller may still drain an explicit list of consumers (sale notifications)
@@ -50,6 +50,7 @@ export async function drainQueue(
     .eq("status", "pending")
     .lte("run_after", nowIso);
   if (opts.consumers?.length) query = query.in("consumer", [...opts.consumers]);
+  if (opts.jobIds) query = query.in("id", [...opts.jobIds]);
   const { data: candidates } = await query.order("run_after").limit(limit);
 
   let processed = 0;
