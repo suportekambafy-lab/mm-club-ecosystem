@@ -75,6 +75,7 @@ function MmpayPage() {
   const [method, setMethod] = useState<PayMethod>("card");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [klarna, setKlarna] = useState<{ clientToken: string; sessionRef: string } | null>(null);
   const [klarnaPaid, setKlarnaPaid] = useState(false);
 
@@ -125,6 +126,10 @@ function MmpayPage() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!acceptedTerms) {
+      setError("Para continuar, aceita os termos e o acesso imediato ao conteúdo digital.");
+      return;
+    }
     setPending(true);
     setError(null);
     if (metaData) {
@@ -408,6 +413,27 @@ function MmpayPage() {
                   )}
                 </motion.p>
               </AnimatePresence>
+
+              <label className="mt-4 flex cursor-pointer items-start gap-2.5 text-left text-[11px] leading-snug text-muted-foreground">
+                <input
+                  type="checkbox"
+                  required
+                  checked={acceptedTerms}
+                  onChange={(e) => {
+                    setAcceptedTerms(e.target.checked);
+                    if (e.target.checked) setError(null);
+                  }}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--primary)]"
+                />
+                <span>
+                  Li e aceito os{" "}
+                  <Link to="/termos" target="_blank" className="font-medium text-foreground underline">
+                    Termos e a Política de Reembolso
+                  </Link>
+                  . Peço o acesso imediato ao conteúdo digital e sei que perco o direito de desistência de 14 dias
+                  assim que começar a usar qualquer conteúdo.
+                </span>
+              </label>
 
               {error ? (
                 <p className="mt-4 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
