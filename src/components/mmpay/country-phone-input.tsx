@@ -10,7 +10,11 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { COUNTRIES, countryFlag, DEFAULT_COUNTRY, findCountry } from "@/lib/mmpay/countries";
 
-const strip = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const strip = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
 
 /** Campo de telemóvel com seletor de país (bandeira + indicativo) e pesquisa. */
 export function CountryPhoneInput(props: {
@@ -47,7 +51,10 @@ export function CountryPhoneInput(props: {
         </PopoverTrigger>
         <PopoverContent align="start" className="w-[min(20rem,calc(100vw-2rem))] p-0">
           <Command>
-            <CommandInput placeholder="Pesquisar país…" />
+            <CommandInput
+              placeholder="Pesquisar país…"
+              className="border-0 shadow-none outline-none ring-0 focus:outline-none focus-visible:ring-0"
+            />
             <CommandList className="max-h-[260px]">
               <CommandEmpty>Nenhum país encontrado.</CommandEmpty>
               {items.map((c) => (
@@ -63,7 +70,7 @@ export function CountryPhoneInput(props: {
                 >
                   <span className="text-base leading-none">{c.flag}</span>
                   <span className="flex-1 truncate">{c.name}</span>
-                  <span className="tabular-nums text-muted-foreground">+{c.dial}</span>
+                  <span className="tabular-nums opacity-70">+{c.dial}</span>
                   {c.code === current.code ? <Check className="h-4 w-4 text-primary" /> : null}
                 </CommandItem>
               ))}
