@@ -146,8 +146,9 @@ export const revenueInRange = createServerFn({ method: "GET" })
 
 
 /**
- * Vendas por canal num intervalo: diretas (link MMpay genérico) e de closer
- * (link gerado no lead, ou lead fechado à mão sem pagamento ligado). Cada venda conta uma vez.
+ * Vendas por canal num intervalo: diretas (link MMpay genérico), de closer
+ * (link gerado no lead, ou lead fechado à mão sem pagamento ligado) e do suporte
+ * (link enviado no chat de suporte, por um atendente ou pela IA). Cada venda conta uma vez.
  * As prestações seguintes de assinaturas ficam de fora (não são vendas novas).
  */
 export const salesByChannel = createServerFn({ method: "GET" })
@@ -161,10 +162,12 @@ export const salesByChannel = createServerFn({ method: "GET" })
       collect<ManualLeadSale>((o, l) => db.from("leads").select("sale_amount_cents, sale_closed_by").eq("status", "fechou").is("sale_payment_id", null).gte("sale_closed_at", from).lt("sale_closed_at", to).order("id").range(o, o + l - 1)),
     ]);
     const summary = summarizeByChannel(payments, manual);
-    const ids = summary.sellers.map(s => s.id).filter((v): v is string => Boolean(v));
+    const ids = [...summary.sellers, ...summary.support.agents].map(s => s.id).filter((v): v is string => Boolean(v));
     const { data: profiles } = ids.length ? await db.from("profiles").select("id, display_name").in("id", ids) : { data: [] as { id: string; display_name: string | null }[] };
-    const sellers = summary.sellers.map(s => ({ ...s, name: s.id ? (profiles ?? []).find(p => p.id === s.id)?.display_name ?? "Membro" : "Sem vendedor" }));
-    return { ...summary, sellers };
+    const nameOf = (id: string | null, fallback: string) => id ? (profiles ?? []).find(p => p.id === id)?.display_name ?? "Membro" : fallback;
+    const sellers = summary.sellers.map(s => ({ ...s, name: nameOf(s.id, "Sem vendedor") }));
+    const support = { ...summary.support, agents: summary.support.agents.map(s => ({ ...s, name: nameOf(s.id, "Atendente") })) };
+    return { ...summary, sellers, support };
   });
 
 async function revenueRows(db: any, from: string, to: string): Promise<{ at: string; cents: number }[]> {

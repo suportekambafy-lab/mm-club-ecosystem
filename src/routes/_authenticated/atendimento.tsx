@@ -16,6 +16,7 @@ import {
   Bot,
   CheckCircle2,
   Clock,
+  CreditCard,
   Headset,
   Inbox,
   LayoutGrid,
@@ -41,9 +42,11 @@ import {
   agentHeartbeat,
   agentReleaseThread,
   agentSendMessage,
+  agentSendPaymentLink,
   agentSession,
   getAgentThread,
   listAgentThreads,
+  listSupportPayLinks,
   listSupportTeam,
   removeSupportAgent,
   type AgentTeamMember,
@@ -51,6 +54,7 @@ import {
 } from "@/lib/support-agent.functions";
 import { AI_FALLBACK_SECONDS } from "@/lib/support-routing";
 import { formatWait } from "@/lib/support-dashboard";
+import { supportLinkPrice } from "@/lib/support-payment";
 import { dayWindow } from "@/lib/commercial/goal-rules";
 import { MemberAvatar } from "@/components/mm/member-avatar";
 import { Button } from "@/components/ui/button";
@@ -675,6 +679,7 @@ function Conversation({
   const closeFn = useServerFn(agentCloseThread);
   const [text, setText] = useState("");
   const [infoOpen, setInfoOpen] = useState(false);
+  const [payOpen, setPayOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -911,6 +916,14 @@ function Conversation({
           ) : (
             thread.status !== "closed" && (
               <div className="-mx-3 flex gap-1.5 overflow-x-auto px-3 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
+                <button
+                  type="button"
+                  onClick={() => setPayOpen(true)}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary transition hover:bg-primary/15"
+                >
+                  <CreditCard className="h-3.5 w-3.5" />
+                  Links de pagamento
+                </button>
                 {quick.map((r) => (
                   <button
                     key={r}
@@ -969,6 +982,14 @@ function Conversation({
       >
         {panel}
       </aside>
+      <PayLinksDialog
+        open={payOpen}
+        onOpenChange={setPayOpen}
+        threadId={threadId}
+        memberName={member.name}
+        themeClass={themeClass}
+        onSent={refresh}
+      />
       <Dialog open={infoOpen} onOpenChange={setInfoOpen}>
         <DialogContent className={cn(themeClass, "max-w-sm")}>
           <DialogHeader>
@@ -979,6 +1000,134 @@ function Conversation({
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+/** Todos os links de pagamento ativos: o atendente escolhe um e envia-o no chat. A venda fica do suporte. */
+function PayLinksDialog({
+  open,
+  onOpenChange,
+  threadId,
+  memberName,
+  themeClass,
+  onSent,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  threadId: string;
+  memberName: string;
+  themeClass: string;
+  onSent: () => void;
+}) {
+  const listFn = useServerFn(listSupportPayLinks);
+  const sendFn = useServerFn(agentSendPaymentLink);
+  const [search, setSearch] = useState("");
+  const [note, setNote] = useState("");
+  const q = useQuery({
+    queryKey: ["atendimento", "pay-links", threadId],
+    queryFn: () => listFn({ data: { threadId } }),
+    enabled: open,
+    staleTime: 15_000,
+  });
+  const send = useMutation({
+    mutationFn: (linkId: string) =>
+      sendFn({ data: { threadId, linkId, note: note.trim() || undefined } }),
+    onSuccess: () => {
+      toast.success("Link enviado no chat.");
+      setNote("");
+      onSent();
+      onOpenChange(false);
+    },
+    onError: (e: Error) => toast.error(e.message || "Não foi possível enviar o link."),
+  });
+  const term = search.trim().toLowerCase();
+  const links = (q.data?.links ?? []).filter((l) => !term || l.title.toLowerCase().includes(term));
+  const sent = q.data?.sent ?? [];
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className={cn(themeClass, "flex max-h-[88vh] max-w-lg flex-col gap-3")}>
+        <DialogHeader>
+          <DialogTitle>Enviar link de pagamento</DialogTitle>
+          <DialogDescription>
+            O link vai para {firstName(memberName) || "o membro"} aqui no chat. Se pagar, a venda conta para o suporte.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3">
+          <Search className="h-4 w-4 text-muted-foreground" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Procurar produto…"
+            aria-label="Procurar produto"
+            className="h-10 flex-1 bg-transparent text-sm outline-none"
+          />
+        </div>
+        <ul className="-mx-1 min-h-0 flex-1 space-y-1 overflow-y-auto px-1">
+          {q.isLoading &&
+            [0, 1, 2, 3].map((i) => (
+              <li key={i}>
+                <Skeleton className="h-14 w-full rounded-xl" />
+              </li>
+            ))}
+          {q.isError && <li className="py-3 text-sm text-destructive">Não foi possível carregar os links.</li>}
+          {q.data && !links.length && (
+            <li className="py-3 text-sm text-muted-foreground">
+              {term ? "Nenhum link com esse nome." : "Não há links de pagamento ativos."}
+            </li>
+          )}
+          {links.map((l) => (
+            <li
+              key={l.id}
+              className="flex items-center gap-3 rounded-xl border border-border bg-card p-2.5"
+            >
+              {l.coverUrl ? (
+                <img src={l.coverUrl} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" loading="lazy" />
+              ) : (
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                  <CreditCard className="h-4 w-4" />
+                </span>
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">{l.title}</span>
+                <span className="block truncate text-xs text-muted-foreground">{supportLinkPrice(l)}</span>
+              </span>
+              <Button size="sm" onClick={() => send.mutate(l.id)} disabled={send.isPending}>
+                {send.isPending && send.variables === l.id ? <Loader2 className="animate-spin" /> : null}
+                Enviar
+              </Button>
+            </li>
+          ))}
+        </ul>
+        <label className="block text-xs text-muted-foreground">
+          Mensagem antes do link (opcional)
+          <input
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            maxLength={500}
+            placeholder="Aqui está o link para o pagamento:"
+            className="mt-1 h-10 w-full rounded-xl border border-border bg-card px-3 text-sm text-foreground outline-none focus:border-primary"
+          />
+        </label>
+        {sent.length > 0 && (
+          <div className="border-t border-border pt-3">
+            <p className="mb-1.5 text-xs font-medium text-muted-foreground">Já enviados nesta conversa</p>
+            <ul className="space-y-1 text-xs">
+              {sent.slice(0, 5).map((s) => (
+                <li key={s.token} className="flex items-center justify-between gap-2">
+                  <span className="min-w-0 truncate">
+                    {s.title} · {s.byAi ? "IA" : firstName(s.agentName)} · {when(s.createdAt)}
+                  </span>
+                  <span className={cn("shrink-0 font-medium", s.paid ? "sp-ok-text" : "text-muted-foreground")}>
+                    {s.paid ? "Pago" : "Por pagar"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -1115,12 +1264,13 @@ function Painel({ agentName }: { agentName: string }) {
         </div>
       </section>
 
-      <section aria-label="Indicadores" className="commercial-stagger grid grid-cols-2 gap-3 lg:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
+      <section aria-label="Indicadores" className="commercial-stagger grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Kpi loading={!d} label="Na fila agora" value={String(d?.queueNow ?? 0)} hint={d ? `${d.activeNow} em atendimento` : ""} />
         <Kpi loading={loading} label={`Conversas · ${label}`} value={String(d?.conversations ?? 0)} hint={d && d.noReply ? `${d.noReply} ainda sem resposta` : "com mensagens dos membros"} />
         <Kpi loading={loading} label="Espera pela equipa" value={formatWait(d?.avgTeamReplySec ?? null)} hint="média até 1.ª resposta" />
         <Kpi loading={loading} label="Respondidas pela equipa" value={d ? `${pct(d.answeredByTeam, d.conversations)}%` : "—"} hint={d ? `${d.answeredByTeam} de ${d.conversations}` : ""} />
         <Kpi loading={loading} label="Só a IA respondeu" value={d ? `${pct(d.aiOnly, d.conversations)}%` : "—"} hint={d ? `${d.aiOnly} conversas` : ""} />
+        <Kpi loading={loading} label={`Vendas pelo chat · ${label}`} value={d ? new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" }).format((d.sales?.cents ?? 0) / 100) : "—"} hint={d ? `${d.sales?.count ?? 0} ${d.sales?.count === 1 ? "venda" : "vendas"}${d.sales?.aiCount ? ` · ${d.sales.aiCount} pela IA` : ""}` : ""} />
       </section>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">

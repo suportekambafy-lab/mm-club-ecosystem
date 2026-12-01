@@ -43,4 +43,23 @@ describe("sales channel rules", () => {
     expect(r.direct.count).toBe(1);
     expect(r.sellers).toEqual([]);
   });
+
+  it("keeps support sales apart, with the AI ones counted on their own", () => {
+    const r = summarizeByChannel(
+      [
+        { amount_cents: 19700, sale_channel: "direta", seller_id: null },
+        { amount_cents: 99700, sale_channel: "suporte", seller_id: "ana" },
+        { amount_cents: 4700, sale_channel: "suporte", seller_id: null },
+        { amount_cents: 49700, sale_channel: "closer", seller_id: "rui" },
+      ],
+      [],
+    );
+    expect(r.direct).toEqual({ count: 1, cents: 19700 });
+    expect(r.closer.count).toBe(1);
+    expect(r.support.count).toBe(2);
+    expect(r.support.cents).toBe(104400);
+    expect(r.support.ai).toEqual({ count: 1, cents: 4700 });
+    expect(r.support.agents).toEqual([{ id: "ana", count: 1, cents: 99700 }]);
+    expect(r.sellers).toEqual([{ id: "rui", count: 1, cents: 49700 }]);
+  });
 });
