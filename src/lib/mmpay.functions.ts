@@ -124,6 +124,17 @@ export const getMmpayLink = createServerFn({ method: "GET" })
     return { found: true as const, link };
   });
 
+/** País de quem abre o checkout, pelo IP (cabeçalho da Vercel). Só o código, nunca o IP. */
+export const getVisitorCountry = createServerFn({ method: "GET" }).handler(async () => {
+  try {
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const country = getRequest().headers.get("x-vercel-ip-country");
+    return { country: country && /^[A-Za-z]{2}$/.test(country) ? country.toUpperCase() : null };
+  } catch {
+    return { country: null };
+  }
+});
+
 /** Inicia o pagamento de um link (visitante, sem conta). */
 export const startMmpayCheckout = createServerFn({ method: "POST" })
   .middleware([

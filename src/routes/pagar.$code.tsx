@@ -8,6 +8,7 @@ import {
   confirmKlarnaMmpayOrder,
   confirmMmpayPayment,
   getMmpayLink,
+  getVisitorCountry,
   startKlarnaMmpayPayment,
   startMmpayCheckout,
 } from "@/lib/mmpay.functions";
@@ -17,6 +18,8 @@ import { trackMeta } from "@/lib/meta/pixel";
 import { useTrackCheckoutPresence } from "@/lib/mmpay/checkout-live";
 import { MMLogo } from "@/components/mm/logo";
 import { CardBrandsLogo, KlarnaLogo, MbWayLogo } from "@/components/mmpay/payment-logos";
+import { CountryPhoneInput } from "@/components/mmpay/country-phone-input";
+import { buildInternationalPhone, DEFAULT_COUNTRY, findCountry } from "@/lib/mmpay/countries";
 
 export const Route = createFileRoute("/pagar/$code")({
   validateSearch: z.object({ session_id: z.string().optional(), ref: z.string().regex(/^[A-Za-z0-9]{10}$/).optional().catch(undefined) }),
@@ -66,6 +69,9 @@ function MmpayPage() {
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [country, setCountry] = useState(DEFAULT_COUNTRY);
+  const [countryTouched, setCountryTouched] = useState(false);
+  const fullPhone = buildInternationalPhone(country, phone);
   const [method, setMethod] = useState<PayMethod>("card");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -85,6 +91,24 @@ function MmpayPage() {
 
   const link = data?.found ? data.link : null;
 
+  // Abre no país de quem está a ver (pelo IP); se não houver, usa a língua do navegador.
+  const visitorCountry = useQuery({
+    queryKey: ["mmpay-visitor-country"],
+    queryFn: () => getVisitorCountry(),
+    staleTime: Infinity,
+    retry: false,
+  });
+  useEffect(() => {
+    if (countryTouched) return;
+    const fromIp = findCountry(visitorCountry.data?.country)?.code;
+    if (fromIp) return setCountry(fromIp);
+    if (visitorCountry.isFetched) {
+      const region = typeof navigator !== "undefined" ? navigator.language?.split("-")[1] : undefined;
+      const fromBrowser = findCountry(region)?.code;
+      if (fromBrowser) setCountry(fromBrowser);
+    }
+  }, [visitorCountry.data?.country, visitorCountry.isFetched, countryTouched]);
+
   const allowedMethods = (link?.paymentMethods ?? ["card"]) as PayMethod[];
 
   useEffect(() => { if (allowedMethods.length && !allowedMethods.includes(method)) setMethod(allowedMethods[0]); }, [allowedMethods.join(","), method]);
@@ -96,7 +120,7 @@ function MmpayPage() {
     if (!isPaid || !metaData) return;
     const key = `mm.purchase.${session_id ?? code + "-klarna"}`;
     try { if (localStorage.getItem(key)) return; localStorage.setItem(key, "1"); } catch { /* noop */ }
-    void trackMeta("Purchase", metaData, { email: email || null, phone: phone || null });
+    void trackMeta("Purchase", metaData, { email: email || null, phone: fullPhone || null });
   }, [isPaid, link?.title]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = async (e: React.FormEvent) => {
@@ -105,12 +129,12 @@ function MmpayPage() {
     setError(null);
     if (metaData) {
       const [fn, ...rest] = name.trim().split(/\s+/);
-      void trackMeta("InitiateCheckout", metaData, { email: email.trim(), phone: phone.trim(), firstName: fn || null, lastName: rest.pop() ?? null });
+      void trackMeta("InitiateCheckout", metaData, { email: email.trim(), phone: fullPhone, firstName: fn || null, lastName: rest.pop() ?? null });
     }
     try {
       if (method === "klarna") {
         const res = await startKlarnaMmpayPayment({
-          data: { code, email: email.trim(), name: name.trim(), phone: phone.trim(), ref },
+          data: { code, email: email.trim(), name: name.trim(), phone: fullPhone, ref },
         });
         const Klarna = await loadKlarnaSdk();
         Klarna.Payments.init({ client_token: res.clientToken });
@@ -130,7 +154,7 @@ function MmpayPage() {
         return;
       }
       const res = await startMmpayCheckout({
-        data: { code, email: email.trim(), name: name.trim(), phone: phone.trim(), origin: window.location.origin, method, ref },
+        data: { code, email: email.trim(), name: name.trim(), phone: fullPhone, origin: window.location.origin, method, ref },
       });
       window.location.href = res.checkoutUrl;
     } catch (err) {
@@ -295,13 +319,14 @@ function MmpayPage() {
               <label className="mt-3 block text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                 Telemóvel
               </label>
-              <input
-                type="tel"
-                required
+              <CountryPhoneInput
+                country={country}
+                onCountryChange={(c) => {
+                  setCountry(c);
+                  setCountryTouched(true);
+                }}
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+351 912 345 678"
-                className="mt-2 w-full rounded-full border border-border bg-background px-5 py-3 text-sm text-foreground outline-none focus:border-primary"
+                onChange={setPhone}
               />
 
               <p className="mt-4 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
