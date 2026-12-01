@@ -428,7 +428,7 @@ function MmpayPage() {
                 <span>
                   Li e aceito os{" "}
                   <Link to="/termos" target="_blank" className="font-medium text-foreground underline">
-                    Termos e a Política de Reembolso
+                    Termos do Contrato
                   </Link>
                   . Peço o acesso imediato ao conteúdo digital e sei que perco o direito de desistência de 14 dias
                   assim que começar a usar qualquer conteúdo.
@@ -477,9 +477,8 @@ function MmpayPage() {
 
         <footer className="mt-5 text-center text-xs text-muted-foreground sm:mt-6">
           <nav className="flex flex-wrap justify-center gap-x-5 gap-y-2">
-            <Link to="/termos" className="underline hover:text-foreground">Termos</Link>
+            <Link to="/termos" className="underline hover:text-foreground">Termos do Contrato</Link>
             <Link to="/privacidade" className="underline hover:text-foreground">Privacidade</Link>
-            <Link to="/reembolsos" className="underline hover:text-foreground">Reembolsos</Link>
           </nav>
           <p className="mt-3">© {new Date().getFullYear()} MM Club · Kambafy, LLC</p>
         </footer>

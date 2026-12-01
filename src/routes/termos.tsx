@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/termos")({
   head: () => ({
     meta: [
-      { title: "Contrato de Adesão ao MM Club | Termos e Políticas" },
+      { title: "Termos do Contrato | MM Club" },
       {
         name: "description",
         content:
@@ -409,9 +409,9 @@ function TermsPage() {
         </aside>
 
         <main className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">MM Club</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">MM Club · Contrato de adesão</p>
           <h1 className="mt-2 font-display text-3xl font-semibold uppercase leading-tight sm:text-4xl">
-            Contrato de adesão ao MM Club
+            Termos do Contrato
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">Última atualização: {UPDATED_AT}</p>
 
