@@ -167,6 +167,7 @@ import { Route as ApiPublicHooksWinbackIntelligenceRouteImport } from './routes/
 import { Route as ApiPublicPartnersClickRouteImport } from './routes/api/public/partners/click'
 import { Route as ApiPublicPaymentsGatewayWebhookRouteImport } from './routes/api/public/payments/gateway-webhook'
 import { Route as ApiPublicPaymentsVivaWebhookRouteImport } from './routes/api/public/payments/viva-webhook'
+import { Route as ApiPublicPaymentsStripeWebhookRouteImport } from './routes/api/public/payments/stripe-webhook'
 import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
@@ -1019,6 +1020,12 @@ const ApiPublicPaymentsGatewayWebhookRoute =
     path: '/api/public/payments/gateway-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicPaymentsStripeWebhookRoute =
+  ApiPublicPaymentsStripeWebhookRouteImport.update({
+    id: '/api/public/payments/stripe-webhook',
+    path: '/api/public/payments/stripe-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicPaymentsVivaWebhookRoute =
   ApiPublicPaymentsVivaWebhookRouteImport.update({
     id: '/api/public/payments/viva-webhook',
@@ -1219,6 +1226,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/winback-intelligence': typeof ApiPublicHooksWinbackIntelligenceRoute
   '/api/public/partners/click': typeof ApiPublicPartnersClickRoute
   '/api/public/payments/gateway-webhook': typeof ApiPublicPaymentsGatewayWebhookRoute
+  '/api/public/payments/stripe-webhook': typeof ApiPublicPaymentsStripeWebhookRoute
   '/api/public/payments/viva-webhook': typeof ApiPublicPaymentsVivaWebhookRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -1375,6 +1383,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/winback-intelligence': typeof ApiPublicHooksWinbackIntelligenceRoute
   '/api/public/partners/click': typeof ApiPublicPartnersClickRoute
   '/api/public/payments/gateway-webhook': typeof ApiPublicPaymentsGatewayWebhookRoute
+  '/api/public/payments/stripe-webhook': typeof ApiPublicPaymentsStripeWebhookRoute
   '/api/public/payments/viva-webhook': typeof ApiPublicPaymentsVivaWebhookRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -1543,6 +1552,7 @@ export interface FileRoutesById {
   '/api/public/hooks/winback-intelligence': typeof ApiPublicHooksWinbackIntelligenceRoute
   '/api/public/partners/click': typeof ApiPublicPartnersClickRoute
   '/api/public/payments/gateway-webhook': typeof ApiPublicPaymentsGatewayWebhookRoute
+  '/api/public/payments/stripe-webhook': typeof ApiPublicPaymentsStripeWebhookRoute
   '/api/public/payments/viva-webhook': typeof ApiPublicPaymentsVivaWebhookRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -1710,6 +1720,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/winback-intelligence'
     | '/api/public/partners/click'
     | '/api/public/payments/gateway-webhook'
+    | '/api/public/payments/stripe-webhook'
     | '/api/public/payments/viva-webhook'
     | '/api/public/payments/webhook'
     | '/lovable/email/auth/preview'
@@ -1866,6 +1877,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/winback-intelligence'
     | '/api/public/partners/click'
     | '/api/public/payments/gateway-webhook'
+    | '/api/public/payments/stripe-webhook'
     | '/api/public/payments/viva-webhook'
     | '/api/public/payments/webhook'
     | '/lovable/email/auth/preview'
@@ -2033,6 +2045,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/winback-intelligence'
     | '/api/public/partners/click'
     | '/api/public/payments/gateway-webhook'
+    | '/api/public/payments/stripe-webhook'
     | '/api/public/payments/viva-webhook'
     | '/api/public/payments/webhook'
     | '/lovable/email/auth/preview'
@@ -2108,6 +2121,7 @@ export interface RootRouteChildren {
   ApiPublicHooksWinbackIntelligenceRoute: typeof ApiPublicHooksWinbackIntelligenceRoute
   ApiPublicPartnersClickRoute: typeof ApiPublicPartnersClickRoute
   ApiPublicPaymentsGatewayWebhookRoute: typeof ApiPublicPaymentsGatewayWebhookRoute
+  ApiPublicPaymentsStripeWebhookRoute: typeof ApiPublicPaymentsStripeWebhookRoute
   ApiPublicPaymentsVivaWebhookRoute: typeof ApiPublicPaymentsVivaWebhookRoute
   ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
@@ -3218,6 +3232,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPaymentsGatewayWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/payments/stripe-webhook': {
+      id: '/api/public/payments/stripe-webhook'
+      path: '/api/public/payments/stripe-webhook'
+      fullPath: '/api/public/payments/stripe-webhook'
+      preLoaderRoute: typeof ApiPublicPaymentsStripeWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/payments/viva-webhook': {
       id: '/api/public/payments/viva-webhook'
       path: '/api/public/payments/viva-webhook'
@@ -3656,6 +3677,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicHooksWinbackIntelligenceRoute,
   ApiPublicPartnersClickRoute: ApiPublicPartnersClickRoute,
   ApiPublicPaymentsGatewayWebhookRoute: ApiPublicPaymentsGatewayWebhookRoute,
+  ApiPublicPaymentsStripeWebhookRoute: ApiPublicPaymentsStripeWebhookRoute,
   ApiPublicPaymentsVivaWebhookRoute: ApiPublicPaymentsVivaWebhookRoute,
   ApiPublicPaymentsWebhookRoute: ApiPublicPaymentsWebhookRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,

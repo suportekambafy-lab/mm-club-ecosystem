@@ -563,3 +563,72 @@ export async function confirmKlarnaMmpayOrder(input: {
   await grantMmpayClubAccess(`klo_${order.orderId}`);
   return { paid: true };
 }
+
+/** Link escondido onde ficam as vendas feitas por links de pagamento criados diretamente no Stripe. */
+const STRIPE_EXTERNAL_LINK_CODE = "stripe-externo";
+
+async function stripeExternalLinkId(): Promise<string> {
+  const find = async () => {
+    const { data, error } = await supabaseAdmin.from("mmpay_links").select("id").eq("code", STRIPE_EXTERNAL_LINK_CODE).maybeSingle();
+    if (error) throw new Error(error.message);
+    return data?.id ?? null;
+  };
+  const existing = await find();
+  if (existing) return existing;
+  // Apagado (deleted_at) para não aparecer na lista de links do Comercial; as vendas continuam a mostrar o título.
+  const { error } = await supabaseAdmin.from("mmpay_links").insert({
+    code: STRIPE_EXTERNAL_LINK_CODE,
+    title: "Venda Stripe (link externo)",
+    description: "Vendas feitas por links de pagamento criados diretamente no Stripe.",
+    active: false,
+    deleted_at: new Date().toISOString(),
+  } as never);
+  if (error && (error as { code?: string }).code !== "23505") throw new Error(error.message);
+  const id = await find();
+  if (!id) throw new Error("Não foi possível criar o link das vendas Stripe.");
+  return id;
+}
+
+/**
+ * Regista como paga uma venda de um link de pagamento do Stripe (aviso do webhook,
+ * já com assinatura confirmada) e dá o acesso ao clube como numa venda MMpay. Idempotente.
+ */
+export async function recordStripeLinkSale(sale: import("./stripe-webhook").StripeLinkSale): Promise<{ created: boolean }> {
+  const linkId = await stripeExternalLinkId();
+  const { data: inserted, error } = await supabaseAdmin
+    .from("mmpay_payments")
+    .insert({
+      link_id: linkId,
+      stripe_session_id: sale.ref,
+      email: sale.email,
+      name: sale.name,
+      phone: sale.phone,
+      amount_cents: sale.amountCents,
+      currency: sale.currency,
+      status: "paid",
+      payment_method: sale.method,
+      paid_at: new Date().toISOString(),
+      sale_channel: "direta",
+    } as never)
+    .select("id");
+  if (error) {
+    if ((error as { code?: string }).code !== "23505") throw new Error(error.message);
+    // Já registada (o Stripe repete avisos): só garante o acesso, que também é idempotente.
+    await grantMmpayClubAccess(sale.ref);
+    return { created: false };
+  }
+  await notifyStaffOfPaid(inserted as { id: string }[] | null);
+  await grantMmpayClubAccess(sale.ref);
+  return { created: true };
+}
+
+/** Guarda o método (ex.: klarna, card) de uma venda Stripe já registada. */
+export async function setStripeSaleMethod(ref: string, method: string): Promise<{ found: boolean }> {
+  const { data, error } = await supabaseAdmin
+    .from("mmpay_payments")
+    .update({ payment_method: method.slice(0, 40) })
+    .eq("stripe_session_id", ref)
+    .select("id");
+  if (error) throw new Error(error.message);
+  return { found: !!data?.length };
+}
