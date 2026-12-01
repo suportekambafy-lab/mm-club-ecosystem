@@ -116,6 +116,7 @@ import { Route as AdminFinanceiroRecoveryRouteImport } from './routes/admin.fina
 import { Route as AdminFinanceiroSubscricoesRouteImport } from './routes/admin.financeiro.subscricoes'
 import { Route as AdminLivesIndexRouteImport } from './routes/admin.lives.index'
 import { Route as ApiKnowledgeSearchRouteImport } from './routes/api.knowledge.search'
+import { Route as ApiPublicStudioThumbRouteImport } from './routes/api/public/studio-thumb'
 import { Route as ApiRealtimeSessionRouteImport } from './routes/api.realtime.session'
 import { Route as AppAcademiaCourseIdIndexRouteImport } from './routes/_app.academia.$courseId.index'
 import { Route as AppAcademiaCourseIdLessonIdRouteImport } from './routes/_app.academia.$courseId.$lessonId'
@@ -723,6 +724,11 @@ const ApiKnowledgeSearchRoute = ApiKnowledgeSearchRouteImport.update({
   path: '/api/knowledge/search',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicStudioThumbRoute = ApiPublicStudioThumbRouteImport.update({
+  id: '/api/public/studio-thumb',
+  path: '/api/public/studio-thumb',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRealtimeSessionRoute = ApiRealtimeSessionRouteImport.update({
   id: '/api/realtime/session',
   path: '/api/realtime/session',
@@ -1146,6 +1152,7 @@ export interface FileRoutesByFullPath {
   '/admin/financeiro/recovery': typeof AdminFinanceiroRecoveryRoute
   '/admin/financeiro/subscricoes': typeof AdminFinanceiroSubscricoesRoute
   '/api/knowledge/search': typeof ApiKnowledgeSearchRoute
+  '/api/public/studio-thumb': typeof ApiPublicStudioThumbRoute
   '/api/realtime/session': typeof ApiRealtimeSessionRoute
   '/academia/': typeof AppAcademiaIndexRoute
   '/ajuda/': typeof AppAjudaIndexRoute
@@ -1299,6 +1306,7 @@ export interface FileRoutesByTo {
   '/admin/financeiro/recovery': typeof AdminFinanceiroRecoveryRoute
   '/admin/financeiro/subscricoes': typeof AdminFinanceiroSubscricoesRoute
   '/api/knowledge/search': typeof ApiKnowledgeSearchRoute
+  '/api/public/studio-thumb': typeof ApiPublicStudioThumbRoute
   '/api/realtime/session': typeof ApiRealtimeSessionRoute
   '/academia': typeof AppAcademiaIndexRoute
   '/ajuda': typeof AppAjudaIndexRoute
@@ -1464,6 +1472,7 @@ export interface FileRoutesById {
   '/admin/financeiro/recovery': typeof AdminFinanceiroRecoveryRoute
   '/admin/financeiro/subscricoes': typeof AdminFinanceiroSubscricoesRoute
   '/api/knowledge/search': typeof ApiKnowledgeSearchRoute
+  '/api/public/studio-thumb': typeof ApiPublicStudioThumbRoute
   '/api/realtime/session': typeof ApiRealtimeSessionRoute
   '/_app/academia/': typeof AppAcademiaIndexRoute
   '/_app/ajuda/': typeof AppAjudaIndexRoute
@@ -1628,6 +1637,7 @@ export interface FileRouteTypes {
     | '/admin/financeiro/recovery'
     | '/admin/financeiro/subscricoes'
     | '/api/knowledge/search'
+    | '/api/public/studio-thumb'
     | '/api/realtime/session'
     | '/academia/'
     | '/ajuda/'
@@ -1781,6 +1791,7 @@ export interface FileRouteTypes {
     | '/admin/financeiro/recovery'
     | '/admin/financeiro/subscricoes'
     | '/api/knowledge/search'
+    | '/api/public/studio-thumb'
     | '/api/realtime/session'
     | '/academia'
     | '/ajuda'
@@ -1945,6 +1956,7 @@ export interface FileRouteTypes {
     | '/admin/financeiro/recovery'
     | '/admin/financeiro/subscricoes'
     | '/api/knowledge/search'
+    | '/api/public/studio-thumb'
     | '/api/realtime/session'
     | '/_app/academia/'
     | '/_app/ajuda/'
@@ -2038,6 +2050,7 @@ export interface RootRouteChildren {
   UpsellTrial14Route: typeof UpsellTrial14Route
   CheckoutIndexRoute: typeof CheckoutIndexRoute
   ApiKnowledgeSearchRoute: typeof ApiKnowledgeSearchRoute
+  ApiPublicStudioThumbRoute: typeof ApiPublicStudioThumbRoute
   ApiRealtimeSessionRoute: typeof ApiRealtimeSessionRoute
   ApiPublicCloudflareStreamWebhookRoute: typeof ApiPublicCloudflareStreamWebhookRoute
   ApiPublicCronCallRemindersRoute: typeof ApiPublicCronCallRemindersRoute
@@ -2828,6 +2841,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiKnowledgeSearchRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/studio-thumb': {
+      id: '/api/public/studio-thumb'
+      path: '/api/public/studio-thumb'
+      fullPath: '/api/public/studio-thumb'
+      preLoaderRoute: typeof ApiPublicStudioThumbRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/realtime/session': {
       id: '/api/realtime/session'
       path: '/api/realtime/session'
@@ -3559,6 +3579,7 @@ const rootRouteChildren: RootRouteChildren = {
   UpsellTrial14Route: UpsellTrial14Route,
   CheckoutIndexRoute: CheckoutIndexRoute,
   ApiKnowledgeSearchRoute: ApiKnowledgeSearchRoute,
+  ApiPublicStudioThumbRoute: ApiPublicStudioThumbRoute,
   ApiRealtimeSessionRoute: ApiRealtimeSessionRoute,
   ApiPublicCloudflareStreamWebhookRoute: ApiPublicCloudflareStreamWebhookRoute,
   ApiPublicCronCallRemindersRoute: ApiPublicCronCallRemindersRoute,
@@ -3603,3 +3624,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}

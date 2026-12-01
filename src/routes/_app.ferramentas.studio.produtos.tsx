@@ -8,6 +8,7 @@ import { useStudio } from "@/lib/studio-context";
 import { cn } from "@/lib/utils";
 import { useConfirm } from "@/components/mm/confirm-dialog";
 import { ProductDrawer, type Product } from "@/components/mm/studio/product-drawer";
+import { Thumb } from "@/components/mm/studio/media-thumb";
 
 export const Route = createFileRoute("/_app/ferramentas/studio/produtos")({
   component: ProdutosPage,
@@ -52,7 +53,7 @@ function ProdutosPage() {
             <div key={p.id} className="group relative overflow-hidden rounded-[20px] ring-1 ring-border bg-surface-1 p-4">
               <div className="flex gap-3">
                 <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl ring-1 ring-border bg-surface-2">
-                  {p.photos?.[0] ? <img loading="lazy" decoding="async" src={p.photos[0]} alt="" className="h-full w-full object-cover" /> : <Package className="m-auto h-6 w-6 text-muted-foreground" />}
+                  {p.photos?.[0] ? <Thumb src={p.photos[0]} w={360} /> : <Package className="m-auto h-6 w-6 text-muted-foreground" />}
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium text-foreground">{p.name}</p>

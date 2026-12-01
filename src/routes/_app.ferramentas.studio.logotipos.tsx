@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { StudioWizard } from "@/components/mm/studio/studio-wizard";
 import { ChoiceRow } from "@/components/mm/studio/studio-pickers";
 import { VisualCard, LogoArt } from "@/components/mm/studio/studio-art";
+import { Thumb } from "@/components/mm/studio/media-thumb";
 
 const inputCls =
   "w-full rounded-[20px] bg-background/40 px-4 py-3 text-sm text-foreground outline-none ring-1 ring-border transition focus:ring-2 focus:ring-primary/30";
@@ -286,7 +287,7 @@ function LogotiposPage() {
                     )}
                   >
                     <button type="button" onClick={() => setBaseLogo(a.url)} className="block w-full">
-                      <img src={a.url} alt={`Logotipo ${name}`} loading="lazy" decoding="async" className="aspect-square w-full object-contain" />
+                      <Thumb src={a.url} alt={`Logotipo ${name}`} className="aspect-square object-contain" />
                     </button>
                     <div className="flex items-center justify-between gap-2 border-t border-border p-3">
                       <a
@@ -394,7 +395,7 @@ function LogotiposPage() {
                   ))
                 : appAssets.map((a) => (
                     <figure key={a.id} className="overflow-hidden rounded-[20px] ring-1 ring-border bg-surface-1">
-                      <img src={a.url} alt={`${a.label} — ${name}`} loading="lazy" decoding="async" className="w-full object-cover" />
+                      <Thumb src={a.url} w={720} alt={`${a.label} — ${name}`} className="h-auto" />
                       <figcaption className="flex items-center justify-between gap-2 border-t border-border p-3">
                         <span className="text-xs text-muted-foreground">{a.label}</span>
                         <a

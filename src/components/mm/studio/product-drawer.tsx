@@ -7,6 +7,7 @@ import { importProductFromUrl } from "@/lib/product-import.functions";
 import { uploadMedia } from "@/lib/media-upload";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
+import { Thumb } from "@/components/mm/studio/media-thumb";
 
 export type Product = {
   id: string;
@@ -150,7 +151,7 @@ export function ProductDrawer({ initial, onClose, onSaved }: { initial?: Product
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
               {photos.map((p, i) => (
                 <div key={i} className="group relative aspect-square overflow-hidden rounded-xl ring-1 ring-border">
-                  <img loading="lazy" decoding="async" src={p} alt="" className="h-full w-full object-cover" />
+                  <Thumb src={p} w={320} />
                   <button
                     type="button"
                     onClick={() => setPhotos(photos.filter((_, idx) => idx !== i))}

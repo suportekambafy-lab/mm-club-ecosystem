@@ -14,6 +14,7 @@ import { AvatarStep } from "@/components/mm/studio/avatar-picker";
 import { directDownloadUrl, creativeFilename } from "@/lib/download-url";
 import { ProgressTile, useEstimatedProgress } from "@/components/mm/studio/studio-progress";
 import type { AvatarAction } from "@/lib/studio-config";
+import { Thumb } from "@/components/mm/studio/media-thumb";
 
 export const Route = createFileRoute("/_app/ferramentas/studio/imagens")({
   component: ImagensPage,
@@ -201,7 +202,7 @@ function ImagensPage() {
                 ))
               : assets.map((a) => (
                   <div key={a.id} className="group relative overflow-hidden rounded-[20px] ring-1 ring-border bg-black">
-                    <img loading="lazy" decoding="async" src={a.url} alt="" className="h-full w-full object-cover" />
+                    <Thumb src={a.url} w={720} eager />
                     <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/80 to-transparent p-3 opacity-0 transition group-hover:opacity-100">
                       <a
                         href={directDownloadUrl(a.url, creativeFilename(a.id, "image", a.url))}

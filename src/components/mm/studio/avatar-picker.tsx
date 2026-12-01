@@ -5,6 +5,7 @@ import { Check, Package, Plus } from "lucide-react";
 import { listAvatars } from "@/lib/studio.functions";
 import { AVATAR_ACTIONS, type AvatarAction } from "@/lib/studio-config";
 import { cn } from "@/lib/utils";
+import { Thumb } from "@/components/mm/studio/media-thumb";
 
 export function useAvatars() {
   const fn = useServerFn(listAvatars);
@@ -64,7 +65,7 @@ export function AvatarStep({
                   active ? "ring-2 ring-primary ring-offset-2 ring-offset-[color:var(--surface-1)]" : "ring-border group-hover:ring-primary/40",
                 )}
               >
-                <img src={a.url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                <Thumb src={a.url} w={320} />
                 {active && <Tick />}
               </span>
               <span className={cn("mt-1.5 block truncate text-xs font-medium", active ? "text-foreground" : "text-muted-foreground")}>{a.name}</span>

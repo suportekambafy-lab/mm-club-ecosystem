@@ -6,6 +6,7 @@ import { listAssets } from "@/lib/studio.functions";
 import { VideoPlaylist } from "@/components/mm/video-playlist";
 import { MergedDownloadButton } from "@/components/mm/merged-download-button";
 import { directDownloadUrl } from "@/lib/download-url";
+import { Thumb, thumbSrc } from "@/components/mm/studio/media-thumb";
 
 type Row = {
   id: string;
@@ -54,7 +55,7 @@ export function VideoHistory() {
                 >
                   {ready && first ? (
                     <>
-                      <video src={first} poster={r.thumb_url ?? undefined} muted playsInline preload="metadata" className="h-full w-full object-cover" />
+                      <Thumb src={first} />
                       <span className="absolute inset-0 flex items-center justify-center">
                         <span className="flex h-11 w-11 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur transition group-hover:scale-110">
                           <Play className="h-5 w-5 fill-current" />
@@ -85,7 +86,7 @@ export function VideoHistory() {
               <X className="h-4 w-4" />
             </button>
             <div className="overflow-hidden rounded-2xl bg-black">
-              <VideoPlaylist urls={urlsOf(open)} poster={open.thumb_url ?? undefined} className="max-h-[70vh] w-full" />
+              <VideoPlaylist urls={urlsOf(open)} poster={thumbSrc(urlsOf(open)[0], 720)} className="max-h-[70vh] w-full" />
             </div>
             {urlsOf(open).length > 1 ? (
               <MergedDownloadButton urls={urlsOf(open)} filename={`mm-studio-${open.id}.mp4`} />

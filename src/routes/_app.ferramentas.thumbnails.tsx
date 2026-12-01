@@ -15,6 +15,7 @@ import {
 import { CreditsPill } from "@/components/mm/studio/studio-shell";
 import { ToolShowcase } from "@/components/mm/studio/tool-showcase";
 import { cn } from "@/lib/utils";
+import { Thumb } from "@/components/mm/studio/media-thumb";
 
 export const Route = createFileRoute("/_app/ferramentas/thumbnails")({
   head: () => ({
@@ -224,7 +225,7 @@ function ThumbnailBuilder() {
                       key={r.id}
                       className="group relative overflow-hidden rounded-[20px] ring-1 ring-border bg-black"
                     >
-                      <img src={r.url} alt="Thumbnail gerada" loading="lazy" className="aspect-video w-full object-cover" />
+                      <Thumb src={r.url} w={720} alt="Thumbnail gerada" className="aspect-video" />
                       <a
                         href={r.url}
                         download

@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { ProductDrawer } from "@/components/mm/studio/product-drawer";
 import { useStudio } from "@/lib/studio-context";
 import { cn } from "@/lib/utils";
+import { Thumb } from "@/components/mm/studio/media-thumb";
 
 type ProductRow = { id?: unknown; name?: unknown; photos?: unknown };
 
@@ -48,7 +49,7 @@ export function ProductPicker({
                 )}
               >
                 {photo ? (
-                  <img src={photo} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                  <Thumb src={photo} w={320} />
                 ) : (
                   <StyleArt id={ART_MOODS[index % ART_MOODS.length]} className="h-full w-full" />
                 )}

@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { StudioWizard } from "@/components/mm/studio/studio-wizard";
 import { useAvatars } from "@/components/mm/studio/avatar-picker";
 import { ProgressTile, useEstimatedProgress } from "@/components/mm/studio/studio-progress";
+import { Thumb } from "@/components/mm/studio/media-thumb";
 
 export const Route = createFileRoute("/_app/ferramentas/studio/avatares")({
   component: AvataresPage,
@@ -83,7 +84,7 @@ function AvataresPage() {
           ? Array.from({ length: 3 }).map((_, i) => <div key={i} className="aspect-[3/4] animate-pulse rounded-[20px] bg-surface-2 ring-1 ring-border" />)
           : avatars.map((a) => (
               <div key={a.id} className="group relative overflow-hidden rounded-[20px] bg-surface-1 ring-1 ring-border">
-                <img src={a.url} alt="" loading="lazy" decoding="async" className="aspect-[3/4] w-full object-cover" />
+                <Thumb src={a.url} className="aspect-[3/4]" />
                 <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/80 to-transparent p-3 pt-10">
                   <span className="truncate text-sm font-semibold text-white">{a.name}</span>
                   <button
@@ -173,7 +174,7 @@ function CreateAvatar({ balance, onDone, onCancel }: { balance: number; onDone: 
                     picked === p.id ? "ring-2 ring-primary ring-offset-2 ring-offset-background" : "ring-border hover:ring-primary/40",
                   )}
                 >
-                  <img src={p.url} alt="" className="aspect-[3/4] w-full object-cover" />
+                  <Thumb src={p.url} eager className="aspect-[3/4]" />
                   {picked === p.id && (
                     <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
                       <Check className="h-3.5 w-3.5" />

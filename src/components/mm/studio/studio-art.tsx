@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { thumbSrc } from "@/components/mm/studio/media-thumb";
 
 /** Colour mood for each style id (image, video and logo styles share ids where they overlap). */
 const MOODS: Record<string, { bg: string; glow: string; ink: string; light?: boolean }> = {
@@ -39,7 +40,7 @@ export function StyleArt({ id, photo, className }: { id: string; photo?: string 
     >
       {photo ? (
         <img
-          src={photo}
+          src={thumbSrc(photo, 320)}
           alt=""
           loading="lazy"
           decoding="async"

@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Sparkles } from "lucide-react";
 import { getStudioShowcase, type ShowcaseItem, type StudioShowcase } from "@/lib/studio-showcase.functions";
 import { cn } from "@/lib/utils";
+import { LazyAutoplayVideo, Thumb } from "@/components/mm/studio/media-thumb";
 
 export type ShowcaseTool = keyof StudioShowcase;
 export type { ShowcaseItem };
@@ -56,20 +57,10 @@ export function ToolShowcase({ tool, className }: { tool: ShowcaseTool; classNam
 
 export function ShowcaseMedia({ item, className }: { item: ShowcaseItem; className?: string }) {
   if (item.video) {
-    return (
-      <video
-        src={item.url}
-        poster={item.thumb ?? undefined}
-        muted
-        autoPlay
-        loop
-        playsInline
-        preload="metadata"
-        className={cn("h-full w-full object-cover", className)}
-      />
-    );
+    // Só descarrega e toca quando está no ecrã.
+    return <LazyAutoplayVideo src={item.url} poster={item.thumb} className={className} />;
   }
-  return <img src={item.thumb ?? item.url} alt="" loading="lazy" decoding="async" className={cn("h-full w-full object-cover", className)} />;
+  return <Thumb src={item.thumb ?? item.url} className={className} />;
 }
 
 function ShowcaseTile({ item, className }: { item: ShowcaseItem; className?: string }) {

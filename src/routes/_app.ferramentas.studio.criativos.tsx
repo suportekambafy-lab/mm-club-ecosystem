@@ -10,6 +10,9 @@ import { MergedDownloadButton } from "@/components/mm/merged-download-button";
 import { useStudio } from "@/lib/studio-context";
 import { cn } from "@/lib/utils";
 import { useConfirm } from "@/components/mm/confirm-dialog";
+import { Thumb, thumbSrc } from "@/components/mm/studio/media-thumb";
+
+const PAGE = 24;
 
 export const Route = createFileRoute("/_app/ferramentas/studio/criativos")({
   component: CriativosPage,
@@ -31,6 +34,8 @@ type AssetRow = {
 function CriativosPage() {
   const [tab, setTab] = useState<"all" | "image" | "video">("all");
   const [active, setActive] = useState<AssetRow | null>(null);
+  const [shown, setShown] = useState(PAGE);
+  useEffect(() => setShown(PAGE), [tab]);
   const fn = useServerFn(listAssets);
   const del = useServerFn(deleteAsset);
   const poll = useServerFn(pollVideoGeneration);
@@ -111,7 +116,7 @@ function CriativosPage() {
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-          {rows.map((a) => (
+          {rows.slice(0, shown).map((a) => (
             <button
               key={a.id}
               type="button"
@@ -119,9 +124,9 @@ function CriativosPage() {
               className="group relative block overflow-hidden rounded-[20px] ring-1 ring-border bg-black text-left"
             >
               {a.kind === "image" ? (
-                <img src={a.thumb_url ?? a.url} alt="" loading="lazy" className="aspect-square w-full object-cover" />
+                <Thumb src={a.url} className="aspect-square" />
               ) : (
-                <VideoThumb src={a.url} poster={a.thumb_url} />
+                <VideoThumb src={a.url} />
               )}
               <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between p-2">
                 <span className="rounded-full bg-black/60 px-2 py-0.5 text-[10px] text-white backdrop-blur">
@@ -140,6 +145,17 @@ function CriativosPage() {
           ))}
         </div>
       )}
+      {!isLoading && rows.length > shown && (
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={() => setShown((n) => n + PAGE)}
+            className="rounded-full border border-border bg-surface-1 px-5 py-2.5 text-sm font-medium text-foreground transition hover:border-primary/50"
+          >
+            Ver mais ({rows.length - shown})
+          </button>
+        </div>
+      )}
 
       {active && (
         <AssetModal
@@ -152,24 +168,19 @@ function CriativosPage() {
   );
 }
 
-function VideoThumb({ src, poster }: { src: string; poster: string | null }) {
-  const ref = useRef<HTMLVideoElement | null>(null);
+/** Miniatura leve; o vídeo só é descarregado quando se passa o rato por cima (computador). */
+function VideoThumb({ src }: { src: string }) {
+  const [hover, setHover] = useState(false);
   return (
     <div
       className="relative aspect-square w-full overflow-hidden bg-surface-2"
-      onMouseEnter={() => { const v = ref.current; if (v) { v.currentTime = 0; v.play().catch(() => {}); } }}
-      onMouseLeave={() => { const v = ref.current; if (v) { v.pause(); v.currentTime = 0; } }}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
     >
-      <video
-        ref={ref}
-        src={src}
-        poster={poster ?? undefined}
-        muted
-        playsInline
-        loop
-        preload="metadata"
-        className="h-full w-full object-cover"
-      />
+      <Thumb src={src} />
+      {hover && (
+        <video src={src} muted playsInline loop autoPlay preload="auto" className="absolute inset-0 h-full w-full object-cover" />
+      )}
     </div>
   );
 }
@@ -266,7 +277,7 @@ function AssetModal({ asset, onClose, onDelete }: { asset: AssetRow; onClose: ()
                   return (
                     <VideoPlaylist
                       urls={segUrls}
-                      poster={asset.thumb_url ?? undefined}
+                      poster={thumbSrc(asset.url, 720)}
                       className={(square ? "aspect-square" : "aspect-[9/16]") + " h-[60vh] max-h-[70vh] max-w-full"}
                     />
                   );
@@ -276,7 +287,7 @@ function AssetModal({ asset, onClose, onDelete }: { asset: AssetRow; onClose: ()
                   <video
                     key={asset.url}
                     src={asset.url}
-                    poster={asset.thumb_url ?? undefined}
+                    poster={thumbSrc(asset.url, 720)}
                     controls
                     autoPlay
                     muted

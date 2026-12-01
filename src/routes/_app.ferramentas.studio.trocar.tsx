@@ -15,6 +15,7 @@ import { ProductPicker } from "@/components/mm/studio/studio-pickers";
 import { AvatarStep } from "@/components/mm/studio/avatar-picker";
 import { ProgressTile, useEstimatedProgress } from "@/components/mm/studio/studio-progress";
 import { directDownloadUrl } from "@/lib/download-url";
+import { Thumb } from "@/components/mm/studio/media-thumb";
 
 export const Route = createFileRoute("/_app/ferramentas/studio/trocar")({
   component: SwapPage,
@@ -249,7 +250,7 @@ function SwapPage() {
                           onClick={() => void onPickSaved(s)}
                           className="relative aspect-[9/16] w-24 shrink-0 overflow-hidden rounded-xl bg-black ring-1 ring-border transition hover:ring-2 hover:ring-primary sm:w-28"
                         >
-                          <video src={`${s.url}#t=0.5`} muted playsInline preload="metadata" className="h-full w-full object-cover" />
+                          <Thumb src={s.url} w={240} />
                           {picking === s.path && (
                             <span className="absolute inset-0 flex items-center justify-center bg-black/50">
                               <Loader2 className="h-5 w-5 animate-spin text-white" />
