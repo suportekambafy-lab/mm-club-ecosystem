@@ -68,6 +68,7 @@ import { Route as AdminServicosRouteImport } from './routes/admin.servicos'
 import { Route as AdminSuporteRouteImport } from './routes/admin.suporte'
 import { Route as AdminTranscricoesRouteImport } from './routes/admin.transcricoes'
 import { Route as ApiChatRouteImport } from './routes/api.chat'
+import { Route as ApiStudioCompareRouteImport } from './routes/api.studio-compare'
 import { Route as ApiSupportRouteImport } from './routes/api.support'
 import { Route as ApiTranscribeRouteImport } from './routes/api.transcribe'
 import { Route as CertificadoCodeRouteImport } from './routes/certificado.$code'
@@ -464,6 +465,11 @@ const AdminTranscricoesRoute = AdminTranscricoesRouteImport.update({
 const ApiChatRoute = ApiChatRouteImport.update({
   id: '/api/chat',
   path: '/api/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiStudioCompareRoute = ApiStudioCompareRouteImport.update({
+  id: '/api/studio-compare',
+  path: '/api/studio-compare',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSupportRoute = ApiSupportRouteImport.update({
@@ -1104,6 +1110,7 @@ export interface FileRoutesByFullPath {
   '/admin/suporte': typeof AdminSuporteRoute
   '/admin/transcricoes': typeof AdminTranscricoesRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/studio-compare': typeof ApiStudioCompareRoute
   '/api/support': typeof ApiSupportRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/certificado/$code': typeof CertificadoCodeRoute
@@ -1259,6 +1266,7 @@ export interface FileRoutesByTo {
   '/admin/suporte': typeof AdminSuporteRoute
   '/admin/transcricoes': typeof AdminTranscricoesRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/studio-compare': typeof ApiStudioCompareRoute
   '/api/support': typeof ApiSupportRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/certificado/$code': typeof CertificadoCodeRoute
@@ -1422,6 +1430,7 @@ export interface FileRoutesById {
   '/admin/suporte': typeof AdminSuporteRoute
   '/admin/transcricoes': typeof AdminTranscricoesRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/studio-compare': typeof ApiStudioCompareRoute
   '/api/support': typeof ApiSupportRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/certificado/$code': typeof CertificadoCodeRoute
@@ -1586,6 +1595,7 @@ export interface FileRouteTypes {
     | '/admin/suporte'
     | '/admin/transcricoes'
     | '/api/chat'
+    | '/api/studio-compare'
     | '/api/support'
     | '/api/transcribe'
     | '/certificado/$code'
@@ -1741,6 +1751,7 @@ export interface FileRouteTypes {
     | '/admin/suporte'
     | '/admin/transcricoes'
     | '/api/chat'
+    | '/api/studio-compare'
     | '/api/support'
     | '/api/transcribe'
     | '/certificado/$code'
@@ -1903,6 +1914,7 @@ export interface FileRouteTypes {
     | '/admin/suporte'
     | '/admin/transcricoes'
     | '/api/chat'
+    | '/api/studio-compare'
     | '/api/support'
     | '/api/transcribe'
     | '/certificado/$code'
@@ -2027,6 +2039,7 @@ export interface RootRouteChildren {
   Trial14Route: typeof Trial14Route
   VipRoute: typeof VipRoute
   ApiChatRoute: typeof ApiChatRoute
+  ApiStudioCompareRoute: typeof ApiStudioCompareRoute
   ApiSupportRoute: typeof ApiSupportRoute
   ApiTranscribeRoute: typeof ApiTranscribeRoute
   CertificadoCodeRoute: typeof CertificadoCodeRoute
@@ -2490,6 +2503,13 @@ declare module '@tanstack/react-router' {
       path: '/api/chat'
       fullPath: '/api/chat'
       preLoaderRoute: typeof ApiChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/studio-compare': {
+      id: '/api/studio-compare'
+      path: '/api/studio-compare'
+      fullPath: '/api/studio-compare'
+      preLoaderRoute: typeof ApiStudioCompareRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/support': {
@@ -3548,6 +3568,7 @@ const rootRouteChildren: RootRouteChildren = {
   Trial14Route: Trial14Route,
   VipRoute: VipRoute,
   ApiChatRoute: ApiChatRoute,
+  ApiStudioCompareRoute: ApiStudioCompareRoute,
   ApiSupportRoute: ApiSupportRoute,
   ApiTranscribeRoute: ApiTranscribeRoute,
   CertificadoCodeRoute: CertificadoCodeRoute,
@@ -3603,3 +3624,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
