@@ -632,11 +632,15 @@ html[data-live-immersive="1"] [data-mobile-tabbar] { display: none !important; }
 .commercial-enter { animation: commercial-reveal 120ms ease-out both; }
 .commercial-stagger > * { animation: commercial-reveal 140ms ease-out both; }
 @media (max-width: 767px) {
-  .commercial-sidebar, .commercial-collapsed .commercial-sidebar { position: static; width: 100%; padding: 12px 16px; border-right: 0; border-bottom: 1px solid var(--border); }
+  .commercial-sidebar, .commercial-collapsed .commercial-sidebar { position: static; width: 100%; padding: calc(12px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) 12px calc(16px + env(safe-area-inset-left, 0px)); border-right: 0; border-bottom: 1px solid var(--border); overflow: visible; }
+  /* Installed app (iPhone): the status bar is see-through, so keep a solid strip behind the clock and notch. */
+  .commercial-shell::before { content: ""; position: fixed; inset: 0 0 auto 0; height: env(safe-area-inset-top, 0px); background: var(--commercial-nav-background); z-index: 60; pointer-events: none; }
+  .commercial-workspace main { padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px)); }
+  .commercial-topbar { padding-left: calc(1.25rem + env(safe-area-inset-left, 0px)); padding-right: calc(1.25rem + env(safe-area-inset-right, 0px)); }
   .commercial-sidebar > p, .commercial-sidebar-bottom { display: none; }
   .commercial-sidebar > a { padding: 4px 0; }
   .commercial-sidebar > a img { width: 30px; height: 30px; }
-  .commercial-nav { margin: 10px -16px 0 !important; padding: 0 16px 2px; display: flex; flex-direction: row; gap: 6px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+  .commercial-nav { margin: 10px -16px 0 !important; padding: 0 16px 2px; scroll-padding-inline: 16px; display: flex; flex-direction: row; gap: 6px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%); }
   .commercial-nav::-webkit-scrollbar { display: none; }
   .commercial-nav-item { width: auto !important; flex: 0 0 auto; height: 36px; gap: 6px; padding-inline: 12px; font-size: 13px; border-radius: 999px; background: oklch(1 0 0 / 6%); scroll-snap-align: start; }
   .commercial-nav-item .commercial-nav-label { white-space: nowrap; }

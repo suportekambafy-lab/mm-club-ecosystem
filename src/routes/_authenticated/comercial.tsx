@@ -10,7 +10,7 @@ import { AccountMenu } from "@/components/commercial/account-menu";
 import { CommercialAppSetup } from "@/components/commercial/commercial-app-setup";
 import mmIcon from "@/assets/mm-icon.png.asset.json";
 import { LogOut, Users, UserPlus, LayoutGrid, BriefcaseBusiness, PanelLeftClose, PanelLeftOpen, Receipt, Link2, Flag, ArrowLeftRight, Radio, Store, BarChart3, ShoppingCart, Kanban } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CommercialShellSkeleton } from "@/components/ui/page-skeleton";
 
@@ -50,6 +50,11 @@ function CommercialLayout() {
     { title: "EQUIPA", items: [{ to: "/comercial/utilizadores", label: "Utilizadores", icon: Users }, { to: "/comercial/equipa", label: "Equipa", icon: BriefcaseBusiness }, ...(isAdmin ? [{ to: "/comercial/desempenho", label: "Desempenho", icon: BarChart3 }, { to: "/comercial/metas", label: "Metas", icon: Flag }] : [])] },
   ];
   const fullBleed = pathname === "/comercial/ao-vivo";
+  // Telemóvel: o separador ativo fica sempre à vista na barra que desliza para o lado.
+  useEffect(() => {
+    const el = document.querySelector<HTMLElement>(".commercial-nav [data-active]");
+    el?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+  }, [pathname]);
   return <div className={`admin-shell commercial-shell min-h-screen bg-background text-foreground ${collapsed ? "commercial-collapsed" : ""}`}>
     <ApplicationNotifications commercial />
     <SaleBroadcastListener />
