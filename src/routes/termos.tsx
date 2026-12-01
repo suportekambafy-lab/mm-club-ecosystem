@@ -119,8 +119,9 @@ const SECTIONS: Section[] = [
           ferramentas de inteligência artificial.
         </li>
         <li>
-          <strong>1.3</strong> O período de acesso e o que está incluído são os indicados na oferta no momento da
-          compra. O período conta a partir da data em que o pagamento é confirmado.
+          <strong>1.3</strong> O acesso tem a duração de <strong>6 meses</strong>, salvo se a oferta escolhida
+          indicar outro prazo no momento da compra. O período conta a partir da data em que o pagamento é
+          confirmado.
         </li>
         <li>
           <strong>1.4</strong> O valor total contratado é o preço total da oferta escolhida, quer seja pago de uma
@@ -290,7 +291,7 @@ const SECTIONS: Section[] = [
             assim que começar a usá-los;
           </li>
           <li>aceita a política de reembolso da Cláusula 3;</li>
-          <li>conhece o período de acesso e o que está incluído na oferta que escolheu;</li>
+          <li>sabe que o acesso dura 6 meses, salvo outro prazo indicado na oferta, e conhece o que está incluído;</li>
           <li>
             autoriza, sem qualquer pagamento, o uso da sua imagem e voz quando participar em lives ou encontros
             gravados, apenas para fins institucionais e educativos do MM Club, podendo opor-se por escrito a
