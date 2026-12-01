@@ -7,6 +7,11 @@ import { contactOutcomeStatusPatch, leadUpdateSchema } from "./sale-rules";
 import { canScheduleCall } from "./lead-presentation";
 import { normEmail, normPhone } from "./duplicate-rules";
 
+async function notifyNewLead(leadId: string) {
+  const { notifyStaffNewLead } = await import("@/lib/commercial/staff-push.server");
+  await notifyStaffNewLead(leadId);
+}
+
 async function admin() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 }
@@ -46,6 +51,17 @@ export const saveLead = createServerFn({ method: "POST" })
       const { data: ex } = await db.from("leads").select("id, status").eq("id", id).maybeSingle();
       if (ex) {
         if (!final && ex.status !== "incompleto") delete row.status;
+        if (final && ex.status === "incompleto") {
+          // Passagem de incompleto para novo feita de forma atómica: só um pedido avisa a equipa.
+          const { data: became, error } = await db.from("leads").update(row as never).eq("id", id).eq("status", "incompleto").select("id");
+          if (error) throw new Error("Não foi possível guardar.");
+          if (became?.length) await notifyNewLead(id);
+          else {
+            const { error: e2 } = await db.from("leads").update(row as never).eq("id", id);
+            if (e2) throw new Error("Não foi possível guardar.");
+          }
+          return { id, classificacao: (row.classificacao as string) ?? null };
+        }
         const { error } = await db.from("leads").update(row as never).eq("id", id);
         if (error) throw new Error("Não foi possível guardar.");
         return { id, classificacao: (row.classificacao as string) ?? null };
@@ -53,6 +69,7 @@ export const saveLead = createServerFn({ method: "POST" })
     }
     const { data: ins, error } = await db.from("leads").insert({ ...row, status: final ? "novo" : "incompleto" } as never).select("id").single();
     if (error) throw new Error("Não foi possível guardar.");
+    if (final) await notifyNewLead(ins.id as string);
     return { id: ins.id as string, classificacao: (row.classificacao as string) ?? null };
   });
 

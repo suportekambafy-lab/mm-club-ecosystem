@@ -120,6 +120,7 @@ export async function sendWebPush(args: {
   subject: string;
   publicKey: string;
   privateKey: string;
+  extraHeaders?: Record<string, string>;
 }): Promise<void> {
   const body = await encryptPayload(args.p256dh, args.auth, args.payload);
   const res = await fetch(args.endpoint, {
@@ -135,6 +136,7 @@ export async function sendWebPush(args: {
       "Content-Type": "application/octet-stream",
       TTL: String(args.ttl),
       Urgency: args.urgency ?? "normal",
+      ...(args.extraHeaders ?? {}),
     },
     body,
   });

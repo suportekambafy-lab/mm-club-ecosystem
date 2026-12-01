@@ -96,6 +96,12 @@ export function useDeviceNotifications() {
 
     const { publicKey } = await fetchPublicKey({ data: undefined });
     let subscription = await registration.pushManager.getSubscription();
+    // A subscription made with another server key (e.g. before the move off Lovable) can never
+    // receive our pushes: drop it and subscribe again with the current key.
+    if (subscription && !sameServerKey(subscription, publicKey)) {
+      await subscription.unsubscribe().catch(() => false);
+      subscription = null;
+    }
     if (!subscription) {
       subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
@@ -216,6 +222,14 @@ export function useDeviceNotifications() {
     deliver,
     seedDelivered,
   };
+}
+
+function sameServerKey(subscription: PushSubscription, publicKey: string): boolean {
+  const current = subscription.options?.applicationServerKey;
+  if (!current) return true;
+  const a = new Uint8Array(current);
+  const b = new Uint8Array(urlBase64ToUint8Array(publicKey));
+  return a.length === b.length && a.every((v, i) => v === b[i]);
 }
 
 function urlBase64ToUint8Array(value: string): ArrayBuffer {

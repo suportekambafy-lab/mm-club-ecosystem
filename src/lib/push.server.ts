@@ -87,6 +87,11 @@ export function getWebPushPublicKeyValue(): string {
   return getVapidKeys().publicKey;
 }
 
+/** Server-only: signs VAPID headers. Never send this to the browser. */
+export function getWebPushPrivateKeyValue(): string {
+  return getVapidKeys().privateKey;
+}
+
 export async function savePushSubscription(
   userId: string,
   input: PushSubscriptionInput,

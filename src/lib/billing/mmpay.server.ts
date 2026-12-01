@@ -388,6 +388,13 @@ export async function grantMmpayClubAccess(sessionRef: string): Promise<void> {
   }
 }
 
+/** Push "Nova venda" para a equipa comercial, para cada pagamento que acabou de passar a pago. */
+async function notifyStaffOfPaid(rows: { id: string }[] | null): Promise<void> {
+  if (!rows?.length) return;
+  const { notifyStaffMmpaySale } = await import("@/lib/commercial/staff-push.server");
+  await Promise.all(rows.map((r) => notifyStaffMmpaySale(r.id)));
+}
+
 /** Marca uma ordem Viva como paga depois de confirmar na própria Viva. Idempotente. */
 export async function settleVivaOrder(orderCode: string): Promise<{ paid: boolean }> {
   const { getVivaOrderStatus } = await import("./viva.server");
@@ -399,11 +406,14 @@ export async function settleVivaOrder(orderCode: string): Promise<{ paid: boolea
     paid_at: new Date().toISOString(),
   };
   if (status.amountCents) update.amount_cents = status.amountCents;
-  await supabaseAdmin
+  // Só quem faz a passagem para "pago" recebe linhas: o aviso à equipa sai uma única vez.
+  const { data: justPaid } = await supabaseAdmin
     .from("mmpay_payments")
     .update(update)
     .eq("stripe_session_id", `vvo_${orderCode}`)
-    .neq("status", "paid");
+    .neq("status", "paid")
+    .select("id");
+  await notifyStaffOfPaid(justPaid);
 
   const { data: payment } = await supabaseAdmin
     .from("mmpay_payments")
@@ -448,7 +458,7 @@ export async function confirmMmpayPayment(code: string, sessionId: string): Prom
   const paid = session.payment_status === "paid";
   const pi = session.payment_intent;
   const method = typeof pi === "object" && pi ? (pi.payment_method?.type ?? null) : null;
-  await supabaseAdmin
+  const { data: stripeUpdated } = await supabaseAdmin
     .from("mmpay_payments")
     .update({
       status: paid ? "paid" : session.payment_status,
@@ -457,7 +467,9 @@ export async function confirmMmpayPayment(code: string, sessionId: string): Prom
       paid_at: paid ? new Date().toISOString() : null,
     })
     .eq("stripe_session_id", sessionId)
-    .neq("status", "paid");
+    .neq("status", "paid")
+    .select("id");
+  if (paid) await notifyStaffOfPaid(stripeUpdated);
   if (paid) await grantMmpayClubAccess(sessionId);
   return { paid };
 }
@@ -526,7 +538,7 @@ export async function confirmKlarnaMmpayOrder(input: {
     phone: payment.phone ?? undefined,
     reference: link.code,
   });
-  await supabaseAdmin
+  const { data: klarnaPaid } = await supabaseAdmin
     .from("mmpay_payments")
     .update({
       status: "paid",
@@ -534,7 +546,10 @@ export async function confirmKlarnaMmpayOrder(input: {
       paid_at: new Date().toISOString(),
       stripe_session_id: `klo_${order.orderId}`,
     })
-    .eq("id", payment.id);
+    .eq("id", payment.id)
+    .neq("status", "paid")
+    .select("id");
+  await notifyStaffOfPaid(klarnaPaid);
   await grantMmpayClubAccess(`klo_${order.orderId}`);
   return { paid: true };
 }

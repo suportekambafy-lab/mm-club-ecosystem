@@ -23,6 +23,7 @@
  */
 
 import { directAiEnabled, handleDirectAi } from "./ai-direct.server";
+import { STAFF_PUSH_HEADER } from "./staff-push-header";
 
 const LOVABLE_AI = "ai.gateway.lovable.dev";
 /** Marks a single, staff- or purchase-triggered access email that must reach the member even in SAFE_MODE. */
@@ -159,6 +160,8 @@ function safeModeVerdict(url: URL, headers: Headers, method = "GET"): Response |
     return json(200, { id: `safe-mode-${crypto.randomUUID()}` });
   }
   if (PUSH_HOST_SUFFIXES.some((s) => matchesHost(host, s))) {
+    // Sale/lead alerts for the commercial team's own devices are delivered.
+    if (headers.get(STAFF_PUSH_HEADER) === "1") return null;
     console.warn("[safe-mode] web push not sent");
     return new Response(null, { status: 201 });
   }
@@ -214,6 +217,11 @@ export function installOutboundShim(): void {
     }
 
     headers.delete(SAFE_MODE_EMAIL_HEADER);
+    if (headers.has(STAFF_PUSH_HEADER)) {
+      headers.delete(STAFF_PUSH_HEADER);
+      const pushBody = request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer();
+      return original(url.toString(), { method: request.method, headers, body: pushBody, redirect: request.redirect, signal: request.signal });
+    }
     if (headers.has(SAFE_MODE_PUBLIC_READ_HEADER)) {
       headers.delete(SAFE_MODE_PUBLIC_READ_HEADER);
       return original(url.toString(), { method: request.method, headers, redirect: request.redirect, signal: request.signal });

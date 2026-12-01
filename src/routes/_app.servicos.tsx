@@ -5,6 +5,7 @@ import { z } from "zod";
 import { toast } from "sonner";
 import { Store, Clock, UserRound, ArrowRight, CheckCircle2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { announceServiceRequest } from "@/lib/commercial/staff-push.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -52,12 +53,14 @@ function ServicosPage() {
     if (!parsed.success) { toast.error(parsed.error.issues[0]?.message ?? "Dados inválidos"); return; }
     setBusy(true);
     const { data: u } = await supabase.auth.getUser();
-    const { error } = await supabase.from("service_applications").insert({
+    const { data: created, error } = await supabase.from("service_applications").insert({
       service: open, user_id: u.user?.id, full_name: parsed.data.full_name, email: parsed.data.email,
       phone: parsed.data.phone, message: parsed.data.message || null,
-    });
+    }).select("id").single();
     setBusy(false);
     if (error) { toast.error("Não foi possível enviar. Tenta novamente."); return; }
+    // Aviso no telemóvel da equipa comercial; uma falha aqui não afeta o pedido.
+    if (created?.id) void announceServiceRequest({ data: { id: created.id } }).catch(() => undefined);
     setDone(true);
   }
 

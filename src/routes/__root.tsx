@@ -89,8 +89,16 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   );
 }
 
+/** Comercial pages install as their own app ("MM Comercial") that opens straight on /comercial. */
+function isCommercialPath(pathname: string | undefined): boolean {
+  return !!pathname && (pathname === "/comercial" || pathname.startsWith("/comercial/") || pathname.startsWith("/comercial-login"));
+}
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: () => ({
+  head: (ctx) => {
+    const commercial = (ctx.matches ?? []).some((m) => isCommercialPath(m.pathname));
+    const appTitle = commercial ? "MM Comercial" : "MM Club";
+    return {
     meta: [
       { charSet: "utf-8" },
       {
@@ -101,8 +109,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
-      { name: "apple-mobile-web-app-title", content: "MM Club" },
-      { name: "application-name", content: "MM Club" },
+      { name: "apple-mobile-web-app-title", content: appTitle },
+      { name: "application-name", content: appTitle },
       { name: "google", content: "notranslate" },
       { title: "MM Club — Ecossistema privado da Marca Milionária" },
       {
@@ -129,7 +137,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "stylesheet", href: appCss },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
       { rel: "apple-touch-icon", href: "/icon-192.png" },
-      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "manifest", href: commercial ? "/comercial.webmanifest" : "/manifest.webmanifest" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
@@ -137,7 +145,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@500;600;700;800&family=Inter:wght@400;450;500;600;700&display=swap",
       },
     ],
-  }),
+    };
+  },
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
@@ -155,6 +164,15 @@ try {
 `;
 
 const PWA_RUNTIME_SCRIPT = `
+try {
+  // Comercial: keep Android's install prompt for the "Instalar app" button in the Comercial menu.
+  window.addEventListener('beforeinstallprompt', function (e) {
+    if (location.pathname.indexOf('/comercial') !== 0) return;
+    e.preventDefault();
+    window.__mmInstallPrompt = e;
+    window.dispatchEvent(new Event('mm-install-ready'));
+  });
+} catch(e) {}
 try {
   if ('serviceWorker' in navigator) {
     var h = location.hostname;

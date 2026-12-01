@@ -64,6 +64,7 @@ function withFreshnessHeaders(request: Request, response: Response): Response {
   const isFreshRuntimeAsset =
     url.pathname === "/sw.js" ||
     url.pathname === "/manifest.webmanifest" ||
+    url.pathname === "/comercial.webmanifest" ||
     url.pathname.endsWith(".js") ||
     url.pathname.endsWith(".css");
 
