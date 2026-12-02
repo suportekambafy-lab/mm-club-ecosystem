@@ -1,5 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "rm -f bun.lock && bun install --registry https://registry.npmjs.org",
-  "buildCommand": "node scripts/fetch-lovable-assets.mjs && bun run build"
+  "buildCommand": "node scripts/fetch-lovable-assets.mjs && bun run build",
+  "crons": [
+    {
+      "path": "/api/public/hooks/sale-notify-tick",
+      "schedule": "*/10 * * * *"
+    }
+  ]
 }
