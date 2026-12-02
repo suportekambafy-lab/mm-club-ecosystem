@@ -26,11 +26,17 @@ export const Route = createFileRoute("/_app/servicos")({
 });
 
 type ServiceKey = "loja_pronta" | "consultoria_1h" | "mentoria_individual";
-const services: { key: ServiceKey; title: string; icon: typeof Store; desc: string; points: string[] }[] = [
-  { key: "loja_pronta", title: "Loja pronta", icon: Store, desc: "A nossa equipa monta a tua loja online completa, pronta a vender, com a identidade da tua marca.", points: ["Design e estrutura da loja", "Produtos e páginas configurados", "Pronta para receber pagamentos"] },
-  { key: "consultoria_1h", title: "Consultoria de 1h", icon: Clock, desc: "Uma sessão individual de 1 hora para analisar o teu negócio e sair com um plano de ação claro.", points: ["Análise do teu caso", "Respostas às tuas dúvidas", "Próximos passos definidos"] },
-  { key: "mentoria_individual", title: "Mentoria individual", icon: UserRound, desc: "Acompanhamento próximo e personalizado para acelerar os resultados da tua marca.", points: ["Sessões regulares 1 para 1", "Estratégia à medida", "Acompanhamento contínuo"] },
+const services: { key: ServiceKey; title: string; icon: typeof Store; desc: string; points: string[]; price: number }[] = [
+  { key: "loja_pronta", title: "Loja pronta", icon: Store, desc: "A nossa equipa monta a tua loja online completa, pronta a vender, com a identidade da tua marca.", points: ["Design e estrutura da loja", "Produtos e páginas configurados", "Pronta para receber pagamentos"], price: 700 },
+  { key: "consultoria_1h", title: "Consultoria de 1h", icon: Clock, desc: "Uma sessão individual de 1 hora para analisar o teu negócio e sair com um plano de ação claro.", points: ["Análise do teu caso", "Respostas às tuas dúvidas", "Próximos passos definidos"], price: 250 },
+  { key: "mentoria_individual", title: "Mentoria individual", icon: UserRound, desc: "Do zero até começar a vender: acompanhamento próximo e personalizado em cada passo.", points: ["Sessões regulares 1 para 1", "Estratégia à medida", "Acompanhamento até às primeiras vendas"], price: 1500 },
 ];
+
+const INSTALLMENTS = 3;
+const eur = (v: number) =>
+  new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR", minimumFractionDigits: v % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 }).format(v);
+// Arredonda para baixo ao cêntimo (ex.: 700 / 3 = 233,33).
+const installment = (v: number) => Math.floor((v / INSTALLMENTS) * 100) / 100;
 
 const schema = z.object({
   full_name: z.string().trim().min(2, "Indica o teu nome").max(120),
@@ -80,7 +86,11 @@ function ServicosPage() {
             <ul className="mt-4 space-y-2 text-sm text-foreground">
               {s.points.map((p) => <li key={p} className="flex gap-2"><CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />{p}</li>)}
             </ul>
-            <Button className="mt-6 rounded-full" onClick={() => { setDone(false); setOpen(s.key); }}>
+            <div className="mt-auto pt-6">
+              <p className="text-3xl font-semibold text-foreground">{eur(s.price)}</p>
+              <p className="mt-1 text-sm text-muted-foreground">ou {INSTALLMENTS}x de {eur(installment(s.price))}</p>
+            </div>
+            <Button className="mt-4 rounded-full" onClick={() => { setDone(false); setOpen(s.key); }}>
               Aplicar <ArrowRight className="ml-1 h-4 w-4" />
             </Button>
           </div>
@@ -90,6 +100,7 @@ function ServicosPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{done ? "Aplicação enviada!" : `Aplicar — ${current?.title ?? ""}`}</DialogTitle>
+            {!done && current && <p className="text-sm font-medium text-foreground">{eur(current.price)} ou {INSTALLMENTS}x de {eur(installment(current.price))}</p>}
             <DialogDescription>{done ? "Recebemos os teus dados. Aguarda: a nossa equipa vai contactar-te em breve." : "Deixa os teus dados e a equipa entra em contacto."}</DialogDescription>
           </DialogHeader>
           {done ? (
