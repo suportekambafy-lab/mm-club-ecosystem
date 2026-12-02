@@ -32,10 +32,10 @@ const services: { key: ServiceKey; title: string; icon: typeof Store; desc: stri
   { key: "mentoria_individual", title: "Mentoria individual", icon: UserRound, desc: "Do zero até começar a vender: acompanhamento próximo e personalizado em cada passo.", points: ["Sessões regulares 1 para 1", "Estratégia à medida", "Acompanhamento até às primeiras vendas"], price: 1500 },
 ];
 
-const INSTALLMENTS = 3;
+const INSTALLMENTS = 4;
 const eur = (v: number) =>
   new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR", minimumFractionDigits: v % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 }).format(v);
-// Arredonda para baixo ao cêntimo (ex.: 700 / 3 = 233,33).
+// Valor de cada prestação, arredondado para baixo ao cêntimo.
 const installment = (v: number) => Math.floor((v / INSTALLMENTS) * 100) / 100;
 
 const schema = z.object({
@@ -88,7 +88,7 @@ function ServicosPage() {
             </ul>
             <div className="mt-auto pt-6">
               <p className="text-3xl font-semibold text-foreground">{eur(s.price)}</p>
-              <p className="mt-1 text-sm text-muted-foreground">ou {INSTALLMENTS}x de {eur(installment(s.price))}</p>
+              <p className="mt-1 text-sm text-muted-foreground">ou até {INSTALLMENTS}x de {eur(installment(s.price))}</p>
             </div>
             <Button className="mt-4 rounded-full" onClick={() => { setDone(false); setOpen(s.key); }}>
               Aplicar <ArrowRight className="ml-1 h-4 w-4" />
@@ -100,7 +100,7 @@ function ServicosPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{done ? "Aplicação enviada!" : `Aplicar — ${current?.title ?? ""}`}</DialogTitle>
-            {!done && current && <p className="text-sm font-medium text-foreground">{eur(current.price)} ou {INSTALLMENTS}x de {eur(installment(current.price))}</p>}
+            {!done && current && <p className="text-sm font-medium text-foreground">{eur(current.price)} ou até {INSTALLMENTS}x de {eur(installment(current.price))}</p>}
             <DialogDescription>{done ? "Recebemos os teus dados. Aguarda: a nossa equipa vai contactar-te em breve." : "Deixa os teus dados e a equipa entra em contacto."}</DialogDescription>
           </DialogHeader>
           {done ? (
