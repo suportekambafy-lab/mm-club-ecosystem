@@ -8,6 +8,10 @@
       "schedule": "*/10 * * * *"
     },
     {
+      "path": "/api/public/hooks/live-reminders-tick",
+      "schedule": "5 * * * *"
+    },
+    {
       "path": "/api/public/hooks/ai-spend-check",
       "schedule": "0 8 * * *"
     }
