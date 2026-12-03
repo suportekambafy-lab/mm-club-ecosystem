@@ -32,7 +32,7 @@ const services: { key: ServiceKey; title: string; icon: typeof Store; desc: stri
   { key: "mentoria_individual", title: "Mentoria individual", icon: UserRound, desc: "Do zero até começar a vender: acompanhamento próximo e personalizado em cada passo.", points: ["Sessões regulares 1 para 1", "Estratégia à medida", "Acompanhamento até às primeiras vendas"], price: 1500, oldPrice: 2500 },
 ];
 
-const INSTALLMENTS = 4;
+const INSTALLMENTS = 3;
 const eur = (v: number) =>
   new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR", minimumFractionDigits: v % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 }).format(v);
 // Valor de cada prestação, arredondado para baixo ao cêntimo.
