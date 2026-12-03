@@ -513,7 +513,7 @@ export const adminAnnounceLive = createServerFn({ method: "POST" })
       .object({
         id: z.string().uuid(),
         test: z.boolean(),
-        notice: z.enum(["scheduled", "tomorrow", "today"]).optional(),
+        notice: z.enum(["scheduled", "tomorrow", "today", "live"]).optional(),
       })
       .parse(i),
   )

@@ -128,8 +128,7 @@ export async function sendLiveAnnouncement(opts: {
 
   const startsAt = live.starts_at as string;
   if (notice !== "scheduled" && !opts.onlyEmail) {
-    if (live.status !== "scheduled") throw new Error("Esta live já não está agendada.");
-    const why = liveNoticeBlockedReason(notice, startsAt);
+    const why = liveNoticeBlockedReason(notice, startsAt, new Date(), live.status as string);
     if (why) throw new Error(why);
   }
 
@@ -190,7 +189,9 @@ export async function sendLiveAnnouncement(opts: {
       const tpl =
         notice === "scheduled"
           ? emailTemplates.liveAnnouncement({ ...base, isScheduled })
-          : emailTemplates.liveReminder({ ...base, when: notice });
+          : notice === "live"
+            ? emailTemplates.liveAnnouncement({ ...base, isScheduled: false })
+            : emailTemplates.liveReminder({ ...base, when: notice });
       return { from: FROM, to: [r.email], subject: tpl.subject, html: tpl.html };
     });
 

@@ -817,7 +817,7 @@ function AdminLives() {
               renderActions={(r) => (
                 <>
                   <EditLiveButton row={r} onSaved={refresh} />
-                  {r.status === "scheduled" && <AnnounceLiveButton row={r} />}
+                  {(r.status === "scheduled" || r.status === "live") && <AnnounceLiveButton row={r} />}
                   <Link
                     to="/admin/lives/$liveId/studio"
                     params={{ liveId: r.id }}
@@ -961,9 +961,10 @@ function LivesSection({
 function AnnounceLiveButton({ row }: { row: LiveRow }) {
   const announce = useServerFn(adminAnnounceLive);
   const [busy, setBusy] = useState<"test" | "all" | null>(null);
-  const notices: LiveNotice[] = ["scheduled", "tomorrow", "today"];
-  const blocked = (n: LiveNotice) => liveNoticeBlockedReason(n, row.starts_at);
-  const firstOpen = notices.slice().reverse().find((n) => !blocked(n)) ?? "scheduled";
+  const notices: LiveNotice[] =
+    row.status === "live" ? ["live"] : ["scheduled", "tomorrow", "today"];
+  const blocked = (n: LiveNotice) => liveNoticeBlockedReason(n, row.starts_at, new Date(), row.status);
+  const firstOpen = notices.slice().reverse().find((n) => !blocked(n)) ?? notices[0];
   const [notice, setNotice] = useState<LiveNotice>(firstOpen);
   const why = blocked(notice);
 
