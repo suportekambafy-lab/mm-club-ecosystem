@@ -159,6 +159,7 @@ import { Route as ApiPublicHooksRecordingSelftestRouteImport } from './routes/ap
 import { Route as ApiPublicHooksRecoveryChargeAllRouteImport } from './routes/api/public/hooks/recovery-charge-all'
 import { Route as ApiPublicHooksRetentionTestEmailRouteImport } from './routes/api/public/hooks/retention-test-email'
 import { Route as ApiPublicHooksSaleNotifyTickRouteImport } from './routes/api/public/hooks/sale-notify-tick'
+import { Route as ApiPublicHooksLiveRemindersTickRouteImport } from './routes/api/public/hooks/live-reminders-tick'
 import { Route as ApiPublicHooksStreakGuardRouteImport } from './routes/api/public/hooks/streak-guard'
 import { Route as ApiPublicHooksSupportBotSweepRouteImport } from './routes/api/public/hooks/support-bot-sweep'
 import { Route as ApiPublicHooksUpcomingCoursesRouteImport } from './routes/api/public/hooks/upcoming-courses'
@@ -980,6 +981,12 @@ const ApiPublicHooksSaleNotifyTickRoute =
     path: '/api/public/hooks/sale-notify-tick',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksLiveRemindersTickRoute =
+  ApiPublicHooksLiveRemindersTickRouteImport.update({
+    id: '/api/public/hooks/live-reminders-tick',
+    path: '/api/public/hooks/live-reminders-tick',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksStreakGuardRoute =
   ApiPublicHooksStreakGuardRouteImport.update({
     id: '/api/public/hooks/streak-guard',
@@ -1226,6 +1233,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/recovery-charge-all': typeof ApiPublicHooksRecoveryChargeAllRoute
   '/api/public/hooks/retention-test-email': typeof ApiPublicHooksRetentionTestEmailRoute
   '/api/public/hooks/sale-notify-tick': typeof ApiPublicHooksSaleNotifyTickRoute
+  '/api/public/hooks/live-reminders-tick': typeof ApiPublicHooksLiveRemindersTickRoute
   '/api/public/hooks/streak-guard': typeof ApiPublicHooksStreakGuardRoute
   '/api/public/hooks/support-bot-sweep': typeof ApiPublicHooksSupportBotSweepRoute
   '/api/public/hooks/upcoming-courses': typeof ApiPublicHooksUpcomingCoursesRoute
@@ -1384,6 +1392,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/recovery-charge-all': typeof ApiPublicHooksRecoveryChargeAllRoute
   '/api/public/hooks/retention-test-email': typeof ApiPublicHooksRetentionTestEmailRoute
   '/api/public/hooks/sale-notify-tick': typeof ApiPublicHooksSaleNotifyTickRoute
+  '/api/public/hooks/live-reminders-tick': typeof ApiPublicHooksLiveRemindersTickRoute
   '/api/public/hooks/streak-guard': typeof ApiPublicHooksStreakGuardRoute
   '/api/public/hooks/support-bot-sweep': typeof ApiPublicHooksSupportBotSweepRoute
   '/api/public/hooks/upcoming-courses': typeof ApiPublicHooksUpcomingCoursesRoute
@@ -1554,6 +1563,7 @@ export interface FileRoutesById {
   '/api/public/hooks/recovery-charge-all': typeof ApiPublicHooksRecoveryChargeAllRoute
   '/api/public/hooks/retention-test-email': typeof ApiPublicHooksRetentionTestEmailRoute
   '/api/public/hooks/sale-notify-tick': typeof ApiPublicHooksSaleNotifyTickRoute
+  '/api/public/hooks/live-reminders-tick': typeof ApiPublicHooksLiveRemindersTickRoute
   '/api/public/hooks/streak-guard': typeof ApiPublicHooksStreakGuardRoute
   '/api/public/hooks/support-bot-sweep': typeof ApiPublicHooksSupportBotSweepRoute
   '/api/public/hooks/upcoming-courses': typeof ApiPublicHooksUpcomingCoursesRoute
@@ -1723,6 +1733,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/recovery-charge-all'
     | '/api/public/hooks/retention-test-email'
     | '/api/public/hooks/sale-notify-tick'
+    | '/api/public/hooks/live-reminders-tick'
     | '/api/public/hooks/streak-guard'
     | '/api/public/hooks/support-bot-sweep'
     | '/api/public/hooks/upcoming-courses'
@@ -1881,6 +1892,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/recovery-charge-all'
     | '/api/public/hooks/retention-test-email'
     | '/api/public/hooks/sale-notify-tick'
+    | '/api/public/hooks/live-reminders-tick'
     | '/api/public/hooks/streak-guard'
     | '/api/public/hooks/support-bot-sweep'
     | '/api/public/hooks/upcoming-courses'
@@ -2050,6 +2062,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/recovery-charge-all'
     | '/api/public/hooks/retention-test-email'
     | '/api/public/hooks/sale-notify-tick'
+    | '/api/public/hooks/live-reminders-tick'
     | '/api/public/hooks/streak-guard'
     | '/api/public/hooks/support-bot-sweep'
     | '/api/public/hooks/upcoming-courses'
@@ -2127,6 +2140,7 @@ export interface RootRouteChildren {
   ApiPublicHooksRecoveryChargeAllRoute: typeof ApiPublicHooksRecoveryChargeAllRoute
   ApiPublicHooksRetentionTestEmailRoute: typeof ApiPublicHooksRetentionTestEmailRoute
   ApiPublicHooksSaleNotifyTickRoute: typeof ApiPublicHooksSaleNotifyTickRoute
+  ApiPublicHooksLiveRemindersTickRoute: typeof ApiPublicHooksLiveRemindersTickRoute
   ApiPublicHooksStreakGuardRoute: typeof ApiPublicHooksStreakGuardRoute
   ApiPublicHooksSupportBotSweepRoute: typeof ApiPublicHooksSupportBotSweepRoute
   ApiPublicHooksUpcomingCoursesRoute: typeof ApiPublicHooksUpcomingCoursesRoute
@@ -3197,6 +3211,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksSaleNotifyTickRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/live-reminders-tick': {
+      id: '/api/public/hooks/live-reminders-tick'
+      path: '/api/public/hooks/live-reminders-tick'
+      fullPath: '/api/public/hooks/live-reminders-tick'
+      preLoaderRoute: typeof ApiPublicHooksLiveRemindersTickRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/streak-guard': {
       id: '/api/public/hooks/streak-guard'
       path: '/api/public/hooks/streak-guard'
@@ -3690,6 +3711,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksRecoveryChargeAllRoute: ApiPublicHooksRecoveryChargeAllRoute,
   ApiPublicHooksRetentionTestEmailRoute: ApiPublicHooksRetentionTestEmailRoute,
   ApiPublicHooksSaleNotifyTickRoute: ApiPublicHooksSaleNotifyTickRoute,
+  ApiPublicHooksLiveRemindersTickRoute: ApiPublicHooksLiveRemindersTickRoute,
   ApiPublicHooksStreakGuardRoute: ApiPublicHooksStreakGuardRoute,
   ApiPublicHooksSupportBotSweepRoute: ApiPublicHooksSupportBotSweepRoute,
   ApiPublicHooksUpcomingCoursesRoute: ApiPublicHooksUpcomingCoursesRoute,
