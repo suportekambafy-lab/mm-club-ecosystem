@@ -1,7 +1,7 @@
 /**
  * live-reminders-tick — envia sozinho os avisos "Amanhã temos live" e
  * "Hoje temos live" das lives agendadas (Vercel Cron, de hora a hora).
- * - "Amanhã": no dia anterior à live, a partir das 10:00 de Lisboa.
+ * - "Amanhã": no dia anterior à live, entre as 10:00 e as 21:00 de Lisboa.
  * - "Hoje": no dia da live, a partir das 10:00 de Lisboa (ou 3 h antes, se a
  *   live for mais cedo), até a live começar.
  * Lives agendadas há menos de 6 h são saltadas (já tiveram o aviso "Agendada").
@@ -45,7 +45,9 @@ async function run(request: Request): Promise<Response> {
       for (const notice of ["tomorrow", "today"] as const) {
         if (liveNoticeBlockedReason(notice, l.starts_at as string, now, l.status as string)) continue;
         const hoursToStart = (start.getTime() - now.getTime()) / 3600000;
-        const due = lisbonHour(now) >= 10 || (notice === "today" && hoursToStart <= 3);
+        const h = lisbonHour(now);
+        const due =
+          notice === "tomorrow" ? h >= 10 && h < 21 : h >= 10 || hoursToStart <= 3;
         if (!due) continue;
         if (dry) {
           out.push({ live: l.id, title: l.title, notice, dry: true });
