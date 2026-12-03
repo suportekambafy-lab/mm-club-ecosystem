@@ -280,15 +280,19 @@ function MmpayPage() {
                   </p>
                 </div>
               ) : (
-                <div className="mt-4 flex items-baseline gap-2 rounded-2xl bg-background px-4 py-2.5 ring-1 ring-border">
+                <div className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-2xl bg-background px-4 py-2.5 ring-1 ring-border">
                   <span className="font-display text-3xl leading-none tracking-tight text-foreground sm:text-4xl">
                     {formatMoney(link.amountCents, link.currency)}
                   </span>
-                  <span className="text-sm text-muted-foreground">
-                    {link.billing.type === "subscription"
-                      ? intervalLabel(link.billing.interval, link.billing.intervalCount)
-                      : "pagamento único"}
-                  </span>
+                  {link.billing.type === "subscription" ? (
+                    <span className="text-sm text-muted-foreground">
+                      {intervalLabel(link.billing.interval, link.billing.intervalCount)}
+                    </span>
+                  ) : (
+                    <span className="text-sm text-muted-foreground">
+                      ou <span className="font-semibold text-foreground">3x de {formatMoney(Math.ceil(link.amountCents / 3), link.currency)}</span>
+                    </span>
+                  )}
                 </div>
               )}
 
