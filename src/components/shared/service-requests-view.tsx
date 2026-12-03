@@ -3,7 +3,7 @@ import type { z } from "zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
-import { CalendarDays, Loader2, ArrowUpRight } from "lucide-react";
+import { CalendarDays, Loader2, ArrowUpRight, MessageSquareText, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,7 @@ export function ServiceRequestsView({ commercial = false }: { commercial?: boole
   const [callTime, setCallTime] = useState("");
   const [closerId, setCloserId] = useState("");
   const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState<RequestRow | null>(null);
   const { data, isLoading, error } = useQuery({ queryKey: ["service-applications"], refetchInterval: 30_000, queryFn: () => list() });
   function schedule(row: RequestRow) { setSelected(row); setCallTime(""); setCloserId(row.lead?.responsavel_id ?? ""); }
   async function save(input: z.infer<typeof serviceUpdateSchema>) {
@@ -66,12 +67,21 @@ export function ServiceRequestsView({ commercial = false }: { commercial?: boole
             <td className="px-4 py-3"><Badge variant="secondary">{SERVICE[r.service] ?? r.service}</Badge></td>
             <td className="whitespace-nowrap px-4 py-3">{locked ? <span className="text-muted-foreground">{r.phone}</span> : <a className="text-primary hover:underline" href={`https://wa.me/${r.phone.replace(/\D/g, "")}`} target="_blank" rel="noreferrer">{r.phone}</a>}</td>
             <td className="px-4 py-3">{locked ? <span className="text-muted-foreground">{r.email}</span> : <a className="text-primary hover:underline" href={`mailto:${r.email}`}>{r.email}</a>}</td>
-            <td className="max-w-xs px-4 py-3 text-muted-foreground"><p className="line-clamp-3" title={r.message ?? undefined}>{r.message || "—"}</p></td>
+            <td className="max-w-xs px-4 py-3 text-muted-foreground">{r.message?.trim() ? <button type="button" onClick={() => setReading(r)} className="block w-full text-left hover:text-foreground" aria-label={`Ver mensagem completa de ${r.full_name}`}><p className="line-clamp-3 whitespace-pre-line">{r.message}</p><span className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"><MessageSquareText className="h-3.5 w-3.5" />Ver mensagem</span></button> : "—"}</td>
             <td className="whitespace-nowrap px-4 py-3">{new Date(r.created_at).toLocaleString("pt-PT", { timeZone: "Europe/Lisbon", dateStyle: "short", timeStyle: "short" })}</td>
           </tr>;
         })}</tbody>
       </table>
     </div>}
+    <Dialog open={Boolean(reading)} onOpenChange={open => { if (!open) setReading(null); }}><DialogContent className={`admin-shell max-w-lg text-foreground ${commercial ? "commercial-shell sale-dialog-dark" : ""}`}>
+      <DialogTitle>Mensagem de {reading?.full_name}</DialogTitle>
+      <DialogDescription>{reading ? `${SERVICE[reading.service] ?? reading.service} · ${new Date(reading.created_at).toLocaleString("pt-PT", { timeZone: "Europe/Lisbon", dateStyle: "short", timeStyle: "short" })}` : ""}</DialogDescription>
+      <div className="mt-4 max-h-[60vh] overflow-y-auto whitespace-pre-wrap break-words rounded-md border border-border bg-muted p-4 text-sm leading-relaxed text-foreground">{reading?.message}</div>
+      <div className="mt-4 flex justify-end gap-2">
+        <Button type="button" variant="outline" className="btn-dialog-ghost" onClick={() => { if (!reading?.message) return; void navigator.clipboard.writeText(reading.message).then(() => toast.success("Mensagem copiada."), () => toast.error("Não foi possível copiar.")); }}><Copy className="h-4 w-4" />Copiar</Button>
+        <Button type="button" onClick={() => setReading(null)}>Fechar</Button>
+      </div>
+    </DialogContent></Dialog>
     <Dialog open={Boolean(selected)} onOpenChange={open => { if (!busy && !open) setSelected(null); }}><DialogContent className={`admin-shell max-w-md text-foreground ${commercial ? "commercial-shell sale-dialog-dark" : ""}`}>
       <DialogTitle>Marcar call</DialogTitle><DialogDescription>{selected?.full_name} · {selected ? SERVICE[selected.service] : ""}</DialogDescription>
       <form className="mt-4 space-y-5" onSubmit={e => {
