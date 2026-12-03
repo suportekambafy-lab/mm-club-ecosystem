@@ -280,19 +280,22 @@ function MmpayPage() {
                   </p>
                 </div>
               ) : (
-                <div className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-2xl bg-background px-4 py-2.5 ring-1 ring-border">
-                  <span className="font-display text-3xl leading-none tracking-tight text-foreground sm:text-4xl">
-                    {formatMoney(link.amountCents, link.currency)}
-                  </span>
-                  {link.billing.type === "subscription" ? (
-                    <span className="text-sm text-muted-foreground">
-                      {intervalLabel(link.billing.interval, link.billing.intervalCount)}
+                <div className="mt-4 rounded-2xl bg-background px-4 py-2.5 ring-1 ring-border">
+                  <div className="flex items-baseline gap-2">
+                    <span className="font-display text-3xl leading-none tracking-tight text-foreground sm:text-4xl">
+                      {formatMoney(link.amountCents, link.currency)}
                     </span>
-                  ) : (
                     <span className="text-sm text-muted-foreground">
-                      ou <span className="font-semibold text-foreground">3x de {formatMoney(Math.ceil(link.amountCents / 3), link.currency)}</span>
+                      {link.billing.type === "subscription"
+                        ? intervalLabel(link.billing.interval, link.billing.intervalCount)
+                        : "pagamento único"}
                     </span>
-                  )}
+                  </div>
+                  {link.billing.type !== "subscription" && (link.paymentMethods ?? []).includes("klarna") ? (
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      ou <span className="font-semibold text-foreground">3x de {formatMoney(Math.ceil(link.amountCents / 3), link.currency)}</span> sem juros
+                    </p>
+                  ) : null}
                 </div>
               )}
 
