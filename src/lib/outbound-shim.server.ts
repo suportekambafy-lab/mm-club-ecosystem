@@ -189,6 +189,36 @@ function safeModeVerdict(url: URL, headers: Headers, method = "GET"): Response |
   return json(503, { blocked: host });
 }
 
+type AiProvider = "fal" | "openai" | "gemini";
+
+/** Which AI provider a request goes to (for out-of-balance alerts), or null. */
+export function aiProviderFor(url: URL): AiProvider | null {
+  if (url.host === LOVABLE_AI) return url.pathname.startsWith("/v1/videos") ? "gemini" : "openai";
+  if (matchesHost(url.host, "fal.run")) return "fal";
+  if (url.host === "api.openai.com") return "openai";
+  if (url.host === "generativelanguage.googleapis.com") return "gemini";
+  return null;
+}
+
+/** Emails the team when an AI provider says it has no balance or refuses the key. Never delays the caller. */
+function watchAiResponse(provider: AiProvider | null, res: Response): Response {
+  if (!provider || ![400, 401, 402, 403, 429].includes(res.status)) return res;
+  const status = res.status;
+  void res
+    .clone()
+    .text()
+    .then(async (body) => {
+      const { classifyAiFailure, reportAiProblem } = await import("./ai-budget.server");
+      const problem = classifyAiFailure(provider, status, body);
+      if (problem) {
+        console.warn(`[ai-alert] ${provider} ${problem} (${status})`);
+        reportAiProblem(provider, problem, status);
+      }
+    })
+    .catch(() => undefined);
+  return res;
+}
+
 let installed = false;
 
 export function installOutboundShim(): void {
@@ -197,7 +227,7 @@ export function installOutboundShim(): void {
   const safeMode = env("SAFE_MODE") === "1";
   const original = globalThis.fetch.bind(globalThis);
 
-  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const routed = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const request = new Request(input, init);
     let url = new URL(request.url);
     let headers = new Headers(request.headers);
@@ -235,6 +265,16 @@ export function installOutboundShim(): void {
       redirect: request.redirect,
       signal: request.signal,
     });
+  };
+
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    let provider: AiProvider | null = null;
+    try {
+      provider = aiProviderFor(new URL(input instanceof Request ? input.url : String(input)));
+    } catch {
+      provider = null;
+    }
+    return watchAiResponse(provider, await routed(input, init));
   }) as typeof fetch;
 
   console.info(`[outbound-shim] active (safe mode ${safeMode ? "on" : "off"})`);

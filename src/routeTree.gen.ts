@@ -138,6 +138,7 @@ import { Route as AdminLivesLiveIdEditorRouteImport } from './routes/admin.lives
 import { Route as AdminLivesLiveIdStudioRouteImport } from './routes/admin.lives.$liveId.studio'
 import { Route as ApiPublicCloudflareStreamWebhookRouteImport } from './routes/api/public/cloudflare-stream/webhook'
 import { Route as ApiPublicCronCallRemindersRouteImport } from './routes/api/public/cron/call-reminders'
+import { Route as ApiPublicHooksAiSpendCheckRouteImport } from './routes/api/public/hooks/ai-spend-check'
 import { Route as ApiPublicHooksAutoTranscribeRouteImport } from './routes/api/public/hooks/auto-transcribe'
 import { Route as ApiPublicHooksBillingTickRouteImport } from './routes/api/public/hooks/billing-tick'
 import { Route as ApiPublicHooksCourseReleasedRouteImport } from './routes/api/public/hooks/course-released'
@@ -166,8 +167,8 @@ import { Route as ApiPublicHooksWeeklySummaryRouteImport } from './routes/api/pu
 import { Route as ApiPublicHooksWinbackIntelligenceRouteImport } from './routes/api/public/hooks/winback-intelligence'
 import { Route as ApiPublicPartnersClickRouteImport } from './routes/api/public/partners/click'
 import { Route as ApiPublicPaymentsGatewayWebhookRouteImport } from './routes/api/public/payments/gateway-webhook'
-import { Route as ApiPublicPaymentsVivaWebhookRouteImport } from './routes/api/public/payments/viva-webhook'
 import { Route as ApiPublicPaymentsStripeWebhookRouteImport } from './routes/api/public/payments/stripe-webhook'
+import { Route as ApiPublicPaymentsVivaWebhookRouteImport } from './routes/api/public/payments/viva-webhook'
 import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
@@ -853,6 +854,12 @@ const ApiPublicCronCallRemindersRoute =
     path: '/api/public/cron/call-reminders',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksAiSpendCheckRoute =
+  ApiPublicHooksAiSpendCheckRouteImport.update({
+    id: '/api/public/hooks/ai-spend-check',
+    path: '/api/public/hooks/ai-spend-check',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksAutoTranscribeRoute =
   ApiPublicHooksAutoTranscribeRouteImport.update({
     id: '/api/public/hooks/auto-transcribe',
@@ -1198,6 +1205,7 @@ export interface FileRoutesByFullPath {
   '/admin/lives/$liveId/studio': typeof AdminLivesLiveIdStudioRoute
   '/api/public/cloudflare-stream/webhook': typeof ApiPublicCloudflareStreamWebhookRoute
   '/api/public/cron/call-reminders': typeof ApiPublicCronCallRemindersRoute
+  '/api/public/hooks/ai-spend-check': typeof ApiPublicHooksAiSpendCheckRoute
   '/api/public/hooks/auto-transcribe': typeof ApiPublicHooksAutoTranscribeRoute
   '/api/public/hooks/billing-tick': typeof ApiPublicHooksBillingTickRoute
   '/api/public/hooks/course-released': typeof ApiPublicHooksCourseReleasedRoute
@@ -1355,6 +1363,7 @@ export interface FileRoutesByTo {
   '/admin/lives/$liveId/studio': typeof AdminLivesLiveIdStudioRoute
   '/api/public/cloudflare-stream/webhook': typeof ApiPublicCloudflareStreamWebhookRoute
   '/api/public/cron/call-reminders': typeof ApiPublicCronCallRemindersRoute
+  '/api/public/hooks/ai-spend-check': typeof ApiPublicHooksAiSpendCheckRoute
   '/api/public/hooks/auto-transcribe': typeof ApiPublicHooksAutoTranscribeRoute
   '/api/public/hooks/billing-tick': typeof ApiPublicHooksBillingTickRoute
   '/api/public/hooks/course-released': typeof ApiPublicHooksCourseReleasedRoute
@@ -1524,6 +1533,7 @@ export interface FileRoutesById {
   '/admin/lives/$liveId/studio': typeof AdminLivesLiveIdStudioRoute
   '/api/public/cloudflare-stream/webhook': typeof ApiPublicCloudflareStreamWebhookRoute
   '/api/public/cron/call-reminders': typeof ApiPublicCronCallRemindersRoute
+  '/api/public/hooks/ai-spend-check': typeof ApiPublicHooksAiSpendCheckRoute
   '/api/public/hooks/auto-transcribe': typeof ApiPublicHooksAutoTranscribeRoute
   '/api/public/hooks/billing-tick': typeof ApiPublicHooksBillingTickRoute
   '/api/public/hooks/course-released': typeof ApiPublicHooksCourseReleasedRoute
@@ -1692,6 +1702,7 @@ export interface FileRouteTypes {
     | '/admin/lives/$liveId/studio'
     | '/api/public/cloudflare-stream/webhook'
     | '/api/public/cron/call-reminders'
+    | '/api/public/hooks/ai-spend-check'
     | '/api/public/hooks/auto-transcribe'
     | '/api/public/hooks/billing-tick'
     | '/api/public/hooks/course-released'
@@ -1849,6 +1860,7 @@ export interface FileRouteTypes {
     | '/admin/lives/$liveId/studio'
     | '/api/public/cloudflare-stream/webhook'
     | '/api/public/cron/call-reminders'
+    | '/api/public/hooks/ai-spend-check'
     | '/api/public/hooks/auto-transcribe'
     | '/api/public/hooks/billing-tick'
     | '/api/public/hooks/course-released'
@@ -2017,6 +2029,7 @@ export interface FileRouteTypes {
     | '/admin/lives/$liveId/studio'
     | '/api/public/cloudflare-stream/webhook'
     | '/api/public/cron/call-reminders'
+    | '/api/public/hooks/ai-spend-check'
     | '/api/public/hooks/auto-transcribe'
     | '/api/public/hooks/billing-tick'
     | '/api/public/hooks/course-released'
@@ -2093,6 +2106,7 @@ export interface RootRouteChildren {
   ApiRealtimeSessionRoute: typeof ApiRealtimeSessionRoute
   ApiPublicCloudflareStreamWebhookRoute: typeof ApiPublicCloudflareStreamWebhookRoute
   ApiPublicCronCallRemindersRoute: typeof ApiPublicCronCallRemindersRoute
+  ApiPublicHooksAiSpendCheckRoute: typeof ApiPublicHooksAiSpendCheckRoute
   ApiPublicHooksAutoTranscribeRoute: typeof ApiPublicHooksAutoTranscribeRoute
   ApiPublicHooksBillingTickRoute: typeof ApiPublicHooksBillingTickRoute
   ApiPublicHooksCourseReleasedRoute: typeof ApiPublicHooksCourseReleasedRoute
@@ -3036,6 +3050,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCronCallRemindersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/ai-spend-check': {
+      id: '/api/public/hooks/ai-spend-check'
+      path: '/api/public/hooks/ai-spend-check'
+      fullPath: '/api/public/hooks/ai-spend-check'
+      preLoaderRoute: typeof ApiPublicHooksAiSpendCheckRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/auto-transcribe': {
       id: '/api/public/hooks/auto-transcribe'
       path: '/api/public/hooks/auto-transcribe'
@@ -3646,6 +3667,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiRealtimeSessionRoute: ApiRealtimeSessionRoute,
   ApiPublicCloudflareStreamWebhookRoute: ApiPublicCloudflareStreamWebhookRoute,
   ApiPublicCronCallRemindersRoute: ApiPublicCronCallRemindersRoute,
+  ApiPublicHooksAiSpendCheckRoute: ApiPublicHooksAiSpendCheckRoute,
   ApiPublicHooksAutoTranscribeRoute: ApiPublicHooksAutoTranscribeRoute,
   ApiPublicHooksBillingTickRoute: ApiPublicHooksBillingTickRoute,
   ApiPublicHooksCourseReleasedRoute: ApiPublicHooksCourseReleasedRoute,
@@ -3689,3 +3711,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}

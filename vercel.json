@@ -6,6 +6,10 @@
     {
       "path": "/api/public/hooks/sale-notify-tick",
       "schedule": "*/10 * * * *"
+    },
+    {
+      "path": "/api/public/hooks/ai-spend-check",
+      "schedule": "0 8 * * *"
     }
   ]
 }

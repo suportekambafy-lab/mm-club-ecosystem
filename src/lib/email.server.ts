@@ -35,7 +35,8 @@ export type EmailKind =
   | "partner_rejected"
   | "winback"
   | "payment_method_update"
-  | "support_contact";
+  | "support_contact"
+  | "ai_alert";
 
 type SendOpts = {
   to: string;

@@ -6,6 +6,12 @@ import { buildImagePrompt, buildVideoPrompt, type BrandDna, type ProductCtx } fr
 import { consistencyBlock, pickContinuityStrategy, type ConsistencyLock } from "./studio-consistency";
 import { localeDirective, normalizeLegacyLocale, normalizeLegacyVoice, VOICE_GENDERS } from "./studio-languages";
 
+/** Monthly AI spending cap (AI_MONTHLY_BUDGET_EUR); throws before any credit is spent. */
+async function assertAiBudget(costCredits: number): Promise<void> {
+  const { assertAiBudget: check } = await import("./ai-budget.server");
+  await check(costCredits);
+}
+
 
 const BUCKET = "studio-media";
 
@@ -386,6 +392,7 @@ export const generateImages = createServerFn({ method: "POST" })
     const avatar = data.avatarId ? await loadAvatarRef(supabase, userId, data.avatarId) : null;
 
     // Spend upfront
+    await assertAiBudget(cost);
     const { data: newBal, error: spendErr } = await supabase.rpc("mm_studio_spend_credits", {
       _user_id: userId,
       _amount: cost,
@@ -815,6 +822,7 @@ export const startVideoGeneration = createServerFn({ method: "POST" })
     const reason = multi ? "gemini_extend_single_file" : picked.reason;
 
     // Débito total antecipado
+    await assertAiBudget(totalCost);
     const { data: newBal, error: spendErr } = await supabase.rpc("mm_studio_spend_credits", {
       _user_id: userId,
       _amount: totalCost,
@@ -1338,6 +1346,7 @@ export const generateLogos = createServerFn({ method: "POST" })
     const rawColors = (brandRow?.colors as unknown) ?? [];
     const colors = Array.isArray(rawColors) ? rawColors.map(String).slice(0, 6) : [];
 
+    await assertAiBudget(cost);
     const { data: newBal, error: spendErr } = await supabase.rpc("mm_studio_spend_credits", {
       _user_id: userId,
       _amount: cost,
@@ -1471,6 +1480,7 @@ export const generateLogoApplications = createServerFn({ method: "POST" })
     // O logo tem de estar no nosso armazenamento (protege contra SSRF).
     const logoRef = await fetchAsBytes(data.logoUrl);
 
+    await assertAiBudget(cost);
     const { data: newBal, error: spendErr } = await supabase.rpc("mm_studio_spend_credits", {
       _user_id: userId,
       _amount: cost,
@@ -1721,6 +1731,7 @@ export const generateThumbnails = createServerFn({ method: "POST" })
     }
 
     const cost = THUMB_VARIANTS * THUMB_COST_PER_VARIANT;
+    await assertAiBudget(cost);
     const { data: newBal, error: spendErr } = await supabase.rpc("mm_studio_spend_credits", {
       _user_id: userId,
       _amount: cost,
@@ -1852,6 +1863,7 @@ export const generateAvatarPortraits = createServerFn({ method: "POST" })
       }
     }
 
+    await assertAiBudget(AVATAR_COST);
     const { data: newBal, error: spendErr } = await supabase.rpc("mm_studio_spend_credits", {
       _user_id: userId,
       _amount: AVATAR_COST,
@@ -2091,6 +2103,7 @@ export const startPersonSwap = createServerFn({ method: "POST" })
     if (signed.error || !signed.data) throw new Error("Não consegui abrir o teu vídeo. Envia-o outra vez.");
 
     const cost = personSwapCost(seconds);
+    await assertAiBudget(cost);
     const { data: newBal, error: spendErr } = await supabase.rpc("mm_studio_spend_credits", {
       _user_id: userId,
       _amount: cost,
