@@ -75,7 +75,7 @@ function MmpayPage() {
   const [method, setMethod] = useState<PayMethod>("card");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(true);
   const [klarna, setKlarna] = useState<{ clientToken: string; sessionRef: string } | null>(null);
   const [klarnaPaid, setKlarnaPaid] = useState(false);
 
