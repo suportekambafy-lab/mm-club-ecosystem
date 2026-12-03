@@ -26,13 +26,13 @@ export const Route = createFileRoute("/_app/servicos")({
 });
 
 type ServiceKey = "loja_pronta" | "consultoria_1h" | "mentoria_individual";
-const services: { key: ServiceKey; title: string; icon: typeof Store; desc: string; points: string[]; price: number }[] = [
-  { key: "loja_pronta", title: "Loja pronta", icon: Store, desc: "A nossa equipa monta a tua loja online completa, pronta a vender, com a identidade da tua marca.", points: ["Design e estrutura da loja", "Produtos e páginas configurados", "Pronta para receber pagamentos"], price: 700 },
-  { key: "consultoria_1h", title: "Consultoria de 1h", icon: Clock, desc: "Uma sessão individual de 1 hora para analisar o teu negócio e sair com um plano de ação claro.", points: ["Análise do teu caso", "Respostas às tuas dúvidas", "Próximos passos definidos"], price: 250 },
-  { key: "mentoria_individual", title: "Mentoria individual", icon: UserRound, desc: "Do zero até começar a vender: acompanhamento próximo e personalizado em cada passo.", points: ["Sessões regulares 1 para 1", "Estratégia à medida", "Acompanhamento até às primeiras vendas"], price: 1500 },
+const services: { key: ServiceKey; title: string; icon: typeof Store; desc: string; points: string[]; price: number; oldPrice: number }[] = [
+  { key: "loja_pronta", title: "Loja pronta", icon: Store, desc: "A nossa equipa monta a tua loja online completa, pronta a vender, com a identidade da tua marca.", points: ["Design e estrutura da loja", "Produtos e páginas configurados", "Pronta para receber pagamentos"], price: 700, oldPrice: 1500 },
+  { key: "consultoria_1h", title: "Consultoria de 1h", icon: Clock, desc: "Uma sessão individual de 1 hora para analisar o teu negócio e sair com um plano de ação claro.", points: ["Análise do teu caso", "Respostas às tuas dúvidas", "Próximos passos definidos"], price: 250, oldPrice: 500 },
+  { key: "mentoria_individual", title: "Mentoria individual", icon: UserRound, desc: "Do zero até começar a vender: acompanhamento próximo e personalizado em cada passo.", points: ["Sessões regulares 1 para 1", "Estratégia à medida", "Acompanhamento até às primeiras vendas"], price: 1500, oldPrice: 2500 },
 ];
 
-const INSTALLMENTS = 4;
+const INSTALLMENTS = 3;
 const eur = (v: number) =>
   new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR", minimumFractionDigits: v % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 }).format(v);
 // Valor de cada prestação, arredondado para baixo ao cêntimo.
@@ -87,6 +87,11 @@ function ServicosPage() {
               {s.points.map((p) => <li key={p} className="flex gap-2"><CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />{p}</li>)}
             </ul>
             <div className="mt-auto pt-6">
+              <span className="inline-flex rounded-full bg-primary/15 px-3 py-1 text-xs font-semibold text-primary">Preço exclusivo para alunos</span>
+              <p className="mt-3 text-sm text-muted-foreground">
+                Antes <span className="line-through">{eur(s.oldPrice)}</span>
+                <span className="ml-2 font-medium text-primary">poupas {eur(s.oldPrice - s.price)}</span>
+              </p>
               <p className="text-3xl font-semibold text-foreground">{eur(s.price)}</p>
               <p className="mt-1 text-sm text-muted-foreground">ou até {INSTALLMENTS}x de {eur(installment(s.price))}</p>
             </div>
@@ -100,7 +105,7 @@ function ServicosPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{done ? "Aplicação enviada!" : `Aplicar — ${current?.title ?? ""}`}</DialogTitle>
-            {!done && current && <p className="text-sm font-medium text-foreground">{eur(current.price)} ou até {INSTALLMENTS}x de {eur(installment(current.price))}</p>}
+            {!done && current && <p className="text-sm font-medium text-foreground"><span className="mr-1 text-muted-foreground line-through">{eur(current.oldPrice)}</span> {eur(current.price)} ou até {INSTALLMENTS}x de {eur(installment(current.price))}</p>}
             <DialogDescription>{done ? "Recebemos os teus dados. Aguarda: a nossa equipa vai contactar-te em breve." : "Deixa os teus dados e a equipa entra em contacto."}</DialogDescription>
           </DialogHeader>
           {done ? (

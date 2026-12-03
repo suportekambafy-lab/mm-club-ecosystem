@@ -4,18 +4,20 @@
  * - "tomorrow": só no dia anterior ao da live.
  * - "today": só no próprio dia, antes de a live começar.
  */
-export type LiveNotice = "scheduled" | "tomorrow" | "today";
+export type LiveNotice = "scheduled" | "tomorrow" | "today" | "live";
 
 export const LIVE_NOTICE_KIND: Record<LiveNotice, string> = {
   scheduled: "live_announcement",
   tomorrow: "live_reminder_tomorrow",
   today: "live_reminder_today",
+  live: "live_started",
 };
 
 export const LIVE_NOTICE_LABEL: Record<LiveNotice, string> = {
   scheduled: "Agendada",
   tomorrow: "Amanhã temos live",
   today: "Hoje temos live",
+  live: "Estamos ao vivo",
 };
 
 function lisbonDay(d: Date): string {
@@ -30,7 +32,14 @@ function addDays(day: string, n: number): string {
 }
 
 /** null = pode enviar agora; texto = porque não pode. */
-export function liveNoticeBlockedReason(notice: LiveNotice, startsAt: string, now = new Date()): string | null {
+export function liveNoticeBlockedReason(
+  notice: LiveNotice,
+  startsAt: string,
+  now = new Date(),
+  status?: string,
+): string | null {
+  if (notice === "live") return status === "live" ? null : "Só disponível enquanto estás ao vivo.";
+  if (status && status !== "scheduled") return "Esta live já não está agendada.";
   const start = new Date(startsAt);
   if (Number.isNaN(start.getTime())) return "Data da live inválida.";
   if (start.getTime() <= now.getTime()) return "A live já começou.";
