@@ -78,6 +78,7 @@ function MmpayPage() {
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [klarna, setKlarna] = useState<{ clientToken: string; sessionRef: string } | null>(null);
   const [klarnaPaid, setKlarnaPaid] = useState(false);
+  const [klarnaPaymentId, setKlarnaPaymentId] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ["mmpay-link", code],
@@ -121,7 +122,9 @@ function MmpayPage() {
     if (!isPaid || !metaData) return;
     const key = `mm.purchase.${session_id ?? code + "-klarna"}`;
     try { if (localStorage.getItem(key)) return; localStorage.setItem(key, "1"); } catch { /* noop */ }
-    void trackMeta("Purchase", metaData, { email: email || null, phone: fullPhone || null });
+    const paymentId = klarnaPaymentId ?? confirmQuery.data?.paymentId ?? null;
+    // Mesmo event_id que o servidor envia para a API de conversões: o Meta conta a compra uma vez.
+    void trackMeta("Purchase", metaData, { email: email || null, phone: fullPhone || null }, paymentId ? { eventId: `mmpay_${paymentId}` } : {});
   }, [isPaid, link?.title]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = async (e: React.FormEvent) => {
@@ -183,7 +186,7 @@ function MmpayPage() {
           const done = await confirmKlarnaMmpayOrder({
             data: { code, sessionRef: klarna.sessionRef, authorizationToken: res.authorization_token },
           });
-          if (done.paid) setKlarnaPaid(true);
+          if (done.paid) { setKlarnaPaymentId(done.paymentId ?? null); setKlarnaPaid(true); }
           else setError("Não foi possível concluir o pagamento. Fala com a equipa MM Club.");
         } catch (err) {
           setError(err instanceof Error ? err.message : "Não foi possível concluir o pagamento.");

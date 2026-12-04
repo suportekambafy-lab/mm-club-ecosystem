@@ -58,6 +58,8 @@ const SAFE_BASE_ALLOW = [
   // fal.ai (Kling video edit, voice changer) and its file CDN.
   "fal.run",
   "fal.media",
+  // Meta Conversions API: only conversion events to our own pixel.
+  "graph.facebook.com",
   // fal.ai account API: read-only balance check for the daily AI spend alert.
   "api.fal.ai",
 ];

@@ -402,11 +402,85 @@ export async function grantMmpayClubAccess(sessionRef: string): Promise<void> {
 async function notifyStaffOfPaid(rows: { id: string }[] | null): Promise<void> {
   if (!rows?.length) return;
   const { notifyStaffMmpaySale } = await import("@/lib/commercial/staff-push.server");
-  await Promise.all(rows.map((r) => notifyStaffMmpaySale(r.id)));
+  await Promise.all([
+    ...rows.map((r) => notifyStaffMmpaySale(r.id)),
+    ...rows.map((r) => reportMetaPurchase(r.id)),
+  ]);
+}
+
+/** event_id da compra no Meta: o mesmo no pixel (página do checkout) e no servidor. */
+export function metaPurchaseEventId(paymentId: string): string {
+  return `mmpay_${paymentId}`;
+}
+
+/** O pedido atual vem do navegador de quem comprou (não de um webhook)? Devolve IP e user agent. */
+async function buyerBrowser(): Promise<{ ip: string | null; userAgent: string | null; fbp: string | null; fbc: string | null }> {
+  const none = { ip: null, userAgent: null, fbp: null, fbc: null };
+  try {
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const req = getRequest();
+    if (new URL(req.url).pathname.startsWith("/api/")) return none;
+    const h = req.headers;
+    const cookie = h.get("cookie") ?? "";
+    const read = (name: string) => cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`))?.[1] ?? null;
+    return {
+      ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? h.get("x-real-ip") ?? null,
+      userAgent: h.get("user-agent"),
+      fbp: read("_fbp"),
+      fbc: read("_fbc"),
+    };
+  } catch {
+    return none;
+  }
+}
+
+/**
+ * Compra para a API de conversões da Meta, enviada uma vez quando a venda passa a paga
+ * (webhook da Viva/Stripe ou regresso ao checkout). Nunca parte o pagamento.
+ */
+async function reportMetaPurchase(paymentId: string): Promise<void> {
+  try {
+    const { metaCapiConfigured, sendMetaServerEvent } = await import("@/lib/meta/capi.server");
+    if (!metaCapiConfigured()) return;
+    const { data: p } = await supabaseAdmin.from("mmpay_payments").select("*").eq("id", paymentId).maybeSingle();
+    if (!p || p.status !== "paid") return;
+    const row = p as typeof p & { buyer_country?: string | null; buyer_city?: string | null };
+    const { data: link } = await supabaseAdmin.from("mmpay_links").select("code,title").eq("id", row.link_id).maybeSingle();
+    const parts = (row.name ?? "").trim().split(/\s+/).filter(Boolean);
+    const browser = await buyerBrowser();
+    const external = link?.code === STRIPE_EXTERNAL_LINK_CODE;
+    const appUrl = (process.env.PUBLIC_SITE_URL || "https://mmclub.pt").replace(/\/+$/, "");
+    await sendMetaServerEvent({
+      eventName: "Purchase",
+      eventId: metaPurchaseEventId(row.id),
+      eventSourceUrl: link && !external ? `${appUrl}/pagar/${link.code}` : null,
+      actionSource: browser.userAgent ? "website" : "system_generated",
+      eventTime: row.paid_at ? Math.floor(new Date(row.paid_at).getTime() / 1000) : undefined,
+      custom: {
+        value: row.amount_cents / 100,
+        currency: (row.currency || "eur").toUpperCase(),
+        content_name: link?.title ?? undefined,
+        content_ids: link && !external ? [link.code] : undefined,
+        content_type: "product",
+        order_id: row.id,
+      },
+      user: {
+        email: row.email,
+        phone: row.phone,
+        firstName: parts[0] ?? null,
+        lastName: parts.length > 1 ? parts[parts.length - 1] : null,
+        country: row.buyer_country ?? null,
+        city: row.buyer_city ?? null,
+        ...browser,
+      },
+    });
+  } catch (err) {
+    console.error("[meta-capi] compra", paymentId, err);
+  }
 }
 
 /** Marca uma ordem Viva como paga depois de confirmar na própria Viva. Idempotente. */
-export async function settleVivaOrder(orderCode: string): Promise<{ paid: boolean }> {
+export async function settleVivaOrder(orderCode: string): Promise<{ paid: boolean; paymentId?: string }> {
   const { getVivaOrderStatus } = await import("./viva.server");
   const status = await getVivaOrderStatus(orderCode);
   if (!status.paid) return { paid: false };
@@ -427,7 +501,7 @@ export async function settleVivaOrder(orderCode: string): Promise<{ paid: boolea
 
   const { data: payment } = await supabaseAdmin
     .from("mmpay_payments")
-    .select("link_id,email,name,phone,amount_cents")
+    .select("id,link_id,email,name,phone,amount_cents")
     .eq("stripe_session_id", `vvo_${orderCode}`)
     .maybeSingle();
   if (payment) {
@@ -446,11 +520,11 @@ export async function settleVivaOrder(orderCode: string): Promise<{ paid: boolea
     }
   }
   await grantMmpayClubAccess(`vvo_${orderCode}`);
-  return { paid: true };
+  return { paid: true, paymentId: payment?.id };
 }
 
 /** Confirma o pagamento ao regressar do checkout (Viva vvo_ ou Stripe cs_ antigos). */
-export async function confirmMmpayPayment(code: string, sessionId: string): Promise<{ paid: boolean }> {
+export async function confirmMmpayPayment(code: string, sessionId: string): Promise<{ paid: boolean; paymentId?: string }> {
   const link = await getRow(code);
   if (!link) return { paid: false };
   if (sessionId.startsWith("vvo_")) {
@@ -481,7 +555,9 @@ export async function confirmMmpayPayment(code: string, sessionId: string): Prom
     .select("id");
   if (paid) await notifyStaffOfPaid(stripeUpdated);
   if (paid) await grantMmpayClubAccess(sessionId);
-  return { paid };
+  if (!paid) return { paid };
+  const { data: paidRow } = await supabaseAdmin.from("mmpay_payments").select("id").eq("stripe_session_id", sessionId).maybeSingle();
+  return { paid, paymentId: paidRow?.id };
 }
 
 /** Inicia um pagamento Klarna direto: cria a sessão e regista o pagamento pendente. */
@@ -528,7 +604,7 @@ export async function confirmKlarnaMmpayOrder(input: {
   code: string;
   sessionRef: string;
   authorizationToken: string;
-}): Promise<{ paid: boolean }> {
+}): Promise<{ paid: boolean; paymentId?: string }> {
   const link = await getRow(input.code);
   if (!link) return { paid: false };
   const { data: payment } = await supabaseAdmin
@@ -538,7 +614,7 @@ export async function confirmKlarnaMmpayOrder(input: {
     .eq("link_id", link.id)
     .maybeSingle();
   if (!payment || !payment.email) return { paid: false };
-  if (payment.status === "paid") return { paid: true };
+  if (payment.status === "paid") return { paid: true, paymentId: payment.id };
 
   const { placeKlarnaOrder } = await import("./klarna.server");
   const order = await placeKlarnaOrder(input.authorizationToken, {
@@ -561,7 +637,7 @@ export async function confirmKlarnaMmpayOrder(input: {
   // payment.status was checked above (not yet paid), so this request made the transition.
   await notifyStaffOfPaid(klarnaPaid);
   await grantMmpayClubAccess(`klo_${order.orderId}`);
-  return { paid: true };
+  return { paid: true, paymentId: payment.id };
 }
 
 /** Link escondido onde ficam as vendas feitas por links de pagamento criados diretamente no Stripe. */

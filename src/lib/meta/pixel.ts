@@ -78,9 +78,12 @@ export async function trackMeta(
   event: MetaEventName,
   data: MetaEventData = {},
   user: MetaUserData = {},
+  options: { eventId?: string } = {},
 ): Promise<void> {
   if (typeof window === "undefined") return;
-  const eventId = newEventId();
+  // Um event_id fixo (ex.: "mmpay_<id do pagamento>") deixa o Meta juntar este
+  // evento com o que o servidor envia quando a venda fica paga.
+  const eventId = options.eventId ?? newEventId();
 
   try {
     window.fbq?.("track", event, data, { eventID: eventId });
