@@ -50,11 +50,29 @@ export async function createLiveInput(meta: { title: string }): Promise<CfLiveIn
     method: "POST",
     body: JSON.stringify({
       meta: { name: meta.title },
-      // timeoutSeconds: finalize the recording quickly after the RTMP push
-      // disconnects, so a reconnect starts a new file instead of stretching
-      // one recording over hours of dead air.
-      recording: { mode: "automatic", requireSignedURLs: true, timeoutSeconds: 30 },
+      recording: RECORDING_SETTINGS,
     }),
+  });
+}
+
+/**
+ * Quanto tempo a Cloudflare espera depois de a ligação cair antes de fechar a
+ * gravação. Com 30 s, cada falha de rede de mais de 30 s criava uma parte nova
+ * (a live de 04/12 ficou em 15 partes). Com 5 min, uma ligação que volta a
+ * tempo continua no mesmo ficheiro. Só o fim real da live fecha a gravação.
+ */
+export const RECORDING_TIMEOUT_SECONDS = 300;
+const RECORDING_SETTINGS = {
+  mode: "automatic",
+  requireSignedURLs: true,
+  timeoutSeconds: RECORDING_TIMEOUT_SECONDS,
+} as const;
+
+/** Aplica as definições de gravação atuais a um live input já criado. */
+export async function applyLiveInputRecordingSettings(uid: string): Promise<void> {
+  await cfFetch(`/stream/live_inputs/${uid}`, {
+    method: "PUT",
+    body: JSON.stringify({ recording: RECORDING_SETTINGS }),
   });
 }
 

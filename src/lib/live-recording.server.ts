@@ -84,6 +84,18 @@ export async function ensureLiveRecording(liveId: string): Promise<{
       }
     }
 
+    // Lives antigas foram criadas com timeoutSeconds 30: atualizar antes de
+    // ligar, para que uma falha curta não abra uma parte nova do replay.
+    const inputId = live.cf_live_input_id;
+    if (inputId) {
+      try {
+        const { applyLiveInputRecordingSettings } = await import("@/lib/cloudflare-stream.server");
+        await applyLiveInputRecordingSettings(inputId);
+      } catch (err) {
+        console.warn("[live-recording] could not update recording timeout", err);
+      }
+    }
+
     // Alternate the ingest flavour when previous attempts for this room failed
     // (a wedged/refused push otherwise repeats forever and nothing is recorded).
     const { countRoomEgressFailures } = await import("./live-egress.server");
