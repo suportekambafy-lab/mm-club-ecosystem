@@ -68,25 +68,56 @@ export const Route = createFileRoute("/api/public/cloudflare-stream/webhook")({
           }
 
           if (liveInputId && (state === "live-ended" || state === "ready")) {
+            // Uma live ainda no ar NUNCA é fechada por este webhook. A Cloudflare
+            // cria uma gravação por cada ligação RTMP; se a gravação do LiveKit
+            // (egress) cair e voltar a ligar a meio da live, a parte anterior
+            // fica "ready" e este evento marcava a live como "published",
+            // expulsando toda a gente da sala (04/12 19:50). Quem termina a
+            // live é o anfitrião (endLive / Terminar); o replay é anexado por
+            // esse fluxo ou por este webhook quando a live já não está no ar.
+            const { data: current } = await supabaseAdmin
+              .from("lives")
+              .select("id,status,mode")
+              .eq("cf_live_input_id", liveInputId);
+            const onAir = (current ?? []).filter((r) => r.status === "live");
+            const notOnAir = (current ?? []).filter((r) => r.status !== "live");
+            if (onAir.length) {
+              console.warn("[cf-stream webhook] live on air, not closing", {
+                liveIds: onAir.map((r) => r.id),
+                state,
+                uid,
+                readyToStream,
+              });
+            }
+
             if (uid && readyToStream) {
-              const { data: rows } = await supabaseAdmin
-                .from("lives")
-                .update({ recording_video_uid: uid, status: "published" })
-                .eq("cf_live_input_id", liveInputId)
-                .select("id");
-              // Recording finished encoding → tell members it's watchable.
-              try {
-                const { notifyReplayReady } = await import("@/lib/live-replay-notify.server");
-                for (const r of rows ?? []) await notifyReplayReady(r.id);
-              } catch (e) {
-                console.error("[cf-stream webhook] replay notify failed", e);
+              const ids = notOnAir.map((r) => r.id);
+              if (ids.length) {
+                const { data: rows } = await supabaseAdmin
+                  .from("lives")
+                  .update({ recording_video_uid: uid, status: "published" })
+                  .in("id", ids)
+                  .select("id");
+                // Recording finished encoding → tell members it's watchable.
+                try {
+                  const { notifyReplayReady } = await import("@/lib/live-replay-notify.server");
+                  for (const r of rows ?? []) await notifyReplayReady(r.id);
+                } catch (e) {
+                  console.error("[cf-stream webhook] replay notify failed", e);
+                }
               }
             } else {
-              await supabaseAdmin
-                .from("lives")
-                .update({ status: "ended", ended_at: new Date().toISOString() })
-                .eq("cf_live_input_id", liveInputId)
-                .is("ended_at", null);
+              // Lives de estúdio (OBS/WHIP): o fim do sinal continua a
+              // encerrar a live. Lives interativas (LiveKit) só terminam pelo
+              // anfitrião ou pelas guardas de segurança.
+              const ids = onAir.filter((r) => r.mode !== "interactive").map((r) => r.id);
+              if (ids.length) {
+                await supabaseAdmin
+                  .from("lives")
+                  .update({ status: "ended", ended_at: new Date().toISOString() })
+                  .in("id", ids)
+                  .is("ended_at", null);
+              }
             }
           }
         } catch (e) {
