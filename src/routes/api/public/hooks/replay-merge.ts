@@ -58,7 +58,17 @@ export const Route = createFileRoute("/api/public/hooks/replay-merge")({
             const parts = [];
             for (const v of ready) {
               const dl = await cf.enableVideoDownload(v.uid);
-              parts.push({ uid: v.uid, created: v.created, duration: v.duration, download: dl });
+              // Os vídeos exigem URL assinado: trocar o uid pelo token no caminho.
+              let signedUrl: string | null = null;
+              if (dl.url) {
+                try {
+                  const token = await cf.signPlaybackToken(v.uid, { ttlSeconds: 6 * 3600 });
+                  signedUrl = dl.url.replace(`/${v.uid}/`, `/${token}/`);
+                } catch (e) {
+                  signedUrl = null;
+                }
+              }
+              parts.push({ uid: v.uid, created: v.created, duration: v.duration, download: { ...dl, signedUrl } });
             }
             return json({ title: live.title, recordingVideoUid: live.recording_video_uid, parts });
           }
