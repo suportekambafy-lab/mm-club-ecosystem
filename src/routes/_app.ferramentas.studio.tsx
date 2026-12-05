@@ -32,6 +32,7 @@ function StudioLayout() {
     balance: balance ?? 0,
     brand: (data?.brand as Record<string, unknown> | null) ?? null,
     products: (data?.products as Array<Record<string, unknown>>) ?? [],
+    swapUnlocked: Boolean(data?.swapUnlocked),
     refresh: () => {
       qc.invalidateQueries({ queryKey: ["studio"] });
     },

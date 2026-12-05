@@ -1107,9 +1107,7 @@ function CommentsDrawer({
       setText("");
       setReplyTo(null);
       qc.invalidateQueries({ queryKey: ["mm-short-comments", short.id] });
-      qc.setQueryData<ShortWithAuthor[]>(["mm-shorts", currentUserId ?? "anon"], (old) =>
-        (old ?? []).map((s) => (s.id === short.id ? { ...s, comments_count: s.comments_count + 1 } : s)),
-      );
+      bumpShortCommentsCount(qc, currentUserId, short.id, 1);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Falha ao enviar");
     } finally {
@@ -1127,11 +1125,7 @@ function CommentsDrawer({
       qc.setQueryData(["mm-short-comments", short.id], prev);
       toast.error("Não foi possível eliminar.");
     } else {
-      qc.setQueryData<ShortWithAuthor[]>(["mm-shorts", currentUserId ?? "anon"], (old) =>
-        (old ?? []).map((s) =>
-          s.id === short.id ? { ...s, comments_count: Math.max(0, s.comments_count - 1) } : s,
-        ),
-      );
+      bumpShortCommentsCount(qc, currentUserId, short.id, -1);
     }
   };
 
@@ -1285,4 +1279,22 @@ function CommentsDrawer({
       </form>
     </div>
   );
+}
+
+// The shorts list is an infinite query ({ pages, pageParams }), so update every page.
+function bumpShortCommentsCount(
+  qc: ReturnType<typeof useQueryClient>,
+  userId: string | null | undefined,
+  shortId: string,
+  delta: number,
+) {
+  type Pages = { pages: ShortWithAuthor[][]; pageParams: unknown[] };
+  const bump = (s: ShortWithAuthor) =>
+    s.id === shortId ? { ...s, comments_count: Math.max(0, (s.comments_count ?? 0) + delta) } : s;
+  qc.setQueryData<Pages | ShortWithAuthor[]>(["mm-shorts", userId ?? "anon"], (old) => {
+    if (!old) return old;
+    if (Array.isArray(old)) return old.map(bump);
+    if (Array.isArray(old.pages)) return { ...old, pages: old.pages.map((page) => page.map(bump)) };
+    return old;
+  });
 }

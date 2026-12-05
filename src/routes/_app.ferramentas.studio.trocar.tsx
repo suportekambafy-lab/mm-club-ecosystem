@@ -1,8 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Download, Loader2, Package, Pause, Play, Repeat, Upload, X } from "lucide-react";
+import { Check, Download, Loader2, Lock, Package, Pause, Play, Repeat, Upload, X } from "lucide-react";
 import { useStudio } from "@/lib/studio-context";
 import { getVoicePreview } from "@/lib/voice-preview.functions";
 import { listSwapSources, pollVideoGeneration, startPersonSwap, type SwapSource } from "@/lib/studio.functions";
@@ -27,6 +27,32 @@ const MAX_SWAP_MB = 300; // limite do editor de vídeo (fal.ai) para a troca
 type Source = { path: string; previewUrl: string; seconds: number };
 
 function SwapPage() {
+  const { swapUnlocked } = useStudio();
+  if (!swapUnlocked) return <SwapComingSoon />;
+  return <SwapTool />;
+}
+
+function SwapComingSoon() {
+  return (
+    <div className="mx-auto flex max-w-md flex-col items-center gap-4 rounded-[24px] bg-surface-1 px-6 py-12 text-center ring-1 ring-border">
+      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/12 text-primary">
+        <Lock className="h-6 w-6" />
+      </span>
+      <span className="rounded-full bg-primary px-3 py-1 text-[11px] font-bold uppercase tracking-[0.08em] text-primary-foreground">Em breve</span>
+      <p className="text-sm text-muted-foreground">
+        Estamos a melhorar esta ferramenta. Vai ficar disponível muito em breve.
+      </p>
+      <Link
+        to="/ferramentas"
+        className="rounded-full bg-surface-2 px-4 py-2 text-sm font-semibold text-foreground ring-1 ring-border transition hover:ring-primary/50"
+      >
+        Voltar às Ferramentas
+      </Link>
+    </div>
+  );
+}
+
+function SwapTool() {
   const { products, balance, refresh } = useStudio();
   const start = useServerFn(startPersonSwap);
   const poll = useServerFn(pollVideoGeneration);

@@ -21,6 +21,7 @@ import {
   Plus,
   UserRound,
   Repeat,
+  Lock,
   Youtube,
   type LucideIcon,
 } from "lucide-react";
@@ -95,6 +96,8 @@ function FerramentasHome() {
   const productPhoto = products.find((p) => p.photos?.length)?.photos?.[0] ?? null;
   const hasBrand = Boolean(brandName);
   const hasProduct = products.length > 0;
+  // Trocar pessoa: "Em breve" até o servidor dizer o contrário (só a conta do victor).
+  const swapUnlocked = Boolean(ctx.data?.swapUnlocked);
 
   const ready = ((assets.data ?? []) as AssetRow[]).filter(
     (a) => (a.url || a.thumb_url) && a.metadata?.status !== "pending" && a.metadata?.status !== "failed",
@@ -183,7 +186,8 @@ function FerramentasHome() {
           title="Trocar pessoa"
           desc="Um avatar e o teu produto no teu vídeo."
           price={`desde ${personSwapCost(1)} créditos`}
-          tag="Novo"
+          tag={swapUnlocked ? "Novo" : undefined}
+          locked={!swapUnlocked}
           preview={<SwapPreview avatar={avatarUrls[0] ?? null} example={showcase?.swap[0] ?? null} />}
         />
         <ToolCard
@@ -312,6 +316,7 @@ function ToolCard({
   price,
   preview,
   tag,
+  locked = false,
 }: {
   to: string;
   icon: LucideIcon;
@@ -320,7 +325,37 @@ function ToolCard({
   price: string;
   preview: ReactNode;
   tag?: string;
+  locked?: boolean;
 }) {
+  if (locked) {
+    return (
+      <div
+        aria-disabled="true"
+        className="flex w-[72%] shrink-0 snap-start cursor-not-allowed select-none flex-col overflow-hidden rounded-[24px] bg-surface-1 sm:w-[44%] lg:w-[31%] ring-1 ring-border"
+      >
+        <div className="relative aspect-square overflow-hidden bg-[#0d0c0b] sm:aspect-[4/3]">
+          <div className="absolute inset-0 opacity-40 grayscale">{preview}</div>
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/35">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-black/60 text-white ring-1 ring-white/20 backdrop-blur">
+              <Lock className="h-5 w-5" />
+            </span>
+            <span className="rounded-full bg-primary px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.08em] text-primary-foreground shadow">
+              Em breve
+            </span>
+          </div>
+        </div>
+        <div className="flex items-start gap-3 p-3 md:p-5">
+          <span className="mt-0.5 hidden h-9 w-9 shrink-0 items-center sm:flex justify-center rounded-[12px] bg-primary/12 text-primary">
+            <Icon className="h-[18px] w-[18px]" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="font-display text-[15px] font-bold uppercase leading-tight tracking-[-0.01em] text-foreground md:text-lg">{title}</p>
+            <p className="mt-0.5 hidden text-sm text-muted-foreground sm:block">{desc}</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <Link
       to={to}

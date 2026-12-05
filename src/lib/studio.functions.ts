@@ -16,6 +16,19 @@ async function assertAiBudget(costCredits: number): Promise<void> {
 const BUCKET = "studio-media";
 
 // ============ CONTEXT ============
+// "Trocar pessoa" está em "Em breve" para todos, exceto a conta do victor.
+// Identificamos pelo email verificado no token (o Supabase assina-o).
+const SWAP_UNLOCKED_EMAILS = ["victormuabi20@gmail.com"];
+
+function swapUnlockedFor(claims: unknown): boolean {
+  const email = String((claims as { email?: unknown } | null)?.email ?? "").trim().toLowerCase();
+  return Boolean(email) && SWAP_UNLOCKED_EMAILS.includes(email);
+}
+
+function assertSwapUnlocked(claims: unknown) {
+  if (!swapUnlockedFor(claims)) throw new Error("A ferramenta Trocar pessoa ainda não está disponível. Em breve!");
+}
+
 export const getStudioContext = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -42,6 +55,7 @@ export const getStudioContext = createServerFn({ method: "GET" })
       credits: credits ?? { balance: 0, lifetime_granted: 0, lifetime_spent: 0 },
       brand: brandRes.data ?? null,
       products: productsRes.data ?? [],
+      swapUnlocked: swapUnlockedFor(context.claims),
     };
   });
 
@@ -2089,6 +2103,7 @@ export const startPersonSwap = createServerFn({ method: "POST" })
   .inputValidator((v: unknown) => StartPersonSwapSchema.parse(v))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    assertSwapUnlocked(context.claims);
     if (!data.avatarId && !data.productId) throw new Error("Escolhe uma pessoa ou um produto para trocar.");
     if (!data.videoPath.startsWith(`${userId}/`) || data.videoPath.includes("..")) throw new Error("Vídeo inválido.");
     if (data.seconds > SWAP_MAX_SECONDS + 0.05) throw new Error(`O vídeo pode ter no máximo ${SWAP_MAX_SECONDS} segundos.`);
@@ -2328,6 +2343,7 @@ export const listSwapSources = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<SwapSource[]> => {
     const { supabase, userId } = context;
+    if (!swapUnlockedFor(context.claims)) return [];
     const folder = `${userId}/swap-sources`;
     const { data: files, error } = await supabase.storage
       .from(BUCKET)
