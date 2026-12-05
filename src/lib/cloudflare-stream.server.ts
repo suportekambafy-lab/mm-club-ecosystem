@@ -256,3 +256,12 @@ export async function getStorageUsage(): Promise<{
   const limitMinutes = Number(r.totalStorageMinutesLimit ?? 0);
   return { usedMinutes, limitMinutes, full: limitMinutes > 0 && usedMinutes >= limitMinutes };
 }
+
+/** Pede à Cloudflare a versão MP4 de um vídeo (para descarregar). */
+export async function enableVideoDownload(uid: string): Promise<{ url?: string; status?: string; percentComplete?: number }> {
+  const r = await cfFetch<{ default?: { url?: string; status?: string; percentComplete?: number } }>(
+    `/stream/${uid}/downloads`,
+    { method: "POST" },
+  );
+  return r?.default ?? {};
+}

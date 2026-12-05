@@ -118,7 +118,40 @@ export const getLive = createServerFn({ method: "GET" })
             return at - bt;
           });
 
-        if (ready.length > 0) {
+        // Replay único carregado à parte (por exemplo as partes juntas num só
+        // vídeo): se recording_video_uid aponta para um vídeo que não é uma
+        // das gravações do live input, esse vídeo substitui as partes.
+        const attachedUid = live.recording_video_uid;
+        const attachedIsSeparate =
+          !!attachedUid && !videos.some((v) => v.uid === attachedUid);
+        if (attachedIsSeparate && attachedUid) {
+          try {
+            const { getVideoDetails } = await import("@/lib/cloudflare-stream.server");
+            const details = await getVideoDetails(attachedUid);
+            if (details?.readyToStream) {
+              let token: string | null = null;
+              try {
+                token = await signPlaybackToken(attachedUid, { ttlSeconds: 7200 });
+              } catch (e) {
+                console.error("[lives] signPlaybackToken failed", attachedUid, e);
+              }
+              replaySegments = [
+                {
+                  uid: attachedUid,
+                  token,
+                  duration: typeof details.duration === "number" ? details.duration : null,
+                },
+              ];
+              actualDurationSeconds =
+                typeof details.duration === "number" ? Math.round(details.duration) : null;
+              pendingRecording = false;
+            }
+          } catch (e) {
+            console.error("[lives] attached replay lookup failed", attachedUid, e);
+          }
+        }
+
+        if (replaySegments.length === 0 && ready.length > 0) {
           replaySegments = await Promise.all(
             ready.map(async (v) => {
               let token: string | null = null;
