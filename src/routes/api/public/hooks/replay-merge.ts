@@ -62,7 +62,7 @@ export const Route = createFileRoute("/api/public/hooks/replay-merge")({
               let signedUrl: string | null = null;
               if (dl.url) {
                 try {
-                  const token = await cf.signPlaybackToken(v.uid, { ttlSeconds: 6 * 3600 });
+                  const token = await cf.signPlaybackToken(v.uid, { ttlSeconds: 6 * 3600, downloadable: true });
                   signedUrl = dl.url.replace(`/${v.uid}/`, `/${token}/`);
                 } catch (e) {
                   signedUrl = null;
