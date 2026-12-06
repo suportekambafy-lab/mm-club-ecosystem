@@ -300,7 +300,18 @@ export const Route = createFileRoute("/api/public/story-test")({
             if (!it.video) return json(409, { status: it.status, error: it.error ?? "sem vídeo" });
             return json(200, { url: await falUpload(Buffer.from(it.video.data, "base64"), it.video.mime, `cena-${q.get("n") ?? "x"}.mp4`) });
           }
-          if (op === "assemble") return json(200, await assemble((q.get("clips") ?? "").split(",").filter(Boolean)));
+          if (op === "assemble") {
+            const job = assemble((q.get("clips") ?? "").split(",").filter(Boolean))
+              .then((r) => console.log(`[story-test] RESULT ${JSON.stringify({ url: r.url, noSubs: r.noSubs, gridUrl: r.gridUrl, transcript: r.transcript })}`))
+              .catch((e) => console.log(`[story-test] FAILED ${(e as Error).message}`));
+            const ctx = (globalThis as any)[Symbol.for("@vercel/request-context")]?.get?.();
+            if (ctx?.waitUntil) {
+              ctx.waitUntil(job);
+              return json(202, { started: true });
+            }
+            await job;
+            return json(200, { done: true });
+          }
           return json(400, { error: "op?" });
         } catch (e) {
           return json(500, { error: (e as Error).message });
