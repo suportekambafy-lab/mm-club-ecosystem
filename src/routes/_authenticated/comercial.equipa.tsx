@@ -25,7 +25,8 @@ export const Route = createFileRoute("/_authenticated/comercial/equipa")({
 });
 
 const fallbackPhoto = (name: string | null) => FEATURED_TEAM.find(p => name?.toLocaleLowerCase().includes(p.match))?.photo ?? null;
-const roleLabel = (r: string) => r === "sdr" ? "SDR" : r === "atendente" ? "Atendente" : "Closer";
+const roleLabel = (roles: TeamRole[]) => roles.map(r => r === "sdr" ? "SDR" : r === "atendente" ? "Atendente" : "Closer").join(" · ");
+const isCommercial = (roles: TeamRole[]) => roles.includes("sdr") || roles.includes("closer");
 
 function fileToBase64(file: File) {
   return new Promise<string>((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1] ?? ""); fr.onerror = rej; fr.readAsDataURL(file); });
@@ -42,7 +43,7 @@ function CommercialTeam() {
   const refresh = () => qc.invalidateQueries({ queryKey: ["commercial-team"] });
 
   async function remove(m: Member) {
-    if (!confirm(`Remover ${m.name ?? m.email} do sistema? Deixa de conseguir entrar no ${m.role === "atendente" ? "atendimento" : "comercial"} e no MM Club.`)) return;
+    if (!confirm(`Remover ${m.name ?? m.email} do sistema? Deixa de conseguir entrar na equipa e no MM Club.`)) return;
     try { await removeCommercialTeamMember({ data: { userId: m.id } }); toast.success("Colaborador removido e bloqueado."); refresh(); } catch (e) { toast.error((e as Error).message); }
   }
 
@@ -55,7 +56,7 @@ function CommercialTeam() {
       </header>
       <div className="commercial-stagger grid gap-6 sm:grid-cols-2">{data.map(m => { const photo = m.photo ?? fallbackPhoto(m.name); return <article key={m.id} className="commercial-person overflow-hidden rounded-lg border border-border bg-card">
         <div className="commercial-person-photo flex items-center justify-center overflow-hidden bg-muted">{photo ? <img src={photo} alt={m.name || "Membro da equipa"} className="h-full w-full object-cover" /> : <span className="text-6xl font-semibold text-muted-foreground">{(m.name || "M").slice(0, 1)}</span>}</div>
-        <div className="flex items-center justify-between gap-3 p-6"><div><p className="mb-2 text-xs font-medium text-commercial-accent">{roleLabel(m.role)}</p><h2 className="text-lg font-semibold">{m.name || "Membro MM"}</h2>{isAdmin && <p className="text-xs text-muted-foreground">{m.email}</p>}{isAdmin && m.role !== "atendente" && <button type="button" onClick={() => setCommissionFor(m)} className="mt-2 flex items-center gap-1 text-left text-xs text-commercial-accent hover:underline"><Wallet className="h-3.5 w-3.5" />{commissions.data ? describeRule(commissions.data.rules[m.id] ?? null) : "Comissão…"}</button>}</div>
+        <div className="flex items-center justify-between gap-3 p-6"><div><p className="mb-2 text-xs font-medium text-commercial-accent">{roleLabel(m.roles)}</p><h2 className="text-lg font-semibold">{m.name || "Membro MM"}</h2>{isAdmin && <p className="text-xs text-muted-foreground">{m.email}</p>}{isAdmin && isCommercial(m.roles) && <button type="button" onClick={() => setCommissionFor(m)} className="mt-2 flex items-center gap-1 text-left text-xs text-commercial-accent hover:underline"><Wallet className="h-3.5 w-3.5" />{commissions.data ? describeRule(commissions.data.rules[m.id] ?? null) : "Comissão…"}</button>}</div>
           {isAdmin && <div className="flex gap-1"><Button size="icon" variant="ghost" aria-label="Editar" onClick={() => setEditing(m)}><Pencil /></Button><Button size="icon" variant="ghost" aria-label="Remover" onClick={() => remove(m)}><Trash2 /></Button></div>}
         </div></article>; })}</div>
     </div>
@@ -65,34 +66,46 @@ function CommercialTeam() {
   </div>;
 }
 
-function RoleSelect({ value, onChange }: { value: string; onChange: (v: TeamRole) => void }) {
-  return <select value={value} onChange={e => onChange(e.target.value as TeamRole)} className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="sdr">SDR</option><option value="closer">Closer</option><option value="atendente">Atendente (suporte)</option></select>;
+/** SDR e Closer excluem-se; Atendente junta-se a qualquer um. */
+function RolePicker({ value, onChange }: { value: TeamRole[]; onChange: (v: TeamRole[]) => void }) {
+  const opts: { id: TeamRole; label: string; hint: string }[] = [
+    { id: "sdr", label: "SDR", hint: "Comercial: marca as calls dos leads." },
+    { id: "closer", label: "Closer", hint: "Comercial: fecha as vendas." },
+    { id: "atendente", label: "Atendente (suporte)", hint: "Portal de atendimento e app MM Atendimento." },
+  ];
+  function toggle(id: TeamRole) {
+    if (value.includes(id)) return onChange(value.filter(r => r !== id));
+    const other = id === "sdr" ? "closer" : id === "closer" ? "sdr" : null;
+    onChange([...value.filter(r => r !== other), id]);
+  }
+  return <div className="space-y-2">{opts.map(o => <label key={o.id} className="flex cursor-pointer items-start gap-3 rounded-md border border-input px-3 py-2 text-sm">
+    <input type="checkbox" className="mt-1" checked={value.includes(o.id)} onChange={() => toggle(o.id)} />
+    <span><span className="font-medium">{o.label}</span><span className="block text-xs text-muted-foreground">{o.hint}</span></span>
+  </label>)}<p className="text-xs text-muted-foreground">Podes escolher mais de um. SDR e Closer não vão juntos.</p></div>;
 }
 
-const roleHint = (r: TeamRole) => r === "atendente" ? "Entra no portal de atendimento (/atendimento) e na app MM Atendimento. Não vê o comercial." : "Entra no comercial e na app MM Comercial.";
-
 function AddDialog({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {
-  const [email, setEmail] = useState(""); const [name, setName] = useState(""); const [role, setRole] = useState<TeamRole>("sdr"); const [busy, setBusy] = useState(false);
-  async function save() { setBusy(true); try { const r = await addCommercialTeamMember({ data: { email, role, name: name.trim() || undefined } }); toast.success(r.invited ? "Conta criada. Enviámos um email para a pessoa escolher a palavra-passe." : "Colaborador adicionado."); onDone(); onClose(); setEmail(""); setName(""); } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); } }
+  const [email, setEmail] = useState(""); const [name, setName] = useState(""); const [roles, setRoles] = useState<TeamRole[]>(["sdr"]); const [busy, setBusy] = useState(false);
+  async function save() { setBusy(true); try { const r = await addCommercialTeamMember({ data: { email, roles, name: name.trim() || undefined } }); toast.success(r.invited ? "Conta criada. Enviámos um email para a pessoa escolher a palavra-passe." : "Colaborador adicionado."); onDone(); onClose(); setEmail(""); setName(""); } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); } }
   return <Dialog open={open} onOpenChange={o => !o && onClose()}><DialogContent><DialogHeader><DialogTitle>Adicionar colaborador</DialogTitle></DialogHeader>
-    <div className="space-y-4"><div className="space-y-2"><Label>Email</Label><Input type="email" value={email} onChange={e => setEmail(e.target.value)} /></div><div className="space-y-2"><Label>Nome (se ainda não tiver conta)</Label><Input value={name} onChange={e => setName(e.target.value)} placeholder="Ex.: Jade Almeida" /></div><div className="space-y-2"><Label>Cargo</Label><RoleSelect value={role} onChange={setRole} /><p className="text-xs text-muted-foreground">{roleHint(role)}</p></div><p className="text-xs text-muted-foreground">Se o email ainda não tiver conta, criamos uma e a pessoa recebe um email para escolher a palavra-passe.</p></div>
-    <DialogFooter><Button variant="ghost" onClick={onClose}>Cancelar</Button><Button disabled={busy || !email} onClick={save}>{busy ? "A guardar…" : "Adicionar"}</Button></DialogFooter></DialogContent></Dialog>;
+    <div className="space-y-4"><div className="space-y-2"><Label>Email</Label><Input type="email" value={email} onChange={e => setEmail(e.target.value)} /></div><div className="space-y-2"><Label>Nome (se ainda não tiver conta)</Label><Input value={name} onChange={e => setName(e.target.value)} placeholder="Ex.: Jade Almeida" /></div><div className="space-y-2"><Label>Cargos</Label><RolePicker value={roles} onChange={setRoles} /></div><p className="text-xs text-muted-foreground">Se o email ainda não tiver conta, criamos uma e a pessoa recebe um email para escolher a palavra-passe.</p></div>
+    <DialogFooter><Button variant="ghost" onClick={onClose}>Cancelar</Button><Button disabled={busy || !email || !roles.length} onClick={save}>{busy ? "A guardar…" : "Adicionar"}</Button></DialogFooter></DialogContent></Dialog>;
 }
 
 function EditDialog({ member, onClose, onDone }: { member: Member; onClose: () => void; onDone: () => void }) {
-  const [name, setName] = useState(member.name ?? ""); const [role, setRole] = useState<TeamRole>(member.role); const [file, setFile] = useState<File | null>(null); const [busy, setBusy] = useState(false);
+  const [name, setName] = useState(member.name ?? ""); const [roles, setRoles] = useState<TeamRole[]>(member.roles); const [file, setFile] = useState<File | null>(null); const [busy, setBusy] = useState(false);
   async function save() {
     if (file && file.size > 3_000_000) return toast.error("Foto demasiado grande (máx. 3 MB).");
     setBusy(true);
     try {
       const photo = file ? { base64: await fileToBase64(file), type: file.type as "image/jpeg" | "image/png" | "image/webp" } : undefined;
-      await updateCommercialTeamMember({ data: { userId: member.id, name, role, ...(photo ? { photo } : {}) } });
+      await updateCommercialTeamMember({ data: { userId: member.id, name, roles, ...(photo ? { photo } : {}) } });
       toast.success("Alterações guardadas."); onDone(); onClose();
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   }
   return <Dialog open onOpenChange={o => !o && onClose()}><DialogContent><DialogHeader><DialogTitle>Editar colaborador</DialogTitle></DialogHeader>
-    <div className="space-y-4"><div className="space-y-2"><Label>Nome</Label><Input value={name} onChange={e => setName(e.target.value)} /></div><div className="space-y-2"><Label>Cargo</Label><RoleSelect value={role} onChange={setRole} /></div><div className="space-y-2"><Label>Foto (JPG, PNG ou WEBP, até 3 MB)</Label><Input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => setFile(e.target.files?.[0] ?? null)} /></div></div>
-    <DialogFooter><Button variant="ghost" onClick={onClose}>Cancelar</Button><Button disabled={busy || name.trim().length < 2} onClick={save}>{busy ? "A guardar…" : "Guardar"}</Button></DialogFooter></DialogContent></Dialog>;
+    <div className="space-y-4"><div className="space-y-2"><Label>Nome</Label><Input value={name} onChange={e => setName(e.target.value)} /></div><div className="space-y-2"><Label>Cargos</Label><RolePicker value={roles} onChange={setRoles} /></div><div className="space-y-2"><Label>Foto (JPG, PNG ou WEBP, até 3 MB)</Label><Input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => setFile(e.target.files?.[0] ?? null)} /></div></div>
+    <DialogFooter><Button variant="ghost" onClick={onClose}>Cancelar</Button><Button disabled={busy || name.trim().length < 2 || !roles.length} onClick={save}>{busy ? "A guardar…" : "Guardar"}</Button></DialogFooter></DialogContent></Dialog>;
 }
 
 
@@ -130,7 +143,7 @@ function CommissionDialog({ member, rule, onClose, onDone }: { member: Member; r
       <div className="space-y-2"><Label>Tipo</Label><select className={select} value={kind} onChange={e => setKind(e.target.value as "percent" | "fixed")}><option value="percent">Percentagem da venda</option><option value="fixed">Valor fixo por venda</option></select></div>
       <div className="space-y-2"><Label>{kind === "percent" ? "Percentagem (%)" : "Valor por venda"}</Label><Input inputMode="decimal" value={value} onChange={e => setValue(e.target.value)} placeholder={kind === "percent" ? "10" : "150,00"} /></div>
       <div className="space-y-2"><Label>Moeda em que recebe</Label><select className={select} value={currency} onChange={e => setCurrency(e.target.value as "EUR" | "BRL")}><option value="EUR">Euro (€)</option><option value="BRL">Real (R$)</option></select></div>
-      <p className="text-xs text-muted-foreground">{member.role === "sdr" ? "SDR: recebe nas vendas dos leads em que marcou a call." : "Closer: recebe nas vendas que fechou."} As vendas deste mês são recalculadas; as dos meses anteriores ficam como estavam.</p>
+      <p className="text-xs text-muted-foreground">{member.roles.includes("sdr") ? "SDR: recebe nas vendas dos leads em que marcou a call." : "Closer: recebe nas vendas que fechou."} As vendas deste mês são recalculadas; as dos meses anteriores ficam como estavam.</p>
     </div>
     <DialogFooter><Button variant="ghost" onClick={onClose}>Cancelar</Button><Button disabled={busy || !value.trim()} onClick={save}>{busy ? "A guardar…" : "Guardar"}</Button></DialogFooter></DialogContent></Dialog>;
 }

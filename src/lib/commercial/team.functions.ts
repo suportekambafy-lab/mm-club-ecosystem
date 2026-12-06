@@ -13,7 +13,15 @@ async function assertAdmin(ctx: Ctx) {
 }
 
 export type TeamRole = "sdr" | "closer" | "atendente";
-const ROLE = z.enum(["sdr", "closer", "atendente"]);
+const ROLES = z.array(z.enum(["sdr", "closer", "atendente"])).min(1, "Escolhe pelo menos um cargo.")
+  .refine(r => !(r.includes("sdr") && r.includes("closer")), "Escolhe SDR ou Closer, não os dois.");
+/** SDR/Closer vão para user_roles (um dos dois); Atendente é uma linha em support_agents. */
+async function applyRoles(ctx: Ctx, db: any, userId: string, roles: TeamRole[]) {
+  const commercial = roles.includes("sdr") ? "sdr" : roles.includes("closer") ? "closer" : "none";
+  const { error } = await ctx.supabase.rpc("set_commercial_role", { _user_id: userId, _role: commercial });
+  if (error) throw new Error("Não foi possível alterar o cargo.");
+  await setSupportAgent(db, userId, roles.includes("atendente"), ctx.userId);
+}
 const SITE = "https://mmclub.pt";
 
 /** Atendentes = linhas ativas em support_agents de quem não é admin nem moderador (esses têm linha automática). */
@@ -43,8 +51,9 @@ export const listCommercialTeam = createServerFn({ method: "GET" }).middleware([
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const { data: roles, error } = await db.from("user_roles").select("user_id, role").in("role", ["sdr", "closer"]);
   if (error) throw new Error("Não foi possível carregar a equipa.");
-  const roleOf = new Map<string, TeamRole>((roles ?? []).map(r => [r.user_id as string, r.role as TeamRole]));
-  for (const id of await supportAgentIds(db)) if (!roleOf.has(id)) roleOf.set(id, "atendente");
+  const roleOf = new Map<string, TeamRole[]>();
+  for (const r of roles ?? []) roleOf.set(r.user_id as string, [...(roleOf.get(r.user_id as string) ?? []), r.role as TeamRole]);
+  for (const id of await supportAgentIds(db)) roleOf.set(id, [...(roleOf.get(id) ?? []), "atendente"]);
   const ids = [...roleOf.keys()];
   if (!ids.length) return [];
   const { data: profiles } = await db.from("profiles").select("id, display_name, avatar_url").in("id", ids);
@@ -57,7 +66,7 @@ export const listCommercialTeam = createServerFn({ method: "GET" }).middleware([
       photo = data?.signedUrl ?? null;
     }
     const { data: u } = await db.auth.admin.getUserById(id);
-    out.push({ id, name: p?.display_name ?? null, photo, email: u?.user?.email ?? null, role: roleOf.get(id)! });
+    out.push({ id, name: p?.display_name ?? null, photo, email: u?.user?.email ?? null, roles: roleOf.get(id)! });
   }
   return out.sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""));
 });
@@ -82,7 +91,7 @@ export const commercialStaffPhotos = createServerFn({ method: "GET" }).middlewar
 });
 
 export const addCommercialTeamMember = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ email: z.string().trim().email(), role: ROLE, name: z.string().trim().max(80).optional() }).parse(i))
+  .inputValidator((i: unknown) => z.object({ email: z.string().trim().email(), roles: ROLES, name: z.string().trim().max(80).optional() }).parse(i))
   .handler(async ({ context, data }) => {
     await assertAdmin(context as Ctx);
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
@@ -102,23 +111,18 @@ export const addCommercialTeamMember = createServerFn({ method: "POST" }).middle
       if (created.error || !created.data.user) throw new Error("Não foi possível criar a conta.");
       userId = created.data.user.id;
       if (data.name && data.name.length >= 2) await db.from("profiles").update({ display_name: data.name }).eq("id", userId);
-      const next = data.role === "atendente" ? "/atendimento" : "/comercial";
+      const next = data.roles.includes("sdr") || data.roles.includes("closer") ? "/comercial" : "/atendimento";
       const { error: mailErr } = await db.auth.resetPasswordForEmail(email, { redirectTo: `${SITE}/reset-password?next=${encodeURIComponent(next)}` });
       if (mailErr) throw new Error("A conta foi criada, mas o email de acesso falhou. Usa \"Esqueci a palavra-passe\" com este email.");
       invited = true;
     }
-    if (data.role === "atendente") {
-      await setSupportAgent(db, userId, true, context.userId);
-    } else {
-      const { error } = await context.supabase.rpc("set_commercial_role", { _user_id: userId, _role: data.role });
-      if (error) throw new Error("Não foi possível adicionar à equipa.");
-    }
+    await applyRoles(context as Ctx, db, userId, data.roles);
     return { ok: true, invited };
   });
 
 export const updateCommercialTeamMember = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({
-    userId: z.string().uuid(), name: z.string().trim().min(2).max(80), role: ROLE,
+    userId: z.string().uuid(), name: z.string().trim().min(2).max(80), roles: ROLES,
     photo: z.object({ base64: z.string().max(4_000_000), type: z.enum(["image/jpeg", "image/png", "image/webp"]) }).optional(),
   }).parse(i))
   .handler(async ({ context, data }) => {
@@ -136,10 +140,7 @@ export const updateCommercialTeamMember = createServerFn({ method: "POST" }).mid
     }
     const { error } = await db.from("profiles").update(update).eq("id", data.userId);
     if (error) throw new Error("Não foi possível guardar.");
-    // Os cargos são exclusivos: atendente sai do comercial e vice-versa.
-    const { error: rErr } = await context.supabase.rpc("set_commercial_role", { _user_id: data.userId, _role: data.role === "atendente" ? "none" : data.role });
-    if (rErr) throw new Error("Não foi possível alterar o cargo.");
-    await setSupportAgent(db, data.userId, data.role === "atendente", context.userId);
+    await applyRoles(context as Ctx, db, data.userId, data.roles);
     return { ok: true };
   });
 
