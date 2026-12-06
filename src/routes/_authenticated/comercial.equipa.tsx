@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { listCommissions, saveCommission, saveEurBrlRate } from "@/lib/commercial/commission.functions";
 import { describeRule, parsePercent, type CommissionRule } from "@/lib/commercial/commission-rules";
-import { listCommercialTeam, addCommercialTeamMember, updateCommercialTeamMember, removeCommercialTeamMember } from "@/lib/commercial/team.functions";
+import { listCommercialTeam, addCommercialTeamMember, updateCommercialTeamMember, removeCommercialTeamMember, type TeamRole } from "@/lib/commercial/team.functions";
 
 const teamOptions = queryOptions({ queryKey: ["commercial-team"], queryFn: () => listCommercialTeam() });
 type Member = Awaited<ReturnType<typeof listCommercialTeam>>[number];
@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_authenticated/comercial/equipa")({
 });
 
 const fallbackPhoto = (name: string | null) => FEATURED_TEAM.find(p => name?.toLocaleLowerCase().includes(p.match))?.photo ?? null;
-const roleLabel = (r: string) => r === "sdr" ? "SDR" : "Closer";
+const roleLabel = (r: string) => r === "sdr" ? "SDR" : r === "atendente" ? "Atendente" : "Closer";
 
 function fileToBase64(file: File) {
   return new Promise<string>((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1] ?? ""); fr.onerror = rej; fr.readAsDataURL(file); });
@@ -42,20 +42,20 @@ function CommercialTeam() {
   const refresh = () => qc.invalidateQueries({ queryKey: ["commercial-team"] });
 
   async function remove(m: Member) {
-    if (!confirm(`Remover ${m.name ?? m.email} do sistema? Deixa de conseguir entrar no comercial e no MM Club.`)) return;
+    if (!confirm(`Remover ${m.name ?? m.email} do sistema? Deixa de conseguir entrar no ${m.role === "atendente" ? "atendimento" : "comercial"} e no MM Club.`)) return;
     try { await removeCommercialTeamMember({ data: { userId: m.id } }); toast.success("Colaborador removido e bloqueado."); refresh(); } catch (e) { toast.error((e as Error).message); }
   }
 
   return <div className="commercial-enter">
     <div className="mb-10 flex items-center justify-between border-b border-border pb-4 text-xs text-muted-foreground"><span>Comercial / Equipa</span><span>MM Club</span></div>
     <div className="commercial-team-layout">
-      <header className="commercial-team-intro"><p className="mb-5 text-xs font-medium text-commercial-accent">EQUIPA COMERCIAL</p><h1 className="commercial-page-heading">A nossa equipa</h1><p className="mt-5 max-w-xs text-sm leading-7 text-muted-foreground">SDR e closers do MM Club.</p><div className="mt-8 h-px w-12 bg-commercial-accent" />
+      <header className="commercial-team-intro"><p className="mb-5 text-xs font-medium text-commercial-accent">EQUIPA COMERCIAL</p><h1 className="commercial-page-heading">A nossa equipa</h1><p className="mt-5 max-w-xs text-sm leading-7 text-muted-foreground">SDR, closers e atendentes do MM Club.</p><div className="mt-8 h-px w-12 bg-commercial-accent" />
         {isAdmin && <Button className="mt-8" onClick={() => setAdding(true)}><Plus /> Adicionar colaborador</Button>}
         {isAdmin && commissions.data && <RateEditor rate={commissions.data.eurBrlRate} onDone={() => qc.invalidateQueries({ queryKey: ["commercial-commissions"] })} />}
       </header>
       <div className="commercial-stagger grid gap-6 sm:grid-cols-2">{data.map(m => { const photo = m.photo ?? fallbackPhoto(m.name); return <article key={m.id} className="commercial-person overflow-hidden rounded-lg border border-border bg-card">
         <div className="commercial-person-photo flex items-center justify-center overflow-hidden bg-muted">{photo ? <img src={photo} alt={m.name || "Membro da equipa"} className="h-full w-full object-cover" /> : <span className="text-6xl font-semibold text-muted-foreground">{(m.name || "M").slice(0, 1)}</span>}</div>
-        <div className="flex items-center justify-between gap-3 p-6"><div><p className="mb-2 text-xs font-medium text-commercial-accent">{roleLabel(m.role)}</p><h2 className="text-lg font-semibold">{m.name || "Membro MM"}</h2>{isAdmin && <p className="text-xs text-muted-foreground">{m.email}</p>}{isAdmin && <button type="button" onClick={() => setCommissionFor(m)} className="mt-2 flex items-center gap-1 text-left text-xs text-commercial-accent hover:underline"><Wallet className="h-3.5 w-3.5" />{commissions.data ? describeRule(commissions.data.rules[m.id] ?? null) : "Comissão…"}</button>}</div>
+        <div className="flex items-center justify-between gap-3 p-6"><div><p className="mb-2 text-xs font-medium text-commercial-accent">{roleLabel(m.role)}</p><h2 className="text-lg font-semibold">{m.name || "Membro MM"}</h2>{isAdmin && <p className="text-xs text-muted-foreground">{m.email}</p>}{isAdmin && m.role !== "atendente" && <button type="button" onClick={() => setCommissionFor(m)} className="mt-2 flex items-center gap-1 text-left text-xs text-commercial-accent hover:underline"><Wallet className="h-3.5 w-3.5" />{commissions.data ? describeRule(commissions.data.rules[m.id] ?? null) : "Comissão…"}</button>}</div>
           {isAdmin && <div className="flex gap-1"><Button size="icon" variant="ghost" aria-label="Editar" onClick={() => setEditing(m)}><Pencil /></Button><Button size="icon" variant="ghost" aria-label="Remover" onClick={() => remove(m)}><Trash2 /></Button></div>}
         </div></article>; })}</div>
     </div>
@@ -65,20 +65,22 @@ function CommercialTeam() {
   </div>;
 }
 
-function RoleSelect({ value, onChange }: { value: string; onChange: (v: "sdr" | "closer") => void }) {
-  return <select value={value} onChange={e => onChange(e.target.value as "sdr" | "closer")} className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="sdr">SDR</option><option value="closer">Closer</option></select>;
+function RoleSelect({ value, onChange }: { value: string; onChange: (v: TeamRole) => void }) {
+  return <select value={value} onChange={e => onChange(e.target.value as TeamRole)} className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="sdr">SDR</option><option value="closer">Closer</option><option value="atendente">Atendente (suporte)</option></select>;
 }
 
+const roleHint = (r: TeamRole) => r === "atendente" ? "Entra no portal de atendimento (/atendimento) e na app MM Atendimento. Não vê o comercial." : "Entra no comercial e na app MM Comercial.";
+
 function AddDialog({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {
-  const [email, setEmail] = useState(""); const [role, setRole] = useState<"sdr" | "closer">("sdr"); const [busy, setBusy] = useState(false);
-  async function save() { setBusy(true); try { await addCommercialTeamMember({ data: { email, role } }); toast.success("Colaborador adicionado."); onDone(); onClose(); setEmail(""); } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); } }
+  const [email, setEmail] = useState(""); const [name, setName] = useState(""); const [role, setRole] = useState<TeamRole>("sdr"); const [busy, setBusy] = useState(false);
+  async function save() { setBusy(true); try { const r = await addCommercialTeamMember({ data: { email, role, name: name.trim() || undefined } }); toast.success(r.invited ? "Conta criada. Enviámos um email para a pessoa escolher a palavra-passe." : "Colaborador adicionado."); onDone(); onClose(); setEmail(""); setName(""); } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); } }
   return <Dialog open={open} onOpenChange={o => !o && onClose()}><DialogContent><DialogHeader><DialogTitle>Adicionar colaborador</DialogTitle></DialogHeader>
-    <div className="space-y-4"><div className="space-y-2"><Label>Email da conta MM Club</Label><Input type="email" value={email} onChange={e => setEmail(e.target.value)} /></div><div className="space-y-2"><Label>Cargo</Label><RoleSelect value={role} onChange={setRole} /></div></div>
+    <div className="space-y-4"><div className="space-y-2"><Label>Email</Label><Input type="email" value={email} onChange={e => setEmail(e.target.value)} /></div><div className="space-y-2"><Label>Nome (se ainda não tiver conta)</Label><Input value={name} onChange={e => setName(e.target.value)} placeholder="Ex.: Jade Almeida" /></div><div className="space-y-2"><Label>Cargo</Label><RoleSelect value={role} onChange={setRole} /><p className="text-xs text-muted-foreground">{roleHint(role)}</p></div><p className="text-xs text-muted-foreground">Se o email ainda não tiver conta, criamos uma e a pessoa recebe um email para escolher a palavra-passe.</p></div>
     <DialogFooter><Button variant="ghost" onClick={onClose}>Cancelar</Button><Button disabled={busy || !email} onClick={save}>{busy ? "A guardar…" : "Adicionar"}</Button></DialogFooter></DialogContent></Dialog>;
 }
 
 function EditDialog({ member, onClose, onDone }: { member: Member; onClose: () => void; onDone: () => void }) {
-  const [name, setName] = useState(member.name ?? ""); const [role, setRole] = useState<"sdr" | "closer">(member.role); const [file, setFile] = useState<File | null>(null); const [busy, setBusy] = useState(false);
+  const [name, setName] = useState(member.name ?? ""); const [role, setRole] = useState<TeamRole>(member.role); const [file, setFile] = useState<File | null>(null); const [busy, setBusy] = useState(false);
   async function save() {
     if (file && file.size > 3_000_000) return toast.error("Foto demasiado grande (máx. 3 MB).");
     setBusy(true);

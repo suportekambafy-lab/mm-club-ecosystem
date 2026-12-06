@@ -60,7 +60,10 @@ function ResetPasswordPage() {
       const { error: err } = await supabase.auth.updateUser({ password });
       if (err) throw err;
       toast.success("Palavra-passe atualizada.");
-      navigate({ to: "/dashboard" });
+      // Convites da equipa trazem ?next=/atendimento ou /comercial.
+      const next = new URLSearchParams(window.location.search).get("next");
+      if (next === "/atendimento" || next === "/comercial") window.location.assign(next);
+      else navigate({ to: "/dashboard" });
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Não foi possível atualizar.";
