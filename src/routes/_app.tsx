@@ -110,7 +110,7 @@ export const Route = createFileRoute("/_app")({
 
       // Equipa (SDR, Closer, Atendente): o acesso de aluno é dado na hora, se ainda faltar.
       if (!hasAccess) {
-        const team = await ensureMyTeamAccess().catch(() => null);
+        const team = await ensureMyTeamAccess().catch((e) => { console.error("[team-access]", e); return null; });
         if (team?.granted) hasAccess = true;
       }
 

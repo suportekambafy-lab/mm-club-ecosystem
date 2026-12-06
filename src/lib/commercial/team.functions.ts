@@ -15,7 +15,8 @@ async function assertAdmin(ctx: Ctx) {
 export type TeamRole = "sdr" | "closer" | "atendente";
 const ROLES = z.array(z.enum(["sdr", "closer", "atendente"])).min(1, "Escolhe pelo menos um cargo.")
   .refine(r => !(r.includes("sdr") && r.includes("closer")), "Escolhe SDR ou Closer, não os dois.");
-const TEAM_ACCESS_SOURCE_ID = "team";
+/** source_id é uuid: um valor fixo identifica as concessões da equipa. */
+const TEAM_ACCESS_SOURCE_ID = "6c3a1f00-0000-4000-8000-7e4a00000001";
 
 /** Acesso de aluno ao MM Club para quem está na equipa (as mesmas funcionalidades de uma assinatura, sem fim). Idempotente. */
 async function grantTeamAccess(db: any, userIds: string[]): Promise<number> {
@@ -28,7 +29,8 @@ async function grantTeamAccess(db: any, userIds: string[]): Promise<number> {
   const keys = new Map<string, number | null>();
   for (const f of feats ?? []) keys.set(f.feature_key, Math.max(keys.get(f.feature_key) ?? 0, f.quota ?? 0) || null);
   if (!keys.has("academy.access")) keys.set("academy.access", null);
-  const { data: existing } = await db.from("entitlement_grants").select("id, user_id, feature_key, revoked_at").in("user_id", userIds).eq("source", "manual").eq("source_id", TEAM_ACCESS_SOURCE_ID);
+  const { data: existing, error: exErr } = await db.from("entitlement_grants").select("id, user_id, feature_key, revoked_at").in("user_id", userIds).eq("source", "manual").eq("source_id", TEAM_ACCESS_SOURCE_ID);
+  if (exErr) { console.error("[team-access] ler concessões", exErr); throw new Error("Não foi possível dar acesso ao MM Club."); }
   const now = new Date().toISOString();
   const revoked = (existing ?? []).filter((g: { revoked_at: string | null }) => g.revoked_at).map((g: { id: string }) => g.id);
   if (revoked.length) await db.from("entitlement_grants").update({ revoked_at: null, expires_at: null, updated_at: now }).in("id", revoked);
@@ -37,7 +39,7 @@ async function grantTeamAccess(db: any, userIds: string[]): Promise<number> {
     user_id: uid, feature_key, quota, source: "manual" as const, source_id: TEAM_ACCESS_SOURCE_ID, expires_at: null,
     metadata: { origin: "team", reason: "Equipa MM Club (SDR, Closer ou Atendente)" },
   })));
-  if (rows.length) { const r = await db.from("entitlement_grants").insert(rows); if (r.error && r.error.code !== "23505") throw new Error("Não foi possível dar acesso ao MM Club."); }
+  if (rows.length) { const r = await db.from("entitlement_grants").insert(rows); if (r.error && r.error.code !== "23505") { console.error("[team-access] inserir", r.error); throw new Error("Não foi possível dar acesso ao MM Club."); } }
   return new Set([...rows.map(r => r.user_id), ...(existing ?? []).filter((g: { revoked_at: string | null }) => g.revoked_at).map((g: { user_id: string }) => g.user_id)]).size;
 }
 
