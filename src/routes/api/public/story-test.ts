@@ -243,20 +243,33 @@ async function assemble(clipUrls: string[]) {
     await writeFile(list, parts.map((p) => `file '${p}'`).join("\n"));
     const joined = join(dir, "joined.mp4");
     await run(["-f", "concat", "-safe", "0", "-i", list, "-c", "copy", joined]);
-    // 3) transcrição com tempos por palavra
-    const audio = join(dir, "a.mp3");
-    await run(["-i", joined, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "64k", audio]);
-    const form = new FormData();
-    form.append("file", new Blob([await readFile(audio)], { type: "audio/mpeg" }), "a.mp3");
-    form.append("model", "whisper-1");
-    form.append("language", "pt");
-    form.append("response_format", "verbose_json");
-    form.append("timestamp_granularities[]", "word");
-    form.append("prompt", SCRIPT);
-    const tr = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${env("OPENAI_API_KEY")}` }, body: form });
-    const tj = (await tr.json().catch(() => null)) as { words?: { word: string; start: number; end: number }[]; text?: string; error?: { message?: string } } | null;
-    if (!tr.ok) throw new Error(`transcrição ${tr.status} ${tj?.error?.message ?? ""}`);
-    const chunks = chunkWords(tj?.words ?? []);
+    // 3) transcrição por cena (tempos por palavra), com o desfasamento de cada cena
+    const allWords: { word: string; start: number; end: number }[] = [];
+    const texts: string[] = [];
+    let offset = 0;
+    for (let i = 0; i < parts.length - 1; i++) {
+      const probe = await run(["-i", parts[i], "-f", "null", "-"]).catch((e) => String(e));
+      const m = /time=(\d+):(\d+):([\d.]+)/g;
+      let dur = 0;
+      for (const mm of probe.matchAll(m)) dur = Number(mm[1]) * 3600 + Number(mm[2]) * 60 + Number(mm[3]);
+      const audio = join(dir, `a${i}.mp3`);
+      await run(["-i", parts[i], "-vn", "-ac", "1", "-ar", "16000", "-b:a", "64k", audio]);
+      const form = new FormData();
+      form.append("file", new Blob([await readFile(audio)], { type: "audio/mpeg" }), "a.mp3");
+      form.append("model", "whisper-1");
+      form.append("language", "pt");
+      form.append("response_format", "verbose_json");
+      form.append("timestamp_granularities[]", "word");
+      const tr = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${env("OPENAI_API_KEY")}` }, body: form });
+      const tj = (await tr.json().catch(() => null)) as { words?: { word: string; start: number; end: number }[]; text?: string; error?: { message?: string } } | null;
+      if (!tr.ok) throw new Error(`transcrição ${tr.status} ${tj?.error?.message ?? ""}`);
+      texts.push(`[${i + 1} @${offset.toFixed(1)}s] ${tj?.text ?? ""}`);
+      for (const w of tj?.words ?? []) if (w.end <= dur + 0.05) allWords.push({ word: w.word, start: w.start + offset, end: w.end + offset });
+      offset += dur;
+    }
+    const tj = { text: texts.join(" | ") };
+    console.log(`[story-test] TRANSCRIPT ${tj.text}`);
+    const chunks = chunkWords(allWords);
     // 4) legendas grandes, brancas e com brilho, ao centro
     const filters: string[] = [];
     for (let i = 0; i < chunks.length; i++) {
