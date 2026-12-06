@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { queryOptions, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Pencil, Plus, Trash2, Wallet } from "lucide-react";
 import { FEATURED_TEAM } from "@/components/commercial/team-profile";
@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { listCommissions, saveCommission, saveEurBrlRate } from "@/lib/commercial/commission.functions";
 import { describeRule, parsePercent, type CommissionRule } from "@/lib/commercial/commission-rules";
-import { listCommercialTeam, addCommercialTeamMember, updateCommercialTeamMember, removeCommercialTeamMember, type TeamRole } from "@/lib/commercial/team.functions";
+import { listCommercialTeam, addCommercialTeamMember, updateCommercialTeamMember, removeCommercialTeamMember, syncTeamAccess, type TeamRole } from "@/lib/commercial/team.functions";
 
 const teamOptions = queryOptions({ queryKey: ["commercial-team"], queryFn: () => listCommercialTeam() });
 type Member = Awaited<ReturnType<typeof listCommercialTeam>>[number];
@@ -41,6 +41,8 @@ function CommercialTeam() {
   const [commissionFor, setCommissionFor] = useState<Member | null>(null);
   const commissions = useQuery({ queryKey: ["commercial-commissions"], queryFn: () => listCommissions(), enabled: Boolean(isAdmin) });
   const refresh = () => qc.invalidateQueries({ queryKey: ["commercial-team"] });
+  // Quem já estava na equipa recebe o acesso de aluno ao MM Club (uma vez, sem mexer no que já existe).
+  useEffect(() => { if (isAdmin) syncTeamAccess().catch(() => null); }, [isAdmin]);
 
   async function remove(m: Member) {
     if (!confirm(`Remover ${m.name ?? m.email} do sistema? Deixa de conseguir entrar na equipa e no MM Club.`)) return;

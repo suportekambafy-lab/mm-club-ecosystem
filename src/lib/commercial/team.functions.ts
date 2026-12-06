@@ -15,13 +15,50 @@ async function assertAdmin(ctx: Ctx) {
 export type TeamRole = "sdr" | "closer" | "atendente";
 const ROLES = z.array(z.enum(["sdr", "closer", "atendente"])).min(1, "Escolhe pelo menos um cargo.")
   .refine(r => !(r.includes("sdr") && r.includes("closer")), "Escolhe SDR ou Closer, não os dois.");
+const TEAM_ACCESS_SOURCE_ID = "team";
+
+/** Acesso de aluno ao MM Club para quem está na equipa (as mesmas funcionalidades de uma assinatura, sem fim). Idempotente. */
+async function grantTeamAccess(db: any, userIds: string[]): Promise<number> {
+  if (!userIds.length) return 0;
+  const { data: feats, error } = await db
+    .from("catalog_product_features")
+    .select("feature_key, quota, product:catalog_products!inner(kind)")
+    .eq("product.kind", "subscription");
+  if (error) throw new Error("Não foi possível ler as funcionalidades do MM Club.");
+  const keys = new Map<string, number | null>();
+  for (const f of feats ?? []) keys.set(f.feature_key, Math.max(keys.get(f.feature_key) ?? 0, f.quota ?? 0) || null);
+  if (!keys.has("academy.access")) keys.set("academy.access", null);
+  const { data: existing } = await db.from("entitlement_grants").select("id, user_id, feature_key, revoked_at").in("user_id", userIds).eq("source", "manual").eq("source_id", TEAM_ACCESS_SOURCE_ID);
+  const now = new Date().toISOString();
+  const revoked = (existing ?? []).filter((g: { revoked_at: string | null }) => g.revoked_at).map((g: { id: string }) => g.id);
+  if (revoked.length) await db.from("entitlement_grants").update({ revoked_at: null, expires_at: null, updated_at: now }).in("id", revoked);
+  const have = new Set((existing ?? []).map((g: { user_id: string; feature_key: string }) => `${g.user_id}:${g.feature_key}`));
+  const rows = userIds.flatMap(uid => [...keys].filter(([k]) => !have.has(`${uid}:${k}`)).map(([feature_key, quota]) => ({
+    user_id: uid, feature_key, quota, source: "manual" as const, source_id: TEAM_ACCESS_SOURCE_ID, expires_at: null,
+    metadata: { origin: "team", reason: "Equipa MM Club (SDR, Closer ou Atendente)" },
+  })));
+  if (rows.length) { const r = await db.from("entitlement_grants").insert(rows); if (r.error && r.error.code !== "23505") throw new Error("Não foi possível dar acesso ao MM Club."); }
+  return new Set([...rows.map(r => r.user_id), ...(existing ?? []).filter((g: { revoked_at: string | null }) => g.revoked_at).map((g: { user_id: string }) => g.user_id)]).size;
+}
+
 /** SDR/Closer vão para user_roles (um dos dois); Atendente é uma linha em support_agents. */
 async function applyRoles(ctx: Ctx, db: any, userId: string, roles: TeamRole[]) {
   const commercial = roles.includes("sdr") ? "sdr" : roles.includes("closer") ? "closer" : "none";
   const { error } = await ctx.supabase.rpc("set_commercial_role", { _user_id: userId, _role: commercial });
   if (error) throw new Error("Não foi possível alterar o cargo.");
   await setSupportAgent(db, userId, roles.includes("atendente"), ctx.userId);
+  // Toda a equipa tem também acesso de aluno ao MM Club.
+  await grantTeamAccess(db, [userId]);
 }
+
+/** Dá o acesso de aluno a quem já estava na equipa antes desta regra (o admin abre a página Equipa). */
+export const syncTeamAccess = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  await assertAdmin(context as Ctx);
+  const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+  const { data: roles } = await db.from("user_roles").select("user_id").in("role", ["sdr", "closer"]);
+  const ids = [...new Set([...(roles ?? []).map(r => r.user_id as string), ...(await supportAgentIds(db))])];
+  return { updated: await grantTeamAccess(db, ids) };
+});
 const SITE = "https://mmclub.pt";
 
 /** Atendentes = linhas ativas em support_agents de quem não é admin nem moderador (esses têm linha automática). */
