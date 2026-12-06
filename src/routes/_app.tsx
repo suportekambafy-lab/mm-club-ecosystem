@@ -42,7 +42,8 @@ import { useTheme } from "@/lib/theme";
 import { toast } from "sonner";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import { clearIntendedPlan, intendedOfferPath, readIntendedPlan } from "@/lib/intended-plan";
+import { clearIntendedPlan } from "@/lib/intended-plan";
+import { ensureMyTeamAccess } from "@/lib/commercial/team.functions";
 import { MMLogo } from "@/components/mm/logo";
 import { NotificationsBell } from "@/components/mm/notifications";
 import { NotificationsPrompt } from "@/components/mm/notifications-prompt";
@@ -107,6 +108,12 @@ export const Route = createFileRoute("/_app")({
       // Erro persistente ≠ sem acesso: não mandamos um membro para o checkout.
       hasAccess = accessRes.error ? true : Boolean(accessRes.data);
 
+      // Equipa (SDR, Closer, Atendente): o acesso de aluno é dado na hora, se ainda faltar.
+      if (!hasAccess) {
+        const team = await ensureMyTeamAccess().catch(() => null);
+        if (team?.granted) hasAccess = true;
+      }
+
       if (!hasAccess) {
         // Quem já foi membro entra sempre — só com o conteúdo trancado.
         const { data: subs } = await supabase
@@ -118,17 +125,9 @@ export const Route = createFileRoute("/_app")({
         const wasMember = (subs ?? []).length > 0 || (previousGrants ?? []).length > 0;
 
         if (!wasMember) {
-          // Nunca subscreveu: segue para o plano que já tinha escolhido.
-          const intended = readIntendedPlan();
-          const offerPath = intendedOfferPath(intended);
-          if (offerPath) {
-            throw redirect({ to: offerPath as never, replace: true });
-          }
-          throw redirect({
-            to: "/checkout",
-            search: intended ? ({ plan: intended.slug } as never) : undefined,
-            replace: true,
-          });
+          // Já não vendemos assinaturas: quem não tem acesso fala com o suporte (antes ia para os Planos).
+          clearIntendedPlan();
+          throw redirect({ to: "/suporte", search: { sem_acesso: 1 } as never, replace: true });
         }
 
         if (isLockedPath(location.pathname)) {

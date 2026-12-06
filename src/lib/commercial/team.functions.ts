@@ -51,6 +51,19 @@ async function applyRoles(ctx: Ctx, db: any, userId: string, roles: TeamRole[]) 
   await grantTeamAccess(db, [userId]);
 }
 
+/** Ao entrar no MM Club: se a própria pessoa está na equipa e ainda não tem acesso, dá-lho na hora. */
+export const ensureMyTeamAccess = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+  const uid = (context as Ctx).userId;
+  const [{ data: roles }, { data: agent }] = await Promise.all([
+    db.from("user_roles").select("role").eq("user_id", uid).in("role", ["sdr", "closer"]),
+    db.from("support_agents").select("active").eq("user_id", uid).maybeSingle(),
+  ]);
+  if (!(roles ?? []).length && !agent?.active) return { granted: false };
+  await grantTeamAccess(db, [uid]);
+  return { granted: true };
+});
+
 /** Dá o acesso de aluno a quem já estava na equipa antes desta regra (o admin abre a página Equipa). */
 export const syncTeamAccess = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   await assertAdmin(context as Ctx);

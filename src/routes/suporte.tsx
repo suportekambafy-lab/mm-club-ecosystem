@@ -35,6 +35,8 @@ function SupportPage() {
   const [website, setWebsite] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
+  const [noAccess, setNoAccess] = useState(false);
+  useEffect(() => { if (new URLSearchParams(window.location.search).has("sem_acesso")) { setNoAccess(true); setTopic("Acesso à conta"); } }, []);
 
   // Se a pessoa já tem sessão iniciada, preenche o nome e o email.
   useEffect(() => {
@@ -87,6 +89,17 @@ function SupportPage() {
       </header>
 
       <div className="mx-auto grid max-w-5xl gap-10 px-4 py-10 md:grid-cols-[280px_1fr] md:px-6">
+        {noAccess && (
+          <div className="rounded-2xl border border-primary/40 bg-primary/5 p-5 md:col-span-2">
+            <p className="font-semibold">A tua conta ainda não tem acesso ao MM Club.</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Se já compraste ou fazes parte da equipa, escreve-nos aqui em baixo com o email da tua conta e damos-te acesso.{" "}
+              <button type="button" className="underline underline-offset-2" onClick={() => supabase.auth.signOut().then(() => { window.location.href = "/auth"; })}>
+                Entrar com outra conta
+              </button>
+            </p>
+          </div>
+        )}
         <aside className="md:pt-1">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">MM Club</p>
           <h1 className="mt-2 font-display text-3xl font-semibold uppercase leading-tight sm:text-4xl">Suporte</h1>
