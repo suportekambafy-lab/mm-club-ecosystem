@@ -761,3 +761,12 @@ export const agentDashboard = createServerFn({ method: "GET" })
         ),
     };
   });
+
+/** App MM Atendimento: envia uma notificação de teste para os aparelhos de quem carregou no botão. */
+export const sendSupportAppTestPush = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAgent(context as Ctx);
+    const { sendSupportTestPush } = await import("@/lib/support-push.server");
+    return sendSupportTestPush(context.userId);
+  });

@@ -768,6 +768,9 @@ html[data-live-immersive="1"] [data-mobile-tabbar] { display: none !important; }
   .support-shell { display: flex; flex-direction: column; }
   .support-workspace { height: auto; flex: 1; min-height: 0; }
   .support-shell[data-chat-open] .commercial-sidebar { display: none; }
+  /* App instalada (iPhone): com a conversa aberta o topo fica por baixo do relógio; a caixa de escrever fica acima da barra de casa. */
+  .support-shell[data-chat-open] .commercial-topbar { height: calc(4rem + env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px); }
+  .support-workspace { padding-bottom: env(safe-area-inset-bottom, 0px); }
 }
 .sp-ok-text { color: oklch(0.48 0.12 155); }
 .support-dark .sp-ok-text { color: oklch(0.82 0.13 155); }

@@ -22,6 +22,13 @@ self.addEventListener("message", (event) => {
   if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
 });
 
+function appOfScope() {
+  const path = new URL(self.registration.scope).pathname;
+  if (path.startsWith("/comercial")) return { name: "MM Comercial", icon: "/icon-192.png", home: "/comercial", scope: "/comercial" };
+  if (path.startsWith("/atendimento")) return { name: "MM Atendimento", icon: "/icon-atendimento-192.png", home: "/atendimento", scope: "/atendimento" };
+  return { name: "MM Club", icon: "/icon-192.png", home: "/dashboard", scope: "/" };
+}
+
 self.addEventListener("push", (event) => {
   let payload = {};
   try {
@@ -30,14 +37,17 @@ self.addEventListener("push", (event) => {
     payload = {};
   }
 
-  const title = payload.title || "MM Club";
+  // The same worker file runs once per app scope ("/", "/comercial", "/atendimento"):
+  // each registration has its own push subscription, so each app only gets its own pushes.
+  const app = appOfScope();
+  const title = payload.title || app.name;
   event.waitUntil(
     self.registration.showNotification(title, {
       body: payload.body || "Tens uma nova notificação.",
-      icon: "/icon-192.png",
-      badge: "/icon-192.png",
+      icon: app.icon,
+      badge: app.icon,
       tag: payload.id || "mm-club-notification",
-      data: { href: payload.href || "/dashboard" },
+      data: { href: payload.href || app.home },
     }),
   );
 });
@@ -46,7 +56,13 @@ self.addEventListener("notificationclick", (event) => {
   const href = event.notification.data?.href || "/";
   event.notification.close();
   event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((all) => {
+      // Open the tap in a window of this app (not, say, the members' app on the same phone).
+      const scope = appOfScope().scope;
+      const clients = all.filter((c) => {
+        const path = new URL(c.url).pathname;
+        return scope === "/" ? !path.startsWith("/comercial") && !path.startsWith("/atendimento") : path.startsWith(scope);
+      });
       for (const client of clients) {
         if ("focus" in client) {
           client.focus();

@@ -17,6 +17,7 @@ import { Route as AplicacaoRouteImport } from './routes/aplicacao'
 import { Route as AtivarRouteImport } from './routes/ativar'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ComercialLoginRouteImport } from './routes/comercial-login'
+import { Route as AtendimentoLoginRouteImport } from './routes/atendimento-login'
 import { Route as PagamentoRouteImport } from './routes/pagamento'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as QuizRouteImport } from './routes/quiz'
@@ -215,6 +216,11 @@ const AuthRoute = AuthRouteImport.update({
 const ComercialLoginRoute = ComercialLoginRouteImport.update({
   id: '/comercial-login',
   path: '/comercial-login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AtendimentoLoginRoute = AtendimentoLoginRouteImport.update({
+  id: '/atendimento-login',
+  path: '/atendimento-login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PagamentoRoute = PagamentoRouteImport.update({
@@ -1101,6 +1107,7 @@ export interface FileRoutesByFullPath {
   '/ativar': typeof AtivarRoute
   '/auth': typeof AuthRoute
   '/comercial-login': typeof ComercialLoginRoute
+  '/atendimento-login': typeof AtendimentoLoginRoute
   '/pagamento': typeof PagamentoRoute
   '/privacidade': typeof PrivacidadeRoute
   '/quiz': typeof QuizRoute
@@ -1269,6 +1276,7 @@ export interface FileRoutesByTo {
   '/ativar': typeof AtivarRoute
   '/auth': typeof AuthRoute
   '/comercial-login': typeof ComercialLoginRoute
+  '/atendimento-login': typeof AtendimentoLoginRoute
   '/pagamento': typeof PagamentoRoute
   '/privacidade': typeof PrivacidadeRoute
   '/quiz': typeof QuizRoute
@@ -1433,6 +1441,7 @@ export interface FileRoutesById {
   '/ativar': typeof AtivarRoute
   '/auth': typeof AuthRoute
   '/comercial-login': typeof ComercialLoginRoute
+  '/atendimento-login': typeof AtendimentoLoginRoute
   '/pagamento': typeof PagamentoRoute
   '/privacidade': typeof PrivacidadeRoute
   '/quiz': typeof QuizRoute
@@ -1604,6 +1613,7 @@ export interface FileRouteTypes {
     | '/ativar'
     | '/auth'
     | '/comercial-login'
+    | '/atendimento-login'
     | '/pagamento'
     | '/privacidade'
     | '/quiz'
@@ -1772,6 +1782,7 @@ export interface FileRouteTypes {
     | '/ativar'
     | '/auth'
     | '/comercial-login'
+    | '/atendimento-login'
     | '/pagamento'
     | '/privacidade'
     | '/quiz'
@@ -1935,6 +1946,7 @@ export interface FileRouteTypes {
     | '/ativar'
     | '/auth'
     | '/comercial-login'
+    | '/atendimento-login'
     | '/pagamento'
     | '/privacidade'
     | '/quiz'
@@ -2107,6 +2119,7 @@ export interface RootRouteChildren {
   AtivarRoute: typeof AtivarRoute
   AuthRoute: typeof AuthRoute
   ComercialLoginRoute: typeof ComercialLoginRoute
+  AtendimentoLoginRoute: typeof AtendimentoLoginRoute
   PagamentoRoute: typeof PagamentoRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
   QuizRoute: typeof QuizRoute
@@ -2229,6 +2242,13 @@ declare module '@tanstack/react-router' {
       path: '/comercial-login'
       fullPath: '/comercial-login'
       preLoaderRoute: typeof ComercialLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/atendimento-login': {
+      id: '/atendimento-login'
+      path: '/atendimento-login'
+      fullPath: '/atendimento-login'
+      preLoaderRoute: typeof AtendimentoLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pagamento': {
@@ -3684,6 +3704,7 @@ const rootRouteChildren: RootRouteChildren = {
   AtivarRoute: AtivarRoute,
   AuthRoute: AuthRoute,
   ComercialLoginRoute: ComercialLoginRoute,
+  AtendimentoLoginRoute: AtendimentoLoginRoute,
   PagamentoRoute: PagamentoRoute,
   PrivacidadeRoute: PrivacidadeRoute,
   QuizRoute: QuizRoute,

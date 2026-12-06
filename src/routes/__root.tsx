@@ -17,6 +17,7 @@ import { ComingSoon } from "../components/mm/coming-soon";
 import { Toaster } from "../components/ui/sonner";
 import { installZoomLock } from "../lib/zoom-lock";
 import { META_PIXEL_ID, META_PIXEL_SCRIPT, trackMetaPageView } from "../lib/meta/pixel";
+import { pushAppForPath, type PushApp } from "../lib/push-apps";
 
 // Lançamento público concluído — sem hosts em modo "em breve".
 const COMING_SOON_HOSTS = new Set<string>([]);
@@ -89,15 +90,21 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   );
 }
 
-/** Comercial pages install as their own app ("MM Comercial") that opens straight on /comercial. */
-function isCommercialPath(pathname: string | undefined): boolean {
-  return !!pathname && (pathname === "/comercial" || pathname.startsWith("/comercial/") || pathname.startsWith("/comercial-login"));
-}
+/**
+ * Staff pages install as their own apps: "MM Comercial" (/comercial) and "MM Atendimento"
+ * (/atendimento), each with its own manifest, service worker scope and notifications.
+ */
+const APP_HEAD: Record<PushApp, { title: string; manifest: string; icon: string }> = {
+  member: { title: "MM Club", manifest: "/manifest.webmanifest", icon: "/icon-192.png" },
+  comercial: { title: "MM Comercial", manifest: "/comercial.webmanifest", icon: "/icon-192.png" },
+  atendimento: { title: "MM Atendimento", manifest: "/atendimento.webmanifest", icon: "/icon-atendimento-192.png" },
+};
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: (ctx) => {
-    const commercial = (ctx.matches ?? []).some((m) => isCommercialPath(m.pathname));
-    const appTitle = commercial ? "MM Comercial" : "MM Club";
+    const leaf = (ctx.matches ?? [])[(ctx.matches ?? []).length - 1];
+    const app = APP_HEAD[pushAppForPath(leaf?.pathname)];
+    const appTitle = app.title;
     return {
     meta: [
       { charSet: "utf-8" },
@@ -136,8 +143,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     links: [
       { rel: "stylesheet", href: appCss },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
-      { rel: "apple-touch-icon", href: "/icon-192.png" },
-      { rel: "manifest", href: commercial ? "/comercial.webmanifest" : "/manifest.webmanifest" },
+      { rel: "apple-touch-icon", href: app.icon },
+      { rel: "manifest", href: app.manifest },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
@@ -165,9 +172,9 @@ try {
 
 const PWA_RUNTIME_SCRIPT = `
 try {
-  // Comercial: keep Android's install prompt for the "Instalar app" button in the Comercial menu.
+  // Comercial / Atendimento: keep Android's install prompt for their "Instalar app" button.
   window.addEventListener('beforeinstallprompt', function (e) {
-    if (location.pathname.indexOf('/comercial') !== 0) return;
+    if (location.pathname.indexOf('/comercial') !== 0 && location.pathname.indexOf('/atendimento') !== 0) return;
     e.preventDefault();
     window.__mmInstallPrompt = e;
     window.dispatchEvent(new Event('mm-install-ready'));
@@ -193,8 +200,11 @@ try {
       var applyWaiting = function (registration) {
         if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
       };
+      // Each app has its own worker scope, so its push notifications stay separate.
+      var p = location.pathname;
+      var swScope = p.indexOf('/comercial') === 0 ? '/comercial' : p.indexOf('/atendimento') === 0 ? '/atendimento' : '/';
       var updateWorker = function () {
-        navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('/sw.js', { scope: swScope, updateViaCache: 'none' }).then(function (registration) {
           registration.update && registration.update();
           applyWaiting(registration);
           registration.addEventListener('updatefound', function () {

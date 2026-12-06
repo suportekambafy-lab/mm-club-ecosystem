@@ -17,6 +17,10 @@ export const Route = createFileRoute("/auth")({
     if (search.redirect === "/comercial" || search.redirect?.startsWith("/comercial/")) {
       throw routeRedirect({ to: "/comercial-login", search: { redirect: search.redirect }, replace: true });
     }
+    // A app MM Atendimento tem a sua própria entrada (fica dentro da app instalada).
+    if (search.redirect === "/atendimento" || search.redirect?.startsWith("/atendimento?")) {
+      throw routeRedirect({ to: "/atendimento-login", replace: true });
+    }
   },
   validateSearch: (s: Record<string, unknown>): Search => ({
     redirect: typeof s.redirect === "string" ? s.redirect : undefined,

@@ -76,10 +76,20 @@ export const Route = createFileRoute("/api/support")({
 
         const route = routeMemberMessage(thread, agents);
 
+        const push = await import("@/lib/support-push.server");
+
         if (route.kind === "agent") {
           await Promise.all([
             store.updateThread(thread.id, basePatch),
             store.refreshMessageCount(thread.id),
+            // App MM Atendimento: avisa só o atendente desta conversa.
+            thread.assigned_agent_id
+              ? push.notifySupportTeamQuick(
+                  { kind: "agent_message", threadId: thread.id, agentId: thread.assigned_agent_id },
+                  user.id,
+                  lastUserText,
+                )
+              : Promise.resolve(),
           ]);
           return noticeResponse(null);
         }
@@ -106,6 +116,12 @@ export const Route = createFileRoute("/api/support")({
               : Promise.resolve(),
           ]);
           void store.refreshMessageCount(thread.id);
+          // App MM Atendimento: avisa quem está de turno.
+          await push.notifySupportTeamQuick(
+            { kind: route.announce ? "queued" : "queue_message", threadId: thread.id },
+            user.id,
+            lastUserText,
+          );
           return noticeResponse(notice);
         }
 
@@ -162,6 +178,10 @@ export const Route = createFileRoute("/api/support")({
                 last_message_at: at,
                 ...(text.includes(HUMAN_MARKER) ? { escalated: true, handled: false } : {}),
               });
+              if (text.includes(HUMAN_MARKER) && thread.status !== "queued" && thread.status !== "active") {
+                // App MM Atendimento: o membro pediu uma pessoa.
+                await push.notifySupportTeam({ kind: "escalated", threadId: thread.id }, user.id, lastUserText);
+              }
               if (text.includes(HUMAN_MARKER)) {
                 // Passou para humano: fica na fila do portal; a IA continua até alguém pegar.
                 const fresh = await store.getThreadById(thread.id);

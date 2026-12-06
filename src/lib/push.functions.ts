@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { PUSH_APPS } from "@/lib/push-apps";
 import {
   getWebPushPublicKeyValue,
   revokePushSubscription,
@@ -21,6 +22,7 @@ export const registerWebPushDevice = createServerFn({ method: "POST" })
         endpoint: z.string().url(),
         keys: z.object({ p256dh: z.string().min(10), auth: z.string().min(10) }),
         userAgent: z.string().max(500).nullable().optional(),
+        app: z.enum(PUSH_APPS).optional(),
       })
       .parse(data),
   )

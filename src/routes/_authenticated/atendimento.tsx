@@ -57,6 +57,7 @@ import { formatWait } from "@/lib/support-dashboard";
 import { supportLinkPrice } from "@/lib/support-payment";
 import { dayWindow } from "@/lib/commercial/goal-rules";
 import { MemberAvatar } from "@/components/mm/member-avatar";
+import { SupportAppSetup } from "@/components/support/support-app-setup";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -102,7 +103,7 @@ export const Route = createFileRoute("/_authenticated/atendimento")({
       });
       return { agent };
     } catch {
-      throw redirect({ to: "/", replace: true });
+      throw redirect({ to: "/atendimento-login", replace: true });
     }
   },
   component: AtendimentoPage,
@@ -274,7 +275,7 @@ function AtendimentoPage() {
     await qc.cancelQueries();
     qc.clear();
     await supabase.auth.signOut();
-    await navigate({ to: "/auth", search: { redirect: "/atendimento" } as never, replace: true });
+    await navigate({ to: "/atendimento-login", replace: true });
   }
 
   const screenLabel =
@@ -427,6 +428,7 @@ function AtendimentoPage() {
               />
               {presence.isLoading ? "…" : available ? "Disponível" : "Indisponível"}
             </button>
+            <SupportAppSetup />
             <Button
               variant="outline"
               size="icon"

@@ -1,0 +1,70 @@
+{
+  "name": "MM Atendimento",
+  "short_name": "MM Atendimento",
+  "description": "Portal de atendimento do MM Club: conversas dos membros ao vivo, com avisos de cada conversa nova e de cada mensagem.",
+  "start_url": "/atendimento?source=pwa",
+  "scope": "/atendimento",
+  "id": "/atendimento",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "portrait",
+  "background_color": "#0d0c0a",
+  "theme_color": "#0d0c0a",
+  "lang": "pt-PT",
+  "dir": "ltr",
+  "categories": [
+    "business",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "/icon-atendimento-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-atendimento-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-atendimento-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-atendimento-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Na fila",
+      "url": "/atendimento?v=fila",
+      "icons": [
+        {
+          "src": "/icon-atendimento-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "As minhas",
+      "url": "/atendimento?v=minhas",
+      "icons": [
+        {
+          "src": "/icon-atendimento-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}

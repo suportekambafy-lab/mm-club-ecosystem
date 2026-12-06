@@ -2,6 +2,7 @@ import { createECDH, createHash } from "node:crypto";
 import { sendWebPush } from "@/lib/webpush-edge.server";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import type { PushApp } from "@/lib/push-apps";
 
 type PushKeys = {
   p256dh: string;
@@ -12,6 +13,8 @@ export type PushSubscriptionInput = {
   endpoint: string;
   keys: PushKeys;
   userAgent?: string | null;
+  /** Which installed app registered this device (member, comercial or atendimento). */
+  app?: PushApp;
 };
 
 type VapidKeys = {
@@ -103,6 +106,7 @@ export async function savePushSubscription(
       p256dh: input.keys.p256dh,
       auth: input.keys.auth,
       user_agent: input.userAgent ?? null,
+      app: input.app ?? "member",
       last_seen_at: new Date().toISOString(),
       revoked_at: null,
       failed_at: null,
@@ -236,6 +240,8 @@ export async function deliverPushNotification(
     .from("push_subscriptions")
     .select("id, endpoint, p256dh, auth, failure_count")
     .eq("user_id", n.user_id)
+    // Only the members' app: the staff apps (Comercial, Atendimento) never get member notifications.
+    .eq("app", "member")
     .is("revoked_at", null);
 
   const subscriptions = (subs ?? []) as PushSubscriptionRow[];

@@ -5,6 +5,7 @@ import {
   registerWebPushDevice,
   unregisterWebPushDevice,
 } from "@/lib/push.functions";
+import { PUSH_APP_SCOPE, type PushApp } from "@/lib/push-apps";
 
 const DELIVERED_KEY = "mm.notifications.delivered.v1";
 const ENABLED_KEY = "mm.notifications.push.enabled";
@@ -42,19 +43,42 @@ export function isPushSupported() {
   );
 }
 
-async function readyServiceWorker(timeoutMs = 4000): Promise<ServiceWorkerRegistration | undefined> {
-  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return undefined;
+function scopeMatches(registration: ServiceWorkerRegistration, scope: string): boolean {
   try {
-    const existing = await navigator.serviceWorker.getRegistration("/");
-    const registration = existing ?? (await navigator.serviceWorker.register("/sw.js"));
-    registration.update?.();
+    return new URL(registration.scope).pathname === scope;
+  } catch {
+    return false;
+  }
+}
 
-    return await Promise.race([
-      navigator.serviceWorker.ready,
-      new Promise<ServiceWorkerRegistration | undefined>((resolve) =>
-        window.setTimeout(() => resolve(registration), timeoutMs),
-      ),
-    ]);
+/**
+ * The service worker of one app. Each installed app (MM Club, MM Comercial, MM Atendimento)
+ * has its own registration and scope, so each gets its own push subscription and the
+ * notifications never mix, even when the same person has two of the apps on one phone.
+ */
+async function readyServiceWorker(
+  app: PushApp = "member",
+  timeoutMs = 4000,
+): Promise<ServiceWorkerRegistration | undefined> {
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return undefined;
+  const scope = PUSH_APP_SCOPE[app];
+  try {
+    // getRegistration(url) returns the most specific registration for that URL: check its
+    // scope, or the member app could pick up a staff app's worker (or the other way round).
+    const existing = (await navigator.serviceWorker.getRegistrations()).find((r) => scopeMatches(r, scope));
+    const registration =
+      existing ?? (await navigator.serviceWorker.register("/sw.js", { scope, updateViaCache: "none" }));
+    registration.update?.();
+    if (registration.active) return registration;
+
+    return await new Promise<ServiceWorkerRegistration | undefined>((resolve) => {
+      const worker = registration.installing ?? registration.waiting;
+      const done = () => resolve(registration);
+      window.setTimeout(done, timeoutMs);
+      worker?.addEventListener("statechange", () => {
+        if (worker.state === "activated") done();
+      });
+    });
   } catch {
     return undefined;
   }
@@ -64,7 +88,10 @@ async function readyServiceWorker(timeoutMs = 4000): Promise<ServiceWorkerRegist
  * Local (on-device) notifications for the PWA / browser.
  * Mirrors whatever lands in the bell, deduped by notification id.
  */
-export function useDeviceNotifications() {
+export function useDeviceNotifications(app: PushApp = "member") {
+  // Each app keeps its own on/off switch on the device.
+  const enabledKey = app === "member" ? ENABLED_KEY : `${ENABLED_KEY}.${app}`;
+  const enabledAtKey = app === "member" ? ENABLED_AT_KEY : `${ENABLED_AT_KEY}.${app}`;
   const fetchPublicKey = useServerFn(getWebPushPublicKey);
   const registerDevice = useServerFn(registerWebPushDevice);
   const unregisterDevice = useServerFn(unregisterWebPushDevice);
@@ -77,21 +104,21 @@ export function useDeviceNotifications() {
   useEffect(() => {
     if (!isPushSupported()) return;
     setPermission(Notification.permission);
-    const storedEnabled = window.localStorage.getItem(ENABLED_KEY) === "1";
+    const storedEnabled = window.localStorage.getItem(enabledKey) === "1";
     setEnabled(storedEnabled);
-    const storedEnabledAt = Number(window.localStorage.getItem(ENABLED_AT_KEY) ?? "0");
+    const storedEnabledAt = Number(window.localStorage.getItem(enabledAtKey) ?? "0");
     if (storedEnabled && Number.isFinite(storedEnabledAt) && storedEnabledAt > 0) {
       setEnabledAt(storedEnabledAt);
     } else if (storedEnabled) {
       const now = Date.now();
       setEnabledAt(now);
-      window.localStorage.setItem(ENABLED_AT_KEY, String(now));
+      window.localStorage.setItem(enabledAtKey, String(now));
     }
   }, []);
 
   const syncSubscription = useCallback(async () => {
     if (!isPushSupported() || Notification.permission !== "granted") return false;
-    const registration = await readyServiceWorker();
+    const registration = await readyServiceWorker(app);
     if (!registration?.pushManager) return false;
 
     const { publicKey } = await fetchPublicKey({ data: undefined });
@@ -120,10 +147,11 @@ export function useDeviceNotifications() {
         endpoint,
         keys: { p256dh, auth },
         userAgent: navigator.userAgent,
+        app,
       },
     });
     return true;
-  }, [fetchPublicKey, registerDevice]);
+  }, [app, fetchPublicKey, registerDevice]);
 
   useEffect(() => {
     if (!enabled || permission !== "granted") return;
@@ -137,29 +165,29 @@ export function useDeviceNotifications() {
     setPermission(perm);
     const ok = perm === "granted" && (await syncSubscription());
     setEnabled(ok);
-    window.localStorage.setItem(ENABLED_KEY, ok ? "1" : "0");
+    window.localStorage.setItem(enabledKey, ok ? "1" : "0");
     if (ok) {
       const now = Date.now();
       setEnabledAt(now);
-      window.localStorage.setItem(ENABLED_AT_KEY, String(now));
-      void readyServiceWorker();
+      window.localStorage.setItem(enabledAtKey, String(now));
+      void readyServiceWorker(app);
     }
     return ok;
-  }, [syncSubscription]);
+  }, [app, enabledKey, enabledAtKey, syncSubscription]);
 
   const disable = useCallback(async () => {
     setEnabled(false);
     setEnabledAt(0);
     if (typeof window !== "undefined") {
-      window.localStorage.setItem(ENABLED_KEY, "0");
-      window.localStorage.removeItem(ENABLED_AT_KEY);
+      window.localStorage.setItem(enabledKey, "0");
+      window.localStorage.removeItem(enabledAtKey);
     }
-    const registration = await readyServiceWorker(1500);
+    const registration = await readyServiceWorker(app, 1500);
     const subscription = await registration?.pushManager.getSubscription();
     const endpoint = subscription?.endpoint;
     await subscription?.unsubscribe().catch(() => false);
     if (endpoint) await unregisterDevice({ data: { endpoint } }).catch(() => undefined);
-  }, [unregisterDevice]);
+  }, [app, enabledKey, enabledAtKey, unregisterDevice]);
 
   const deliver = useCallback(
     async (items: PushPayload[]) => {
@@ -171,7 +199,7 @@ export function useDeviceNotifications() {
 
       // Service worker notifications are the only ones that work in installed
       // PWAs (Android/iOS); `new Notification()` throws there.
-      const reg = await readyServiceWorker();
+      const reg = await readyServiceWorker(app);
 
       for (const item of fresh) {
         const options: NotificationOptions = {
@@ -202,7 +230,7 @@ export function useDeviceNotifications() {
       }
       saveDelivered(Array.from(seen));
     },
-    [enabled],
+    [app, enabled],
   );
 
   /** Mark items as already delivered without showing them (baseline on enable). */
