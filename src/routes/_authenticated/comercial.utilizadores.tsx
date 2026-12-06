@@ -1,6 +1,6 @@
 import { Suspense, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
+import { useSuspenseQuery, useQueryClient, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { commercialMembers, giveCommercialAccess } from "@/lib/commercial/commercial.functions";
 import { commercialMembersOptions } from "@/lib/commercial/members-query";
@@ -13,6 +13,9 @@ import { toast } from "sonner";
 import { manualAccessSchema, type AccessDuration } from "@/lib/commercial/rules";
 import { AccessDurationPicker } from "@/components/commercial/access-duration-picker";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
+import { superAdminStudioCredits } from "@/lib/super-admin-credits.functions";
+import { StudioCreditsDialog } from "@/components/commercial/studio-credits-dialog";
+import { Coins } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/comercial/utilizadores")({
   loader: ({ context }) => { void context.queryClient.prefetchQuery(commercialMembersOptions); },
@@ -42,6 +45,11 @@ function CommercialMembers() {
   const [accountDialog,setAccountDialog] = useState<AccountDialogState | null>(null);
   async function refreshMembers() { setResults(null); setSearch(""); await qc.invalidateQueries({queryKey:["commercial-members"]}); }
   const members = results ?? data;
+  const creditsFn = useServerFn(superAdminStudioCredits);
+  const memberIds = members.map(m => m.id);
+  const credits = useQuery({ queryKey: ["super-admin-credits", memberIds], queryFn: () => creditsFn({ data: { userIds: memberIds } }), staleTime: 30_000 });
+  const showCredits = credits.data?.allowed === true;
+  const [creditsFor,setCreditsFor] = useState<Member | null>(null);
   async function resendAccess(member: Member) {
     setResending(member.id);
     try {
@@ -72,13 +80,15 @@ function CommercialMembers() {
       <Button type="submit" disabled={busy} variant="outline">{busy ? <Loader2 className="animate-spin"/> : <Search/>}Pesquisar</Button>
     </form>
     <div className="overflow-x-auto rounded-lg border border-admin-border">
-      <table className="w-full text-left text-sm"><thead className="bg-admin-panel text-admin-muted"><tr><th className="p-4">Utilizador</th><th className="p-4">Acesso ao clube</th><th className="p-4">Ações</th></tr></thead>
+      <table className="w-full text-left text-sm"><thead className="bg-admin-panel text-admin-muted"><tr><th className="p-4">Utilizador</th><th className="p-4">Acesso ao clube</th>{showCredits && <th className="p-4">Créditos Studio</th>}<th className="p-4">Ações</th></tr></thead>
       <tbody>{members.map(member=><tr key={member.id} className="border-t border-admin-border">
         <td className="p-4"><p className="font-medium">{member.display_name || "Membro MM"}</p><p className="mt-1 text-xs text-admin-muted">{member.email || "—"}</p></td>
         <td className="p-4"><p className={member.hasAccess ? "text-primary" : "text-admin-muted"}>{member.hasAccess ? "Ativo" : "Sem acesso"}</p>{member.hasAccess && <p className="mt-1 text-xs text-admin-muted">{member.expiresAt ? `Até ${date(member.expiresAt)}` : "Sem data de fim"}</p>}</td>
+        {showCredits && <td className="p-4"><button type="button" onClick={()=>setCreditsFor(member)} title="Ver e adicionar créditos" className="inline-flex items-center gap-1.5 rounded-md border border-admin-border px-2.5 py-1.5 tabular-nums hover:bg-admin-panel"><Coins className="h-4 w-4 text-primary"/>{(credits.data?.balances[member.id] ?? 0).toLocaleString("pt-PT")}</button></td>}
         <td className="p-4"><div className="flex items-center gap-2"><Button variant="outline" onClick={()=>{setSelected(member);setReason("");}}><KeyRound/>Dar acesso</Button><Button variant="ghost" title="Enviar acesso (nova palavra-passe por email)" aria-label={`Reenviar acesso a ${member.display_name || member.email || member.id}`} disabled={resending !== null} onClick={()=>resendAccess(member)}>{resending === member.id ? <Loader2 className="animate-spin"/> : <Mail />}</Button><><Button variant="ghost" size="icon" title="Corrigir nome ou email" aria-label={`Corrigir ${member.display_name || member.id}`} onClick={()=>setAccountDialog({mode:"edit",member})}><Pencil /></Button><Button variant="ghost" size="icon" className="text-destructive" title="Eliminar utilizador" aria-label={`Eliminar ${member.display_name || member.id}`} onClick={()=>setAccountDialog({mode:"delete",member})}><Trash2 /></Button></></div></td>
-      </tr>)}{!members.length && <tr><td colSpan={3} className="p-8 text-center text-admin-muted">Nenhum utilizador encontrado.</td></tr>}</tbody></table>
+      </tr>)}{!members.length && <tr><td colSpan={showCredits ? 4 : 3} className="p-8 text-center text-admin-muted">Nenhum utilizador encontrado.</td></tr>}</tbody></table>
     </div>
+    {creditsFor && <StudioCreditsDialog member={creditsFor} onClose={()=>setCreditsFor(null)} onSaved={()=>qc.invalidateQueries({queryKey:["super-admin-credits"]})} />}
     {accountDialog && <MemberAccountDialog state={accountDialog} onClose={()=>setAccountDialog(null)} onSaved={refreshMembers} />}
     {selected && <Dialog open onOpenChange={open => { if (!open && !busy) setSelected(null); }}><DialogContent className="admin-shell commercial-shell max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-lg border-admin-border bg-admin-bg text-foreground">
       <DialogTitle className="pr-6 text-xl font-semibold">Dar acesso ao MM Club</DialogTitle>
