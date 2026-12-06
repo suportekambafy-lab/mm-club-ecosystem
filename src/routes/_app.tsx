@@ -44,6 +44,7 @@ import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { clearIntendedPlan } from "@/lib/intended-plan";
 import { ensureMyTeamAccess } from "@/lib/commercial/team.functions";
+import { claimWelcomeStudioCredits } from "@/lib/studio-welcome.functions";
 import { MMLogo } from "@/components/mm/logo";
 import { NotificationsBell } from "@/components/mm/notifications";
 import { NotificationsPrompt } from "@/components/mm/notifications-prompt";
@@ -216,6 +217,16 @@ export const Route = createFileRoute("/_app")({
       location.pathname !== "/comunidade"
     ) {
       throw redirect({ to: "/bem-vindo", replace: true });
+    }
+
+    // Oferta de boas-vindas do MM Studio (uma vez por conta; o servidor decide e nunca repete).
+    if (hasAccess && typeof window !== "undefined" && !sessionStorage.getItem(`mm-welcome-credits:${userId}`)) {
+      sessionStorage.setItem(`mm-welcome-credits:${userId}`, "1");
+      void claimWelcomeStudioCredits()
+        .then((r) => {
+          if (r?.granted) toast.success("Bem-vindo! Recebeste créditos no MM Studio para criar 1 vídeo e 1 imagem.");
+        })
+        .catch((e) => console.error("[welcome-credits]", e));
     }
 
     return { authUser: data.session.user, codeAccepted, hasAccess };
