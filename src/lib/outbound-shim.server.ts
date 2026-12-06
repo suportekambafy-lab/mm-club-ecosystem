@@ -62,6 +62,8 @@ const SAFE_BASE_ALLOW = [
   "graph.facebook.com",
   // fal.ai account API: read-only balance check for the daily AI spend alert.
   "api.fal.ai",
+  // TESTE (ramo yhxdlh, só preview): upload para o CDN do fal.
+  "rest.alpha.fal.ai",
 ];
 
 function env(name: string): string | undefined {
