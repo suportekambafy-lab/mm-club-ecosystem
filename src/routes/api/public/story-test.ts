@@ -36,7 +36,7 @@ const SCENES: Scene[] = [
     seconds: 8,
     cast: ["tiago"],
     prompt:
-      "Shot 1: late night, Tiago lies in bed in a dark bedroom, his face lit by his smartphone. He sees an exciting ad about selling online with a golden emblem, his eyes widen and he whispers in European Portuguese: \"Loja online?\". Shot 2: cut to dawn, Tiago sits at a small desk with a laptop showing an online course video lesson, empty coffee cups around, he rolls up his sleeves and says with determination in European Portuguese: \"Vamos a isto.\"",
+      "Shot 1: late night, dark bedroom. Over-the-shoulder shot from behind Tiago's head as he lies in bed holding his smartphone naturally in front of his face: the glowing SCREEN faces him and we see on it an exciting ad about selling online with a golden emblem. Shot 2: close-up of Tiago's face lit by the screen light; the phone is seen from behind and its back is a plain black case with nothing displayed on it. His eyes widen and he whispers in European Portuguese: \"Loja online?\". Shot 3: cut to dawn, Tiago sits at a small desk with a laptop showing an online course video lesson, empty coffee cups around, he rolls up his sleeves and says with determination in European Portuguese: \"Vamos a isto.\"",
   },
   {
     seconds: 8,
@@ -54,7 +54,7 @@ const SCENES: Scene[] = [
     seconds: 10,
     cast: ["tiago", "rui"],
     prompt:
-      "The doorbell rings. Tiago, in a crisp white t-shirt and gold watch, opens the front door of his modern villa. Rui stands outside in a brown courier uniform and cap, holding a stack of cardboard boxes, and freezes in shock, saying in European Portuguese: \"És tu?\". Tiago smiles calmly and says in European Portuguese: \"Sou eu.\". Tiago takes the boxes, hands Rui a banknote and says in European Portuguese: \"Fica com o troco.\". Final close-up of Rui staring speechless.",
+      "Shot 1: INSIDE Tiago's modern villa, bright entrance hall seen from inside the house. The doorbell rings. Tiago, in a crisp white t-shirt and gold watch, walks from the living room to the front door and opens it from the inside; the camera stays inside the house behind him. Shot 2: on the doorstep outside stands Rui ALONE, in a brown courier uniform and cap, holding a stack of cardboard boxes; he recognises Tiago, freezes in shock and says in European Portuguese: \"És tu?\". Shot 3: Tiago, still standing inside the doorway, smiles calmly and says in European Portuguese: \"Sou eu.\". He takes the boxes, hands Rui a banknote and says in European Portuguese: \"Fica com o troco.\". Shot 4: close-up of Rui on the doorstep staring speechless. Tiago never goes outside.",
   },
 ];
 
