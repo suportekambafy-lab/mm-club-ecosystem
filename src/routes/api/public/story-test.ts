@@ -230,11 +230,13 @@ async function assemble(clipUrls: string[]) {
     const end = join(dir, "end.mp4");
     const f = font.replace(/:/g, "\\:");
     await run([
-      "-f", "lavfi", "-i", "color=c=black:s=720x1280:d=2.8:r=30", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
+      "-f", "lavfi", "-i", "color=c=black:s=720x1280:d=3.6:r=30", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
       "-vf",
-      `drawtext=fontfile=${f}:text='MM CLUB':fontsize=96:fontcolor=0xE8C36A:x=(w-text_w)/2:y=h*0.42:alpha='min(1,t/0.6)',` +
-        `drawtext=fontfile=${f}:text='Começa hoje em mmclub.pt':fontsize=40:fontcolor=white:x=(w-text_w)/2:y=h*0.42+130:alpha='min(1,max(0,(t-0.4)/0.6))',format=yuv420p`,
-      "-map", "0:v", "-map", "1:a", "-t", "2.8", "-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", "-ar", "44100", "-ac", "2", end,
+      `drawtext=fontfile=${f}:text='COMENTA':fontsize=70:fontcolor=white:x=(w-text_w)/2:y=h*0.36:alpha='min(1,t/0.5)',` +
+        `drawtext=fontfile=${f}:text='EU QUERO':fontsize=118:fontcolor=0xE8C36A:borderw=10:bordercolor=0xE8C36A@0.18:x=(w-text_w)/2:y=h*0.36+95:alpha='min(1,max(0,(t-0.3)/0.5))',` +
+        `drawtext=fontfile=${f}:text='e recebe o link para falar':fontsize=36:fontcolor=white@0.9:x=(w-text_w)/2:y=h*0.36+260:alpha='min(1,max(0,(t-0.8)/0.5))',` +
+        `drawtext=fontfile=${f}:text='com a equipa do MM Club':fontsize=36:fontcolor=white@0.9:x=(w-text_w)/2:y=h*0.36+310:alpha='min(1,max(0,(t-0.8)/0.5))',format=yuv420p`,
+      "-map", "0:v", "-map", "1:a", "-t", "3.6", "-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", "-ar", "44100", "-ac", "2", end,
     ]);
     parts.push(end);
     const list = join(dir, "list.txt");
