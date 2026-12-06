@@ -269,7 +269,21 @@ async function assemble(clipUrls: string[]) {
     }
     const tj = { text: texts.join(" | ") };
     console.log(`[story-test] TRANSCRIPT ${tj.text}`);
-    const chunks = chunkWords(allWords);
+    // correções do que a transcrição ouviu mal (as falas são as do guião)
+    const fixed: typeof allWords = [];
+    for (const w of allWords) {
+      const k = w.word.trim().toLowerCase().replace(/[^\p{L}]/gu, "");
+      const prev = fixed[fixed.length - 1];
+      if (k === "feita" && prev && prev.word.trim().toLowerCase() === "esta") {
+        prev.word = " estafeta";
+        prev.end = w.end;
+        continue;
+      }
+      if (k === "vindi") w.word = w.word.replace(/vindi/i, "Vendi");
+      if (k === "vai" && w.start < 8) w.word = w.word.replace(/vai/i, "Vais");
+      fixed.push({ ...w });
+    }
+    const chunks = chunkWords(fixed);
     // 4) legendas grandes, brancas e com brilho, ao centro
     const filters: string[] = [];
     for (let i = 0; i < chunks.length; i++) {
