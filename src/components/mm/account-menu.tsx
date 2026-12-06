@@ -5,7 +5,8 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
   DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { CLUB_PRODUCTS, type ClubProductId } from "@/lib/club/products";
+import { CLUB_PRODUCTS, GATE_PRODUCT, clubProduct, type ClubProductId } from "@/lib/club/products";
+import { useEffect } from "react";
 import { useActiveProduct } from "@/hooks/use-active-product";
 import { useClubProducts } from "@/hooks/use-club-products";
 import { cn } from "@/lib/utils";
@@ -23,7 +24,12 @@ export function AccountMenu({ avatarSrc, initials, displayName, planLabel, expan
   onSignOut: () => void;
 }) {
   const [active, setActive] = useActiveProduct();
-  const { isUnlocked } = useClubProducts();
+  const { ready, isUnlocked, isGated } = useClubProducts();
+  // Quem ainda não concluiu o E-commerce volta para ele (o clube guardado
+  // no browser podia ser o Cash on Delivery).
+  useEffect(() => {
+    if (ready && isGated(active)) setActive(GATE_PRODUCT);
+  }, [ready, active, isGated, setActive]);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -54,6 +60,18 @@ export function AccountMenu({ avatarSrc, initials, displayName, planLabel, expan
                 <Icon className="h-4 w-4 text-muted-foreground" />
                 <span className="min-w-0 flex-1 truncate">{prod.name}</span>
                 <span className="rounded-full bg-foreground/[0.06] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Em breve</span>
+              </DropdownMenuItem>
+            );
+          }
+          if (ready && isGated(prod.id)) {
+            return (
+              <DropdownMenuItem key={prod.id} disabled className="flex items-center gap-3 py-2.5" title={`Abre quando concluíres o ${clubProduct(GATE_PRODUCT).name}`}>
+                <Icon className="h-4 w-4 text-muted-foreground" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{prod.name}</span>
+                  <span className="block truncate text-[11px] text-muted-foreground">Abre depois de concluíres o E-commerce</span>
+                </span>
+                <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               </DropdownMenuItem>
             );
           }

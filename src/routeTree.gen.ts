@@ -147,6 +147,7 @@ import { Route as ApiPublicHooksForceEndLiveRouteImport } from './routes/api/pub
 import { Route as ApiPublicHooksInactivityNudgeRouteImport } from './routes/api/public/hooks/inactivity-nudge'
 import { Route as ApiPublicHooksLegacyTeaserRouteImport } from './routes/api/public/hooks/legacy-teaser'
 import { Route as ApiPublicHooksLegacyWinbackRouteImport } from './routes/api/public/hooks/legacy-winback'
+import { Route as ApiPublicHooksLiveRemindersTickRouteImport } from './routes/api/public/hooks/live-reminders-tick'
 import { Route as ApiPublicHooksLiveTestEmailRouteImport } from './routes/api/public/hooks/live-test-email'
 import { Route as ApiPublicHooksLivesAnnounceCatchupRouteImport } from './routes/api/public/hooks/lives-announce-catchup'
 import { Route as ApiPublicHooksLivesEgressGuardRouteImport } from './routes/api/public/hooks/lives-egress-guard'
@@ -157,10 +158,9 @@ import { Route as ApiPublicHooksNovidadesEmailRouteImport } from './routes/api/p
 import { Route as ApiPublicHooksPushNotificationsRouteImport } from './routes/api/public/hooks/push-notifications'
 import { Route as ApiPublicHooksRecordingSelftestRouteImport } from './routes/api/public/hooks/recording-selftest'
 import { Route as ApiPublicHooksRecoveryChargeAllRouteImport } from './routes/api/public/hooks/recovery-charge-all'
+import { Route as ApiPublicHooksReplayMergeRouteImport } from './routes/api/public/hooks/replay-merge'
 import { Route as ApiPublicHooksRetentionTestEmailRouteImport } from './routes/api/public/hooks/retention-test-email'
 import { Route as ApiPublicHooksSaleNotifyTickRouteImport } from './routes/api/public/hooks/sale-notify-tick'
-import { Route as ApiPublicHooksReplayMergeRouteImport } from './routes/api/public/hooks/replay-merge'
-import { Route as ApiPublicHooksLiveRemindersTickRouteImport } from './routes/api/public/hooks/live-reminders-tick'
 import { Route as ApiPublicHooksStreakGuardRouteImport } from './routes/api/public/hooks/streak-guard'
 import { Route as ApiPublicHooksSupportBotSweepRouteImport } from './routes/api/public/hooks/support-bot-sweep'
 import { Route as ApiPublicHooksUpcomingCoursesRouteImport } from './routes/api/public/hooks/upcoming-courses'
@@ -910,6 +910,12 @@ const ApiPublicHooksLegacyWinbackRoute =
     path: '/api/public/hooks/legacy-winback',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksLiveRemindersTickRoute =
+  ApiPublicHooksLiveRemindersTickRouteImport.update({
+    id: '/api/public/hooks/live-reminders-tick',
+    path: '/api/public/hooks/live-reminders-tick',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksLiveTestEmailRoute =
   ApiPublicHooksLiveTestEmailRouteImport.update({
     id: '/api/public/hooks/live-test-email',
@@ -970,6 +976,12 @@ const ApiPublicHooksRecoveryChargeAllRoute =
     path: '/api/public/hooks/recovery-charge-all',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksReplayMergeRoute =
+  ApiPublicHooksReplayMergeRouteImport.update({
+    id: '/api/public/hooks/replay-merge',
+    path: '/api/public/hooks/replay-merge',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksRetentionTestEmailRoute =
   ApiPublicHooksRetentionTestEmailRouteImport.update({
     id: '/api/public/hooks/retention-test-email',
@@ -980,18 +992,6 @@ const ApiPublicHooksSaleNotifyTickRoute =
   ApiPublicHooksSaleNotifyTickRouteImport.update({
     id: '/api/public/hooks/sale-notify-tick',
     path: '/api/public/hooks/sale-notify-tick',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksReplayMergeRoute =
-  ApiPublicHooksReplayMergeRouteImport.update({
-    id: '/api/public/hooks/replay-merge',
-    path: '/api/public/hooks/replay-merge',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksLiveRemindersTickRoute =
-  ApiPublicHooksLiveRemindersTickRouteImport.update({
-    id: '/api/public/hooks/live-reminders-tick',
-    path: '/api/public/hooks/live-reminders-tick',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicHooksStreakGuardRoute =
@@ -1228,6 +1228,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/inactivity-nudge': typeof ApiPublicHooksInactivityNudgeRoute
   '/api/public/hooks/legacy-teaser': typeof ApiPublicHooksLegacyTeaserRoute
   '/api/public/hooks/legacy-winback': typeof ApiPublicHooksLegacyWinbackRoute
+  '/api/public/hooks/live-reminders-tick': typeof ApiPublicHooksLiveRemindersTickRoute
   '/api/public/hooks/live-test-email': typeof ApiPublicHooksLiveTestEmailRoute
   '/api/public/hooks/lives-announce-catchup': typeof ApiPublicHooksLivesAnnounceCatchupRoute
   '/api/public/hooks/lives-egress-guard': typeof ApiPublicHooksLivesEgressGuardRoute
@@ -1238,10 +1239,9 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/push-notifications': typeof ApiPublicHooksPushNotificationsRoute
   '/api/public/hooks/recording-selftest': typeof ApiPublicHooksRecordingSelftestRoute
   '/api/public/hooks/recovery-charge-all': typeof ApiPublicHooksRecoveryChargeAllRoute
+  '/api/public/hooks/replay-merge': typeof ApiPublicHooksReplayMergeRoute
   '/api/public/hooks/retention-test-email': typeof ApiPublicHooksRetentionTestEmailRoute
   '/api/public/hooks/sale-notify-tick': typeof ApiPublicHooksSaleNotifyTickRoute
-  '/api/public/hooks/replay-merge': typeof ApiPublicHooksReplayMergeRoute
-  '/api/public/hooks/live-reminders-tick': typeof ApiPublicHooksLiveRemindersTickRoute
   '/api/public/hooks/streak-guard': typeof ApiPublicHooksStreakGuardRoute
   '/api/public/hooks/support-bot-sweep': typeof ApiPublicHooksSupportBotSweepRoute
   '/api/public/hooks/upcoming-courses': typeof ApiPublicHooksUpcomingCoursesRoute
@@ -1388,6 +1388,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/inactivity-nudge': typeof ApiPublicHooksInactivityNudgeRoute
   '/api/public/hooks/legacy-teaser': typeof ApiPublicHooksLegacyTeaserRoute
   '/api/public/hooks/legacy-winback': typeof ApiPublicHooksLegacyWinbackRoute
+  '/api/public/hooks/live-reminders-tick': typeof ApiPublicHooksLiveRemindersTickRoute
   '/api/public/hooks/live-test-email': typeof ApiPublicHooksLiveTestEmailRoute
   '/api/public/hooks/lives-announce-catchup': typeof ApiPublicHooksLivesAnnounceCatchupRoute
   '/api/public/hooks/lives-egress-guard': typeof ApiPublicHooksLivesEgressGuardRoute
@@ -1398,10 +1399,9 @@ export interface FileRoutesByTo {
   '/api/public/hooks/push-notifications': typeof ApiPublicHooksPushNotificationsRoute
   '/api/public/hooks/recording-selftest': typeof ApiPublicHooksRecordingSelftestRoute
   '/api/public/hooks/recovery-charge-all': typeof ApiPublicHooksRecoveryChargeAllRoute
+  '/api/public/hooks/replay-merge': typeof ApiPublicHooksReplayMergeRoute
   '/api/public/hooks/retention-test-email': typeof ApiPublicHooksRetentionTestEmailRoute
   '/api/public/hooks/sale-notify-tick': typeof ApiPublicHooksSaleNotifyTickRoute
-  '/api/public/hooks/replay-merge': typeof ApiPublicHooksReplayMergeRoute
-  '/api/public/hooks/live-reminders-tick': typeof ApiPublicHooksLiveRemindersTickRoute
   '/api/public/hooks/streak-guard': typeof ApiPublicHooksStreakGuardRoute
   '/api/public/hooks/support-bot-sweep': typeof ApiPublicHooksSupportBotSweepRoute
   '/api/public/hooks/upcoming-courses': typeof ApiPublicHooksUpcomingCoursesRoute
@@ -1560,6 +1560,7 @@ export interface FileRoutesById {
   '/api/public/hooks/inactivity-nudge': typeof ApiPublicHooksInactivityNudgeRoute
   '/api/public/hooks/legacy-teaser': typeof ApiPublicHooksLegacyTeaserRoute
   '/api/public/hooks/legacy-winback': typeof ApiPublicHooksLegacyWinbackRoute
+  '/api/public/hooks/live-reminders-tick': typeof ApiPublicHooksLiveRemindersTickRoute
   '/api/public/hooks/live-test-email': typeof ApiPublicHooksLiveTestEmailRoute
   '/api/public/hooks/lives-announce-catchup': typeof ApiPublicHooksLivesAnnounceCatchupRoute
   '/api/public/hooks/lives-egress-guard': typeof ApiPublicHooksLivesEgressGuardRoute
@@ -1570,10 +1571,9 @@ export interface FileRoutesById {
   '/api/public/hooks/push-notifications': typeof ApiPublicHooksPushNotificationsRoute
   '/api/public/hooks/recording-selftest': typeof ApiPublicHooksRecordingSelftestRoute
   '/api/public/hooks/recovery-charge-all': typeof ApiPublicHooksRecoveryChargeAllRoute
+  '/api/public/hooks/replay-merge': typeof ApiPublicHooksReplayMergeRoute
   '/api/public/hooks/retention-test-email': typeof ApiPublicHooksRetentionTestEmailRoute
   '/api/public/hooks/sale-notify-tick': typeof ApiPublicHooksSaleNotifyTickRoute
-  '/api/public/hooks/replay-merge': typeof ApiPublicHooksReplayMergeRoute
-  '/api/public/hooks/live-reminders-tick': typeof ApiPublicHooksLiveRemindersTickRoute
   '/api/public/hooks/streak-guard': typeof ApiPublicHooksStreakGuardRoute
   '/api/public/hooks/support-bot-sweep': typeof ApiPublicHooksSupportBotSweepRoute
   '/api/public/hooks/upcoming-courses': typeof ApiPublicHooksUpcomingCoursesRoute
@@ -1731,6 +1731,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/inactivity-nudge'
     | '/api/public/hooks/legacy-teaser'
     | '/api/public/hooks/legacy-winback'
+    | '/api/public/hooks/live-reminders-tick'
     | '/api/public/hooks/live-test-email'
     | '/api/public/hooks/lives-announce-catchup'
     | '/api/public/hooks/lives-egress-guard'
@@ -1741,10 +1742,9 @@ export interface FileRouteTypes {
     | '/api/public/hooks/push-notifications'
     | '/api/public/hooks/recording-selftest'
     | '/api/public/hooks/recovery-charge-all'
+    | '/api/public/hooks/replay-merge'
     | '/api/public/hooks/retention-test-email'
     | '/api/public/hooks/sale-notify-tick'
-    | '/api/public/hooks/replay-merge'
-    | '/api/public/hooks/live-reminders-tick'
     | '/api/public/hooks/streak-guard'
     | '/api/public/hooks/support-bot-sweep'
     | '/api/public/hooks/upcoming-courses'
@@ -1891,6 +1891,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/inactivity-nudge'
     | '/api/public/hooks/legacy-teaser'
     | '/api/public/hooks/legacy-winback'
+    | '/api/public/hooks/live-reminders-tick'
     | '/api/public/hooks/live-test-email'
     | '/api/public/hooks/lives-announce-catchup'
     | '/api/public/hooks/lives-egress-guard'
@@ -1901,10 +1902,9 @@ export interface FileRouteTypes {
     | '/api/public/hooks/push-notifications'
     | '/api/public/hooks/recording-selftest'
     | '/api/public/hooks/recovery-charge-all'
+    | '/api/public/hooks/replay-merge'
     | '/api/public/hooks/retention-test-email'
     | '/api/public/hooks/sale-notify-tick'
-    | '/api/public/hooks/replay-merge'
-    | '/api/public/hooks/live-reminders-tick'
     | '/api/public/hooks/streak-guard'
     | '/api/public/hooks/support-bot-sweep'
     | '/api/public/hooks/upcoming-courses'
@@ -2062,6 +2062,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/inactivity-nudge'
     | '/api/public/hooks/legacy-teaser'
     | '/api/public/hooks/legacy-winback'
+    | '/api/public/hooks/live-reminders-tick'
     | '/api/public/hooks/live-test-email'
     | '/api/public/hooks/lives-announce-catchup'
     | '/api/public/hooks/lives-egress-guard'
@@ -2072,10 +2073,9 @@ export interface FileRouteTypes {
     | '/api/public/hooks/push-notifications'
     | '/api/public/hooks/recording-selftest'
     | '/api/public/hooks/recovery-charge-all'
+    | '/api/public/hooks/replay-merge'
     | '/api/public/hooks/retention-test-email'
     | '/api/public/hooks/sale-notify-tick'
-    | '/api/public/hooks/replay-merge'
-    | '/api/public/hooks/live-reminders-tick'
     | '/api/public/hooks/streak-guard'
     | '/api/public/hooks/support-bot-sweep'
     | '/api/public/hooks/upcoming-courses'
@@ -2141,6 +2141,7 @@ export interface RootRouteChildren {
   ApiPublicHooksInactivityNudgeRoute: typeof ApiPublicHooksInactivityNudgeRoute
   ApiPublicHooksLegacyTeaserRoute: typeof ApiPublicHooksLegacyTeaserRoute
   ApiPublicHooksLegacyWinbackRoute: typeof ApiPublicHooksLegacyWinbackRoute
+  ApiPublicHooksLiveRemindersTickRoute: typeof ApiPublicHooksLiveRemindersTickRoute
   ApiPublicHooksLiveTestEmailRoute: typeof ApiPublicHooksLiveTestEmailRoute
   ApiPublicHooksLivesAnnounceCatchupRoute: typeof ApiPublicHooksLivesAnnounceCatchupRoute
   ApiPublicHooksLivesEgressGuardRoute: typeof ApiPublicHooksLivesEgressGuardRoute
@@ -2151,10 +2152,9 @@ export interface RootRouteChildren {
   ApiPublicHooksPushNotificationsRoute: typeof ApiPublicHooksPushNotificationsRoute
   ApiPublicHooksRecordingSelftestRoute: typeof ApiPublicHooksRecordingSelftestRoute
   ApiPublicHooksRecoveryChargeAllRoute: typeof ApiPublicHooksRecoveryChargeAllRoute
+  ApiPublicHooksReplayMergeRoute: typeof ApiPublicHooksReplayMergeRoute
   ApiPublicHooksRetentionTestEmailRoute: typeof ApiPublicHooksRetentionTestEmailRoute
   ApiPublicHooksSaleNotifyTickRoute: typeof ApiPublicHooksSaleNotifyTickRoute
-  ApiPublicHooksReplayMergeRoute: typeof ApiPublicHooksReplayMergeRoute
-  ApiPublicHooksLiveRemindersTickRoute: typeof ApiPublicHooksLiveRemindersTickRoute
   ApiPublicHooksStreakGuardRoute: typeof ApiPublicHooksStreakGuardRoute
   ApiPublicHooksSupportBotSweepRoute: typeof ApiPublicHooksSupportBotSweepRoute
   ApiPublicHooksUpcomingCoursesRoute: typeof ApiPublicHooksUpcomingCoursesRoute
@@ -3141,6 +3141,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksLegacyWinbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/live-reminders-tick': {
+      id: '/api/public/hooks/live-reminders-tick'
+      path: '/api/public/hooks/live-reminders-tick'
+      fullPath: '/api/public/hooks/live-reminders-tick'
+      preLoaderRoute: typeof ApiPublicHooksLiveRemindersTickRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/live-test-email': {
       id: '/api/public/hooks/live-test-email'
       path: '/api/public/hooks/live-test-email'
@@ -3211,6 +3218,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksRecoveryChargeAllRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/replay-merge': {
+      id: '/api/public/hooks/replay-merge'
+      path: '/api/public/hooks/replay-merge'
+      fullPath: '/api/public/hooks/replay-merge'
+      preLoaderRoute: typeof ApiPublicHooksReplayMergeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/retention-test-email': {
       id: '/api/public/hooks/retention-test-email'
       path: '/api/public/hooks/retention-test-email'
@@ -3223,20 +3237,6 @@ declare module '@tanstack/react-router' {
       path: '/api/public/hooks/sale-notify-tick'
       fullPath: '/api/public/hooks/sale-notify-tick'
       preLoaderRoute: typeof ApiPublicHooksSaleNotifyTickRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/replay-merge': {
-      id: '/api/public/hooks/replay-merge'
-      path: '/api/public/hooks/replay-merge'
-      fullPath: '/api/public/hooks/replay-merge'
-      preLoaderRoute: typeof ApiPublicHooksReplayMergeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/live-reminders-tick': {
-      id: '/api/public/hooks/live-reminders-tick'
-      path: '/api/public/hooks/live-reminders-tick'
-      fullPath: '/api/public/hooks/live-reminders-tick'
-      preLoaderRoute: typeof ApiPublicHooksLiveRemindersTickRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/streak-guard': {
@@ -3718,6 +3718,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksInactivityNudgeRoute: ApiPublicHooksInactivityNudgeRoute,
   ApiPublicHooksLegacyTeaserRoute: ApiPublicHooksLegacyTeaserRoute,
   ApiPublicHooksLegacyWinbackRoute: ApiPublicHooksLegacyWinbackRoute,
+  ApiPublicHooksLiveRemindersTickRoute: ApiPublicHooksLiveRemindersTickRoute,
   ApiPublicHooksLiveTestEmailRoute: ApiPublicHooksLiveTestEmailRoute,
   ApiPublicHooksLivesAnnounceCatchupRoute:
     ApiPublicHooksLivesAnnounceCatchupRoute,
@@ -3730,10 +3731,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksPushNotificationsRoute: ApiPublicHooksPushNotificationsRoute,
   ApiPublicHooksRecordingSelftestRoute: ApiPublicHooksRecordingSelftestRoute,
   ApiPublicHooksRecoveryChargeAllRoute: ApiPublicHooksRecoveryChargeAllRoute,
+  ApiPublicHooksReplayMergeRoute: ApiPublicHooksReplayMergeRoute,
   ApiPublicHooksRetentionTestEmailRoute: ApiPublicHooksRetentionTestEmailRoute,
   ApiPublicHooksSaleNotifyTickRoute: ApiPublicHooksSaleNotifyTickRoute,
-  ApiPublicHooksReplayMergeRoute: ApiPublicHooksReplayMergeRoute,
-  ApiPublicHooksLiveRemindersTickRoute: ApiPublicHooksLiveRemindersTickRoute,
   ApiPublicHooksStreakGuardRoute: ApiPublicHooksStreakGuardRoute,
   ApiPublicHooksSupportBotSweepRoute: ApiPublicHooksSupportBotSweepRoute,
   ApiPublicHooksUpcomingCoursesRoute: ApiPublicHooksUpcomingCoursesRoute,

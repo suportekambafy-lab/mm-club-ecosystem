@@ -22,7 +22,7 @@ import { Crown } from "lucide-react";
 import { useClubProducts } from "@/hooks/use-club-products";
 import { CLUB_PRODUCTS, clubProduct, productOfCourse, type ClubProduct } from "@/lib/club/products";
 import { useActiveProduct } from "@/hooks/use-active-product";
-import { ProductPaywall } from "@/components/mm/product-paywall";
+import { ClubGateLock, ProductPaywall } from "@/components/mm/product-paywall";
 import { CourseModules } from "@/components/mm/product-modules";
 
 
@@ -54,7 +54,7 @@ function AcademiaPage() {
   const { progress, loaded } = useUserProgress();
   useAdminOverridesVersion();
   const { canOpen } = useCourseAccess();
-  const { ready: productsReady, isUnlocked } = useClubProducts();
+  const { ready: productsReady, isUnlocked, isGated, gate } = useClubProducts();
   const [activeProduct] = useActiveProduct();
   const product = clubProduct(activeProduct);
   const liveCourses = useMemo(() => allCourses.filter((c) => canOpen(c)), [canOpen]);
@@ -132,6 +132,7 @@ function AcademiaPage() {
   // "continua onde ficaste" never flash the wrong state.
   if (!loaded || !productsReady) return <AcademiaSkeleton />;
   if (!isUnlocked(activeProduct)) return <ProductPaywall productId={activeProduct} />;
+  if (isGated(activeProduct)) return <ClubGateLock productId={activeProduct} lessonsDone={gate.lessonsDone} lessonsTotal={gate.lessonsTotal} />;
 
 
 

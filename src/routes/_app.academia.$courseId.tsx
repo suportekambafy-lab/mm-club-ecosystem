@@ -3,7 +3,7 @@ import { coursesById } from "@/data/courses";
 import { ensureCourseLoaded } from "@/data/admin-store";
 import { useClubProducts } from "@/hooks/use-club-products";
 import { productOfCourse } from "@/lib/club/products";
-import { ProductPaywall } from "@/components/mm/product-paywall";
+import { ClubGateLock, ProductPaywall } from "@/components/mm/product-paywall";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect } from "react";
 import { useActiveProduct } from "@/hooks/use-active-product";
@@ -30,11 +30,12 @@ export const Route = createFileRoute("/_app/academia/$courseId")({
 
 function CourseGate() {
   const { course } = Route.useLoaderData();
-  const { ready, courseUnlocked } = useClubProducts();
+  const { ready, courseUnlocked, courseGated, gate } = useClubProducts();
   const [active, setActive] = useActiveProduct();
   const own = productOfCourse(course);
-  useEffect(() => { if (ready && courseUnlocked(course) && active !== own) setActive(own); }, [ready, course, active, own, courseUnlocked, setActive]);
+  useEffect(() => { if (ready && courseUnlocked(course) && !courseGated(course) && active !== own) setActive(own); }, [ready, course, active, own, courseUnlocked, courseGated, setActive]);
   if (!ready) return <Skeleton className="h-96 w-full rounded-3xl" />;
   if (!courseUnlocked(course)) return <ProductPaywall productId={productOfCourse(course)} courseTitle={course.title} />;
+  if (courseGated(course)) return <ClubGateLock productId={own} courseTitle={course.title} lessonsDone={gate.lessonsDone} lessonsTotal={gate.lessonsTotal} />;
   return <Outlet />;
 }

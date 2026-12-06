@@ -7,7 +7,7 @@ import { useUserProgress } from "@/hooks/use-user-progress";
 import { useCourseAccess } from "@/hooks/use-course-release";
 import { useClubProducts } from "@/hooks/use-club-products";
 import { useActiveProduct } from "@/hooks/use-active-product";
-import { clubProduct, productOfCourse } from "@/lib/club/products";
+import { clubProduct, GATE_PRODUCT, productOfCourse } from "@/lib/club/products";
 import { sortCatalog } from "@/lib/course-order";
 import type { Course } from "@/data/types";
 import type { ProgressByCourse } from "@/hooks/use-user-progress";
@@ -192,10 +192,10 @@ export function ActiveProductModules() {
   // Os cursos criados no admin chegam depois: sem isto a lista ficava vazia
   // ("Conteúdos a chegar em breve") até a página ser aberta de novo.
   useAdminOverridesVersion();
-  const [active] = useActiveProduct();
+  const [active, setActive] = useActiveProduct();
   const { progress, loaded } = useUserProgress();
   const { canOpen } = useCourseAccess();
-  const { ready, isUnlocked } = useClubProducts();
+  const { ready, isUnlocked, isGated, gate } = useClubProducts();
   if (!loaded || !ready) return null;
   const product = clubProduct(active);
   const list = sortCatalog(allCourses.filter((c) => productOfCourse(c) === active));
@@ -214,6 +214,11 @@ export function ActiveProductModules() {
         <a href={`/pagar/${product.checkoutCode}`} className="surface-card flex items-center gap-3 p-5 text-sm text-foreground hover:border-primary/50">
           <Lock className="h-4 w-4 text-primary" /> {product.name} está trancado · Desbloquear por {product.priceEur} €
         </a>
+      ) : isGated(active) ? (
+        <Link to="/academia" onClick={() => setActive(GATE_PRODUCT)} className="surface-card flex items-center gap-3 p-5 text-sm text-foreground hover:border-primary/50">
+          <Lock className="h-4 w-4 shrink-0 text-primary" />
+          <span>{product.name} abre quando concluíres o {clubProduct(GATE_PRODUCT).name} ({gate.lessonsDone}/{gate.lessonsTotal} aulas).</span>
+        </Link>
       ) : list.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-border bg-surface-1 px-6 py-8 text-center text-sm text-muted-foreground">Conteúdos a chegar em breve.</p>
       ) : (
