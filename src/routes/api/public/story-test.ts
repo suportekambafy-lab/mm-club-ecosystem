@@ -184,6 +184,7 @@ function chunkWords(words: { word: string; start: number; end: number }[]) {
   for (const w of words) {
     const clean = w.word.replace(/[^\p{L}\p{N}?!'-]/gu, "").toUpperCase();
     if (!clean) continue;
+    if (cur.length && w.start - cur[cur.length - 1].end > 0.5) flush();
     cur.push({ ...w, word: clean });
     const len = cur.map((x) => x.word).join(" ").length;
     if (cur.length >= 2 || len > 12 || /[?!.]$/.test(w.word.trim())) flush();
