@@ -295,3 +295,23 @@ export function buildInternationalPhone(countryCode: string, local: string): str
   if (!KEEP_LEADING_ZERO.has(country.code)) digits = digits.replace(/^0+/, "");
   return `+${country.dial} ${digits}`;
 }
+
+/** Para indicativos partilhados por vários países, o mais provável. */
+const SHARED_DIAL: Record<string, string> = { "1": "US", "7": "RU", "39": "IT", "44": "GB", "47": "NO", "61": "AU", "212": "MA", "262": "RE", "290": "SH", "358": "FI", "590": "GP", "599": "CW" };
+
+/** País a partir de um número com indicativo ("+351 912345678" → Portugal). Sem "+" não se sabe. */
+export function countryFromPhone(phone: string | null | undefined): Country | undefined {
+  const raw = (phone ?? "").trim();
+  if (!/^(\+|00)/.test(raw)) return undefined;
+  const digits = raw.replace(/^00/, "").replace(/\D/g, "");
+  // Com espaço depois do indicativo (como o checkout grava), usa-se esse bloco; senão o prefixo mais longo.
+  const spaced = raw.match(/^\+?(\d{1,4})\s/)?.[1];
+  for (let len = 4; len >= 1; len--) {
+    const dial = spaced ?? digits.slice(0, len);
+    if (spaced && len !== dial.length) continue;
+    const pref = SHARED_DIAL[dial];
+    const found = (pref && findCountry(pref)) || COUNTRIES.find((c) => c.dial === dial);
+    if (found) return found;
+  }
+  return undefined;
+}

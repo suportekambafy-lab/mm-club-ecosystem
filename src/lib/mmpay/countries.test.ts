@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildInternationalPhone, COUNTRIES, countryFlag, findCountry } from "./countries";
+import { buildInternationalPhone, COUNTRIES, countryFlag, countryFromPhone, findCountry } from "./countries";
 
 describe("países do checkout", () => {
   it("tem todos os países, sem códigos repetidos", () => {
@@ -28,4 +28,12 @@ describe("telefone com indicativo", () => {
   it("mantém o 0 em Itália", () =>
     expect(buildInternationalPhone("IT", "06 1234 5678")).toBe("+39 0612345678"));
   it("vazio fica vazio", () => expect(buildInternationalPhone("PT", "  ")).toBe(""));
+});
+
+describe("countryFromPhone", () => {
+  it("Portugal com espaço", () => expect(countryFromPhone("+351 912345678")?.code).toBe("PT"));
+  it("Brasil sem espaço", () => expect(countryFromPhone("+5511987654321")?.code).toBe("BR"));
+  it("Angola com 00", () => expect(countryFromPhone("00244923456789")?.code).toBe("AO"));
+  it("indicativo 1 = EUA", () => expect(countryFromPhone("+1 2025550123")?.code).toBe("US"));
+  it("sem indicativo não sabe", () => expect(countryFromPhone("912345678")).toBeUndefined());
 });
