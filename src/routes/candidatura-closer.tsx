@@ -266,6 +266,7 @@ function CloserApplicationPage() {
             </div>
           ) : (
             <form onSubmit={onSubmit} className="space-y-6">
+              <p className="text-sm text-muted-foreground">Todas as perguntas são obrigatórias.</p>
               <Section n="Parte 1 de 3" title="Sobre ti">
                 <div className="grid gap-5 sm:grid-cols-2">
                   <div className="sm:col-span-2">
