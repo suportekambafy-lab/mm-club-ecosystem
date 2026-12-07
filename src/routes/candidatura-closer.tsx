@@ -12,6 +12,8 @@ import {
   sendCloserApplication,
 } from "@/lib/closer-application.functions";
 import { cn } from "@/lib/utils";
+import { CountryPhoneInput } from "@/components/mmpay/country-phone-input";
+import { buildInternationalPhone } from "@/lib/mmpay/countries";
 
 export const Route = createFileRoute("/candidatura-closer")({
   head: () => ({
@@ -123,6 +125,7 @@ function CloserApplicationPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
+  const [waCountry, setWaCountry] = useState("BR");
   const [instagram, setInstagram] = useState("");
   const [age, setAge] = useState("");
   const [location, setLocation] = useState("");
@@ -150,13 +153,15 @@ function CloserApplicationPage() {
     if (longs.some((t) => t.trim().length < MIN_LONG))
       return setError("Responde a todas as perguntas abertas com pelo menos uma ou duas frases.");
 
+    const waFull = buildInternationalPhone(waCountry, whatsapp);
+    if (waFull.replace(/\D/g, "").length < 8) return setError("Confirma o teu número de WhatsApp.");
     setStatus("sending");
     try {
       const res = await sendCloserApplication({
         data: {
           name,
           email,
-          whatsapp,
+          whatsapp: waFull,
           instagram,
           age: ageN,
           location,
@@ -253,7 +258,7 @@ function CloserApplicationPage() {
               <h2 className="mt-4 font-display text-xl font-semibold uppercase tracking-wide">Candidatura enviada</h2>
               <p className="mx-auto mt-2 max-w-sm text-[15px] leading-relaxed text-muted-foreground">
                 Obrigado, {name.split(" ")[0] || "recebemos a tua candidatura"}. Se o teu perfil encaixar, entramos em
-                contacto pelo WhatsApp <strong className="text-foreground">{whatsapp}</strong>.
+                contacto pelo WhatsApp <strong className="text-foreground">{buildInternationalPhone(waCountry, whatsapp)}</strong>.
               </p>
               <Link to="/" className="mt-6 inline-block text-sm font-semibold text-primary underline underline-offset-4">
                 Conhecer o MM Club
@@ -276,10 +281,10 @@ function CloserApplicationPage() {
                     <Input id="c-email" type="email" required maxLength={320} autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
                   </div>
                   <div>
-                    <label htmlFor="c-wa" className={label}>
-                      WhatsApp
-                    </label>
-                    <Input id="c-wa" type="tel" required minLength={6} maxLength={40} autoComplete="tel" placeholder="+351 912 345 678" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} />
+                    <span className={label}>WhatsApp</span>
+                    <div className="[&>div]:mt-0 [&_button]:py-0 [&_input]:py-0 [&>div]:h-10">
+                      <CountryPhoneInput country={waCountry} onCountryChange={setWaCountry} value={whatsapp} onChange={setWhatsapp} />
+                    </div>
                   </div>
                   <div>
                     <label htmlFor="c-ig" className={label}>
