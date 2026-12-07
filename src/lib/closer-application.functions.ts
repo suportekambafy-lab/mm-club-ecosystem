@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 /** Candidaturas chegam só a esta caixa interna. Nunca se escreve ao candidato a partir daqui. */
 export const CLOSER_INBOX = "geral@mmclub.pt";
@@ -141,6 +142,38 @@ ${answer("Porque devemos escolher-te a ti", data.whyYou)}
 <p style="margin:24px 0 0;color:#666;font-size:12px;">Responde a este email para responder diretamente a ${esc(data.name)}.</p>
 </div></body></html>`;
 
+    // Guarda uma cópia para a página /comercial/candidaturas (bucket privado, sem tabela nova).
+    const record: StoredCloserApplication = {
+      id: crypto.randomUUID(),
+      createdAt: new Date().toISOString(),
+      status: "novo",
+      name: data.name,
+      email: data.email,
+      whatsapp: data.whatsapp,
+      instagram: data.instagram,
+      age: data.age,
+      location: data.location,
+      experience: data.experience,
+      memorableSale: data.memorableSale,
+      pressure: data.pressure,
+      hours: data.hours,
+      valueStrong: data.valueStrong,
+      valueGrow: data.valueGrow,
+      ambition: data.ambition,
+      whyYou: data.whyYou,
+    };
+    let saved = false;
+    try {
+      await ensureBucket(supabaseAdmin);
+      const { error } = await supabaseAdmin.storage
+        .from(BUCKET)
+        .upload(objectPath(record), JSON.stringify(record), { contentType: "application/json", upsert: false });
+      if (error) throw error;
+      saved = true;
+    } catch (err) {
+      console.error("[closer-application] save failed", err instanceof Error ? err.message : err);
+    }
+
     const { sendEmail } = await import("@/lib/email.server");
     const res = await sendEmail({
       to: CLOSER_INBOX,
@@ -155,7 +188,115 @@ ${answer("Porque devemos escolher-te a ti", data.whyYou)}
 
     if (!res.sent) {
       console.error("[closer-application] send failed", res.error ?? (res.skipped ? "skipped" : "unknown"));
-      return { ok: false, error: "send" };
+      // Se ficou guardada na página, a candidatura não se perde.
+      return saved ? { ok: true } : { ok: false, error: "send" };
     }
+    return { ok: true };
+  });
+
+/* ---------------------- Página de candidaturas (admins) ---------------------- */
+
+const BUCKET = "recruitment";
+const FOLDER = "closer";
+
+export const APPLICATION_STATUSES = ["novo", "em_analise", "entrevista", "aprovado", "recusado"] as const;
+export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+
+export type StoredCloserApplication = {
+  id: string;
+  createdAt: string;
+  status: ApplicationStatus;
+  name: string;
+  email: string;
+  whatsapp: string;
+  instagram: string;
+  age: number;
+  location: string;
+  experience: string;
+  memorableSale: string;
+  pressure: string;
+  hours: string;
+  valueStrong: string;
+  valueGrow: string;
+  ambition: string;
+  whyYou: string;
+};
+
+/** Nome ordena do mais recente para o mais antigo (prefixo invertido). */
+function objectPath(r: { id: string; createdAt: string }): string {
+  const inv = String(9_999_999_999_999 - new Date(r.createdAt).getTime()).padStart(13, "0");
+  return `${FOLDER}/${inv}_${r.id}.json`;
+}
+
+type AdminClient = Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"];
+
+let bucketReady = false;
+async function ensureBucket(admin: AdminClient): Promise<void> {
+  if (bucketReady) return;
+  const { data } = await admin.storage.getBucket(BUCKET);
+  if (!data) {
+    const { error } = await admin.storage.createBucket(BUCKET, { public: false });
+    if (error && !/already exists/i.test(error.message)) throw error;
+  }
+  bucketReady = true;
+}
+
+async function assertAdmin(context: unknown): Promise<void> {
+  const ctx = context as {
+    supabase: { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown }> };
+    userId: string;
+  };
+  const { data } = await ctx.supabase.rpc("has_role", { _user_id: ctx.userId, _role: "admin" });
+  if (!data) throw new Error("Sem permissão.");
+}
+
+export const listCloserApplications = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<StoredCloserApplication[]> => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await ensureBucket(supabaseAdmin);
+    const { data: files, error } = await supabaseAdmin.storage
+      .from(BUCKET)
+      .list(FOLDER, { limit: 1000, sortBy: { column: "name", order: "asc" } });
+    if (error) throw new Error("Não foi possível ler as candidaturas.");
+    const names = (files ?? []).filter((f) => f.name.endsWith(".json")).map((f) => f.name);
+    const out: StoredCloserApplication[] = [];
+    for (let i = 0; i < names.length; i += 20) {
+      const batch = await Promise.all(
+        names.slice(i, i + 20).map(async (n) => {
+          const { data: blob } = await supabaseAdmin.storage.from(BUCKET).download(`${FOLDER}/${n}`);
+          if (!blob) return null;
+          try {
+            return JSON.parse(await blob.text()) as StoredCloserApplication;
+          } catch {
+            return null;
+          }
+        }),
+      );
+      for (const r of batch) if (r) out.push(r);
+    }
+    return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  });
+
+export const setCloserApplicationStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({ id: z.string().uuid(), createdAt: z.string().datetime(), status: z.enum(APPLICATION_STATUSES) })
+      .parse(input),
+  )
+  .handler(async ({ context, data }): Promise<{ ok: true }> => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const path = objectPath(data);
+    const { data: blob } = await supabaseAdmin.storage.from(BUCKET).download(path);
+    if (!blob) throw new Error("Candidatura não encontrada.");
+    const record = JSON.parse(await blob.text()) as StoredCloserApplication;
+    record.status = data.status;
+    const { error } = await supabaseAdmin.storage
+      .from(BUCKET)
+      .upload(path, JSON.stringify(record), { contentType: "application/json", upsert: true });
+    if (error) throw new Error("Não foi possível guardar.");
     return { ok: true };
   });
