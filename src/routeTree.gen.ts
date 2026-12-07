@@ -17,6 +17,7 @@ import { Route as AplicacaoRouteImport } from './routes/aplicacao'
 import { Route as AtendimentoLoginRouteImport } from './routes/atendimento-login'
 import { Route as AtivarRouteImport } from './routes/ativar'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as CandidaturaCloserRouteImport } from './routes/candidatura-closer'
 import { Route as ComercialLoginRouteImport } from './routes/comercial-login'
 import { Route as PagamentoRouteImport } from './routes/pagamento'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
@@ -216,6 +217,11 @@ const AtivarRoute = AtivarRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CandidaturaCloserRoute = CandidaturaCloserRouteImport.update({
+  id: '/candidatura-closer',
+  path: '/candidatura-closer',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ComercialLoginRoute = ComercialLoginRouteImport.update({
@@ -1107,6 +1113,7 @@ export interface FileRoutesByFullPath {
   '/atendimento-login': typeof AtendimentoLoginRoute
   '/ativar': typeof AtivarRoute
   '/auth': typeof AuthRoute
+  '/candidatura-closer': typeof CandidaturaCloserRoute
   '/comercial-login': typeof ComercialLoginRoute
   '/pagamento': typeof PagamentoRoute
   '/privacidade': typeof PrivacidadeRoute
@@ -1276,6 +1283,7 @@ export interface FileRoutesByTo {
   '/atendimento-login': typeof AtendimentoLoginRoute
   '/ativar': typeof AtivarRoute
   '/auth': typeof AuthRoute
+  '/candidatura-closer': typeof CandidaturaCloserRoute
   '/comercial-login': typeof ComercialLoginRoute
   '/pagamento': typeof PagamentoRoute
   '/privacidade': typeof PrivacidadeRoute
@@ -1441,6 +1449,7 @@ export interface FileRoutesById {
   '/atendimento-login': typeof AtendimentoLoginRoute
   '/ativar': typeof AtivarRoute
   '/auth': typeof AuthRoute
+  '/candidatura-closer': typeof CandidaturaCloserRoute
   '/comercial-login': typeof ComercialLoginRoute
   '/pagamento': typeof PagamentoRoute
   '/privacidade': typeof PrivacidadeRoute
@@ -1613,6 +1622,7 @@ export interface FileRouteTypes {
     | '/atendimento-login'
     | '/ativar'
     | '/auth'
+    | '/candidatura-closer'
     | '/comercial-login'
     | '/pagamento'
     | '/privacidade'
@@ -1782,6 +1792,7 @@ export interface FileRouteTypes {
     | '/atendimento-login'
     | '/ativar'
     | '/auth'
+    | '/candidatura-closer'
     | '/comercial-login'
     | '/pagamento'
     | '/privacidade'
@@ -1946,6 +1957,7 @@ export interface FileRouteTypes {
     | '/atendimento-login'
     | '/ativar'
     | '/auth'
+    | '/candidatura-closer'
     | '/comercial-login'
     | '/pagamento'
     | '/privacidade'
@@ -2119,6 +2131,7 @@ export interface RootRouteChildren {
   AtendimentoLoginRoute: typeof AtendimentoLoginRoute
   AtivarRoute: typeof AtivarRoute
   AuthRoute: typeof AuthRoute
+  CandidaturaCloserRoute: typeof CandidaturaCloserRoute
   ComercialLoginRoute: typeof ComercialLoginRoute
   PagamentoRoute: typeof PagamentoRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
@@ -2242,6 +2255,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/candidatura-closer': {
+      id: '/candidatura-closer'
+      path: '/candidatura-closer'
+      fullPath: '/candidatura-closer'
+      preLoaderRoute: typeof CandidaturaCloserRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/comercial-login': {
@@ -3704,6 +3724,7 @@ const rootRouteChildren: RootRouteChildren = {
   AtendimentoLoginRoute: AtendimentoLoginRoute,
   AtivarRoute: AtivarRoute,
   AuthRoute: AuthRoute,
+  CandidaturaCloserRoute: CandidaturaCloserRoute,
   ComercialLoginRoute: ComercialLoginRoute,
   PagamentoRoute: PagamentoRoute,
   PrivacidadeRoute: PrivacidadeRoute,

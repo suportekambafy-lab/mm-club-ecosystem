@@ -36,6 +36,7 @@ export type EmailKind =
   | "winback"
   | "payment_method_update"
   | "support_contact"
+  | "closer_application"
   | "ai_alert";
 
 type SendOpts = {
