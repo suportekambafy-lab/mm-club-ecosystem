@@ -178,7 +178,7 @@ const DETAILS: Record<ProgramId, Detail> = {
         ],
       },
     ],
-    mentors: ["Victor"],
+    mentors: ["Victor", "Brenda"],
     showResults: true,
   },
   infoprodutos: {

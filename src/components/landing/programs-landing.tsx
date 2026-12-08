@@ -32,6 +32,7 @@ import mentorVictor from "@/assets/mentores/victor.jpg";
 import mentorLeandro from "@/assets/mentores/leandro.jpg";
 import mentorPablo from "@/assets/mentores/pablo.jpg";
 import mentorGaby from "@/assets/mentores/gabi.jpg";
+import mentorBrenda from "@/assets/mentores/brenda.jpg";
 
 /* ------------------------------------------------------------------ */
 /* Programas (os mesmos clubes de src/lib/club/products.ts)            */
@@ -509,6 +510,7 @@ export const MENTORS: { first: string; last: string; photo: string; text: string
     photo: mentorGaby,
     text: "Especialista em social media para negócios. Professora do curso Nova Era do Social Media.",
   },
+  { first: "Brenda", last: "Percontini", photo: mentorBrenda, text: "Gestora de tráfego." },
 ];
 
 function Mentors() {
