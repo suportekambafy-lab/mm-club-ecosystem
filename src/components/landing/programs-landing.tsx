@@ -1,9 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
   Bot,
+  ChevronLeft,
+  ChevronRight,
   Clapperboard,
   GraduationCap,
   Lock,
@@ -20,7 +22,6 @@ import { MMLogo } from "@/components/mm/logo";
 import { cn } from "@/lib/utils";
 import legacyCover from "@/assets/marca-milionaria-legacy-hero.jpg.asset.json";
 import codCover from "@/assets/marca-milionaria-cover.png.asset.json";
-import victorPhoto from "@/assets/victor-muabi.jpg.asset.json";
 import depoVendas from "@/assets/depoimento-vendas.jpg.asset.json";
 import depoShopify from "@/assets/depoimento-shopify.jpg.asset.json";
 import heroImg from "@/assets/home-mentor-aula.jpg";
@@ -29,6 +30,10 @@ import nightDesk from "@/assets/dashboard-hero.jpg";
 import communityImg from "@/assets/partners-hero.jpg";
 import studioImg from "@/assets/studio-showcase-1.jpg";
 import podcastImg from "@/assets/lesson-l4.jpg";
+import mentorVictor from "@/assets/mentores/victor.jpg";
+import mentorLeandro from "@/assets/mentores/leandro.jpg";
+import mentorPablo from "@/assets/mentores/pablo.jpg";
+import mentorGaby from "@/assets/mentores/gabi.jpg";
 
 /* ------------------------------------------------------------------ */
 /* Programas (os mesmos clubes de src/lib/club/products.ts)            */
@@ -154,7 +159,7 @@ export function ProgramsLanding() {
       <ProgramsGrid />
       <Journey />
       <Ecosystem />
-      <Founder />
+      <Mentors />
       <Results />
       <Faq />
       <FinalCta />
@@ -551,49 +556,102 @@ function Ecosystem() {
   );
 }
 
-/* ---------- FUNDADOR E MENTORES ---------- */
+/* ---------- MENTORES ---------- */
 
-function Founder() {
-  const guests = [
-    { name: "Brenda Percontine", role: "Tráfego pago" },
-    { name: "Dieisy", role: "Mineração de produtos" },
-  ];
+const MENTORS: { first: string; last: string; photo: string; text: string }[] = [
+  { first: "Victor", last: "Muabi", photo: mentorVictor, text: "Fundador do MM Club e da Marca Milionária." },
+  {
+    first: "Leandro",
+    last: "Santana",
+    photo: mentorLeandro,
+    text: "Fundador da EDA Educação. Professor do curso Lançamentos 4 em 1.",
+  },
+  {
+    first: "Pablo",
+    last: "Mendes",
+    photo: mentorPablo,
+    text: "Fundador da EDA Educação. Professor do curso Start como Afiliado.",
+  },
+  {
+    first: "Gaby",
+    last: "Antony",
+    photo: mentorGaby,
+    text: "Especialista em social media para negócios. Professora do curso Nova Era do Social Media.",
+  },
+];
+
+function Mentors() {
+  const scroller = useRef<HTMLDivElement>(null);
+  const scrollBy = (dir: 1 | -1) => {
+    const el = scroller.current;
+    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: "smooth" });
+  };
   return (
-    <section id="mentores" className="scroll-mt-20 py-16 sm:py-24">
-      <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16">
-        <div className="relative overflow-hidden rounded-3xl border border-border">
-          <img
-            src={victorPhoto.url}
-            alt="Victor Muabi, fundador do MM Club"
-            loading="lazy"
-            decoding="async"
-            className="aspect-[4/5] w-full object-cover object-top"
-          />
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-6">
-            <p className="font-display text-2xl text-white">Victor Muabi</p>
-            <p className="text-sm text-white/75">Fundador do MM Club e da Marca Milionária</p>
-          </div>
+    <section id="mentores" style={NAVY} className="scroll-mt-20 bg-background py-16 text-foreground sm:py-24">
+      <div className="mx-auto max-w-7xl px-5 sm:px-6">
+        <div className="mx-auto max-w-2xl text-center">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.26em] text-primary">Mentores</p>
+          <h2 className="mt-4 font-display text-3xl leading-[1.04] tracking-tight sm:text-5xl">
+            No MM Club, aprendes <Accent>com quem faz.</Accent>
+          </h2>
+          <p className="mt-4 text-base text-muted-foreground">
+            Empreendedores que vivem o digital todos os dias e ensinam o que aplicam nos seus negócios.
+          </p>
         </div>
-        <div>
-          <SectionHead
-            eyebrow="Mentores"
-            title="Aprendes"
-            accent="com quem faz."
-            text="O Victor conduz os programas e traz especialistas convidados para as aulas bónus e as lives do clube."
-          />
-          <ul className="mt-8 divide-y divide-border border-y border-border">
-            {guests.map((g) => (
-              <li key={g.name} className="flex items-center justify-between gap-4 py-4">
-                <span className="font-display text-lg">{g.name}</span>
-                <span className="text-sm text-muted-foreground">{g.role}</span>
-              </li>
+
+        <div className="relative mt-10">
+          <div
+            ref={scroller}
+            className="-mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden"
+          >
+            {MENTORS.map((m) => (
+              <article
+                key={m.first}
+                className="relative w-[78%] shrink-0 snap-start overflow-hidden rounded-2xl bg-surface-1 sm:w-[46%] lg:w-[calc((100%-3rem)/4)]"
+              >
+                <img
+                  src={m.photo}
+                  alt={`${m.first} ${m.last}`}
+                  loading="lazy"
+                  decoding="async"
+                  className="aspect-[600/690] w-full object-cover object-top"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[oklch(0.2_0.05_245)] via-[oklch(0.2_0.05_245/0.55)] via-35% to-transparent to-60%" />
+                <div className="absolute inset-x-0 bottom-0 p-5">
+                  <p className="font-display text-2xl leading-none text-white">{m.first}</p>
+                  <p className="mt-1 text-[28px] leading-none">
+                    <Accent>{m.last}</Accent>
+                  </p>
+                  <div className="mt-4 h-px w-full bg-primary/80" />
+                  <p className="mt-3 text-sm leading-snug text-white/85">{m.text}</p>
+                </div>
+              </article>
             ))}
-          </ul>
+          </div>
+          <button
+            type="button"
+            aria-label="Anterior"
+            onClick={() => scrollBy(-1)}
+            className="absolute -left-4 top-1/2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg sm:flex lg:hidden"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            aria-label="Seguinte"
+            onClick={() => scrollBy(1)}
+            className="absolute -right-4 top-1/2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg sm:flex lg:hidden"
+          >
+            <ChevronRight className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="mt-10 text-center">
           <Link
             to="/aplicacao"
-            className="mt-8 inline-flex items-center gap-2 rounded-full border border-border px-5 py-3 text-sm font-semibold transition-colors hover:border-primary"
+            className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-gold-soft"
           >
-            Quero entrar no clube <ArrowRight className="h-4 w-4" />
+            Quero aprender com eles <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
       </div>
@@ -605,7 +663,7 @@ function Founder() {
 
 function Results() {
   return (
-    <section id="resultados" style={NAVY} className="scroll-mt-20 bg-background py-16 text-foreground sm:py-24">
+    <section id="resultados" className="scroll-mt-20 bg-surface-1 py-16 sm:py-24">
       <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 sm:px-6 lg:grid-cols-2 lg:gap-16">
         <SectionHead
           eyebrow="Resultados"
