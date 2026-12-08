@@ -8,7 +8,6 @@ import {
   ChevronRight,
   Clapperboard,
   GraduationCap,
-  Lock,
   Mail,
   Menu,
   MessagesSquare,
@@ -45,9 +44,6 @@ type Program = {
   name: string;
   short: string;
   description: string;
-  badge: string;
-  badgeTone: "gold" | "muted" | "soon";
-  soon?: boolean;
 };
 
 const PROGRAMS: Program[] = [
@@ -57,8 +53,6 @@ const PROGRAMS: Program[] = [
     short: "E-commerce",
     description:
       "O programa base. Crias a tua marca e a tua loja online e aprendes a vender com tráfego pago, do primeiro produto à primeira campanha.",
-    badge: "Começa aqui",
-    badgeTone: "gold",
   },
   {
     id: "cod",
@@ -66,8 +60,6 @@ const PROGRAMS: Program[] = [
     short: "Cash on Delivery",
     description:
       "Vende com pagamento na entrega. Plataformas de COD, fornecedores, características de um produto vencedor e a loja pronta a receber encomendas.",
-    badge: "Abre depois do E-commerce",
-    badgeTone: "muted",
   },
   {
     id: "infoprodutos",
@@ -75,8 +67,6 @@ const PROGRAMS: Program[] = [
     short: "Infoprodutos",
     description:
       "Transforma conhecimento em negócio. Lançamentos, vendas como afiliado e social media para construir audiência e vender produtos digitais.",
-    badge: "Abre depois do E-commerce",
-    badgeTone: "muted",
   },
   {
     id: "ia",
@@ -84,9 +74,6 @@ const PROGRAMS: Program[] = [
     short: "IA",
     description:
       "Inteligência artificial e automações aplicadas ao teu negócio: menos tarefas manuais, mais tempo para vender.",
-    badge: "Em breve",
-    badgeTone: "soon",
-    soon: true,
   },
 ];
 
@@ -290,13 +277,7 @@ function Hero() {
                 <div className="min-w-0">
                   <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">O teu programa</p>
                   <p className="mt-1 font-display text-xl">{picked.name}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {picked.id === "ecommerce"
-                      ? "É o primeiro passo de todos os alunos."
-                      : picked.soon
-                        ? "Está a chegar. Começas pelo E-commerce e és avisado quando abrir."
-                        : "Começas pelo E-commerce e este programa abre assim que o concluíres."}
-                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">{picked.description}</p>
                 </div>
                 <Link
                   to="/aplicacao"
@@ -332,20 +313,9 @@ function ProgramCard({ p }: { p: Program }) {
           <span className="whitespace-nowrap font-normal uppercase tracking-[0.02em] text-foreground/85">{p.short}</span>
         </p>
       </div>
-      <p
-        className={cn(
-          "mt-3 inline-flex w-fit items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em]",
-          p.badgeTone === "gold" && "bg-primary text-primary-foreground",
-          p.badgeTone === "muted" && "bg-foreground/[0.06] text-muted-foreground",
-          p.badgeTone === "soon" && "border border-border text-muted-foreground",
-        )}
-      >
-        {p.badgeTone === "muted" && <Lock className="h-3 w-3" />}
-        {p.badge}
-      </p>
       <p className="mt-4 text-[15px] leading-relaxed text-foreground/80">{p.description}</p>
       <span className="mt-auto inline-flex items-center gap-1.5 pt-6 text-[15px] font-bold">
-        {p.soon ? "Quero ser avisado" : "Explorar"}
+        Explorar
         <ArrowRight className="h-4 w-4 text-primary transition-transform group-hover:translate-x-1" />
       </span>
     </Link>
@@ -388,7 +358,7 @@ function ProgramsGrid() {
           eyebrow="Programas"
           title="Um clube,"
           accent="quatro caminhos."
-          text="Cada programa tem as suas aulas, a sua comunidade e as suas lives. Todos começam pelo E-commerce."
+          text="Cada programa tem as suas aulas, a sua comunidade e as suas lives. Escolhe o que faz sentido para o teu negócio."
         />
         <div className="mt-12 grid gap-x-10 gap-y-12 sm:grid-cols-2 xl:grid-cols-4">
           {PROGRAMS.map((p) => (
@@ -411,13 +381,13 @@ function Journey() {
     },
     {
       n: "02",
-      title: "Começas pelo E-commerce",
-      text: "Marca, loja, produto e tráfego. É a base que todos os alunos fazem primeiro.",
+      title: "Escolhes o teu programa",
+      text: "Ajudamos-te a escolher o programa certo para o teu objetivo e a fase do teu negócio.",
     },
     {
       n: "03",
-      title: "Escolhes a especialização",
-      text: "Concluído o E-commerce, abrem o Cash on Delivery e os Infoprodutos. A IA chega em breve.",
+      title: "Começas a aplicar",
+      text: "Tens acesso às aulas, à comunidade, às lives e às ferramentas de IA do clube.",
     },
   ];
   return (
@@ -655,8 +625,8 @@ const FAQ: { q: string; a: string }[] = [
     a: "É o clube privado da Marca Milionária: programas online com aulas, comunidade, lives, a IA MM Inteligence e as ferramentas do MM Studio, tudo na mesma plataforma.",
   },
   {
-    q: "Por que programa começo?",
-    a: "Todos os alunos começam pelo MM Club E-commerce. Quando o concluis, abrem o Cash on Delivery e os Infoprodutos. O MM Club IA abre em breve.",
+    q: "Que programa devo escolher?",
+    a: "Depende do teu objetivo: vender online com a tua marca, vender com pagamento na entrega, vender o teu conhecimento ou usar IA no negócio. Na aplicação ajudamos-te a escolher.",
   },
   {
     q: "Como entro?",
@@ -664,7 +634,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Preciso de experiência?",
-    a: "Não. O E-commerce começa do zero: criar a marca, montar a loja, escolher o produto e fazer a primeira campanha.",
+    a: "Não. Os programas começam do zero e avançam passo a passo, ao teu ritmo.",
   },
   {
     q: "As aulas são ao vivo ou gravadas?",
