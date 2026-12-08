@@ -15,6 +15,7 @@ import {
   Send,
 } from "lucide-react";
 import { MMLogo } from "@/components/mm/logo";
+import { ProgramsLanding } from "@/components/landing/programs-landing";
 import { BigTypeHero } from "@/components/mm/big-type-hero";
 import cover from "@/assets/marca-milionaria-cover.png.asset.json";
 import legacyCover from "@/assets/marca-milionaria-legacy-hero.jpg.asset.json";
@@ -33,7 +34,7 @@ export const Route = createFileRoute("/")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "MM Club — Ecossistema privado da Marca Milionária" },
+      { title: "MM Club — Programas de E-commerce, Cash on Delivery, Infoprodutos e IA" },
       { property: "og:title", content: "MM Club — Ecossistema privado da Marca Milionária" },
       { property: "og:description", content: "Academia, MM Inteligence, comunidade, lives e ferramentas para empreendedores portugueses." },
       { property: "og:type", content: "website" },
@@ -45,9 +46,22 @@ export const Route = createFileRoute("/")({
       },
     ],
   }),
-  component: LandingPage,
+  component: HomePage,
 });
 
+/** Página inicial = página dos programas (pedido do victor, 08/12). A antiga LandingPage fica no ficheiro como reserva. */
+function HomePage() {
+  useEffect(() => {
+    // App instalada (PWA): continua a ir direto para a área do aluno.
+    const isStandalone =
+      window.matchMedia?.("(display-mode: standalone)").matches ||
+      (window.navigator as unknown as { standalone?: boolean }).standalone === true;
+    if (isStandalone) window.location.replace("/dashboard");
+  }, []);
+  return <ProgramsLanding />;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function LandingPage() {
   const [scrolled, setScrolled] = useState(false);
 
