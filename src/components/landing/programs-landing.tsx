@@ -19,9 +19,8 @@ import {
   X,
 } from "lucide-react";
 import { MMLogo } from "@/components/mm/logo";
+import mmIcon from "@/assets/mm-icon.png.asset.json";
 import { cn } from "@/lib/utils";
-import legacyCover from "@/assets/marca-milionaria-legacy-hero.jpg.asset.json";
-import codCover from "@/assets/marca-milionaria-cover.png.asset.json";
 import depoVendas from "@/assets/depoimento-vendas.jpg.asset.json";
 import depoShopify from "@/assets/depoimento-shopify.jpg.asset.json";
 import heroImg from "@/assets/home-mentor-aula.jpg";
@@ -46,11 +45,8 @@ type Program = {
   name: string;
   short: string;
   description: string;
-  image: string;
   badge: string;
   badgeTone: "gold" | "muted" | "soon";
-  format: string;
-  learn: string[];
   soon?: boolean;
 };
 
@@ -61,11 +57,8 @@ const PROGRAMS: Program[] = [
     short: "E-commerce",
     description:
       "O programa base. Crias a tua marca e a tua loja online e aprendes a vender com tráfego pago, do primeiro produto à primeira campanha.",
-    image: legacyCover.url,
     badge: "Começa aqui",
     badgeTone: "gold",
-    format: "Online · Aulas + comunidade",
-    learn: ["Marca e loja Shopify", "Produto e fornecedores", "Tráfego pago e criativos"],
   },
   {
     id: "cod",
@@ -73,11 +66,8 @@ const PROGRAMS: Program[] = [
     short: "Cash on Delivery",
     description:
       "Vende com pagamento na entrega. Plataformas de COD, fornecedores, características de um produto vencedor e a loja pronta a receber encomendas.",
-    image: codCover.url,
     badge: "Abre depois do E-commerce",
     badgeTone: "muted",
-    format: "Online · Aulas + comunidade",
-    learn: ["Plataformas de COD", "Fornecedores e financiamento", "Loja e coleções"],
   },
   {
     id: "infoprodutos",
@@ -85,11 +75,8 @@ const PROGRAMS: Program[] = [
     short: "Infoprodutos",
     description:
       "Transforma conhecimento em negócio. Lançamentos, vendas como afiliado e social media para construir audiência e vender produtos digitais.",
-    image: liveImg,
     badge: "Abre depois do E-commerce",
     badgeTone: "muted",
-    format: "Online · Aulas + comunidade",
-    learn: ["Lançamentos", "Afiliados", "Social media"],
   },
   {
     id: "ia",
@@ -97,11 +84,8 @@ const PROGRAMS: Program[] = [
     short: "IA",
     description:
       "Inteligência artificial e automações aplicadas ao teu negócio: menos tarefas manuais, mais tempo para vender.",
-    image: nightDesk,
     badge: "Em breve",
     badgeTone: "soon",
-    format: "Online",
-    learn: ["IA no dia a dia do negócio", "Automações", "Conteúdo com IA"],
     soon: true,
   },
 ];
@@ -338,61 +322,32 @@ function Hero() {
 
 /* ---------- PROGRAMAS ---------- */
 
-function Badge({ tone, children }: { tone: Program["badgeTone"]; children: React.ReactNode }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] backdrop-blur",
-        tone === "gold" && "bg-primary text-primary-foreground",
-        tone === "muted" && "bg-black/55 text-white/90",
-        tone === "soon" && "bg-white/15 text-white",
-      )}
-    >
-      {tone === "muted" && <Lock className="h-3 w-3" />}
-      {children}
-    </span>
-  );
-}
-
 function ProgramCard({ p }: { p: Program }) {
   return (
-    <Link
-      to="/aplicacao"
-      style={LIGHT}
-      className="group flex h-full flex-col overflow-hidden rounded-2xl bg-background text-foreground shadow-[0_24px_60px_-30px_rgba(0,0,0,0.6)] ring-1 ring-transparent transition hover:ring-primary"
-    >
-      <div className="relative aspect-[16/10] overflow-hidden">
-        <img
-          src={p.image}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className={cn(
-            "h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]",
-            p.soon && "grayscale-[40%]",
-          )}
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
-        <div className="absolute left-4 top-4">
-          <Badge tone={p.badgeTone}>{p.badge}</Badge>
-        </div>
+    <Link to="/aplicacao" className="group flex h-full flex-col">
+      <div className="flex items-start gap-2.5">
+        <img src={mmIcon.url} alt="" width={36} height={36} className="h-9 w-9 shrink-0" />
+        <p className="pt-1 font-display text-[21px] leading-tight tracking-tight">
+          <span className="whitespace-nowrap font-bold">MM Club</span>{" "}
+          <span className="whitespace-nowrap font-normal uppercase tracking-[0.02em] text-foreground/85">{p.short}</span>
+        </p>
       </div>
-      <div className="flex flex-1 flex-col p-5">
-        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">{p.format}</p>
-        <p className="mt-2 font-display text-2xl leading-tight">{p.name}</p>
-        <p className="mt-3 text-sm leading-relaxed text-foreground/85">{p.description}</p>
-        <ul className="mt-4 flex flex-wrap gap-1.5">
-          {p.learn.map((l) => (
-            <li key={l} className="rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground">
-              {l}
-            </li>
-          ))}
-        </ul>
-        <span className="mt-auto inline-flex items-center gap-1.5 pt-6 text-sm font-semibold text-primary">
-          {p.soon ? "Quero ser avisado" : "Quero este programa"}
-          <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-        </span>
-      </div>
+      <p
+        className={cn(
+          "mt-3 inline-flex w-fit items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em]",
+          p.badgeTone === "gold" && "bg-primary text-primary-foreground",
+          p.badgeTone === "muted" && "bg-foreground/[0.06] text-muted-foreground",
+          p.badgeTone === "soon" && "border border-border text-muted-foreground",
+        )}
+      >
+        {p.badgeTone === "muted" && <Lock className="h-3 w-3" />}
+        {p.badge}
+      </p>
+      <p className="mt-4 text-[15px] leading-relaxed text-foreground/80">{p.description}</p>
+      <span className="mt-auto inline-flex items-center gap-1.5 pt-6 text-[15px] font-bold">
+        {p.soon ? "Quero ser avisado" : "Explorar"}
+        <ArrowRight className="h-4 w-4 text-primary transition-transform group-hover:translate-x-1" />
+      </span>
     </Link>
   );
 }
@@ -427,7 +382,7 @@ function SectionHead({
 
 function ProgramsGrid() {
   return (
-    <section id="programas" style={NAVY} className="scroll-mt-20 bg-background py-16 text-foreground sm:py-24">
+    <section id="programas" className="scroll-mt-20 bg-surface-1 py-16 sm:py-24">
       <div className="mx-auto max-w-7xl px-5 sm:px-6">
         <SectionHead
           eyebrow="Programas"
@@ -435,7 +390,7 @@ function ProgramsGrid() {
           accent="quatro caminhos."
           text="Cada programa tem as suas aulas, a sua comunidade e as suas lives. Todos começam pelo E-commerce."
         />
-        <div className="mt-10 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-12 grid gap-x-10 gap-y-12 sm:grid-cols-2 xl:grid-cols-4">
           {PROGRAMS.map((p) => (
             <ProgramCard key={p.id} p={p} />
           ))}
