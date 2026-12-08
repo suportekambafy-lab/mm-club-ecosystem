@@ -353,14 +353,14 @@ function ProgramCard({ p }: { p: Program }) {
             p.soon && "grayscale-[40%]",
           )}
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
         <div className="absolute left-4 top-4">
           <Badge tone={p.badgeTone}>{p.badge}</Badge>
         </div>
-        <p className="absolute bottom-4 left-4 right-4 font-display text-2xl leading-tight text-white">{p.name}</p>
       </div>
       <div className="flex flex-1 flex-col p-5">
         <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">{p.format}</p>
+        <p className="mt-2 font-display text-2xl leading-tight">{p.name}</p>
         <p className="mt-3 text-sm leading-relaxed text-foreground/85">{p.description}</p>
         <ul className="mt-4 flex flex-wrap gap-1.5">
           {p.learn.map((l) => (
