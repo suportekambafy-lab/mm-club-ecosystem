@@ -103,30 +103,41 @@ const PROGRAMS: Program[] = [
 
 /* ------------------------------------------------------------------ */
 
-/** Versão de teste em azul (?tema=azul), só nesta página, para o victor comparar. */
-const BLUE_THEME = {
-  "--background": "oklch(0.15 0.035 262)",
-  "--foreground": "oklch(0.98 0.005 250)",
-  "--surface-1": "oklch(0.19 0.045 262)",
-  "--surface-2": "oklch(0.23 0.05 262)",
-  "--card": "oklch(0.19 0.045 262)",
-  "--muted": "oklch(0.24 0.04 262)",
-  "--muted-foreground": "oklch(0.75 0.03 255)",
-  "--primary": "oklch(0.64 0.19 256)",
-  "--primary-foreground": "oklch(0.99 0 0)",
-  "--gold-soft": "oklch(0.7 0.17 256)",
-  "--border": "oklch(1 0 0 / 10%)",
-  "--hairline": "oklch(0.64 0.19 256 / 35%)",
-  "--ring": "oklch(0.64 0.19 256 / 60%)",
+/* Paleta pedida pelo victor (08/12): azul-marinho, fundo branco e dourado. */
+const LIGHT = {
+  "--background": "oklch(1 0 0)",
+  "--foreground": "oklch(0.24 0.05 245)",
+  "--surface-1": "oklch(0.97 0.006 80)",
+  "--surface-2": "oklch(0.94 0.008 80)",
+  "--card": "oklch(1 0 0)",
+  "--muted-foreground": "oklch(0.47 0.03 245)",
+  "--primary": "oklch(0.68 0.08 72)",
+  "--primary-foreground": "oklch(0.24 0.05 245)",
+  "--gold-soft": "oklch(0.74 0.08 74)",
+  "--border": "oklch(0.24 0.05 245 / 12%)",
+  "--hairline": "oklch(0.68 0.08 72 / 40%)",
+  "--ring": "oklch(0.68 0.08 72 / 60%)",
 } as React.CSSProperties;
+
+const NAVY = {
+  "--background": "oklch(0.24 0.05 245)",
+  "--foreground": "oklch(0.98 0.003 80)",
+  "--surface-1": "oklch(0.29 0.055 245)",
+  "--surface-2": "oklch(0.33 0.055 245)",
+  "--muted-foreground": "oklch(0.86 0.015 245)",
+  "--border": "oklch(1 0 0 / 14%)",
+} as React.CSSProperties;
+
+/** Palavra de destaque em itálico dourado, como nos títulos da referência. */
+function Accent({ children }: { children: React.ReactNode }) {
+  return <em
+      style={{ fontFamily: '"Instrument Serif", Georgia, serif' }}
+      className="font-normal italic tracking-normal text-primary"
+    >{children}</em>;
+}
 
 export function ProgramsLanding() {
   const [scrolled, setScrolled] = useState(false);
-  const [blue, setBlue] = useState(false);
-
-  useEffect(() => {
-    setBlue(new URLSearchParams(window.location.search).get("tema") === "azul");
-  }, []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -136,7 +147,8 @@ export function ProgramsLanding() {
   }, []);
 
   return (
-    <div className="dark min-h-screen overflow-x-hidden bg-background text-foreground" style={blue ? BLUE_THEME : undefined}>
+    <div className="min-h-screen overflow-x-hidden bg-background text-foreground" style={LIGHT}>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap" />
       <Nav scrolled={scrolled} />
       <Hero />
       <ProgramsGrid />
@@ -165,9 +177,10 @@ function Nav({ scrolled }: { scrolled: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <header
+      style={NAVY}
       className={cn(
-        "fixed inset-x-0 top-0 z-50 transition-colors duration-300",
-        scrolled || open ? "border-b border-border bg-background/85 backdrop-blur-xl" : "bg-transparent",
+        "fixed inset-x-0 top-0 z-50 text-foreground transition-colors duration-300",
+        scrolled || open ? "border-b border-border bg-background/95 backdrop-blur-xl" : "bg-transparent",
       )}
     >
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3.5 sm:px-6">
@@ -239,7 +252,7 @@ function Hero() {
   const picked = PROGRAMS.find((p) => p.id === goal) ?? null;
 
   return (
-    <section className="relative isolate overflow-hidden pb-16 pt-28 sm:pb-24 sm:pt-36">
+    <section style={NAVY} className="relative isolate overflow-hidden bg-background pb-16 pt-28 text-foreground sm:pb-24 sm:pt-36">
       <img
         src={heroImg}
         alt=""
@@ -256,7 +269,7 @@ function Hero() {
         <div className="max-w-2xl">
           <p className="text-[11px] font-semibold uppercase tracking-[0.26em] text-primary">MM Club · Programas</p>
           <h1 className="mt-5 font-display text-[42px] leading-[0.98] tracking-tight sm:text-6xl lg:text-[72px]">
-            Encontra o MM Club certo para a fase do teu negócio.
+            Encontra o MM Club certo para <Accent>a fase do teu negócio.</Accent>
           </h1>
           <p className="mt-6 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
             Programas online com aulas, comunidade, lives e ferramentas de IA. Diz-nos o que queres
@@ -340,7 +353,8 @@ function ProgramCard({ p }: { p: Program }) {
   return (
     <Link
       to="/aplicacao"
-      className="group flex h-full flex-col overflow-hidden rounded-3xl border border-border bg-surface-1 transition-colors hover:border-primary/60"
+      style={LIGHT}
+      className="group flex h-full flex-col overflow-hidden rounded-2xl bg-background text-foreground shadow-[0_24px_60px_-30px_rgba(0,0,0,0.6)] ring-1 ring-transparent transition hover:ring-primary"
     >
       <div className="relative aspect-[16/10] overflow-hidden">
         <img
@@ -378,11 +392,29 @@ function ProgramCard({ p }: { p: Program }) {
   );
 }
 
-function SectionHead({ eyebrow, title, text }: { eyebrow: string; title: string; text?: string }) {
+function SectionHead({
+  eyebrow,
+  title,
+  accent,
+  text,
+}: {
+  eyebrow: string;
+  title: string;
+  accent?: string;
+  text?: string;
+}) {
   return (
     <div className="max-w-2xl">
       <p className="text-[11px] font-semibold uppercase tracking-[0.26em] text-primary">{eyebrow}</p>
-      <h2 className="mt-4 font-display text-3xl leading-[1.04] tracking-tight sm:text-5xl">{title}</h2>
+      <h2 className="mt-4 font-display text-3xl leading-[1.04] tracking-tight sm:text-5xl">
+        {title}
+        {accent && (
+          <>
+            {" "}
+            <Accent>{accent}</Accent>
+          </>
+        )}
+      </h2>
       {text && <p className="mt-4 text-base leading-relaxed text-muted-foreground">{text}</p>}
     </div>
   );
@@ -390,11 +422,12 @@ function SectionHead({ eyebrow, title, text }: { eyebrow: string; title: string;
 
 function ProgramsGrid() {
   return (
-    <section id="programas" className="scroll-mt-20 py-16 sm:py-24">
+    <section id="programas" style={NAVY} className="scroll-mt-20 bg-background py-16 text-foreground sm:py-24">
       <div className="mx-auto max-w-7xl px-5 sm:px-6">
         <SectionHead
           eyebrow="Programas"
-          title="Um clube, quatro caminhos."
+          title="Um clube,"
+          accent="quatro caminhos."
           text="Cada programa tem as suas aulas, a sua comunidade e as suas lives. Todos começam pelo E-commerce."
         />
         <div className="mt-10 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
@@ -428,12 +461,13 @@ function Journey() {
     },
   ];
   return (
-    <section className="border-y border-border bg-surface-1/40 py-16 sm:py-20">
+    <section className="py-16 sm:py-20">
       <div className="mx-auto max-w-7xl px-5 sm:px-6">
-        <SectionHead eyebrow="Como funciona" title="Um percurso claro, passo a passo." />
+        <SectionHead eyebrow="Como funciona" title="Um percurso claro,"
+          accent="passo a passo." />
         <ol className="mt-10 grid gap-4 md:grid-cols-3">
           {steps.map((s) => (
-            <li key={s.n} className="rounded-3xl border border-border bg-background p-6">
+            <li key={s.n} className="rounded-2xl border border-border bg-surface-1 p-6">
               <span className="font-display text-4xl text-primary">{s.n}</span>
               <p className="mt-4 font-display text-xl">{s.title}</p>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{s.text}</p>
@@ -487,19 +521,20 @@ function Ecosystem() {
     },
   ];
   return (
-    <section id="ecossistema" className="scroll-mt-20 py-16 sm:py-24">
+    <section id="ecossistema" className="scroll-mt-20 bg-surface-1 py-16 sm:py-24">
       <div className="mx-auto max-w-7xl px-5 sm:px-6">
         <SectionHead
           eyebrow="Ecossistema"
-          title="Tudo o que precisas num só lugar."
+          title="Tudo o que precisas"
+          accent="num só lugar."
           text="Em qualquer programa tens acesso às mesmas ferramentas do clube."
         />
         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {pillars.map(({ icon: Icon, name, text, image }) => (
-            <div key={name} className="group relative overflow-hidden rounded-3xl border border-border bg-surface-1">
+            <div key={name} className="group relative overflow-hidden rounded-2xl border border-border bg-background">
               <div className="relative h-40 overflow-hidden">
                 <img src={image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover opacity-80" />
-                <div className="absolute inset-0 bg-gradient-to-t from-surface-1 via-surface-1/30 to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-background via-background/30 to-transparent" />
               </div>
               <div className="relative -mt-8 p-6 pt-0">
                 <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
@@ -542,7 +577,8 @@ function Founder() {
         <div>
           <SectionHead
             eyebrow="Mentores"
-            title="Aprendes com quem faz."
+            title="Aprendes"
+            accent="com quem faz."
             text="O Victor conduz os programas e traz especialistas convidados para as aulas bónus e as lives do clube."
           />
           <ul className="mt-8 divide-y divide-border border-y border-border">
@@ -569,11 +605,12 @@ function Founder() {
 
 function Results() {
   return (
-    <section id="resultados" className="scroll-mt-20 border-y border-border bg-surface-1/40 py-16 sm:py-24">
+    <section id="resultados" style={NAVY} className="scroll-mt-20 bg-background py-16 text-foreground sm:py-24">
       <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 sm:px-6 lg:grid-cols-2 lg:gap-16">
         <SectionHead
           eyebrow="Resultados"
-          title="Resultados de alunos."
+          title="Resultados"
+          accent="de alunos."
           text="Capturas partilhadas por alunos do MM Club na comunidade. Os resultados dependem do trabalho de cada um."
         />
         <div className="grid grid-cols-2 gap-3 sm:gap-4">
@@ -635,7 +672,7 @@ function Faq() {
   return (
     <section id="perguntas" className="scroll-mt-20 py-16 sm:py-24">
       <div className="mx-auto grid max-w-7xl gap-10 px-5 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
-        <SectionHead eyebrow="Perguntas frequentes" title="Ainda tens dúvidas?" />
+        <SectionHead eyebrow="Perguntas frequentes" title="Ainda tens" accent="dúvidas?" />
         <div className="divide-y divide-border border-y border-border">
           {FAQ.map((f, i) => {
             const isOpen = open === i;
@@ -669,13 +706,13 @@ function Faq() {
 function FinalCta() {
   return (
     <section className="px-5 pb-16 sm:px-6 sm:pb-24">
-      <div className="relative mx-auto max-w-7xl overflow-hidden rounded-[32px] border border-hairline bg-surface-1 px-6 py-14 text-center sm:px-12 sm:py-20">
+      <div style={NAVY} className="relative mx-auto max-w-7xl overflow-hidden rounded-[28px] bg-background px-6 py-14 text-center text-foreground sm:px-12 sm:py-20">
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_80%_at_50%_0%,color-mix(in_oklab,var(--primary)_22%,transparent),transparent_70%)]"
         />
         <h2 className="relative mx-auto max-w-3xl font-display text-3xl leading-[1.04] tracking-tight sm:text-5xl">
-          O teu próximo passo começa com uma aplicação.
+          O teu próximo passo <Accent>começa com uma aplicação.</Accent>
         </h2>
         <p className="relative mx-auto mt-4 max-w-xl text-muted-foreground">
           Leva cerca de 2 minutos. A nossa equipa fala contigo no WhatsApp.
@@ -701,7 +738,7 @@ function FinalCta() {
 
 function Footer() {
   return (
-    <footer className="border-t border-border">
+    <footer style={NAVY} className="bg-background text-foreground">
       <div className="mx-auto grid max-w-7xl gap-10 px-5 py-12 sm:px-6 md:grid-cols-[1.2fr_1fr_1fr_1fr]">
         <div>
           <MMLogo size={30} />
