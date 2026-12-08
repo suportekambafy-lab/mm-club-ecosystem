@@ -1,4 +1,6 @@
 import { Link } from "@tanstack/react-router";
+import { useNavyChrome } from "./mobile-tab-bar";
+import mmIconGold from "@/assets/mm-icon-gold.png";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -116,6 +118,7 @@ export function Accent({ children }: { children: React.ReactNode }) {
 }
 
 export function ProgramsLanding() {
+  useNavyChrome();
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -165,7 +168,7 @@ export function Nav({ scrolled }: { scrolled: boolean }) {
     >
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3.5 sm:px-6">
         <Link to="/programas" aria-label="MM Club">
-          <MMLogo size={32} />
+          <MMLogo size={32} gold />
         </Link>
         <nav className="hidden items-center gap-7 lg:flex">
           {NAV_LINKS.map(([label, id]) => (
@@ -317,7 +320,7 @@ function ProgramCard({ p }: { p: Program }) {
   return (
     <Link to="/programas/$programa" params={{ programa: p.slug }} className="group flex h-full flex-col max-sm:rounded-2xl max-sm:border max-sm:border-border max-sm:bg-background max-sm:p-5">
       <div className="flex items-start gap-2.5">
-        <img src={mmIcon.url} alt="" width={36} height={36} className="h-9 w-9 shrink-0" />
+        <img src={mmIconGold} alt="" width={36} height={36} className="h-9 w-9 shrink-0" />
         <p className="pt-1 font-display text-[18px] leading-tight tracking-tight sm:text-[21px]">
           <span className="whitespace-nowrap font-bold">MM Club</span>{" "}
           <span className="whitespace-nowrap font-normal uppercase tracking-[0.02em] text-foreground/85">{p.short}</span>
@@ -760,7 +763,7 @@ export function Footer() {
     <footer style={NAVY} className="bg-background text-foreground">
       <div className="mx-auto grid max-w-7xl gap-10 px-5 py-12 sm:px-6 md:grid-cols-[1.2fr_1fr_1fr_1fr]">
         <div>
-          <MMLogo size={30} />
+          <MMLogo size={30} gold />
           <p className="mt-4 max-w-xs text-sm text-muted-foreground">O clube privado da Marca Milionária.</p>
         </div>
         <div>

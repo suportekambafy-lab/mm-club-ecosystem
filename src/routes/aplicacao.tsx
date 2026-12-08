@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavyChrome } from "@/components/landing/mobile-tab-bar";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, ArrowRight, Check, Loader2 } from "lucide-react";
@@ -55,6 +56,7 @@ function track(ev: "Lead" | "ViewContent", a: Record<string, any> = {}) {
 }
 
 function AplicacaoPage() {
+  useNavyChrome();
   const save = useServerFn(saveLead);
   const [hydrated, setHydrated] = useState(false);
   const [step, setStep] = useState(-1); // -1 início, 0..12 perguntas, 13 final
@@ -180,7 +182,7 @@ function AplicacaoPage() {
       </div>
       <div className="mx-auto flex min-h-screen max-w-2xl flex-col px-5 pb-10 pt-8 sm:px-8">
         <header className="flex items-center justify-between gap-4 border-b border-border pb-5">
-          <MMLogo size={30} />
+          <MMLogo size={30} gold />
           <span className="text-right text-sm font-semibold sm:text-base">Aplicação MM Club</span>
         </header>
         {q && (
@@ -310,7 +312,7 @@ function TextQ({ q, initial, onSubmit, busy, country, setCountry }: {
 function Final({ title, text, video, cta }: { title: string; text?: string; video?: boolean; cta: string }) {
   return (
     <div className="flex flex-1 flex-col justify-center text-center">
-      <MMIcon size={48} className="mx-auto" />
+      <MMIcon size={48} gold className="mx-auto" />
       <h1 className="mt-6 font-display text-3xl leading-tight md:text-4xl">{title}</h1>
       {text && <p className="mt-4 text-base leading-relaxed text-muted-foreground">{text}</p>}
       {video && (

@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
 import mmIcon from "@/assets/mm-icon.png.asset.json";
+import mmIconGold from "@/assets/mm-icon-gold.png";
 
 /**
  * Official MM Club logo — cube icon (isotipo) + "MM Club" wordmark.
@@ -9,15 +10,18 @@ export function MMLogo({
   className,
   showWordmark = true,
   size = 36,
+  gold = false,
 }: {
   className?: string;
   showWordmark?: boolean;
   size?: number;
+  /** Só o símbolo dourado, sem o fundo preto (páginas azul-marinho). */
+  gold?: boolean;
 }) {
   return (
     <div className={cn("flex items-center gap-3", className)}>
       <img
-        src={mmIcon.url}
+        src={gold ? mmIconGold : mmIcon.url}
         alt="MM Club"
         width={size}
         height={size}
@@ -37,13 +41,15 @@ export function MMLogo({
 export function MMIcon({
   className,
   size = 32,
+  gold = false,
 }: {
   className?: string;
   size?: number;
+  gold?: boolean;
 }) {
   return (
     <img
-      src={mmIcon.url}
+      src={gold ? mmIconGold : mmIcon.url}
       alt="MM Club"
       width={size}
       height={size}

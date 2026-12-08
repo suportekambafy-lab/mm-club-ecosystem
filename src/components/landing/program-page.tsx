@@ -1,4 +1,6 @@
 import { Link } from "@tanstack/react-router";
+import { useNavyChrome } from "./mobile-tab-bar";
+import mmIconGold from "@/assets/mm-icon-gold.png";
 import { MobileTabBar } from "./mobile-tab-bar";
 import { useEffect, useState } from "react";
 import {
@@ -249,6 +251,7 @@ const BENEFITS = [
 /* ------------------------------------------------------------------ */
 
 export function ProgramPage({ id }: { id: ProgramId }) {
+  useNavyChrome();
   const program = PROGRAMS.find((p) => p.id === id)!;
   const d = DETAILS[id];
   const [scrolled, setScrolled] = useState(false);
@@ -287,14 +290,14 @@ export function ProgramPage({ id }: { id: ProgramId }) {
       <Nav scrolled={scrolled} />
 
       {/* HERO */}
-      <section style={NAVY} className="relative isolate overflow-hidden bg-background pb-12 pt-28 text-foreground sm:pt-36">
+      <section style={NAVY} className="relative isolate overflow-hidden bg-background pb-10 pt-24 text-foreground sm:pt-36">
         <div className="mx-auto grid max-w-7xl items-end gap-10 px-5 sm:px-6 lg:grid-cols-[1.1fr_0.9fr]">
           <div className="pb-4 lg:pb-16">
             <span className="inline-flex rounded-full border border-foreground/40 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em]">
               Programa online
             </span>
             <div className="mt-6 flex items-center gap-3">
-              <img src={mmIcon.url} alt="" width={44} height={44} className="h-10 w-10 shrink-0 sm:h-11 sm:w-11" />
+              <img src={mmIconGold} alt="" width={44} height={44} className="h-10 w-10 shrink-0 sm:h-11 sm:w-11" />
               <h1 className="font-display text-[22px] leading-tight tracking-tight sm:text-5xl">
                 <span className="whitespace-nowrap font-bold">MM Club</span>{" "}
                 <span className="whitespace-nowrap font-normal uppercase">{program.short}</span>

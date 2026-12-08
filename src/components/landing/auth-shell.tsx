@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useNavyChrome } from "./mobile-tab-bar";
 import { ArrowLeft, Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { MMLogo } from "@/components/mm/logo";
@@ -23,6 +24,7 @@ export function AuthShell({
   subtitle: string;
   children: ReactNode;
 }) {
+  useNavyChrome();
   return (
     <div style={LIGHT} className="min-h-screen bg-background text-foreground">
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap" />
@@ -47,7 +49,7 @@ export function AuthShell({
           />
           <div className="relative z-10 flex h-full flex-col justify-between p-10 xl:p-14">
             <Link to="/" aria-label="MM Club">
-              <MMLogo />
+              <MMLogo gold />
             </Link>
             <div className="max-w-md" style={{ "--primary": "oklch(0.68 0.08 72)" } as React.CSSProperties}>
               <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[oklch(0.68_0.08_72)]">
@@ -75,7 +77,7 @@ export function AuthShell({
           {/* Barra azul no telemóvel */}
           <div style={NAVY} className="flex items-center justify-between bg-background px-5 py-4 text-foreground lg:hidden">
             <Link to="/" aria-label="MM Club">
-              <MMLogo size={30} />
+              <MMLogo size={30} gold />
             </Link>
             <Link to="/" className="inline-flex items-center gap-1 text-xs text-white/80 hover:text-white">
               <ArrowLeft className="h-3 w-3" /> Início
