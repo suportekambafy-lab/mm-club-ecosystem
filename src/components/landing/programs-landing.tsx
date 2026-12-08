@@ -510,7 +510,7 @@ export const MENTORS: { first: string; last: string; photo: string; text: string
     photo: mentorGaby,
     text: "Especialista em social media para negócios. Professora do curso Nova Era do Social Media.",
   },
-  { first: "Brenda", last: "Percontini", photo: mentorBrenda, text: "Gestora de tráfego pago. Professora da aula de tráfego pago do programa Cash on Delivery, onde ensina a criar e otimizar anúncios que vendem." },
+  { first: "Brenda", last: "Percontini", photo: mentorBrenda, text: "Gestora de tráfego pago. No MM Club ensina a criar, testar e otimizar anúncios que trazem vendas." },
 ];
 
 function Mentors() {
