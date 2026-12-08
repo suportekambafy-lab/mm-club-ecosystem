@@ -163,7 +163,7 @@ export function Nav({ scrolled }: { scrolled: boolean }) {
       style={NAVY}
       className={cn(
         "fixed inset-x-0 top-0 z-50 text-foreground transition-colors duration-300",
-        scrolled || open ? "border-b border-border bg-background/95 backdrop-blur-xl" : "bg-transparent",
+        scrolled || open ? "border-b border-border bg-background" : "bg-transparent",
       )}
     >
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3.5 sm:px-6">

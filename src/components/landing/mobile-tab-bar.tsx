@@ -12,7 +12,7 @@ export function MobileTabBar() {
       <nav
         style={NAVY}
         aria-label="Atalhos"
-        className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-background/95 pb-[env(safe-area-inset-bottom)] text-foreground backdrop-blur-md sm:hidden"
+        className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-background pb-[env(safe-area-inset-bottom)] text-foreground sm:hidden"
       >
         <div className="mx-auto flex max-w-md items-end px-2">
           <a href="/" className={item}>
@@ -39,7 +39,7 @@ export function MobileTabBar() {
   );
 }
 
-const NAVY_HEX = "#0B2540";
+const NAVY_HEX = "#072135";
 
 /**
  * Pinta de azul-marinho as zonas do browser à volta da página (barra de estado do

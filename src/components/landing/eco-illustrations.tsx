@@ -7,7 +7,7 @@ import type { LucideIcon } from "lucide-react";
 export function EcoPanel({ icon: Icon, index }: { icon: LucideIcon; index: number }) {
   const id = `eco-${index}`;
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#0B2540]">
+    <div className="relative h-full w-full overflow-hidden bg-[#072135]">
       <svg viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full" aria-hidden>
         <defs>
           <radialGradient id={`${id}-g`} cx="0.5" cy="0.5" r="0.55">
