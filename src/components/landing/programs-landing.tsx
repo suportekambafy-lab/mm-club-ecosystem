@@ -24,6 +24,7 @@ import depoVendas from "@/assets/depoimento-vendas.jpg.asset.json";
 import depoShopify from "@/assets/depoimento-shopify.jpg.asset.json";
 import heroImg from "@/assets/home-mentor-aula.jpg";
 import { EcoPanel } from "./eco-illustrations";
+import { MobileTabBar } from "./mobile-tab-bar";
 import mentorVictor from "@/assets/mentores/victor.jpg";
 import mentorLeandro from "@/assets/mentores/leandro.jpg";
 import mentorPablo from "@/assets/mentores/pablo.jpg";
@@ -137,6 +138,7 @@ export function ProgramsLanding() {
       <Faq />
       <FinalCta />
       <Footer />
+      <MobileTabBar />
     </div>
   );
 }
@@ -230,12 +232,12 @@ function Hero() {
   const picked = PROGRAMS.find((p) => p.id === goal) ?? null;
 
   return (
-    <section style={NAVY} className="relative isolate overflow-hidden bg-background pb-16 pt-28 text-foreground sm:pb-24 sm:pt-36">
+    <section style={NAVY} className="relative isolate overflow-hidden bg-background pb-12 pt-16 text-foreground sm:pb-24 sm:pt-36">
       <img
         src={heroImg}
         alt=""
         aria-hidden
-        className="absolute inset-y-0 right-0 -z-20 h-full w-full object-cover object-[60%_25%] opacity-50 lg:w-[62%] lg:object-[45%_30%] lg:opacity-90"
+        className="absolute inset-y-0 right-0 -z-20 hidden h-full w-full object-cover sm:block sm:object-[60%_25%] sm:opacity-50 lg:w-[62%] lg:object-[45%_30%] lg:opacity-90"
       />
       <div
         aria-hidden
@@ -243,27 +245,32 @@ function Hero() {
       />
       <div aria-hidden className="absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-t from-background to-transparent" />
 
+      {/* Telemóvel: foto em cima, como na referência */}
+      <div className="relative h-[300px] sm:hidden">
+        <img src={heroImg} alt="" aria-hidden className="h-full w-full object-cover object-[70%_25%]" />
+        <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-background/30 via-transparent to-background" />
+      </div>
       <div className="mx-auto max-w-7xl px-5 sm:px-6">
-        <div className="max-w-2xl">
+        <div className="-mt-10 max-w-2xl sm:mt-0">
           <p className="text-[11px] font-semibold uppercase tracking-[0.26em] text-primary">MM Club · Programas</p>
-          <h1 className="mt-5 font-display text-[42px] leading-[0.98] tracking-tight sm:text-6xl lg:text-[72px]">
+          <h1 className="mt-4 font-display text-[34px] leading-[1.02] tracking-tight sm:mt-5 sm:text-6xl lg:text-[72px]">
             Encontra o MM Club certo para <Accent>a fase do teu negócio.</Accent>
           </h1>
-          <p className="mt-6 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+          <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-muted-foreground sm:mt-6 sm:text-lg">
             Programas online com aulas, comunidade, lives e ferramentas de IA. Diz-nos o que queres
             conseguir e mostramos-te por onde começar.
           </p>
 
-          <div className="mt-9 rounded-3xl border border-border bg-surface-1/80 p-4 backdrop-blur-md sm:p-5">
+          <div className="mt-7 rounded-2xl border border-border bg-surface-1/80 p-3.5 backdrop-blur-md sm:mt-9 sm:rounded-3xl sm:p-5">
             <p className="px-1 text-sm font-semibold">O que queres conseguir?</p>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <div className="mt-3 grid grid-cols-2 gap-2">
               {GOALS.map((g) => (
                 <button
                   key={g.program}
                   type="button"
                   onClick={() => setGoal(g.program)}
                   className={cn(
-                    "rounded-2xl border px-4 py-3 text-left text-sm transition-colors",
+                    "rounded-xl border px-3 py-2.5 text-left text-[13px] leading-snug transition-colors sm:rounded-2xl sm:px-4 sm:py-3 sm:text-sm",
                     goal === g.program
                       ? "border-primary bg-primary/10 text-foreground"
                       : "border-border bg-background/40 text-foreground/85 hover:border-primary/50",
@@ -308,16 +315,16 @@ function Hero() {
 
 function ProgramCard({ p }: { p: Program }) {
   return (
-    <Link to="/programas/$programa" params={{ programa: p.slug }} className="group flex h-full flex-col">
+    <Link to="/programas/$programa" params={{ programa: p.slug }} className="group flex h-full flex-col max-sm:rounded-2xl max-sm:border max-sm:border-border max-sm:bg-background max-sm:p-5">
       <div className="flex items-start gap-2.5">
         <img src={mmIcon.url} alt="" width={36} height={36} className="h-9 w-9 shrink-0" />
-        <p className="pt-1 font-display text-[21px] leading-tight tracking-tight">
+        <p className="pt-1 font-display text-[18px] leading-tight tracking-tight sm:text-[21px]">
           <span className="whitespace-nowrap font-bold">MM Club</span>{" "}
           <span className="whitespace-nowrap font-normal uppercase tracking-[0.02em] text-foreground/85">{p.short}</span>
         </p>
       </div>
-      <p className="mt-4 text-[15px] leading-relaxed text-foreground/80">{p.description}</p>
-      <span className="mt-auto inline-flex items-center gap-1.5 pt-6 text-[15px] font-bold">
+      <p className="mt-3 text-[14px] leading-relaxed text-foreground/80 sm:mt-4 sm:text-[15px]">{p.description}</p>
+      <span className="mt-auto inline-flex items-center gap-1.5 pt-4 text-[15px] font-bold sm:pt-6">
         Explorar
         <ArrowRight className="h-4 w-4 text-primary transition-transform group-hover:translate-x-1" />
       </span>
@@ -339,7 +346,7 @@ export function SectionHead({
   return (
     <div className="max-w-2xl">
       <p className="text-[11px] font-semibold uppercase tracking-[0.26em] text-primary">{eyebrow}</p>
-      <h2 className="mt-4 font-display text-3xl leading-[1.04] tracking-tight sm:text-5xl">
+      <h2 className="mt-3 font-display text-[28px] leading-[1.06] tracking-tight sm:mt-4 sm:text-5xl">
         {title}
         {accent && (
           <>
@@ -348,14 +355,14 @@ export function SectionHead({
           </>
         )}
       </h2>
-      {text && <p className="mt-4 text-base leading-relaxed text-muted-foreground">{text}</p>}
+      {text && <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground sm:mt-4 sm:text-base">{text}</p>}
     </div>
   );
 }
 
 function ProgramsGrid() {
   return (
-    <section id="programas" className="scroll-mt-20 bg-surface-1 py-16 sm:py-24">
+    <section id="programas" className="scroll-mt-20 bg-surface-1 py-14 sm:py-24">
       <div className="mx-auto max-w-7xl px-5 sm:px-6">
         <SectionHead
           eyebrow="Programas"
@@ -363,7 +370,7 @@ function ProgramsGrid() {
           accent="quatro caminhos."
           text="Cada programa tem as suas aulas, a sua comunidade e as suas lives. Escolhe o que faz sentido para o teu negócio."
         />
-        <div className="mt-12 grid gap-x-10 gap-y-12 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-8 grid gap-3 sm:mt-12 sm:grid-cols-2 sm:gap-x-10 sm:gap-y-12 xl:grid-cols-4">
           {PROGRAMS.map((p) => (
             <ProgramCard key={p.id} p={p} />
           ))}
@@ -394,16 +401,18 @@ function Journey() {
     },
   ];
   return (
-    <section className="py-16 sm:py-20">
+    <section className="py-14 sm:py-20">
       <div className="mx-auto max-w-7xl px-5 sm:px-6">
         <SectionHead eyebrow="Como funciona" title="Um percurso claro,"
           accent="passo a passo." />
-        <ol className="mt-10 grid gap-4 md:grid-cols-3">
+        <ol className="mt-8 grid gap-3 md:mt-10 md:grid-cols-3 md:gap-4">
           {steps.map((s) => (
-            <li key={s.n} className="rounded-2xl border border-border bg-surface-1 p-6">
-              <span className="font-display text-4xl text-primary">{s.n}</span>
-              <p className="mt-4 font-display text-xl">{s.title}</p>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{s.text}</p>
+            <li key={s.n} className="flex gap-4 rounded-2xl border border-border bg-surface-1 p-5 md:block md:p-6">
+              <span className="font-display text-2xl leading-none text-primary md:text-4xl">{s.n}</span>
+              <div>
+                <p className="font-display text-lg md:mt-4 md:text-xl">{s.title}</p>
+                <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground md:mt-2">{s.text}</p>
+              </div>
             </li>
           ))}
         </ol>
@@ -453,7 +462,7 @@ function Ecosystem() {
     },
   ];
   return (
-    <section id="ecossistema" className="scroll-mt-20 bg-surface-1 py-16 sm:py-24">
+    <section id="ecossistema" className="scroll-mt-20 bg-surface-1 py-14 sm:py-24">
       <div className="mx-auto max-w-7xl px-5 sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <SectionHead
@@ -615,7 +624,7 @@ function Mentors() {
 
 function Results() {
   return (
-    <section id="resultados" className="scroll-mt-20 bg-surface-1 py-16 sm:py-24">
+    <section id="resultados" className="scroll-mt-20 bg-surface-1 py-14 sm:py-24">
       <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 sm:px-6 lg:grid-cols-2 lg:gap-16">
         <SectionHead
           eyebrow="Resultados"
@@ -680,7 +689,7 @@ const FAQ: { q: string; a: string }[] = [
 function Faq() {
   const [open, setOpen] = useState<number | null>(0);
   return (
-    <section id="perguntas" className="scroll-mt-20 py-16 sm:py-24">
+    <section id="perguntas" className="scroll-mt-20 py-14 sm:py-24">
       <div className="mx-auto grid max-w-7xl gap-10 px-5 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
         <SectionHead eyebrow="Perguntas frequentes" title="Ainda tens" accent="dúvidas?" />
         <div className="divide-y divide-border border-y border-border">

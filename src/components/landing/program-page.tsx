@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { MobileTabBar } from "./mobile-tab-bar";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
@@ -293,13 +294,13 @@ export function ProgramPage({ id }: { id: ProgramId }) {
               Programa online
             </span>
             <div className="mt-6 flex items-center gap-3">
-              <img src={mmIcon.url} alt="" width={44} height={44} className="h-11 w-11" />
-              <h1 className="font-display text-3xl tracking-tight sm:text-5xl">
-                <span className="font-bold">MM Club</span>{" "}
-                <span className="font-normal uppercase">{program.short}</span>
+              <img src={mmIcon.url} alt="" width={44} height={44} className="h-10 w-10 shrink-0 sm:h-11 sm:w-11" />
+              <h1 className="font-display text-[22px] leading-tight tracking-tight sm:text-5xl">
+                <span className="whitespace-nowrap font-bold">MM Club</span>{" "}
+                <span className="whitespace-nowrap font-normal uppercase">{program.short}</span>
               </h1>
             </div>
-            <p className="mt-6 max-w-xl font-display text-2xl leading-snug sm:text-[32px]">
+            <p className="mt-5 max-w-xl font-display text-[22px] leading-snug sm:mt-6 sm:text-[32px]">
               {d.headline} <Accent>{d.accent}</Accent>
             </p>
             <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground">{d.intro}</p>
@@ -311,7 +312,7 @@ export function ProgramPage({ id }: { id: ProgramId }) {
             </Link>
           </div>
 
-          <div className="relative flex items-end justify-center gap-0 lg:justify-end">
+          <div className="relative hidden items-end justify-center gap-0 sm:flex lg:justify-end">
             {mentors.length > 0 ? (
               mentors.map((m, i) => (
                 <img
@@ -352,7 +353,7 @@ export function ProgramPage({ id }: { id: ProgramId }) {
       </section>
 
       {/* PARA QUEM É + O QUE VAIS APRENDER */}
-      <section className="py-16 sm:py-24">
+      <section className="py-14 sm:py-24">
         <div className="mx-auto max-w-7xl px-5 sm:px-6">
           <h2 className="mx-auto max-w-3xl text-center font-display text-3xl leading-[1.08] tracking-tight sm:text-5xl">
             Um método passo a passo, <Accent>do zero ao resultado.</Accent>
@@ -388,16 +389,16 @@ export function ProgramPage({ id }: { id: ProgramId }) {
       {d.courses.length > 0 && <Curriculum courses={d.courses} grouped={id === "infoprodutos"} />}
 
       {/* BENEFÍCIOS */}
-      <section className="py-16 sm:py-24">
+      <section className="py-14 sm:py-24">
         <div className="mx-auto max-w-7xl px-5 sm:px-6">
           <h2 className="font-display text-3xl leading-[1.08] tracking-tight sm:text-5xl">
             Além das aulas, <Accent>tens o clube todo.</Accent>
           </h2>
-          <div className="mt-10 grid gap-x-8 gap-y-8 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="mt-8 grid grid-cols-2 gap-x-5 gap-y-7 sm:mt-10 sm:gap-x-8 sm:gap-y-8 lg:grid-cols-5">
             {BENEFITS.map(({ icon: Icon, title, text }) => (
               <div key={title}>
                 <Icon className="h-6 w-6 text-primary" />
-                <p className="mt-3 font-display text-lg">{title}</p>
+                <p className="mt-3 font-display text-base sm:text-lg">{title}</p>
                 <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{text}</p>
               </div>
             ))}
@@ -435,7 +436,7 @@ export function ProgramPage({ id }: { id: ProgramId }) {
 
       {/* RESULTADOS */}
       {d.showResults && (
-        <section className="bg-surface-1 py-16 sm:py-24">
+        <section className="bg-surface-1 py-14 sm:py-24">
           <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 sm:px-6 lg:grid-cols-2 lg:gap-16">
             <div>
               <h2 className="font-display text-3xl leading-[1.08] tracking-tight sm:text-5xl">
@@ -481,6 +482,7 @@ export function ProgramPage({ id }: { id: ProgramId }) {
       </section>
 
       <Footer />
+      <MobileTabBar />
     </div>
   );
 }
@@ -488,7 +490,7 @@ export function ProgramPage({ id }: { id: ProgramId }) {
 function Curriculum({ courses, grouped }: { courses: Course[]; grouped: boolean }) {
   const [open, setOpen] = useState<string | null>(`${courses[0]?.title}-0`);
   return (
-    <section className="bg-surface-1 py-16 sm:py-24">
+    <section className="bg-surface-1 py-14 sm:py-24">
       <div className="mx-auto max-w-4xl px-5 sm:px-6">
         <h2 className="text-center font-display text-3xl leading-[1.08] tracking-tight sm:text-5xl">
           O que tens <Accent>dentro do programa.</Accent>
