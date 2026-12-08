@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 import depoVendas from "@/assets/depoimento-vendas.jpg.asset.json";
 import depoShopify from "@/assets/depoimento-shopify.jpg.asset.json";
 import heroImg from "@/assets/home-mentor-aula.jpg";
-import { EcoIllustration, type EcoKind } from "./eco-illustrations";
+import { EcoPanel } from "./eco-illustrations";
 import mentorVictor from "@/assets/mentores/victor.jpg";
 import mentorLeandro from "@/assets/mentores/leandro.jpg";
 import mentorPablo from "@/assets/mentores/pablo.jpg";
@@ -420,37 +420,31 @@ function Ecosystem() {
       icon: GraduationCap,
       name: "Academia",
       text: "Aulas gravadas por módulos, com progresso guardado e certificado no fim.",
-      art: "academia" as EcoKind,
     },
     {
       icon: Bot,
       name: "MM Inteligence",
       text: "A IA do clube conhece as aulas e responde às tuas dúvidas a qualquer hora.",
-      art: "ia" as EcoKind,
     },
     {
       icon: MessagesSquare,
       name: "Comunidade",
       text: "Partilha resultados, tira dúvidas e cresce com quem está no mesmo caminho.",
-      art: "comunidade" as EcoKind,
     },
     {
       icon: Radio,
       name: "Lives e MMCast",
       text: "Lives com a equipa e convidados, e o podcast do clube para ouvires onde quiseres.",
-      art: "lives" as EcoKind,
     },
     {
       icon: Clapperboard,
       name: "MM Studio",
       text: "Cria fotos de produto, vídeos e criativos para anúncios com IA, dentro da plataforma.",
-      art: "studio" as EcoKind,
     },
     {
       icon: Sparkles,
       name: "Serviços individuais",
       text: "Loja pronta, consultoria e mentoria individual para quem quer acelerar.",
-      art: "servicos" as EcoKind,
     },
   ];
   return (
@@ -463,15 +457,13 @@ function Ecosystem() {
           text="Em qualquer programa tens acesso às mesmas ferramentas do clube."
         />
         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {pillars.map(({ icon: Icon, name, text, art }) => (
+          {pillars.map(({ icon: Icon, name, text }, i) => (
             <div key={name} className="group relative overflow-hidden rounded-2xl border border-border bg-background">
-              <div className="relative h-40 overflow-hidden transition duration-500 group-hover:scale-[1.03]">
-                <EcoIllustration kind={art} />
+              <div className="relative h-40 overflow-hidden">
+                <EcoPanel icon={Icon} index={i} />
               </div>
-              <div className="relative -mt-6 p-6 pt-0">
-                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground ring-4 ring-background">
-                  <Icon className="h-5 w-5" />
-                </span>
+              <div className="relative p-6">
+                <span className="block h-px w-10 bg-primary" />
                 <p className="mt-4 font-display text-xl">{name}</p>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{text}</p>
               </div>
