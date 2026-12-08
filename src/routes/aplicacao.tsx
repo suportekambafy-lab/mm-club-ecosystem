@@ -11,8 +11,6 @@ import {
 import { trackMeta } from "@/lib/meta/pixel";
 import { saveLead } from "@/lib/aplicacao/aplicacao.functions";
 import { firstMissingApplicationField } from "@/lib/aplicacao/validation";
-import depoVendas from "@/assets/depoimento-vendas.jpg.asset.json";
-import depoShopify from "@/assets/depoimento-shopify.jpg.asset.json";
 
 export const Route = createFileRoute("/aplicacao")({
   head: () => ({
@@ -249,19 +247,6 @@ function Intro({ onStart }: { onStart: () => void }) {
         <a href="/termos" className="underline underline-offset-2 hover:text-foreground">Termos do Contrato</a> e a{" "}
         <a href="/privacidade" className="underline underline-offset-2 hover:text-foreground">Política de Privacidade</a>.
       </p>
-      <SocialProof />
-    </div>
-  );
-}
-
-function SocialProof() {
-  return (
-    <div className="mt-14 grid w-full max-w-md gap-3 border-t border-border pt-8">
-      <p className="text-xs uppercase tracking-[0.2em] text-primary">Resultados de alunos MM Club</p>
-      <div className="grid grid-cols-2 gap-3">
-        <img src={depoVendas.url} alt="Resultado de vendas de um aluno MM Club" loading="lazy" className="aspect-[4/5] w-full rounded-[14px] object-cover ring-1 ring-border" />
-        <img src={depoShopify.url} alt="Painel Shopify de um aluno MM Club" loading="lazy" className="aspect-[4/5] w-full rounded-[14px] object-cover ring-1 ring-border" />
-      </div>
     </div>
   );
 }
