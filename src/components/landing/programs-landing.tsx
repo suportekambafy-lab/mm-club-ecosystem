@@ -223,19 +223,10 @@ export function Nav({ scrolled }: { scrolled: boolean }) {
 
 /* ---------- HERO: escolhe o objetivo, vê o programa ---------- */
 
-const GOALS: { label: string; program: ProgramId }[] = [
-  { label: "Começar a vender online do zero", program: "ecommerce" },
-  { label: "Vender com pagamento na entrega", program: "cod" },
-  { label: "Vender o meu conhecimento", program: "infoprodutos" },
-  { label: "Usar IA no meu negócio", program: "ia" },
-];
 
 function Hero() {
-  const [goal, setGoal] = useState<ProgramId | null>(null);
-  const picked = PROGRAMS.find((p) => p.id === goal) ?? null;
-
   return (
-    <section style={NAVY} className="relative isolate overflow-hidden bg-background pb-12 pt-16 text-foreground sm:pb-24 sm:pt-36">
+    <section style={NAVY} className="relative isolate overflow-hidden bg-background pb-12 pt-16 text-foreground sm:pb-32 sm:pt-44 lg:min-h-[640px]">
       <img
         src={heroImg}
         alt=""
@@ -249,7 +240,7 @@ function Hero() {
       <div aria-hidden className="absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-t from-background to-transparent" />
 
       {/* Telemóvel: foto em cima, como na referência */}
-      <div className="relative h-[300px] sm:hidden">
+      <div className="relative h-[250px] sm:hidden">
         <img src={heroImg} alt="" aria-hidden className="h-full w-full object-cover object-[70%_25%]" />
         <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-background/30 via-transparent to-background" />
       </div>
@@ -259,55 +250,17 @@ function Hero() {
           <h1 className="mt-4 font-display text-[34px] leading-[1.02] tracking-tight sm:mt-5 sm:text-6xl lg:text-[72px]">
             Encontra o MM Club certo para <Accent>a fase do teu negócio.</Accent>
           </h1>
-          <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-muted-foreground sm:mt-6 sm:text-lg">
-            Programas online com aulas, comunidade, lives e ferramentas de IA. Diz-nos o que queres
-            conseguir e mostramos-te por onde começar.
+          <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted-foreground sm:mt-6 sm:text-lg">
+            Programas online com aulas, comunidade, lives e ferramentas de IA. Fala com um especialista
+            e mostramos-te por onde começar.
           </p>
 
-          <div className="mt-7 rounded-2xl border border-border bg-surface-1/80 p-3.5 backdrop-blur-md sm:mt-9 sm:rounded-3xl sm:p-5">
-            <p className="px-1 text-sm font-semibold">O que queres conseguir?</p>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              {GOALS.map((g) => (
-                <button
-                  key={g.program}
-                  type="button"
-                  onClick={() => setGoal(g.program)}
-                  className={cn(
-                    "rounded-xl border px-3 py-2.5 text-left text-[13px] leading-snug transition-colors sm:rounded-2xl sm:px-4 sm:py-3 sm:text-sm",
-                    goal === g.program
-                      ? "border-primary bg-primary/10 text-foreground"
-                      : "border-border bg-background/40 text-foreground/85 hover:border-primary/50",
-                  )}
-                >
-                  {g.label}
-                </button>
-              ))}
-            </div>
-
-            {picked ? (
-              <div className="mt-4 flex flex-col gap-3 rounded-2xl bg-background/60 p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">O teu programa</p>
-                  <p className="mt-1 font-display text-xl">{picked.name}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">{picked.description}</p>
-                </div>
-                <Link
-                  to="/programas/$programa"
-                  params={{ programa: picked.slug }}
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-gold-soft"
-                >
-                  Ver o programa <ArrowRight className="h-4 w-4" />
-                </Link>
-              </div>
-            ) : (
-              <a
-                href="#programas"
-                className="mt-4 inline-flex items-center gap-1.5 px-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
-              >
-                Ou vê todos os programas <ArrowRight className="h-3.5 w-3.5" />
-              </a>
-            )}
-          </div>
+          <Link
+            to="/aplicacao"
+            className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-7 py-3.5 text-[15px] font-semibold text-primary-foreground shadow-[0_10px_30px_-10px] shadow-primary/60 transition-colors hover:bg-gold-soft sm:mt-10 sm:w-auto sm:py-4 sm:text-base"
+          >
+            Falar com um especialista <ArrowRight className="h-4 w-4" />
+          </Link>
         </div>
       </div>
     </section>
@@ -546,9 +499,27 @@ export const MENTORS: { first: string; last: string; photo: string; text: string
 
 function Mentors() {
   const scroller = useRef<HTMLDivElement>(null);
+  const pausedUntil = useRef(0);
   const scrollBy = (dir: 1 | -1) => {
     const el = scroller.current;
     if (el) el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: "smooth" });
+  };
+  // Passagem automática (pára alguns segundos quando a pessoa toca ou arrasta).
+  useEffect(() => {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const id = window.setInterval(() => {
+      const el = scroller.current;
+      if (!el || Date.now() < pausedUntil.current) return;
+      const card = el.firstElementChild as HTMLElement | null;
+      if (!card) return;
+      const step = card.offsetWidth + 12;
+      const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 8;
+      el.scrollTo({ left: atEnd ? 0 : el.scrollLeft + step, behavior: "smooth" });
+    }, 3500);
+    return () => window.clearInterval(id);
+  }, []);
+  const pause = () => {
+    pausedUntil.current = Date.now() + 8000;
   };
   return (
     <section id="mentores" style={NAVY} className="scroll-mt-20 bg-background py-16 text-foreground sm:py-24">
@@ -566,28 +537,31 @@ function Mentors() {
         <div className="relative mt-10">
           <div
             ref={scroller}
-            className="-mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden"
+            onPointerDown={pause}
+            onTouchStart={pause}
+            onWheel={pause}
+            className="-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:mx-0 sm:scroll-px-0 sm:gap-4 sm:px-0 [&::-webkit-scrollbar]:hidden"
           >
             {MENTORS.map((m) => (
               <article
                 key={m.first}
-                className="relative w-[78%] shrink-0 snap-start overflow-hidden rounded-2xl bg-surface-1 sm:w-[46%] lg:w-[calc((100%-3rem)/4)]"
+                className="relative w-[calc((100%-12px)/2.15)] shrink-0 snap-start overflow-hidden rounded-xl bg-surface-1 sm:w-[46%] sm:rounded-2xl lg:w-[calc((100%-3rem)/4)]"
               >
                 <img
                   src={m.photo}
                   alt={`${m.first} ${m.last}`}
                   loading="lazy"
                   decoding="async"
-                  className="aspect-[600/690] w-full object-cover object-top"
+                  className="aspect-[600/900] w-full object-cover object-top sm:aspect-[600/690]"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[oklch(0.2_0.05_245)] via-[oklch(0.2_0.05_245/0.55)] via-35% to-transparent to-60%" />
-                <div className="absolute inset-x-0 bottom-0 p-5">
-                  <p className="font-display text-2xl leading-none text-white">{m.first}</p>
-                  <p className="mt-1 text-[28px] leading-none">
+                <div className="absolute inset-x-0 bottom-0 p-3 sm:p-5">
+                  <p className="font-display text-base leading-none text-white sm:text-2xl">{m.first}</p>
+                  <p className="mt-1 text-[18px] leading-none sm:text-[28px]">
                     <Accent>{m.last}</Accent>
                   </p>
-                  <div className="mt-4 h-px w-full bg-primary/80" />
-                  <p className="mt-3 text-sm leading-snug text-white/85">{m.text}</p>
+                  <div className="mt-2.5 h-px w-full bg-primary/80 sm:mt-4" />
+                  <p className="mt-2 line-clamp-3 text-[10.5px] leading-snug text-white/85 sm:mt-3 sm:line-clamp-none sm:text-sm">{m.text}</p>
                 </div>
               </article>
             ))}
