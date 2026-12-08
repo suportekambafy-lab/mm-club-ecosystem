@@ -103,8 +103,30 @@ const PROGRAMS: Program[] = [
 
 /* ------------------------------------------------------------------ */
 
+/** Versão de teste em azul (?tema=azul), só nesta página, para o victor comparar. */
+const BLUE_THEME = {
+  "--background": "oklch(0.15 0.035 262)",
+  "--foreground": "oklch(0.98 0.005 250)",
+  "--surface-1": "oklch(0.19 0.045 262)",
+  "--surface-2": "oklch(0.23 0.05 262)",
+  "--card": "oklch(0.19 0.045 262)",
+  "--muted": "oklch(0.24 0.04 262)",
+  "--muted-foreground": "oklch(0.75 0.03 255)",
+  "--primary": "oklch(0.64 0.19 256)",
+  "--primary-foreground": "oklch(0.99 0 0)",
+  "--gold-soft": "oklch(0.7 0.17 256)",
+  "--border": "oklch(1 0 0 / 10%)",
+  "--hairline": "oklch(0.64 0.19 256 / 35%)",
+  "--ring": "oklch(0.64 0.19 256 / 60%)",
+} as React.CSSProperties;
+
 export function ProgramsLanding() {
   const [scrolled, setScrolled] = useState(false);
+  const [blue, setBlue] = useState(false);
+
+  useEffect(() => {
+    setBlue(new URLSearchParams(window.location.search).get("tema") === "azul");
+  }, []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -114,7 +136,7 @@ export function ProgramsLanding() {
   }, []);
 
   return (
-    <div className="dark min-h-screen overflow-x-hidden bg-background text-foreground">
+    <div className="dark min-h-screen overflow-x-hidden bg-background text-foreground" style={blue ? BLUE_THEME : undefined}>
       <Nav scrolled={scrolled} />
       <Hero />
       <ProgramsGrid />
@@ -226,7 +248,7 @@ function Hero() {
       />
       <div
         aria-hidden
-        className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,oklch(0.13_0.003_60)_0%,oklch(0.13_0.003_60)_40%,oklch(0.13_0.003_60/0.55)_62%,oklch(0.13_0.003_60/0.1)_100%)] max-lg:bg-[linear-gradient(180deg,oklch(0.13_0.003_60/0.55)_0%,oklch(0.13_0.003_60/0.95)_55%)]"
+        className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,var(--background)_0%,var(--background)_40%,color-mix(in_oklab,var(--background)_55%,transparent)_62%,color-mix(in_oklab,var(--background)_10%,transparent)_100%)] max-lg:bg-[linear-gradient(180deg,color-mix(in_oklab,var(--background)_55%,transparent)_0%,color-mix(in_oklab,var(--background)_95%,transparent)_55%)]"
       />
       <div aria-hidden className="absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-t from-background to-transparent" />
 
@@ -650,7 +672,7 @@ function FinalCta() {
       <div className="relative mx-auto max-w-7xl overflow-hidden rounded-[32px] border border-hairline bg-surface-1 px-6 py-14 text-center sm:px-12 sm:py-20">
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_80%_at_50%_0%,oklch(0.82_0.13_82/0.22),transparent_70%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_80%_at_50%_0%,color-mix(in_oklab,var(--primary)_22%,transparent),transparent_70%)]"
         />
         <h2 className="relative mx-auto max-w-3xl font-display text-3xl leading-[1.04] tracking-tight sm:text-5xl">
           O teu próximo passo começa com uma aplicação.
