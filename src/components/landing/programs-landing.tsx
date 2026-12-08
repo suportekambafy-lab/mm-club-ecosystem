@@ -222,11 +222,11 @@ function Hero() {
         src={heroImg}
         alt=""
         aria-hidden
-        className="absolute inset-0 -z-20 h-full w-full object-cover object-[70%_30%] opacity-55"
+        className="absolute inset-y-0 right-0 -z-20 h-full w-full object-cover object-[60%_25%] opacity-50 lg:w-[62%] lg:object-[45%_30%] lg:opacity-90"
       />
       <div
         aria-hidden
-        className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,oklch(0.13_0.003_60)_0%,oklch(0.13_0.003_60/0.92)_38%,oklch(0.13_0.003_60/0.35)_100%)] max-lg:bg-[linear-gradient(180deg,oklch(0.13_0.003_60/0.55)_0%,oklch(0.13_0.003_60/0.95)_55%)]"
+        className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,oklch(0.13_0.003_60)_0%,oklch(0.13_0.003_60)_40%,oklch(0.13_0.003_60/0.55)_62%,oklch(0.13_0.003_60/0.1)_100%)] max-lg:bg-[linear-gradient(180deg,oklch(0.13_0.003_60/0.55)_0%,oklch(0.13_0.003_60/0.95)_55%)]"
       />
       <div aria-hidden className="absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-t from-background to-transparent" />
 
