@@ -1,12 +1,10 @@
 import { createFileRoute, Link, useNavigate, useSearch, redirect as routeRedirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { motion } from "motion/react";
-import { AlertCircle, ArrowRight, ArrowLeft, Mail, Lock } from "lucide-react";
+import { AlertCircle, ArrowRight, Mail, Lock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { clearIntendedPlan, intendedOfferPath, readIntendedPlan } from "@/lib/intended-plan";
-import { MMLogo } from "@/components/mm/logo";
+import { AuthShell, authButtonClass, authFieldClass } from "@/components/landing/auth-shell";
 import { toast } from "sonner";
-import authCover from "@/assets/auth-cover.jpg";
 import { reportAuthFailure } from "@/lib/security.functions";
 
 
@@ -145,209 +143,103 @@ function AuthPage() {
 
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <div className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
-        {/* ==== LEFT — Cinematic stage ==== */}
-        <aside className="relative hidden overflow-hidden bg-background lg:block">
-          {/* Editorial portrait */}
-          <img
-            src={authCover}
-            alt=""
-            aria-hidden
-            decoding="async"
-            fetchPriority="high"
-            width={900}
-            height={1350}
-            className="absolute inset-0 h-full w-full object-cover object-center"
-          />
-          {/* Vignette — top for logo, strong bottom for text */}
-          <div
-            aria-hidden
-            className="absolute inset-0"
-            style={{
-              background:
-                "linear-gradient(180deg, oklch(0.10 0.004 60 / 0.55) 0%, transparent 18%, transparent 65%, oklch(0.08 0.004 60 / 0.92) 100%)",
-            }}
-          />
-
-          {/* Content */}
-          <div className="relative z-10 flex h-full flex-col justify-between p-10 xl:p-14">
-            <Link to="/" aria-label="MM Club" className="text-white">
-              <MMLogo />
-            </Link>
-
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-              className="max-w-md"
+    <AuthShell
+      eyebrow="Área do aluno"
+      title="Bem-vindo de volta ao"
+      accent="MM Club."
+      subtitle="Entra com o email e a palavra-passe da tua conta para continuar onde ficaste."
+    >
+      {activeEmail && (
+        <div className="mt-8 rounded-[6px] border border-border bg-surface-1 p-4">
+          <p className="text-sm text-muted-foreground">
+            Sessão ativa como <span className="font-medium text-foreground">{activeEmail}</span>
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => navigate({ to: redirect ?? "/dashboard" })}
+              className="rounded-[6px] bg-[oklch(0.24_0.05_245)] px-4 py-2 text-sm font-medium text-white"
             >
-              <FeedbackMarquee />
-              <div className="mt-6 flex items-center gap-3 text-[10px] font-medium uppercase tracking-[0.32em] text-white/70">
-                <span className="h-px w-10 bg-white/40" />
-                Clube privado · Temporada 2026
-              </div>
-              <p className="mt-3 max-w-sm text-sm leading-relaxed text-white/75">
-                O ecossistema privado da Marca Milionária.
-              </p>
-            </motion.div>
-
+              Continuar
+            </button>
+            <button
+              type="button"
+              onClick={switchAccount}
+              className="rounded-[6px] border border-border bg-white px-4 py-2 text-sm font-medium"
+            >
+              Entrar com outra conta
+            </button>
           </div>
+        </div>
+      )}
 
-
-        </aside>
-
-        {/* ==== RIGHT — Form ==== */}
-        <section className="relative flex items-center justify-center px-5 py-10 sm:px-8 lg:px-14">
-          {/* Ambient on mobile */}
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0 -z-10 lg:hidden"
-            style={{
-              background:
-                "radial-gradient(50% 40% at 50% 10%, oklch(0.82 0.13 82 / 0.14), transparent 70%)",
+      {!activeEmail && (
+        <form onSubmit={onSubmit} className="mt-8 space-y-5">
+          <Field
+            label="Email"
+            icon={Mail}
+            type="email"
+            value={email}
+            onChange={(value) => {
+              setEmail(value);
+              setFormError(null);
             }}
+            autoComplete="email"
+            placeholder="o-teu-email@exemplo.com"
+            required
           />
-
-          <div className="w-full max-w-sm">
-            <div className="mb-8 flex items-center justify-between lg:hidden">
-              <Link to="/" aria-label="MM Club">
-                <MMLogo />
-              </Link>
-              <Link
-                to="/"
-                className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-              >
-                <ArrowLeft className="h-3 w-3" /> Início
-              </Link>
-            </div>
-
-            <div className="hidden justify-end lg:flex">
-              <Link
-                to="/"
-                className="inline-flex items-center gap-1 text-xs text-muted-foreground transition hover:text-foreground"
-              >
-                <ArrowLeft className="h-3 w-3" /> Voltar ao site
-              </Link>
-            </div>
-
-            <motion.div
-              key="signin"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4 }}
-              className="mt-6 lg:mt-8"
-            >
-              <div className="flex items-center gap-3 text-[10px] font-medium uppercase tracking-[0.28em] text-muted-foreground">
-                <span className="h-px w-8 bg-hairline" />
-                Regresso ao clube
-              </div>
-              <h1 className="mt-5 font-display text-4xl leading-[1.05] tracking-tight text-foreground lg:text-5xl">
-                Entra.
-              </h1>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Continua onde ficaste no ecossistema MM.
-              </p>
-            </motion.div>
-
-            {activeEmail && (
-              <div className="mt-6 rounded-xl border border-border bg-muted/30 p-4">
-                <p className="text-sm text-muted-foreground">
-                  Sessão ativa como <span className="font-medium text-foreground">{activeEmail}</span>
-                </p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => navigate({ to: redirect ?? "/dashboard" })}
-                    className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-                  >
-                    Continuar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={switchAccount}
-                    className="rounded-lg border border-border px-4 py-2 text-sm font-medium"
-                  >
-                    Entrar com outra conta
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {!activeEmail && (
-            <form onSubmit={onSubmit} className="mt-8 space-y-4">
-              <Field
-                label="Email"
-                icon={Mail}
-                type="email"
-                value={email}
-                onChange={(value) => {
-                  setEmail(value);
-                  setFormError(null);
-                }}
-                autoComplete="email"
-                required
-              />
-              <Field
-                label="Palavra-passe"
-                icon={Lock}
-                type="password"
-                value={password}
-                onChange={(value) => {
-                  setPassword(value);
-                  setFormError(null);
-                }}
-                autoComplete="current-password"
-                required
-                minLength={6}
-              />
-
-              {formError && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-                >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{formError}</span>
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="group mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground shadow-[0_20px_60px_-20px_oklch(0.82_0.13_82_/_0.7)] transition hover:bg-gold-soft disabled:opacity-50"
-              >
-                {loading ? "A processar…" : "Entrar no clube"}
-                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-              </button>
-            </form>
-            )}
-
-            {!activeEmail && (
+          <div>
+            <Field
+              label="Palavra-passe"
+              icon={Lock}
+              type="password"
+              value={password}
+              onChange={(value) => {
+                setPassword(value);
+                setFormError(null);
+              }}
+              autoComplete="current-password"
+              required
+              minLength={6}
+            />
+            <div className="mt-2 flex justify-end">
               <button
                 type="button"
                 onClick={sendReset}
                 disabled={loading}
-                className="mt-4 text-xs text-muted-foreground underline-offset-4 transition hover:text-foreground hover:underline disabled:opacity-50"
+                className="text-xs font-medium text-primary underline-offset-4 transition hover:underline disabled:opacity-50"
               >
                 Esqueci-me da palavra-passe
               </button>
-            )}
-
-
-
-            <footer className="mt-12 text-center text-[11px] text-muted-foreground">
-              <nav className="flex flex-wrap justify-center gap-x-4 gap-y-1.5">
-                <Link to="/" className="hover:text-foreground">Início</Link>
-                <Link to="/termos" className="hover:text-foreground">Termos do Contrato</Link>
-                <Link to="/privacidade" className="hover:text-foreground">Privacidade</Link>
-              </nav>
-              <p className="mt-3">© {new Date().getFullYear()} MM Club · Marca Milionária · Kambafy, LLC</p>
-            </footer>
+            </div>
           </div>
-        </section>
-      </div>
-    </div>
+
+          {formError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-[6px] border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{formError}</span>
+            </div>
+          )}
+
+          <button type="submit" disabled={loading} className={authButtonClass}>
+            {loading ? "A entrar…" : "Entrar"}
+            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+          </button>
+        </form>
+      )}
+
+      {!activeEmail && (
+        <p className="mt-8 text-sm text-muted-foreground">
+          Ainda não és aluno?{" "}
+          <Link to="/aplicacao" className="font-semibold text-foreground underline decoration-primary decoration-2 underline-offset-4">
+            Candidata-te ao MM Club
+          </Link>
+        </p>
+      )}
+    </AuthShell>
   );
 }
 
@@ -392,6 +284,7 @@ function Field({
   autoComplete,
   required,
   minLength,
+  placeholder,
 }: {
   label: string;
   icon: typeof Mail;
@@ -401,14 +294,13 @@ function Field({
   autoComplete?: string;
   required?: boolean;
   minLength?: number;
+  placeholder?: string;
 }) {
   return (
     <label className="block">
-      <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground">
-        {label}
-      </span>
+      <span className="text-sm font-medium text-foreground">{label}</span>
       <div className="group relative mt-2">
-        <Icon className="pointer-events-none absolute left-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground transition group-focus-within:text-primary" />
+        <Icon className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground transition group-focus-within:text-primary" />
         <input
           type={type}
           value={value}
@@ -416,51 +308,10 @@ function Field({
           autoComplete={autoComplete}
           required={required}
           minLength={minLength}
-          className="w-full rounded-xl border border-border bg-surface-1 py-3.5 pl-11 pr-4 text-sm text-foreground placeholder:text-muted-foreground/60 outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
+          placeholder={placeholder}
+          className={authFieldClass}
         />
       </div>
     </label>
   );
 }
-
-const FEEDBACKS = [
-  { name: "Ricardo M.", role: "Fundador · Agência", quote: "Em 90 dias reposicionei a marca e triplicámos o ticket médio." },
-  { name: "Sofia A.", role: "Consultora", quote: "O ecossistema MM deu-me clareza estratégica que nenhum curso deu." },
-  { name: "João P.", role: "CEO · SaaS", quote: "Passei de operador a dono. A comunidade é de outro nível." },
-  { name: "Marta L.", role: "Coach executiva", quote: "Autoridade real, sem showoff. É isto que faltava no mercado." },
-  { name: "André S.", role: "Investidor", quote: "Networking premium a sério. Já fechei duas parcerias aqui dentro." },
-  { name: "Inês R.", role: "Founder · D2C", quote: "As ferramentas e as lives valem sozinhas o investimento anual." },
-];
-
-function FeedbackMarquee() {
-  const items = [...FEEDBACKS, ...FEEDBACKS];
-  return (
-    <div
-      className="relative h-40 overflow-hidden"
-      style={{
-        maskImage:
-          "linear-gradient(180deg, transparent 0%, black 18%, black 82%, transparent 100%)",
-        WebkitMaskImage:
-          "linear-gradient(180deg, transparent 0%, black 18%, black 82%, transparent 100%)",
-      }}
-    >
-      <div className="animate-[mm-marquee-y_28s_linear_infinite] flex flex-col gap-3">
-        {items.map((f, i) => (
-          <figure
-            key={i}
-            className="rounded-xl border border-white/10 bg-white/[0.04] p-3 backdrop-blur-sm"
-          >
-            <blockquote className="text-[12.5px] leading-snug text-white/85">
-              “{f.quote}”
-            </blockquote>
-            <figcaption className="mt-1.5 text-[10px] uppercase tracking-[0.2em] text-white/50">
-              {f.name} · {f.role}
-            </figcaption>
-          </figure>
-        ))}
-      </div>
-      <style>{`@keyframes mm-marquee-y { from { transform: translateY(0); } to { transform: translateY(-50%); } }`}</style>
-    </div>
-  );
-}
-
