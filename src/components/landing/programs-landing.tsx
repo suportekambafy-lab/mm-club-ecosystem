@@ -415,6 +415,11 @@ function Journey() {
 /* ---------- ECOSSISTEMA ---------- */
 
 function Ecosystem() {
+  const scroller = useRef<HTMLDivElement>(null);
+  const scrollBy = (dir: 1 | -1) => {
+    const el = scroller.current;
+    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: "smooth" });
+  };
   const pillars = [
     {
       icon: GraduationCap,
@@ -450,16 +455,42 @@ function Ecosystem() {
   return (
     <section id="ecossistema" className="scroll-mt-20 bg-surface-1 py-16 sm:py-24">
       <div className="mx-auto max-w-7xl px-5 sm:px-6">
-        <SectionHead
-          eyebrow="Ecossistema"
-          title="Tudo o que precisas"
-          accent="num só lugar."
-          text="Em qualquer programa tens acesso às mesmas ferramentas do clube."
-        />
-        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <SectionHead
+            eyebrow="Ecossistema"
+            title="Tudo o que precisas"
+            accent="num só lugar."
+            text="Em qualquer programa tens acesso às mesmas ferramentas do clube."
+          />
+          <div className="hidden gap-2 sm:flex">
+            <button
+              type="button"
+              aria-label="Anterior"
+              onClick={() => scrollBy(-1)}
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-foreground/20 text-foreground transition hover:border-primary hover:bg-primary hover:text-primary-foreground"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              aria-label="Seguinte"
+              onClick={() => scrollBy(1)}
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-foreground/20 text-foreground transition hover:border-primary hover:bg-primary hover:text-primary-foreground"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+        <div
+          ref={scroller}
+          className="-mx-5 mt-10 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-5 px-5 pb-2 [scrollbar-width:none] sm:mx-0 sm:scroll-px-0 sm:px-0 [&::-webkit-scrollbar]:hidden"
+        >
           {pillars.map(({ icon: Icon, name, text }, i) => (
-            <div key={name} className="group relative overflow-hidden rounded-2xl border border-border bg-background">
-              <div className="relative h-40 overflow-hidden">
+            <div
+              key={name}
+              className="group relative w-[82%] shrink-0 snap-start overflow-hidden rounded-2xl border border-border bg-background sm:w-[46%] lg:w-[calc((100%-2rem)/3.3)]"
+            >
+              <div className="relative h-44 overflow-hidden">
                 <EcoPanel icon={Icon} index={i} />
               </div>
               <div className="relative p-6">
@@ -470,6 +501,7 @@ function Ecosystem() {
             </div>
           ))}
         </div>
+        <p className="mt-4 text-center text-xs text-muted-foreground sm:hidden">Desliza para o lado para ver mais</p>
       </div>
     </section>
   );
