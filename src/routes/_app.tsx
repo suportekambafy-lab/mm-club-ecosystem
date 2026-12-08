@@ -2,7 +2,7 @@ import { AccountMenu } from "@/components/mm/account-menu";
 import { createFileRoute, Link, Outlet, redirect, useRouter, useRouterState } from "@tanstack/react-router";
 import { SupportWidget } from "@/components/mm/support-widget";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { NAVY_HEX } from "@/components/landing/navy-chrome";
+import { PalettePicker, useBrandPalette } from "@/components/mm/palette-picker";
 import { cachedAvatarUrl, resolveAvatarUrl } from "@/lib/avatar-cache";
 import {
   subscribe as subscribeOverlay,
@@ -284,7 +284,7 @@ function AppLayout() {
   const accessState = useClubAccessExpiry(initialAuthUser.id);
   const hasAccess = accessState?.hasAccess ?? ownAccess;
   const contentLocked = !hasAccess && (isLockedPath(pathname) || /^\/academia\/[^/]+\/(?!$)/.test(pathname));
-  const { preference: themePref, toggle: toggleTheme, mounted: themeMounted } = useTheme();
+  const { theme: resolvedTheme, preference: themePref, toggle: toggleTheme, setPreference: setThemePref, mounted: themeMounted } = useTheme();
   const codeAccepted = initialCodeAccepted;
   const [authUser, setAuthUser] = useState<User | null>(initialAuthUser);
   const [avatarSrc, setAvatarSrc] = useState<string | null>(null);
@@ -293,42 +293,7 @@ function AppLayout() {
 
   useSessionGuard(authUser?.id ?? null);
   // Nova identidade (azul-marinho, branco e dourado) só na área dos alunos.
-  useEffect(() => {
-    const html = document.documentElement;
-    html.classList.add("brand-navy");
-    // Zonas do iPhone (barra de estado e indicador) com a cor das barras:
-    // branco no modo claro, azul-marinho no escuro.
-    const paint = () => {
-      const color = html.classList.contains("dark") ? NAVY_HEX : "#ffffff";
-      html.style.backgroundColor = color;
-      document.body.style.backgroundColor = color;
-      let metas = Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'));
-      if (metas.length === 0) {
-        const m = document.createElement("meta");
-        m.name = "theme-color";
-        document.head.appendChild(m);
-        metas = [m];
-      }
-      metas.forEach((m) => (m.content = color));
-    };
-    paint();
-    const obs = new MutationObserver(paint);
-    obs.observe(html, { attributes: true, attributeFilter: ["class"] });
-    let link = document.getElementById("mm-accent-font") as HTMLLinkElement | null;
-    if (!link) {
-      link = document.createElement("link");
-      link.id = "mm-accent-font";
-      link.rel = "stylesheet";
-      link.href = "https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap";
-      document.head.appendChild(link);
-    }
-    return () => {
-      obs.disconnect();
-      html.classList.remove("brand-navy");
-      html.style.backgroundColor = "";
-      document.body.style.backgroundColor = "";
-    };
-  }, []);
+  useBrandPalette();
   useEffect(() => {
     if (authUser?.id) void pingLastSeen(authUser.id);
   }, [authUser?.id]);
@@ -713,6 +678,8 @@ function AppLayout() {
       className="h-[100svh] max-h-[100svh] max-w-full overflow-hidden bg-background text-foreground lg:h-dvh lg:max-h-dvh"
       style={{ ["--mm-sidebar-w" as string]: collapsed ? "76px" : "288px" } as React.CSSProperties}
     >
+
+      <PalettePicker isDark={resolvedTheme === "dark"} onTheme={setThemePref} />
 
       {/* Desktop Sidebar */}
       <aside
