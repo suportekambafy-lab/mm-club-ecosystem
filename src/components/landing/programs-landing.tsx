@@ -620,31 +620,47 @@ function Results() {
 const FAQ: { q: string; a: string }[] = [
   {
     q: "O que é o MM Club?",
-    a: "É o clube privado da Marca Milionária: programas online com aulas, comunidade, lives, a IA MM Inteligence e as ferramentas do MM Studio, tudo na mesma plataforma.",
+    a: "É o clube privado da Marca Milionária para quem quer construir um negócio online. Cada programa junta aulas gravadas passo a passo, lives com mentores, uma comunidade de membros e ferramentas de IA, tudo numa só plataforma que usas no computador ou como app no telemóvel. A ideia não é só ver aulas: é aplicar, tirar dúvidas e avançar com acompanhamento.",
   },
   {
-    q: "Que programa devo escolher?",
-    a: "Depende do teu objetivo: vender online com a tua marca, vender com pagamento na entrega, vender o teu conhecimento ou usar IA no negócio. Na aplicação ajudamos-te a escolher.",
+    q: "Que programa é o certo para mim?",
+    a: "Depende do que queres construir. O E-commerce é para criar a tua loja online e marca própria; o Cash on Delivery é para vender com pagamento na entrega; o Infoprodutos é para transformar o que sabes em cursos e produtos digitais; e o IA é para usar inteligência artificial no teu negócio. Se tiveres dúvidas, envia a aplicação: na conversa com a equipa vemos o teu momento e dizemos-te qual faz mais sentido.",
   },
   {
-    q: "Como entro?",
-    a: "Envias a aplicação (são umas perguntas rápidas) e a nossa equipa entra em contacto contigo no WhatsApp para te explicar as condições.",
+    q: "Como funciona a entrada?",
+    a: "Primeiro envias a aplicação, que são 13 perguntas rápidas (cerca de 2 minutos). Depois alguém da nossa equipa fala contigo no WhatsApp para perceber o teu objetivo e a tua situação, e explica-te as condições do programa. Se fizer sentido para os dois lados, recebes o link de pagamento e o acesso fica ativo assim que o pagamento é confirmado.",
   },
   {
-    q: "Preciso de experiência?",
-    a: "Não. Os programas começam do zero e avançam passo a passo, ao teu ritmo.",
+    q: "O que recebo ao entrar?",
+    a: "Acesso às aulas e módulos do teu programa na Academia, às lives e às respetivas gravações, à comunidade de membros e às ferramentas do MM Studio para criar imagens e vídeos com IA. Tens também a MM Inteligence, uma IA que conhece as aulas e te ajuda a tirar dúvidas a qualquer hora. Ao concluir um curso, recebes o certificado.",
   },
   {
-    q: "As aulas são ao vivo ou gravadas?",
-    a: "As aulas dos programas são gravadas e ficam na Academia para veres ao teu ritmo. Há também lives com a equipa e convidados.",
+    q: "Preciso de experiência ou de já ter um negócio?",
+    a: "Não. Os programas começam pelo básico e avançam passo a passo, por isso servem para quem está a começar do zero. Quem já vende também aproveita, porque encontra estratégias e ferramentas para crescer. O mais importante é teres tempo para aplicar o que aprendes.",
+  },
+  {
+    q: "Quanto tempo preciso por semana?",
+    a: "Vais ao teu ritmo, porque as aulas ficam gravadas e disponíveis a qualquer hora. Recomendamos pelo menos uma aula por semana, aplicada ao teu negócio: quem mantém esse ritmo é quem avança mais. As lives ficam gravadas se não puderes assistir em direto.",
+  },
+  {
+    q: "Os resultados são garantidos?",
+    a: "Não. O MM Club dá-te o método, o acompanhamento e as ferramentas, mas os resultados dependem do trabalho, do tempo e do investimento de cada pessoa. Os depoimentos que vês nesta página são de alunos reais e mostram o que é possível, não uma promessa.",
+  },
+  {
+    q: "Durante quanto tempo tenho acesso?",
+    a: "O acesso dura 6 meses a contar da confirmação do pagamento, salvo se a oferta que escolheres indicar outro prazo. Nesse período podes ver e rever as aulas as vezes que quiseres.",
+  },
+  {
+    q: "Posso pagar em prestações?",
+    a: "Sim, em algumas ofertas. As opções de pagamento são explicadas na conversa com a equipa e aparecem no link de pagamento. Pagar em prestações não muda o valor total.",
   },
   {
     q: "Posso pedir reembolso?",
-    a: "Sim, nas condições dos Termos do Contrato: tens 14 dias para pedir o reembolso se não tiveres consumido o conteúdo.",
+    a: "Sim. Tens 14 dias a contar da compra para pedir o reembolso, desde que não tenhas consumido nenhum conteúdo (abrir uma aula, uma live ou usar uma ferramenta conta como consumo). As regras completas estão nos Termos do Contrato.",
   },
   {
     q: "Como falo com a equipa?",
-    a: "Pela página de suporte ou pelo email geral@mmclub.pt.",
+    a: "Antes de entrar, o caminho mais rápido é enviar a aplicação: a equipa fala contigo no WhatsApp. Para outras questões, usa a página de suporte ou escreve para geral@mmclub.pt.",
   },
 ];
 
