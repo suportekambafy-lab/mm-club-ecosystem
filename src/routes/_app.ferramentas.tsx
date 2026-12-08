@@ -115,10 +115,10 @@ function FerramentasHome() {
       <header className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary">MM Studio · Ferramentas</p>
-          <h1 className="mt-2 font-display text-[34px] font-bold uppercase leading-[0.95] tracking-[-0.03em] text-foreground md:text-[56px]">
+          <h1 className="mt-2 font-display text-[34px] font-bold leading-[0.95] tracking-[-0.03em] text-foreground md:text-[56px]">
             Cria com IA
             <br />
-            <span className="text-primary">em poucos cliques.</span>
+            <em>em poucos cliques.</em>
           </h1>
           <p className="mt-3 max-w-md text-sm text-muted-foreground md:text-[15px]">
             Escolhe o que queres fazer. Sem escrever prompts, sem fotógrafo.
@@ -333,7 +333,7 @@ function ToolCard({
         aria-disabled="true"
         className="flex w-[72%] shrink-0 snap-start cursor-not-allowed select-none flex-col overflow-hidden rounded-[24px] bg-surface-1 sm:w-[44%] lg:w-[31%] ring-1 ring-border"
       >
-        <div className="relative aspect-square overflow-hidden bg-[#0d0c0b] sm:aspect-[4/3]">
+        <div className="relative aspect-square overflow-hidden bg-[#072135] sm:aspect-[4/3]">
           <div className="absolute inset-0 opacity-40 grayscale">{preview}</div>
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/35">
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-black/60 text-white ring-1 ring-white/20 backdrop-blur">
@@ -361,7 +361,7 @@ function ToolCard({
       to={to}
       className="group flex w-[72%] shrink-0 snap-start flex-col overflow-hidden rounded-[24px] bg-surface-1 sm:w-[44%] lg:w-[31%] ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/50"
     >
-      <div className="relative aspect-square overflow-hidden bg-[#0d0c0b] sm:aspect-[4/3]">
+      <div className="relative aspect-square overflow-hidden bg-[#072135] sm:aspect-[4/3]">
         <div className="absolute inset-0 transition duration-700 group-hover:scale-[1.04]">{preview}</div>
         <span className="absolute right-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur md:right-3 md:top-3 md:px-2.5 md:py-1">
           {price}
@@ -391,7 +391,7 @@ function ToolCard({
 function PhotoPreview({ photo, last }: { photo: string | null; last: string | null }) {
   if (last) return <Thumb src={last} className="object-[center_25%]" />;
   return (
-    <div className="relative h-full w-full" style={{ background: "radial-gradient(90% 80% at 50% 10%, #3a2a17, #0d0c0b 70%)" }}>
+    <div className="relative h-full w-full" style={{ background: "radial-gradient(90% 80% at 50% 10%, #3d3a33, #072135 70%)" }}>
       {(["beleza", "luxo", "tecnologia"] as const).map((id, i) => (
         <div
           key={id}
@@ -412,7 +412,7 @@ function PhotoPreview({ photo, last }: { photo: string | null; last: string | nu
 function VideoPreview({ photo, last, example }: { photo: string | null; last: AssetRow | null; example: ShowcaseItem | null }) {
   const m = moodOf("cinematografico");
   return (
-    <div className="relative flex h-full w-full items-center justify-center" style={{ background: `radial-gradient(90% 80% at 50% 0%, ${m.glow}55, #0b0d0f 70%)` }}>
+    <div className="relative flex h-full w-full items-center justify-center" style={{ background: `radial-gradient(90% 80% at 50% 0%, ${m.glow}55, #072135 70%)` }}>
       <div className="relative h-[82%] overflow-hidden rounded-xl shadow-[0_20px_40px_-12px_rgba(0,0,0,0.8)] ring-1 ring-white/15" style={{ aspectRatio: "9 / 16" }}>
         {example ? (
           <ShowcaseMedia item={example} />
@@ -438,7 +438,7 @@ function VideoPreview({ photo, last, example }: { photo: string | null; last: As
 function LogoPreview({ name, examples }: { name: string; examples: ShowcaseItem[] }) {
   if (examples.length >= 4) {
     return (
-      <div className="grid h-full w-full grid-cols-2 gap-2 bg-[#0d0c0b] p-3">
+      <div className="grid h-full w-full grid-cols-2 gap-2 bg-[#072135] p-3">
         {examples.slice(0, 4).map((it) => (
           <div key={it.id} className="overflow-hidden rounded-lg bg-white">
             <ShowcaseMedia item={it} />
@@ -449,7 +449,7 @@ function LogoPreview({ name, examples }: { name: string; examples: ShowcaseItem[
   }
   if (examples.length > 0) {
     return (
-      <div className="flex h-full w-full items-center justify-center bg-[#0d0c0b] p-3">
+      <div className="flex h-full w-full items-center justify-center bg-[#072135] p-3">
         <div className="aspect-square h-full overflow-hidden rounded-xl">
           <ShowcaseMedia item={examples[0]} />
         </div>
@@ -457,7 +457,7 @@ function LogoPreview({ name, examples }: { name: string; examples: ShowcaseItem[
     );
   }
   return (
-    <div className="grid h-full w-full grid-cols-2 gap-2 bg-[#0d0c0b] p-3">
+    <div className="grid h-full w-full grid-cols-2 gap-2 bg-[#072135] p-3">
       {(["monograma", "luxo", "emblema", "tech"] as const).map((id) => (
         <div key={id} className="overflow-hidden rounded-lg [&>div]:h-full [&>div]:aspect-auto">
           <LogoArt id={id} name={name || "Marca"} />
@@ -470,7 +470,7 @@ function LogoPreview({ name, examples }: { name: string; examples: ShowcaseItem[
 function ThumbPreview({ example }: { example: ShowcaseItem | null }) {
   if (example) {
     return (
-      <div className="flex h-full w-full items-center justify-center" style={{ background: "radial-gradient(90% 80% at 50% 0%, #5a1d1d, #0d0c0b 70%)" }}>
+      <div className="flex h-full w-full items-center justify-center" style={{ background: "radial-gradient(90% 80% at 50% 0%, #5a1d1d, #072135 70%)" }}>
         <div className="aspect-video w-[84%] overflow-hidden rounded-xl shadow-[0_20px_40px_-12px_rgba(0,0,0,0.8)] ring-1 ring-white/10">
           <ShowcaseMedia item={example} />
         </div>
@@ -478,7 +478,7 @@ function ThumbPreview({ example }: { example: ShowcaseItem | null }) {
     );
   }
   return (
-    <div className="flex h-full w-full items-center justify-center" style={{ background: "radial-gradient(90% 80% at 50% 0%, #5a1d1d, #0d0c0b 70%)" }}>
+    <div className="flex h-full w-full items-center justify-center" style={{ background: "radial-gradient(90% 80% at 50% 0%, #5a1d1d, #072135 70%)" }}>
       <svg viewBox="0 0 160 90" className="w-[84%] overflow-hidden rounded-xl shadow-[0_20px_40px_-12px_rgba(0,0,0,0.8)]" aria-hidden>
         <defs>
           <linearGradient id="thumb-g" x1="0" x2="1">
@@ -514,7 +514,7 @@ function PersonArt({ tone, className }: { tone: string; className?: string }) {
 
 function SwapPreview({ avatar, example }: { avatar: string | null; example: ShowcaseItem | null }) {
   return (
-    <div className="relative flex h-full w-full items-center justify-center gap-1.5 pt-4 md:gap-3 md:pt-0" style={{ background: "radial-gradient(90% 80% at 50% 0%, #2a3a55, #0b0d0f 70%)" }}>
+    <div className="relative flex h-full w-full items-center justify-center gap-1.5 pt-4 md:gap-3 md:pt-0" style={{ background: "radial-gradient(90% 80% at 50% 0%, #2a3a55, #072135 70%)" }}>
       <div className="relative h-[56%] overflow-hidden rounded-xl opacity-70 md:h-[74%] ring-1 ring-white/10" style={{ aspectRatio: "9 / 16" }}>
         <PersonArt tone="#3b4a5c" className="h-full w-full" />
         <span className="absolute inset-x-0 bottom-1 text-center text-[9px] font-semibold text-white/80">Antes</span>
@@ -533,7 +533,7 @@ function SwapPreview({ avatar, example }: { avatar: string | null; example: Show
 function AvatarPreview({ avatars }: { avatars: string[] }) {
   const tones = ["#5a3d24", "#3b4a5c", "#4a2f45"];
   return (
-    <div className="relative h-full w-full" style={{ background: "radial-gradient(90% 80% at 50% 10%, #3a2a17, #0d0c0b 70%)" }}>
+    <div className="relative h-full w-full" style={{ background: "radial-gradient(90% 80% at 50% 10%, #3d3a33, #072135 70%)" }}>
       {tones.map((tone, i) => (
         <div
           key={tone}

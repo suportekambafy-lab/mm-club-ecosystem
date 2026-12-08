@@ -74,7 +74,7 @@ function ServicosPage() {
     <div className="mx-auto max-w-6xl space-y-8">
       <PageHero
         eyebrow="Serviços"
-        title="Serviços individuais"
+        title={<>Serviços <em>individuais</em></>}
         description="Escolhe o programa, aplica e a nossa equipa entra em contacto contigo."
       />
       <div className="grid gap-4 md:grid-cols-3">

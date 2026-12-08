@@ -316,7 +316,7 @@ function ProfilePage() {
     <div className="space-y-10">
       <PageHero
         eyebrow="Perfil"
-        title="A tua conta MM Club."
+        title={<>A tua conta <em>MM Club.</em></>}
         description="Gere os teus dados, a tua foto e acompanha o teu progresso."
       />
 

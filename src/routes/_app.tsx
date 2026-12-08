@@ -2,6 +2,7 @@ import { AccountMenu } from "@/components/mm/account-menu";
 import { createFileRoute, Link, Outlet, redirect, useRouter, useRouterState } from "@tanstack/react-router";
 import { SupportWidget } from "@/components/mm/support-widget";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { useNavyChrome } from "@/components/landing/navy-chrome";
 import { cachedAvatarUrl, resolveAvatarUrl } from "@/lib/avatar-cache";
 import {
   subscribe as subscribeOverlay,
@@ -291,6 +292,21 @@ function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useSessionGuard(authUser?.id ?? null);
+  // Nova identidade (azul-marinho, branco e dourado) só na área dos alunos.
+  useNavyChrome();
+  useEffect(() => {
+    const html = document.documentElement;
+    html.classList.add("brand-navy");
+    let link = document.getElementById("mm-accent-font") as HTMLLinkElement | null;
+    if (!link) {
+      link = document.createElement("link");
+      link.id = "mm-accent-font";
+      link.rel = "stylesheet";
+      link.href = "https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap";
+      document.head.appendChild(link);
+    }
+    return () => html.classList.remove("brand-navy");
+  }, []);
   useEffect(() => {
     if (authUser?.id) void pingLastSeen(authUser.id);
   }, [authUser?.id]);
@@ -535,7 +551,7 @@ function AppLayout() {
           </button>
         ) : (
           <>
-            <MMLogo />
+            <MMLogo gold />
             <div className="flex items-center gap-1">
               {/* Desktop collapse */}
               <button
@@ -609,7 +625,7 @@ function AppLayout() {
                         "group relative flex items-center rounded-xl transition-colors duration-200",
                         compact ? "justify-center px-2 py-3" : "gap-3 px-3 py-2.5 text-[13.5px] font-medium",
                         active
-                          ? "bg-foreground/[0.06] text-foreground dark:bg-primary/[0.12]"
+                          ? "bg-white/[0.08] text-foreground before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-primary"
                           : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
                       )}
                     >
@@ -678,6 +694,7 @@ function AppLayout() {
 
       {/* Desktop Sidebar */}
       <aside
+        data-brand-nav
         className={cn(
           "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-border bg-sidebar transition-[width] duration-200 ease-out lg:flex",
           collapsed ? "w-[76px]" : "w-72",
@@ -702,6 +719,7 @@ function AppLayout() {
           )}
         />
         <aside
+          data-brand-nav
           className={cn(
             "absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-border bg-sidebar shadow-2xl transition-transform duration-200 ease-out",
             mobileOpen ? "translate-x-0" : "-translate-x-full",
@@ -736,7 +754,7 @@ function AppLayout() {
 
           {/* Mobile logo */}
           <div className="flex min-w-0 items-center lg:hidden">
-            <MMLogo className="min-w-0 max-[374px]:[&>span]:hidden" />
+            <MMLogo gold className="min-w-0 max-[374px]:[&>span]:hidden" />
           </div>
 
           <div
@@ -787,6 +805,7 @@ function AppLayout() {
           {pathname !== "/shorts" && (
           <div
             aria-hidden
+            data-app-glow
             className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
             style={{
               background:
@@ -871,11 +890,11 @@ function MobileTabBar({
     <nav
       aria-label="Navegação principal"
       data-mobile-tabbar
+      data-brand-nav={immersive ? undefined : ""}
       className={cn(
-        "fixed inset-x-0 z-40 flex justify-center px-3 lg:hidden transition-opacity",
-        // Flush to the very bottom in-browser (no empty band); only PWA
-        // standalone keeps the home-indicator inset.
-        "bottom-2 [@media(display-mode:standalone)]:bottom-[calc(env(safe-area-inset-bottom)+0.25rem)]",
+        "fixed inset-x-0 bottom-0 z-40 flex justify-center lg:hidden transition-opacity",
+        // Barra azul-marinho colada ao fundo; a zona do indicador do iPhone fica da mesma cor.
+        immersive ? "px-3 pb-2" : "border-t border-border bg-background pb-[env(safe-area-inset-bottom)]",
         overlayActive && "pointer-events-none opacity-0",
       )}
 
@@ -884,8 +903,8 @@ function MobileTabBar({
 
       <ul
         className={cn(
-          "flex w-full max-w-md items-stretch rounded-[24px] p-1.5 shadow-2xl backdrop-blur-2xl backdrop-saturate-150 ring-1 transition-colors",
-          immersive ? "bg-black/45 ring-white/15" : "bg-background/85 ring-border",
+          "flex w-full max-w-md items-stretch transition-colors",
+          immersive ? "rounded-[24px] bg-black/45 p-1.5 shadow-2xl ring-1 ring-white/15 backdrop-blur-2xl" : "px-1.5 pt-1",
         )}
       >
         {mobileTabs.map((tab) => {
@@ -902,7 +921,7 @@ function MobileTabBar({
                   active
                     ? immersive
                       ? "text-white"
-                      : "bg-primary/10 text-primary"
+                      : "text-primary"
                     : immersive
                       ? "text-white/80 hover:text-white"
                       : "text-muted-foreground hover:text-foreground",
@@ -922,7 +941,7 @@ function MobileTabBar({
             className={cn(
               "flex h-[52px] w-full flex-col items-center justify-center gap-1 rounded-[18px] text-[10.5px] font-semibold transition",
               profileActive
-                ? "bg-primary/10 text-primary"
+                ? "text-primary"
                 : immersive
                   ? "text-white/80 hover:text-white"
                   : "text-muted-foreground hover:text-foreground",

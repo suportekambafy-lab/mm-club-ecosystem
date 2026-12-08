@@ -235,7 +235,7 @@ function DashboardGreeting({ name }: { name: string | null }) {
       <div>
         <p className="text-sm capitalize text-muted-foreground">{date}</p>
         <h1 className="mt-1 font-display text-[32px] leading-none tracking-[-0.04em] text-foreground md:text-[40px]">
-          {hello}{first ? `, ${first}` : ""}.
+          {hello}{first ? <>, <em>{first}</em></> : ""}.
         </h1>
       </div>
     </header>

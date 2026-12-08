@@ -94,7 +94,7 @@ function LivesPage() {
       <PageHero
         eyebrow="Ao Vivo"
         icon={Radio}
-        title="O clube em direto."
+        title={<>O clube <em>em direto.</em></>}
         description="Um palco privado com o fundador e os especialistas MM. Todas as quartas, ao vivo e sempre disponível como replay."
         stats={[
           { value: liveNow.length > 0 ? "Agora" : upcoming.length, label: liveNow.length > 0 ? "Em direto" : "Agendadas" },

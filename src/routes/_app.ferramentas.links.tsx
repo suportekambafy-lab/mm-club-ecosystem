@@ -55,7 +55,7 @@ function LinksPage() {
     <div className="space-y-8">
       <PageHero
         eyebrow="Ferramentas · Links úteis"
-        title="A stack oficial do MM Club."
+        title={<>A stack oficial <em>do MM Club.</em></>}
         description="Todos os links das ferramentas que usamos nas aulas, sem perder tempo a procurar. Alguns são links de parceria e dão benefícios extra a quem entra por aqui."
       />
 

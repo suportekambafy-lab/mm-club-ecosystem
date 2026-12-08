@@ -115,7 +115,7 @@ function CertificadosPage() {
       <PageHero
         eyebrow="Conquistas"
         icon={Award}
-        title="Os teus certificados"
+        title={<>Os teus <em>certificados</em></>}
         description="Cada curso concluído a 100% liberta um certificado oficial MM Club com código público de verificação. Aqui vês o que já está pronto e quantas aulas faltam nos restantes."
         stats={[
           { value: issued.length, label: "Emitidos" },

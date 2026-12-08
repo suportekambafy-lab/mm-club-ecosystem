@@ -18,7 +18,7 @@ function EventsPage() {
       <PageHero
         icon={CalendarDays}
         eyebrow="Agenda"
-        title="Eventos do ecossistema."
+        title={<>Eventos do <em>ecossistema.</em></>}
         description="Masterclasses, encontros presenciais, networking e experiências premium do MM Club."
       />
 

@@ -820,3 +820,158 @@ html[data-live-immersive="1"] [data-mobile-tabbar] { display: none !important; }
   -webkit-text-stroke: 1.25px oklch(0.84 0.12 82 / 0.85);
   text-shadow: 0 10px 40px oklch(0 0 0 / 0.45);
 }
+
+/* ---------------------------------------------------------------
+ * Nova identidade (08/12) na área dos alunos: azul-marinho, branco
+ * e dourado, igual à página dos programas. Ativa só enquanto a área
+ * dos alunos está aberta (classe brand-navy no <html>, posta em _app).
+ * Comercial, Atendimento e Admin não são tocados.
+ * --------------------------------------------------------------- */
+html.brand-navy {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.24 0.05 245);
+  --surface-1: oklch(1 0 0);
+  --surface-2: oklch(0.965 0.006 245);
+  --surface-3: oklch(0.93 0.01 245);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.24 0.05 245);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.24 0.05 245);
+  --gold: oklch(0.68 0.08 72);
+  --gold-soft: oklch(0.74 0.08 74);
+  --gold-deep: oklch(0.58 0.08 70);
+  --primary: oklch(0.6 0.085 70);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.24 0.05 245);
+  --secondary-foreground: oklch(1 0 0);
+  --accent: oklch(0.24 0.05 245);
+  --accent-foreground: oklch(1 0 0);
+  --violet: oklch(0.24 0.05 245);
+  --violet-soft: oklch(0.35 0.06 245);
+  --violet-deep: oklch(0.2 0.045 245);
+  --muted: oklch(0.965 0.006 245);
+  --muted-foreground: oklch(0.47 0.03 245);
+  --border: oklch(0.24 0.05 245 / 11%);
+  --hairline: oklch(0.68 0.08 72 / 35%);
+  --input: oklch(0.24 0.05 245 / 16%);
+  --ring: oklch(0.68 0.08 72 / 60%);
+  --chart-1: oklch(0.68 0.08 72);
+  --chart-2: oklch(0.24 0.05 245);
+  --chart-3: oklch(0.5 0.06 245);
+  --chart-4: oklch(0.8 0.07 78);
+  --chart-5: oklch(0.7 0.04 245);
+  --sidebar: oklch(0.24 0.05 245);
+  --sidebar-foreground: oklch(0.98 0.003 80);
+  --sidebar-primary: oklch(0.74 0.08 74);
+  --sidebar-primary-foreground: oklch(0.24 0.05 245);
+  --sidebar-accent: oklch(0.3 0.055 245);
+  --sidebar-accent-foreground: oklch(0.98 0.003 80);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.74 0.08 74 / 60%);
+  --hero-shade: oklch(0.19 0.045 245);
+}
+
+html.brand-navy.dark {
+  --background: oklch(0.2 0.045 245);
+  --foreground: oklch(0.97 0.004 80);
+  --surface-1: oklch(0.24 0.05 245);
+  --surface-2: oklch(0.28 0.052 245);
+  --surface-3: oklch(0.32 0.055 245);
+  --card: oklch(0.24 0.05 245);
+  --card-foreground: oklch(0.97 0.004 80);
+  --popover: oklch(0.25 0.05 245);
+  --popover-foreground: oklch(0.97 0.004 80);
+  --gold: oklch(0.74 0.08 74);
+  --gold-soft: oklch(0.8 0.07 78);
+  --gold-deep: oklch(0.66 0.08 72);
+  --primary: oklch(0.74 0.08 74);
+  --primary-foreground: oklch(0.2 0.045 245);
+  --secondary: oklch(0.74 0.08 74);
+  --secondary-foreground: oklch(0.2 0.045 245);
+  --accent: oklch(0.74 0.08 74);
+  --accent-foreground: oklch(0.2 0.045 245);
+  --violet: oklch(0.74 0.08 74);
+  --violet-soft: oklch(0.8 0.07 78);
+  --violet-deep: oklch(0.66 0.08 72);
+  --muted: oklch(0.27 0.05 245);
+  --muted-foreground: oklch(0.78 0.02 245);
+  --border: oklch(1 0 0 / 10%);
+  --hairline: oklch(0.74 0.08 74 / 30%);
+  --input: oklch(1 0 0 / 12%);
+  --ring: oklch(0.74 0.08 74 / 60%);
+  --sidebar: oklch(0.24 0.05 245);
+  --sidebar-accent: oklch(0.3 0.055 245);
+  --sidebar-border: oklch(1 0 0 / 8%);
+}
+
+/* Barras de navegação sempre em azul-marinho (menu lateral, topo e barra do
+ * telemóvel), como o cabeçalho do site. */
+html.brand-navy [data-brand-nav],
+html.brand-navy .hero-theme {
+  --background: oklch(0.24 0.05 245);
+  --foreground: oklch(0.98 0.003 80);
+  --card: oklch(0.29 0.055 245);
+  --surface-1: oklch(0.29 0.055 245);
+  --surface-2: oklch(0.33 0.055 245);
+  --muted-foreground: oklch(0.82 0.02 245);
+  --border: oklch(1 0 0 / 13%);
+  --hairline: oklch(0.74 0.08 74 / 35%);
+  --primary: oklch(0.74 0.08 74);
+  --primary-foreground: oklch(0.24 0.05 245);
+  --sidebar-accent: oklch(0.3 0.055 245);
+  --hero-shade: oklch(0.19 0.045 245);
+  color: var(--foreground);
+}
+@media (max-width: 1023px) {
+  html.brand-navy [data-app-topbar] {
+    --background: oklch(0.24 0.05 245);
+    --foreground: oklch(0.98 0.003 80);
+    --surface-1: oklch(0.29 0.055 245);
+    --surface-2: oklch(0.33 0.055 245);
+    --muted-foreground: oklch(0.82 0.02 245);
+    --border: oklch(1 0 0 / 13%);
+    --primary: oklch(0.74 0.08 74);
+    background-color: var(--background) !important;
+    color: var(--foreground);
+  }
+}
+
+/* Sem brilhos dourados/violeta por trás; fundo limpo. */
+html.brand-navy body { background-image: none; }
+html.brand-navy [data-app-glow] { display: none; }
+
+/* Cartões "palco" (topo das páginas): azul-marinho com luz dourada suave. */
+html.brand-navy .mm-stage,
+html.brand-navy:not(.dark) .mm-stage {
+  background:
+    radial-gradient(90% 120% at 88% 0%, oklch(0.68 0.08 72 / 0.22) 0%, transparent 55%),
+    radial-gradient(60% 80% at 0% 100%, oklch(0.32 0.06 245 / 0.6) 0%, transparent 60%),
+    oklch(0.24 0.05 245);
+}
+html.brand-navy.dark .mm-stage {
+  box-shadow: inset 0 0 0 1px oklch(0.74 0.08 74 / 0.18);
+}
+html.brand-navy .mm-numeral,
+html.brand-navy:not(.dark) .hero-theme .mm-numeral {
+  -webkit-text-stroke: 1.25px oklch(0.74 0.08 74 / 0.9);
+  text-shadow: none;
+}
+html.brand-navy:not(.dark) .mm-numeral {
+  -webkit-text-stroke: 1.25px oklch(0.6 0.085 70 / 0.9);
+}
+
+/* Títulos: uma parte em itálico dourado, como no site. */
+html.brand-navy h1 em,
+html.brand-navy h2 em,
+html.brand-navy .mm-accent {
+  font-family: "Instrument Serif", Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--primary);
+}
+
+html.brand-navy ::selection { background: oklch(0.68 0.08 72 / 0.3); }
+html.brand-navy :focus-visible {
+  box-shadow: 0 0 0 2px var(--color-background), 0 0 0 4px oklch(0.68 0.08 72 / 0.6);
+}
