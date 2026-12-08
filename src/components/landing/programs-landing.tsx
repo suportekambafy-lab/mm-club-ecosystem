@@ -22,8 +22,7 @@ import {
 import { MMLogo } from "@/components/mm/logo";
 import mmIcon from "@/assets/mm-icon.png.asset.json";
 import { cn } from "@/lib/utils";
-import depoVendas from "@/assets/depoimento-vendas.jpg.asset.json";
-import depoShopify from "@/assets/depoimento-shopify.jpg.asset.json";
+import { VideoTestimonialsGrid } from "./video-testimonials";
 import heroImg from "@/assets/home-mentor-aula.jpg";
 import { EcoPanel } from "./eco-illustrations";
 import { MobileTabBar } from "./mobile-tab-bar";
@@ -152,7 +151,7 @@ const NAV_LINKS: [string, string][] = [
   ["Programas", "programas"],
   ["Ecossistema", "ecossistema"],
   ["Mentores", "mentores"],
-  ["Resultados", "resultados"],
+  ["Depoimentos", "resultados"],
   ["Perguntas", "perguntas"],
 ];
 
@@ -602,28 +601,15 @@ function Mentors() {
 function Results() {
   return (
     <section id="resultados" className="scroll-mt-20 bg-surface-1 py-14 sm:py-24">
-      <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 sm:px-6 lg:grid-cols-2 lg:gap-16">
+      <div className="mx-auto max-w-7xl px-5 sm:px-6">
         <SectionHead
-          eyebrow="Resultados"
-          title="Resultados"
-          accent="de alunos."
-          text="Capturas partilhadas por alunos do MM Club na comunidade. Os resultados dependem do trabalho de cada um."
+          eyebrow="Depoimentos"
+          title="Ouve quem"
+          accent="já está dentro."
+          text="Alunos do MM Club contam a sua experiência. Os resultados dependem do trabalho de cada um."
         />
-        <div className="grid grid-cols-2 gap-3 sm:gap-4">
-          <img
-            src={depoVendas.url}
-            alt="Resultado de vendas de um aluno MM Club"
-            loading="lazy"
-            decoding="async"
-            className="aspect-[4/5] w-full rounded-2xl object-cover ring-1 ring-border"
-          />
-          <img
-            src={depoShopify.url}
-            alt="Painel Shopify de um aluno MM Club"
-            loading="lazy"
-            decoding="async"
-            className="aspect-[4/5] w-full translate-y-6 rounded-2xl object-cover ring-1 ring-border"
-          />
+        <div className="mt-8 sm:mt-12">
+          <VideoTestimonialsGrid />
         </div>
       </div>
     </section>

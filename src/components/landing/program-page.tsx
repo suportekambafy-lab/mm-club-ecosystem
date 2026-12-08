@@ -28,8 +28,7 @@ import {
   type ProgramId,
 } from "@/components/landing/programs-landing";
 import mmIcon from "@/assets/mm-icon.png.asset.json";
-import depoVendas from "@/assets/depoimento-vendas.jpg.asset.json";
-import depoShopify from "@/assets/depoimento-shopify.jpg.asset.json";
+import { VideoTestimonialsGrid } from "./video-testimonials";
 import nightDesk from "@/assets/dashboard-hero.jpg";
 
 /* ------------------------------------------------------------------ */
@@ -440,18 +439,15 @@ export function ProgramPage({ id }: { id: ProgramId }) {
       {/* RESULTADOS */}
       {d.showResults && (
         <section className="bg-surface-1 py-14 sm:py-24">
-          <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 sm:px-6 lg:grid-cols-2 lg:gap-16">
-            <div>
-              <h2 className="font-display text-3xl leading-[1.08] tracking-tight sm:text-5xl">
-                Resultados <Accent>de alunos.</Accent>
-              </h2>
-              <p className="mt-4 text-muted-foreground">
-                Capturas partilhadas por alunos do MM Club na comunidade. Os resultados dependem do trabalho de cada um.
-              </p>
-            </div>
-            <div className="grid grid-cols-2 gap-3 sm:gap-4">
-              <img src={depoVendas.url} alt="Resultado de vendas de um aluno MM Club" loading="lazy" className="aspect-[4/5] w-full rounded-2xl object-cover ring-1 ring-border" />
-              <img src={depoShopify.url} alt="Painel Shopify de um aluno MM Club" loading="lazy" className="aspect-[4/5] w-full translate-y-6 rounded-2xl object-cover ring-1 ring-border" />
+          <div className="mx-auto max-w-7xl px-5 sm:px-6">
+            <h2 className="font-display text-3xl leading-[1.08] tracking-tight sm:text-5xl">
+              Ouve quem <Accent>já está dentro.</Accent>
+            </h2>
+            <p className="mt-4 max-w-2xl text-muted-foreground">
+              Alunos do MM Club contam a sua experiência. Os resultados dependem do trabalho de cada um.
+            </p>
+            <div className="mt-8 sm:mt-12">
+              <VideoTestimonialsGrid />
             </div>
           </div>
         </section>
