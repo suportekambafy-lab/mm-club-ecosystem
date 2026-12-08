@@ -904,9 +904,18 @@ html.brand-navy.dark {
   --sidebar-border: oklch(1 0 0 / 8%);
 }
 
-/* Barras de navegação sempre em azul-marinho (menu lateral, topo e barra do
- * telemóvel), como o cabeçalho do site. */
-html.brand-navy [data-brand-nav],
+/* Modo claro: menu lateral, topo e barra do telemóvel em branco, texto
+ * azul-marinho e destaques dourados. Modo escuro: tudo em azul-marinho. */
+html.brand-navy:not(.dark) {
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.24 0.05 245);
+  --sidebar-primary: oklch(0.6 0.085 70);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.965 0.006 245);
+  --sidebar-accent-foreground: oklch(0.24 0.05 245);
+  --sidebar-border: oklch(0.24 0.05 245 / 9%);
+}
+html.brand-navy.dark [data-brand-nav],
 html.brand-navy .hero-theme {
   --background: oklch(0.24 0.05 245);
   --foreground: oklch(0.98 0.003 80);
@@ -923,16 +932,16 @@ html.brand-navy .hero-theme {
   color: var(--foreground);
 }
 @media (max-width: 1023px) {
-  html.brand-navy [data-app-topbar] {
+  html.brand-navy.dark [data-app-topbar] {
     --background: oklch(0.24 0.05 245);
-    --foreground: oklch(0.98 0.003 80);
     --surface-1: oklch(0.29 0.055 245);
     --surface-2: oklch(0.33 0.055 245);
-    --muted-foreground: oklch(0.82 0.02 245);
     --border: oklch(1 0 0 / 13%);
-    --primary: oklch(0.74 0.08 74);
     background-color: var(--background) !important;
-    color: var(--foreground);
+  }
+  html.brand-navy:not(.dark) [data-app-topbar] {
+    background-color: var(--background) !important;
+    box-shadow: 0 1px 0 var(--color-border);
   }
 }
 

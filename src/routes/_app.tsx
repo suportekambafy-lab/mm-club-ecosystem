@@ -2,7 +2,7 @@ import { AccountMenu } from "@/components/mm/account-menu";
 import { createFileRoute, Link, Outlet, redirect, useRouter, useRouterState } from "@tanstack/react-router";
 import { SupportWidget } from "@/components/mm/support-widget";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { useNavyChrome } from "@/components/landing/navy-chrome";
+import { NAVY_HEX } from "@/components/landing/navy-chrome";
 import { cachedAvatarUrl, resolveAvatarUrl } from "@/lib/avatar-cache";
 import {
   subscribe as subscribeOverlay,
@@ -293,10 +293,27 @@ function AppLayout() {
 
   useSessionGuard(authUser?.id ?? null);
   // Nova identidade (azul-marinho, branco e dourado) só na área dos alunos.
-  useNavyChrome();
   useEffect(() => {
     const html = document.documentElement;
     html.classList.add("brand-navy");
+    // Zonas do iPhone (barra de estado e indicador) com a cor das barras:
+    // branco no modo claro, azul-marinho no escuro.
+    const paint = () => {
+      const color = html.classList.contains("dark") ? NAVY_HEX : "#ffffff";
+      html.style.backgroundColor = color;
+      document.body.style.backgroundColor = color;
+      let metas = Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'));
+      if (metas.length === 0) {
+        const m = document.createElement("meta");
+        m.name = "theme-color";
+        document.head.appendChild(m);
+        metas = [m];
+      }
+      metas.forEach((m) => (m.content = color));
+    };
+    paint();
+    const obs = new MutationObserver(paint);
+    obs.observe(html, { attributes: true, attributeFilter: ["class"] });
     let link = document.getElementById("mm-accent-font") as HTMLLinkElement | null;
     if (!link) {
       link = document.createElement("link");
@@ -305,7 +322,12 @@ function AppLayout() {
       link.href = "https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap";
       document.head.appendChild(link);
     }
-    return () => html.classList.remove("brand-navy");
+    return () => {
+      obs.disconnect();
+      html.classList.remove("brand-navy");
+      html.style.backgroundColor = "";
+      document.body.style.backgroundColor = "";
+    };
   }, []);
   useEffect(() => {
     if (authUser?.id) void pingLastSeen(authUser.id);
@@ -625,7 +647,7 @@ function AppLayout() {
                         "group relative flex items-center rounded-xl transition-colors duration-200",
                         compact ? "justify-center px-2 py-3" : "gap-3 px-3 py-2.5 text-[13.5px] font-medium",
                         active
-                          ? "bg-white/[0.08] text-foreground before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-primary"
+                          ? "bg-foreground/[0.06] text-foreground before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-primary"
                           : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
                       )}
                     >
