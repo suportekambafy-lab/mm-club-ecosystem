@@ -21,6 +21,7 @@ import { Route as CandidaturaCloserRouteImport } from './routes/candidatura-clos
 import { Route as ComercialLoginRouteImport } from './routes/comercial-login'
 import { Route as PagamentoRouteImport } from './routes/pagamento'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
+import { Route as ProgramasRouteImport } from './routes/programas'
 import { Route as QuizRouteImport } from './routes/quiz'
 import { Route as ReembolsosRouteImport } from './routes/reembolsos'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
@@ -238,6 +239,11 @@ const PagamentoRoute = PagamentoRouteImport.update({
 const PrivacidadeRoute = PrivacidadeRouteImport.update({
   id: '/privacidade',
   path: '/privacidade',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProgramasRoute = ProgramasRouteImport.update({
+  id: '/programas',
+  path: '/programas',
   getParentRoute: () => rootRouteImport,
 } as any)
 const QuizRoute = QuizRouteImport.update({
@@ -1124,6 +1130,7 @@ export interface FileRoutesByFullPath {
   '/comercial-login': typeof ComercialLoginRoute
   '/pagamento': typeof PagamentoRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/programas': typeof ProgramasRoute
   '/quiz': typeof QuizRoute
   '/reembolsos': typeof ReembolsosRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -1295,6 +1302,7 @@ export interface FileRoutesByTo {
   '/comercial-login': typeof ComercialLoginRoute
   '/pagamento': typeof PagamentoRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/programas': typeof ProgramasRoute
   '/quiz': typeof QuizRoute
   '/reembolsos': typeof ReembolsosRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -1462,6 +1470,7 @@ export interface FileRoutesById {
   '/comercial-login': typeof ComercialLoginRoute
   '/pagamento': typeof PagamentoRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/programas': typeof ProgramasRoute
   '/quiz': typeof QuizRoute
   '/reembolsos': typeof ReembolsosRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -1636,6 +1645,7 @@ export interface FileRouteTypes {
     | '/comercial-login'
     | '/pagamento'
     | '/privacidade'
+    | '/programas'
     | '/quiz'
     | '/reembolsos'
     | '/reset-password'
@@ -1807,6 +1817,7 @@ export interface FileRouteTypes {
     | '/comercial-login'
     | '/pagamento'
     | '/privacidade'
+    | '/programas'
     | '/quiz'
     | '/reembolsos'
     | '/reset-password'
@@ -1973,6 +1984,7 @@ export interface FileRouteTypes {
     | '/comercial-login'
     | '/pagamento'
     | '/privacidade'
+    | '/programas'
     | '/quiz'
     | '/reembolsos'
     | '/reset-password'
@@ -2148,6 +2160,7 @@ export interface RootRouteChildren {
   ComercialLoginRoute: typeof ComercialLoginRoute
   PagamentoRoute: typeof PagamentoRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
+  ProgramasRoute: typeof ProgramasRoute
   QuizRoute: typeof QuizRoute
   ReembolsosRoute: typeof ReembolsosRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -2296,6 +2309,13 @@ declare module '@tanstack/react-router' {
       path: '/privacidade'
       fullPath: '/privacidade'
       preLoaderRoute: typeof PrivacidadeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/programas': {
+      id: '/programas'
+      path: '/programas'
+      fullPath: '/programas'
+      preLoaderRoute: typeof ProgramasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/quiz': {
@@ -3751,6 +3771,7 @@ const rootRouteChildren: RootRouteChildren = {
   ComercialLoginRoute: ComercialLoginRoute,
   PagamentoRoute: PagamentoRoute,
   PrivacidadeRoute: PrivacidadeRoute,
+  ProgramasRoute: ProgramasRoute,
   QuizRoute: QuizRoute,
   ReembolsosRoute: ReembolsosRoute,
   ResetPasswordRoute: ResetPasswordRoute,
