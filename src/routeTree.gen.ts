@@ -81,6 +81,7 @@ import { Route as ConvidadoLiveIdRouteImport } from './routes/convidado.$liveId'
 import { Route as EgressCompositeRouteImport } from './routes/egress.composite'
 import { Route as PagarCodeRouteImport } from './routes/pagar.$code'
 import { Route as PagarRetornoRouteImport } from './routes/pagar.retorno'
+import { Route as ProgramasProgramaRouteImport } from './routes/programas_.$programa'
 import { Route as UpsellTrial14RouteImport } from './routes/upsell.trial14'
 import { Route as AppAcademiaIndexRouteImport } from './routes/_app.academia.index'
 import { Route as AppAcademiaCourseIdRouteImport } from './routes/_app.academia.$courseId'
@@ -540,6 +541,11 @@ const PagarCodeRoute = PagarCodeRouteImport.update({
 const PagarRetornoRoute = PagarRetornoRouteImport.update({
   id: '/pagar/retorno',
   path: '/pagar/retorno',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProgramasProgramaRoute = ProgramasProgramaRouteImport.update({
+  id: '/programas_/$programa',
+  path: '/programas/$programa',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UpsellTrial14Route = UpsellTrial14RouteImport.update({
@@ -1188,6 +1194,7 @@ export interface FileRoutesByFullPath {
   '/egress/composite': typeof EgressCompositeRoute
   '/pagar/$code': typeof PagarCodeRoute
   '/pagar/retorno': typeof PagarRetornoRoute
+  '/programas/$programa': typeof ProgramasProgramaRoute
   '/upsell/trial14': typeof UpsellTrial14Route
   '/admin/': typeof AdminIndexRoute
   '/checkout/': typeof CheckoutIndexRoute
@@ -1354,6 +1361,7 @@ export interface FileRoutesByTo {
   '/egress/composite': typeof EgressCompositeRoute
   '/pagar/$code': typeof PagarCodeRoute
   '/pagar/retorno': typeof PagarRetornoRoute
+  '/programas/$programa': typeof ProgramasProgramaRoute
   '/upsell/trial14': typeof UpsellTrial14Route
   '/admin': typeof AdminIndexRoute
   '/checkout': typeof CheckoutIndexRoute
@@ -1528,6 +1536,7 @@ export interface FileRoutesById {
   '/egress/composite': typeof EgressCompositeRoute
   '/pagar/$code': typeof PagarCodeRoute
   '/pagar/retorno': typeof PagarRetornoRoute
+  '/programas_/$programa': typeof ProgramasProgramaRoute
   '/upsell/trial14': typeof UpsellTrial14Route
   '/admin/': typeof AdminIndexRoute
   '/checkout/': typeof CheckoutIndexRoute
@@ -1703,6 +1712,7 @@ export interface FileRouteTypes {
     | '/egress/composite'
     | '/pagar/$code'
     | '/pagar/retorno'
+    | '/programas/$programa'
     | '/upsell/trial14'
     | '/admin/'
     | '/checkout/'
@@ -1869,6 +1879,7 @@ export interface FileRouteTypes {
     | '/egress/composite'
     | '/pagar/$code'
     | '/pagar/retorno'
+    | '/programas/$programa'
     | '/upsell/trial14'
     | '/admin'
     | '/checkout'
@@ -2042,6 +2053,7 @@ export interface FileRouteTypes {
     | '/egress/composite'
     | '/pagar/$code'
     | '/pagar/retorno'
+    | '/programas_/$programa'
     | '/upsell/trial14'
     | '/admin/'
     | '/checkout/'
@@ -2177,6 +2189,7 @@ export interface RootRouteChildren {
   EgressCompositeRoute: typeof EgressCompositeRoute
   PagarCodeRoute: typeof PagarCodeRoute
   PagarRetornoRoute: typeof PagarRetornoRoute
+  ProgramasProgramaRoute: typeof ProgramasProgramaRoute
   UpsellTrial14Route: typeof UpsellTrial14Route
   CheckoutIndexRoute: typeof CheckoutIndexRoute
   ApiKnowledgeSearchRoute: typeof ApiKnowledgeSearchRoute
@@ -2729,6 +2742,13 @@ declare module '@tanstack/react-router' {
       path: '/pagar/retorno'
       fullPath: '/pagar/retorno'
       preLoaderRoute: typeof PagarRetornoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/programas_/$programa': {
+      id: '/programas_/$programa'
+      path: '/programas/$programa'
+      fullPath: '/programas/$programa'
+      preLoaderRoute: typeof ProgramasProgramaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/upsell/trial14': {
@@ -3788,6 +3808,7 @@ const rootRouteChildren: RootRouteChildren = {
   EgressCompositeRoute: EgressCompositeRoute,
   PagarCodeRoute: PagarCodeRoute,
   PagarRetornoRoute: PagarRetornoRoute,
+  ProgramasProgramaRoute: ProgramasProgramaRoute,
   UpsellTrial14Route: UpsellTrial14Route,
   CheckoutIndexRoute: CheckoutIndexRoute,
   ApiKnowledgeSearchRoute: ApiKnowledgeSearchRoute,

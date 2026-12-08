@@ -37,18 +37,20 @@ import mentorGaby from "@/assets/mentores/gabi.jpg";
 /* Programas (os mesmos clubes de src/lib/club/products.ts)            */
 /* ------------------------------------------------------------------ */
 
-type ProgramId = "ecommerce" | "cod" | "infoprodutos" | "ia";
+export type ProgramId = "ecommerce" | "cod" | "infoprodutos" | "ia";
 
-type Program = {
+export type Program = {
   id: ProgramId;
   name: string;
   short: string;
+  slug: string;
   description: string;
 };
 
-const PROGRAMS: Program[] = [
+export const PROGRAMS: Program[] = [
   {
     id: "ecommerce",
+    slug: "e-commerce",
     name: "MM Club E-commerce",
     short: "E-commerce",
     description:
@@ -56,6 +58,7 @@ const PROGRAMS: Program[] = [
   },
   {
     id: "cod",
+    slug: "cash-on-delivery",
     name: "MM Club Cash on Delivery",
     short: "Cash on Delivery",
     description:
@@ -63,6 +66,7 @@ const PROGRAMS: Program[] = [
   },
   {
     id: "infoprodutos",
+    slug: "infoprodutos",
     name: "MM Club Infoprodutos",
     short: "Infoprodutos",
     description:
@@ -70,6 +74,7 @@ const PROGRAMS: Program[] = [
   },
   {
     id: "ia",
+    slug: "ia",
     name: "MM Club IA",
     short: "IA",
     description:
@@ -80,7 +85,7 @@ const PROGRAMS: Program[] = [
 /* ------------------------------------------------------------------ */
 
 /* Paleta pedida pelo victor (08/12): azul-marinho, fundo branco e dourado. */
-const LIGHT = {
+export const LIGHT = {
   "--background": "oklch(1 0 0)",
   "--foreground": "oklch(0.24 0.05 245)",
   "--surface-1": "oklch(0.97 0.006 80)",
@@ -95,7 +100,7 @@ const LIGHT = {
   "--ring": "oklch(0.68 0.08 72 / 60%)",
 } as React.CSSProperties;
 
-const NAVY = {
+export const NAVY = {
   "--background": "oklch(0.24 0.05 245)",
   "--foreground": "oklch(0.98 0.003 80)",
   "--surface-1": "oklch(0.29 0.055 245)",
@@ -105,7 +110,7 @@ const NAVY = {
 } as React.CSSProperties;
 
 /** Palavra de destaque em itálico dourado, como nos títulos da referência. */
-function Accent({ children }: { children: React.ReactNode }) {
+export function Accent({ children }: { children: React.ReactNode }) {
   return <em
       style={{ fontFamily: '"Instrument Serif", Georgia, serif' }}
       className="font-normal italic tracking-normal text-primary"
@@ -149,7 +154,7 @@ const NAV_LINKS: [string, string][] = [
   ["Perguntas", "perguntas"],
 ];
 
-function Nav({ scrolled }: { scrolled: boolean }) {
+export function Nav({ scrolled }: { scrolled: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <header
@@ -160,12 +165,12 @@ function Nav({ scrolled }: { scrolled: boolean }) {
       )}
     >
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3.5 sm:px-6">
-        <Link to="/" aria-label="MM Club">
+        <Link to="/programas" aria-label="MM Club">
           <MMLogo size={32} />
         </Link>
         <nav className="hidden items-center gap-7 lg:flex">
           {NAV_LINKS.map(([label, id]) => (
-            <a key={id} href={`#${id}`} className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+            <a key={id} href={`/programas#${id}`} className="text-sm text-muted-foreground transition-colors hover:text-foreground">
               {label}
             </a>
           ))}
@@ -198,7 +203,7 @@ function Nav({ scrolled }: { scrolled: boolean }) {
           {NAV_LINKS.map(([label, id]) => (
             <a
               key={id}
-              href={`#${id}`}
+              href={`/programas#${id}`}
               onClick={() => setOpen(false)}
               className="block border-b border-border py-3.5 text-base text-foreground/90"
             >
@@ -280,10 +285,11 @@ function Hero() {
                   <p className="mt-1 text-xs text-muted-foreground">{picked.description}</p>
                 </div>
                 <Link
-                  to="/aplicacao"
+                  to="/programas/$programa"
+                  params={{ programa: picked.slug }}
                   className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-gold-soft"
                 >
-                  Enviar aplicação <ArrowRight className="h-4 w-4" />
+                  Ver o programa <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>
             ) : (
@@ -305,7 +311,7 @@ function Hero() {
 
 function ProgramCard({ p }: { p: Program }) {
   return (
-    <Link to="/aplicacao" className="group flex h-full flex-col">
+    <Link to="/programas/$programa" params={{ programa: p.slug }} className="group flex h-full flex-col">
       <div className="flex items-start gap-2.5">
         <img src={mmIcon.url} alt="" width={36} height={36} className="h-9 w-9 shrink-0" />
         <p className="pt-1 font-display text-[21px] leading-tight tracking-tight">
@@ -322,7 +328,7 @@ function ProgramCard({ p }: { p: Program }) {
   );
 }
 
-function SectionHead({
+export function SectionHead({
   eyebrow,
   title,
   accent,
@@ -483,7 +489,7 @@ function Ecosystem() {
 
 /* ---------- MENTORES ---------- */
 
-const MENTORS: { first: string; last: string; photo: string; text: string }[] = [
+export const MENTORS: { first: string; last: string; photo: string; text: string }[] = [
   { first: "Victor", last: "Muabi", photo: mentorVictor, text: "Fundador do MM Club e da Marca Milionária." },
   {
     first: "Leandro",
@@ -719,7 +725,7 @@ function FinalCta() {
   );
 }
 
-function Footer() {
+export function Footer() {
   return (
     <footer style={NAVY} className="bg-background text-foreground">
       <div className="mx-auto grid max-w-7xl gap-10 px-5 py-12 sm:px-6 md:grid-cols-[1.2fr_1fr_1fr_1fr]">
@@ -732,9 +738,9 @@ function Footer() {
           <ul className="mt-4 space-y-2.5 text-sm">
             {PROGRAMS.map((p) => (
               <li key={p.id}>
-                <a href="#programas" className="text-foreground/85 hover:text-foreground">
+                <Link to="/programas/$programa" params={{ programa: p.slug }} className="text-foreground/85 hover:text-foreground">
                   {p.name}
-                </a>
+                </Link>
               </li>
             ))}
           </ul>
