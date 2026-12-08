@@ -245,8 +245,7 @@ function Hero() {
       </div>
       <div className="mx-auto max-w-7xl px-5 sm:px-6">
         <div className="-mt-10 max-w-2xl sm:mt-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.26em] text-primary">MM Club · Programas</p>
-          <h1 className="mt-4 font-display text-[34px] leading-[1.02] tracking-tight sm:mt-5 sm:text-6xl lg:text-[72px]">
+          <h1 className="font-display text-[34px] leading-[1.02] tracking-tight sm:text-6xl lg:text-[72px]">
             Encontra o MM Club certo para <Accent>a fase do teu negócio.</Accent>
           </h1>
           <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted-foreground sm:mt-6 sm:text-lg">
