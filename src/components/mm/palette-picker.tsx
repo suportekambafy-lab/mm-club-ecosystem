@@ -45,7 +45,9 @@ function chromeColor(html: HTMLElement) {
 export function useBrandPalette() {
   useEffect(() => {
     const html = document.documentElement;
-    const { menu, dark } = readStored();
+    // Versões escolhidas pelo victor a 08/12: claro B (menu azul-marinho), escuro A (azul-marinho).
+    const menu: MenuVariant = "azul";
+    const dark: DarkVariant = "azul";
     html.classList.add("brand-navy");
     html.dataset.menu = menu;
     html.dataset.dark = dark;

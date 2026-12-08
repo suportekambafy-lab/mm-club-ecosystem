@@ -2,7 +2,7 @@ import { AccountMenu } from "@/components/mm/account-menu";
 import { createFileRoute, Link, Outlet, redirect, useRouter, useRouterState } from "@tanstack/react-router";
 import { SupportWidget } from "@/components/mm/support-widget";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { PalettePicker, useBrandPalette } from "@/components/mm/palette-picker";
+import { useBrandPalette } from "@/components/mm/palette-picker";
 import { cachedAvatarUrl, resolveAvatarUrl } from "@/lib/avatar-cache";
 import {
   subscribe as subscribeOverlay,
@@ -284,7 +284,7 @@ function AppLayout() {
   const accessState = useClubAccessExpiry(initialAuthUser.id);
   const hasAccess = accessState?.hasAccess ?? ownAccess;
   const contentLocked = !hasAccess && (isLockedPath(pathname) || /^\/academia\/[^/]+\/(?!$)/.test(pathname));
-  const { theme: resolvedTheme, preference: themePref, toggle: toggleTheme, setPreference: setThemePref, mounted: themeMounted } = useTheme();
+  const { preference: themePref, toggle: toggleTheme, mounted: themeMounted } = useTheme();
   const codeAccepted = initialCodeAccepted;
   const [authUser, setAuthUser] = useState<User | null>(initialAuthUser);
   const [avatarSrc, setAvatarSrc] = useState<string | null>(null);
@@ -678,8 +678,6 @@ function AppLayout() {
       className="h-[100svh] max-h-[100svh] max-w-full overflow-hidden bg-background text-foreground lg:h-dvh lg:max-h-dvh"
       style={{ ["--mm-sidebar-w" as string]: collapsed ? "76px" : "288px" } as React.CSSProperties}
     >
-
-      <PalettePicker isDark={resolvedTheme === "dark"} onTheme={setThemePref} />
 
       {/* Desktop Sidebar */}
       <aside
