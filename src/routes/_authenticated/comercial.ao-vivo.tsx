@@ -9,7 +9,7 @@ import { monthlyGoalOptions } from "@/lib/commercial/queries";
 import { CHECKOUT_IDLE_MS, CHECKOUT_LIVE_CHANNEL, mergeVisitors, stageCounts, visitorVisible, type CheckoutPresence, type CheckoutVisitor } from "@/lib/mmpay/checkout-live";
 import { DayBars } from "@/components/commercial/day-bars";
 import { LiveGlobe, type GlobePin } from "@/components/commercial/live-globe";
-import mmIcon from "@/assets/mm-icon.png.asset.json";
+import mmIconGold from "@/assets/mm-icon-gold.png";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/comercial/ao-vivo")({
@@ -120,27 +120,27 @@ function LiveView() {
 
   const dateLabel = new Date(now).toLocaleDateString("pt-PT", { timeZone: "Europe/Lisbon", weekday: "short", day: "numeric", month: "short" });
 
-  return <div ref={rootRef} className="live-space min-h-[calc(100vh-4rem)] overflow-y-auto px-4 pb-10 pt-5 text-[#eef2ff] sm:px-5 sm:pt-6 md:px-10">
+  return <div ref={rootRef} className="live-space min-h-[calc(100vh-4rem)] overflow-y-auto px-4 pb-10 pt-5 text-[#f4f1ea] sm:px-5 sm:pt-6 md:px-10">
     <header className="flex flex-wrap items-center gap-3">
-      <img src={mmIcon.url} alt="" className="h-8 w-8" />
+      <img src={mmIconGold} alt="" className="h-8 w-8" />
       <span className="text-[13px] font-bold tracking-[0.18em]">MM CLUB</span>
-      <span className="hidden text-[13px] text-[#9aa6cc] sm:inline">Comercial · Live View</span>
+      <span className="hidden text-[13px] text-[#a9b8c6] sm:inline">Comercial · Live View</span>
       <div className="ml-auto flex items-center gap-3">
-        <span className="flex h-7 items-center gap-2 rounded-full border border-[rgba(127,178,255,0.6)] bg-[rgba(127,178,255,0.14)] px-3 text-[13px] font-semibold text-[#a9c8ff]"><span className="h-[7px] w-[7px] animate-pulse rounded-full bg-[#7fb2ff]" />Ao vivo</span>
+        <span className="flex h-7 items-center gap-2 rounded-full border border-[rgba(207,224,238,0.6)] bg-[rgba(207,224,238,0.14)] px-3 text-[13px] font-semibold text-[#cfe0ee]"><span className="h-[7px] w-[7px] animate-pulse rounded-full bg-[#cfe0ee]" />Ao vivo</span>
         <span className="hidden text-sm font-semibold first-letter:uppercase sm:inline">{dateLabel}</span>
-        <button type="button" onClick={toggleFull} aria-label={full ? "Sair do ecrã inteiro" : "Ecrã inteiro"} className="grid h-9 w-9 place-items-center rounded-lg border border-[#26305a] bg-white/5 text-[#c3cbe6] hover:bg-white/10">{full ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}</button>
+        <button type="button" onClick={toggleFull} aria-label={full ? "Sair do ecrã inteiro" : "Ecrã inteiro"} className="grid h-9 w-9 place-items-center rounded-lg border border-[#1c3c58] bg-white/5 text-[#cdd6df] hover:bg-white/10">{full ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}</button>
       </div>
     </header>
 
     <div className="mt-5 grid gap-5 sm:mt-6 sm:gap-6 xl:grid-cols-[360px_minmax(0,1fr)_300px]">
       <section aria-label="Resumo do mês" className="crm-numbox flex flex-col gap-4">
         <div>
-          <p className="text-[13px] text-[#9aa6cc]">Vendas totais · {new Date(now).toLocaleDateString("pt-PT", { timeZone: "Europe/Lisbon", month: "long" })}</p>
+          <p className="text-[13px] text-[#a9b8c6]">Vendas totais · {new Date(now).toLocaleDateString("pt-PT", { timeZone: "Europe/Lisbon", month: "long" })}</p>
           <div className="mt-1 flex flex-wrap items-start gap-x-3">
             <span className="whitespace-nowrap text-[clamp(2rem,14cqi,3.75rem)] font-bold leading-none tabular-nums tracking-tight">{goal.data || live.data ? fmt(monthCents) : "…"}</span>
-            {fresh && <span className="mt-2 text-lg font-bold text-[#ffd27a]">+{fmt(fresh.amountCents, fresh.currency)}</span>}
+            {fresh && <span className="mt-2 text-lg font-bold text-[#E2C389]">+{fmt(fresh.amountCents, fresh.currency)}</span>}
           </div>
-          {goal.data && <p className="mt-2 text-[13px] text-[#9aa6cc]">{goal.data.percent}% da meta de {fmt(goal.data.goalCents)}</p>}
+          {goal.data && <p className="mt-2 text-[13px] text-[#a9b8c6]">{goal.data.percent}% da meta de {fmt(goal.data.goalCents)}</p>}
         </div>
         <div className="grid grid-cols-2 gap-3">
           <Stat label="Vendas no mês" value={String(sales.length)} sub={sales.length ? `ticket médio ${fmt(Math.round(sales.reduce((t, s) => t + s.amountCents, 0) / sales.length))}` : "—"} />
@@ -148,59 +148,59 @@ function LiveView() {
           <Stat label="Visitantes agora" value={String(people.length + extraPaying.length)} sub={`${count("paying")} a pagar`} />
           <Stat label="Última venda" value={latest ? ago(latest.at, now) : "—"} sub={latest ? fmt(latest.amountCents, latest.currency) : "ainda sem vendas"} />
         </div>
-        <div className="rounded-2xl border border-[#1f2a5c] bg-[rgba(18,28,70,0.55)] p-4">
-          <div className="flex flex-wrap justify-between gap-2 text-xs text-[#9aa6cc]"><span>Vendas por dia</span>{best && best.cents > 0 && <span className="text-[#ffd27a]">Melhor dia {best.day.slice(8)}/{best.day.slice(5, 7)} · {fmt(best.cents)}</span>}</div>
-          <DayBars dark className="mt-3 h-28" days={days} max={maxDay} minPct={2} format={c => fmt(c)} barClass={(d, i, on) => on ? "bg-white" : best && d.day === best.day && d.cents > 0 ? "bg-[#ffc44d]" : i === days.length - 1 ? "bg-[#7fb2ff]" : "bg-[#3b5fd0]"} />
-          <div className="mt-1.5 flex justify-between text-[11px] text-[#6f7aa3]"><span>1</span><span>Hoje</span></div>
+        <div className="rounded-2xl border border-[#1c3c58] bg-[rgba(12,44,68,0.55)] p-4">
+          <div className="flex flex-wrap justify-between gap-2 text-xs text-[#a9b8c6]"><span>Vendas por dia</span>{best && best.cents > 0 && <span className="text-[#E2C389]">Melhor dia {best.day.slice(8)}/{best.day.slice(5, 7)} · {fmt(best.cents)}</span>}</div>
+          <DayBars dark className="mt-3 h-28" days={days} max={maxDay} minPct={2} format={c => fmt(c)} barClass={(d, i, on) => on ? "bg-white" : best && d.day === best.day && d.cents > 0 ? "bg-[#D3B78A]" : i === days.length - 1 ? "bg-[#cfe0ee]" : "bg-[#2f5579]"} />
+          <div className="mt-1.5 flex justify-between text-[11px] text-[#7d90a2]"><span>1</span><span>Hoje</span></div>
         </div>
-        <div className="rounded-2xl border border-[#1f2a5c] bg-[rgba(18,28,70,0.55)] p-4">
-          <p className="text-xs text-[#9aa6cc]">Agora nos checkouts</p>
+        <div className="rounded-2xl border border-[#1c3c58] bg-[rgba(12,44,68,0.55)] p-4">
+          <p className="text-xs text-[#a9b8c6]">Agora nos checkouts</p>
           <div className="mt-2 grid grid-cols-3 gap-2">
-            {([["A ver", count("viewing")], ["A preencher", count("filling")], ["A pagar", count("paying")]] as const).map(([l, n]) => <div key={l}><p className="text-2xl font-bold tabular-nums">{n}</p><p className="text-[11px] text-[#9aa6cc]">{l}</p></div>)}
+            {([["A ver", count("viewing")], ["A preencher", count("filling")], ["A pagar", count("paying")]] as const).map(([l, n]) => <div key={l}><p className="text-2xl font-bold tabular-nums">{n}</p><p className="text-[11px] text-[#a9b8c6]">{l}</p></div>)}
           </div>
-          <ul aria-label="Quem está agora no checkout" className="mt-3 space-y-1.5 border-t border-[#1f2a5c] pt-3">
+          <ul aria-label="Quem está agora no checkout" className="mt-3 space-y-1.5 border-t border-[#1c3c58] pt-3">
             {visible.slice(0, 8).map(({ key, p, online, lastSeen }) => <li key={key} className={cn("flex items-center gap-2 text-[12.5px]", !online && "opacity-60")}>
-              <span className={cn("h-2 w-2 shrink-0 rounded-full", !online ? "bg-[#5d6a92]" : p.stage === "paying" ? "animate-pulse bg-[#ffc44d]" : p.stage === "filling" ? "bg-[#a9c8ff]" : "bg-[#5d74b8]")} />
-              <span className="min-w-0 flex-1 truncate">{place(p.city, p.country) || "Localização desconhecida"} <span className="text-[#9aa6cc]">· {p.title}</span></span>
-              <span className={cn("shrink-0", online && p.stage === "paying" ? "font-semibold text-[#ffd27a]" : "text-[#9aa6cc]")}>{online ? STAGE_PT[p.stage] ?? p.stage : `Saiu há ${Math.max(0, Math.floor((now - lastSeen) / 60_000))} min`}</span>
-              {online && <span className="w-12 shrink-0 text-right tabular-nums text-[#6f7aa3]">{ago(p.since, now)}</span>}
+              <span className={cn("h-2 w-2 shrink-0 rounded-full", !online ? "bg-[#5f7487]" : p.stage === "paying" ? "animate-pulse bg-[#D3B78A]" : p.stage === "filling" ? "bg-[#cfe0ee]" : "bg-[#6f8aa3]")} />
+              <span className="min-w-0 flex-1 truncate">{place(p.city, p.country) || "Localização desconhecida"} <span className="text-[#a9b8c6]">· {p.title}</span></span>
+              <span className={cn("shrink-0", online && p.stage === "paying" ? "font-semibold text-[#E2C389]" : "text-[#a9b8c6]")}>{online ? STAGE_PT[p.stage] ?? p.stage : `Saiu há ${Math.max(0, Math.floor((now - lastSeen) / 60_000))} min`}</span>
+              {online && <span className="w-12 shrink-0 text-right tabular-nums text-[#7d90a2]">{ago(p.since, now)}</span>}
             </li>)}
             {extraPaying.slice(0, Math.max(0, 8 - visible.length)).map(r => <li key={r.id} className="flex items-center gap-2 text-[12.5px]">
-              <span className={cn("h-2 w-2 shrink-0 rounded-full", r.status === "paid" ? "bg-[#ffc44d]" : "animate-pulse bg-[#ffc44d]")} />
-              <span className="min-w-0 flex-1 truncate">{place(r.city, r.country) || "Localização desconhecida"} <span className="text-[#9aa6cc]">· {r.product}</span></span>
-              <span className="shrink-0 font-semibold text-[#ffd27a]">{r.status === "paid" ? "Pagou" : "A pagar"}</span>
-              <span className="w-12 shrink-0 text-right tabular-nums text-[#6f7aa3]">{ago(r.at, now)}</span>
+              <span className={cn("h-2 w-2 shrink-0 rounded-full", r.status === "paid" ? "bg-[#D3B78A]" : "animate-pulse bg-[#D3B78A]")} />
+              <span className="min-w-0 flex-1 truncate">{place(r.city, r.country) || "Localização desconhecida"} <span className="text-[#a9b8c6]">· {r.product}</span></span>
+              <span className="shrink-0 font-semibold text-[#E2C389]">{r.status === "paid" ? "Pagou" : "A pagar"}</span>
+              <span className="w-12 shrink-0 text-right tabular-nums text-[#7d90a2]">{ago(r.at, now)}</span>
             </li>)}
-            {visible.length + extraPaying.length > 8 && <li className="text-[11.5px] text-[#9aa6cc]">+{visible.length + extraPaying.length - 8} visitantes</li>}
-            {!visible.length && !extraPaying.length && <li className="text-[12.5px] text-[#9aa6cc]">Ninguém no checkout nos últimos 5 minutos.</li>}
+            {visible.length + extraPaying.length > 8 && <li className="text-[11.5px] text-[#a9b8c6]">+{visible.length + extraPaying.length - 8} visitantes</li>}
+            {!visible.length && !extraPaying.length && <li className="text-[12.5px] text-[#a9b8c6]">Ninguém no checkout nos últimos 5 minutos.</li>}
           </ul>
         </div>
       </section>
 
       <section aria-label="Mapa ao vivo" className="flex min-w-0 flex-col items-center justify-center">
         <div className="w-full max-w-[min(640px,92vw)]"><LiveGlobe pins={pins} /></div>
-        <div className="mt-3 flex flex-wrap justify-center gap-5 text-xs text-[#9aa6cc]">
-          <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-[#ffc44d]" />Vendas do mês</span>
-          <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-[#7fb2ff]" />Visitantes agora</span>
+        <div className="mt-3 flex flex-wrap justify-center gap-5 text-xs text-[#a9b8c6]">
+          <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-[#D3B78A]" />Vendas do mês</span>
+          <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-[#cfe0ee]" />Visitantes agora</span>
         </div>
-        {sales.length > withCity && <p className="mt-2 text-center text-[11px] text-[#6f7aa3]">{withCity ? `${withCity} de ${sales.length} vendas com cidade.` : "As vendas passam a aparecer no globo a partir de agora."} As anteriores não guardaram a cidade.</p>}
+        {sales.length > withCity && <p className="mt-2 text-center text-[11px] text-[#7d90a2]">{withCity ? `${withCity} de ${sales.length} vendas com cidade.` : "As vendas passam a aparecer no globo a partir de agora."} As anteriores não guardaram a cidade.</p>}
       </section>
 
-      <section aria-label="Vendas ao vivo" className="flex max-h-[440px] min-w-0 flex-col xl:max-h-[760px] gap-2 overflow-hidden rounded-2xl border border-[#22306a] bg-[rgba(12,20,56,0.72)] p-3.5">
+      <section aria-label="Vendas ao vivo" className="flex max-h-[440px] min-w-0 flex-col xl:max-h-[760px] gap-2 overflow-hidden rounded-2xl border border-[#204262] bg-[rgba(9,34,54,0.75)] p-3.5">
         <h2 className="mb-1 text-sm font-semibold">Vendas ao vivo</h2>
         <div className="flex flex-col gap-2 overflow-y-auto pr-0.5">
-          {sales.slice(0, 30).map((s, i) => <div key={s.id} className={cn("flex items-center gap-2.5 rounded-xl border px-2.5 py-2", i === 0 && now - Date.parse(s.at) < 3_600_000 ? "border-[#ffc44d] bg-[rgba(255,196,77,0.12)]" : "border-[#1f2a5c] bg-[rgba(20,30,74,0.55)]")}>
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#2f5bd3] text-[13px] font-bold text-[#e3ecff]">€</span>
+          {sales.slice(0, 30).map((s, i) => <div key={s.id} className={cn("flex items-center gap-2.5 rounded-xl border px-2.5 py-2", i === 0 && now - Date.parse(s.at) < 3_600_000 ? "border-[#D3B78A] bg-[rgba(211,183,138,0.12)]" : "border-[#1c3c58] bg-[rgba(14,48,74,0.55)]")}>
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#B9915B] text-[13px] font-bold text-[#072135]">€</span>
             <div className="min-w-0 flex-1">
-              <div className="flex justify-between gap-2"><span className="text-sm font-bold tabular-nums">{fmt(s.amountCents, s.currency)}</span><span className="truncate text-[11.5px] text-[#c3cbe6]">{place(s.city, s.country) || s.buyer || ""}</span></div>
-              <div className="flex justify-between gap-2 text-[11.5px] text-[#9aa6cc]"><span className="truncate">{s.product}</span><span className="shrink-0">{ago(s.at, now)}</span></div>
+              <div className="flex justify-between gap-2"><span className="text-sm font-bold tabular-nums">{fmt(s.amountCents, s.currency)}</span><span className="truncate text-[11.5px] text-[#cdd6df]">{place(s.city, s.country) || s.buyer || ""}</span></div>
+              <div className="flex justify-between gap-2 text-[11.5px] text-[#a9b8c6]"><span className="truncate">{s.product}</span><span className="shrink-0">{ago(s.at, now)}</span></div>
             </div>
           </div>)}
-          {live.isPending && <p className="py-6 text-center text-sm text-[#9aa6cc]">A carregar…</p>}
+          {live.isPending && <p className="py-6 text-center text-sm text-[#a9b8c6]">A carregar…</p>}
           {live.isError && <p className="py-6 text-center text-sm text-[#ff9b8a]">Não foi possível carregar as vendas.</p>}
-          {live.data && !sales.length && <p className="py-6 text-center text-sm text-[#9aa6cc]">Ainda sem vendas este mês.</p>}
+          {live.data && !sales.length && <p className="py-6 text-center text-sm text-[#a9b8c6]">Ainda sem vendas este mês.</p>}
         </div>
-        <Link to="/comercial/transacoes" className="mt-auto pt-1 text-center text-xs text-[#8fb4ff] hover:text-[#c3d6ff]">Ver todas as transações</Link>
+        <Link to="/comercial/transacoes" className="mt-auto pt-1 text-center text-xs text-[#D3B78A] hover:text-[#E8D5AE]">Ver todas as transações</Link>
       </section>
     </div>
 
@@ -214,9 +214,9 @@ function LiveView() {
 
 function tally(xs: string[]) { const m = new Map<string, number>(); xs.forEach(x => m.set(x, (m.get(x) ?? 0) + 1)); return [...m.entries()].sort((a, b) => b[1] - a[1]); }
 function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
-  return <div className="crm-numbox rounded-2xl border border-[#1f2a5c] bg-[rgba(18,28,70,0.55)] px-4 py-3"><p className="text-xs text-[#9aa6cc]">{label}</p><p className="crm-num mt-1 font-bold">{value}</p><p className="mt-0.5 truncate text-xs text-[#9aa6cc]">{sub}</p></div>;
+  return <div className="crm-numbox rounded-2xl border border-[#1c3c58] bg-[rgba(12,44,68,0.55)] px-4 py-3"><p className="text-xs text-[#a9b8c6]">{label}</p><p className="crm-num mt-1 font-bold">{value}</p><p className="mt-0.5 truncate text-xs text-[#a9b8c6]">{sub}</p></div>;
 }
 function DarkList({ title, rows, empty }: { title: string; rows: string[][]; empty: string }) {
-  return <div className="rounded-2xl border border-[#1f2a5c] bg-[rgba(18,28,70,0.55)] p-4"><p className="mb-3 text-sm font-medium">{title}</p>
-    {rows.length === 0 ? <p className="text-sm text-[#9aa6cc]">{empty}</p> : <ul className="space-y-2 text-sm">{rows.map(([a, b]) => <li key={a} className="flex justify-between gap-3"><span className="truncate">{a}</span><span className="text-[#9aa6cc]">{b}</span></li>)}</ul>}</div>;
+  return <div className="rounded-2xl border border-[#1c3c58] bg-[rgba(12,44,68,0.55)] p-4"><p className="mb-3 text-sm font-medium">{title}</p>
+    {rows.length === 0 ? <p className="text-sm text-[#a9b8c6]">{empty}</p> : <ul className="space-y-2 text-sm">{rows.map(([a, b]) => <li key={a} className="flex justify-between gap-3"><span className="truncate">{a}</span><span className="text-[#a9b8c6]">{b}</span></li>)}</ul>}</div>;
 }
