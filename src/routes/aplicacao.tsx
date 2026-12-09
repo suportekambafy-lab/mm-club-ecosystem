@@ -6,6 +6,8 @@ import { ArrowLeft, ArrowRight, Check, Loader2 } from "lucide-react";
 import { MMIcon, MMLogo } from "@/components/mm/logo";
 import { Accent, NAVY } from "@/components/landing/programs-landing";
 import { cn } from "@/lib/utils";
+import mmWatermark from "@/assets/mm-watermark.png";
+import mmIconGold from "@/assets/mm-icon-gold.png";
 import {
   APLICACAO_LINKS, OPCOES, PAISES_TEL, classificar, validarTelefone,
 } from "@/lib/aplicacao/config";
@@ -180,7 +182,14 @@ function AplicacaoPage() {
       <div className="fixed inset-x-0 top-0 z-10 h-1 bg-white/10">
         <div className="h-full bg-primary transition-all duration-500" style={{ width: `${Math.max(pct, 2)}%` }} />
       </div>
-      <div className="mx-auto flex min-h-screen max-w-2xl flex-col px-5 pb-10 pt-8 sm:px-8">
+      {/* Símbolo do MM Club em grande, como marca de água */}
+      <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div className="absolute -bottom-[18vh] -right-[45vw] h-[115vw] w-[115vw] sm:-right-[22vw] sm:top-1/2 sm:bottom-auto sm:h-[118vh] sm:w-[118vh] sm:-translate-y-1/2 lg:-right-[18vw]">
+          <img src={mmIconGold} alt="" className="absolute inset-0 h-full w-full opacity-[0.035]" />
+          <img src={mmWatermark} alt="" className="absolute inset-0 h-full w-full opacity-[0.13]" />
+        </div>
+      </div>
+      <div className="relative mx-auto flex min-h-screen max-w-2xl flex-col px-5 pb-10 pt-8 sm:px-8">
         <header className="flex items-center justify-between gap-4 border-b border-border pb-5">
           <MMLogo size={30} gold />
           <span className="text-right text-sm font-semibold sm:text-base">Aplicação MM Club</span>
