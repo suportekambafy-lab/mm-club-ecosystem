@@ -69,13 +69,13 @@ export function DayBars({ days, max, barClass, minPct = 1, format, className, da
           role="tooltip"
           className={cn(
             "pointer-events-none absolute bottom-full z-20 mb-2 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs shadow-lg",
-            dark ? "border border-[#2b4b68] bg-[#0a2438] text-white" : "border border-border bg-popover text-popover-foreground",
+            dark ? "border border-[#2a3a7a] bg-[#0c1440] text-white" : "border border-border bg-popover text-popover-foreground",
           )}
           style={{ left: `${pos * 100}%`, transform: `translateX(${pos < 0.15 ? "-10%" : pos > 0.85 ? "-90%" : "-50%"})` }}
         >
-          <p className={cn("text-[11px]", dark ? "text-[#a9b8c6]" : "text-muted-foreground")}>{dayLabel(d.day)}</p>
+          <p className={cn("text-[11px]", dark ? "text-[#9aa6cc]" : "text-muted-foreground")}>{dayLabel(d.day)}</p>
           <p className="font-semibold tabular-nums">{format(d.cents)}</p>
-          {d.n != null && <p className={cn("text-[11px]", dark ? "text-[#a9b8c6]" : "text-muted-foreground")}>{d.n} {d.n === 1 ? "venda" : "vendas"}</p>}
+          {d.n != null && <p className={cn("text-[11px]", dark ? "text-[#9aa6cc]" : "text-muted-foreground")}>{d.n} {d.n === 1 ? "venda" : "vendas"}</p>}
         </div>
       )}
     </div>
