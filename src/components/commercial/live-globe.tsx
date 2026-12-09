@@ -65,15 +65,15 @@ export function LiveGlobe({ pins, className }: { pins: GlobePin[]; className?: s
 
       ctx.clearRect(0, 0, size, size);
       const halo = ctx.createRadialGradient(C, C, R * 0.9, C, C, R * 1.12);
-      halo.addColorStop(0, "rgba(58,123,255,0.45)"); halo.addColorStop(1, "rgba(58,123,255,0)");
+      halo.addColorStop(0, "rgba(185,145,91,0.3)"); halo.addColorStop(1, "rgba(185,145,91,0)");
       ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(C, C, R * 1.12, 0, Math.PI * 2); ctx.fill();
       const body = ctx.createRadialGradient(C - R * 0.3, C - R * 0.35, R * 0.1, C, C, R);
-      body.addColorStop(0, "#1d55e0"); body.addColorStop(0.6, "#0c2a8c"); body.addColorStop(1, "#061247");
+      body.addColorStop(0, "#1d4f78"); body.addColorStop(0.6, "#0e3352"); body.addColorStop(1, "#071d30");
       ctx.fillStyle = body; ctx.beginPath(); ctx.arc(C, C, R, 0, Math.PI * 2); ctx.fill();
 
       const dot = Math.max(0.9, size / 520);
       for (const band of [0, 1, 2]) {
-        ctx.fillStyle = ["rgba(207,224,255,0.35)", "rgba(207,224,255,0.65)", "rgba(220,232,255,0.95)"][band];
+        ctx.fillStyle = ["rgba(232,224,208,0.35)", "rgba(232,224,208,0.65)", "rgba(244,236,220,0.95)"][band];
         ctx.beginPath();
         for (const d of dots) {
           const p = project(d.lat, d.lng);
@@ -85,7 +85,7 @@ export function LiveGlobe({ pins, className }: { pins: GlobePin[]; className?: s
         }
         ctx.fill();
       }
-      ctx.strokeStyle = "rgba(111,160,255,0.55)"; ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "rgba(211,183,138,0.5)"; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.arc(C, C, R, 0, Math.PI * 2); ctx.stroke();
 
       const pulse = (t % 2200) / 2200;
@@ -94,7 +94,7 @@ export function LiveGlobe({ pins, className }: { pins: GlobePin[]; className?: s
         const p = project(pin.lat, pin.lng);
         if (p.z <= 0.05) continue;
         const sale = pin.kind === "sale";
-        const color = sale ? "255,196,77" : "127,178,255";
+        const color = sale ? "211,183,138" : "207,224,238";
         const base = sale ? (pin.highlight ? 5.5 : 3.5) : 3;
         if (!reduce && (sale || pin.highlight)) {
           ctx.strokeStyle = `rgba(${color},${(1 - pulse) * 0.9})`; ctx.lineWidth = 1.6;
@@ -109,10 +109,10 @@ export function LiveGlobe({ pins, className }: { pins: GlobePin[]; className?: s
       for (const l of labels.slice(0, 3)) {
         const w = Math.max(ctx.measureText(l.pin.label!).width, ctx.measureText(l.pin.sub ?? "").width) + 18;
         const x = Math.min(Math.max(l.x + 10, 4), size - w - 4), y = Math.max(l.y - 50, 4);
-        ctx.fillStyle = "rgba(10,16,44,0.92)"; ctx.strokeStyle = "rgba(255,207,107,0.9)"; ctx.lineWidth = 1;
+        ctx.fillStyle = "rgba(7,33,53,0.94)"; ctx.strokeStyle = "rgba(211,183,138,0.9)"; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.roundRect(x, y, w, 38, 8); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = "#eef2ff"; ctx.fillText(l.pin.label!, x + 9, y + 16);
-        if (l.pin.sub) { ctx.fillStyle = "#ffd27a"; ctx.fillText(l.pin.sub, x + 9, y + 31); }
+        ctx.fillStyle = "#f4f1ea"; ctx.fillText(l.pin.label!, x + 9, y + 16);
+        if (l.pin.sub) { ctx.fillStyle = "#E2C389"; ctx.fillText(l.pin.sub, x + 9, y + 31); }
       }
     };
     raf = requestAnimationFrame(draw);
