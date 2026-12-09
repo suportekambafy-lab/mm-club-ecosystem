@@ -7,7 +7,6 @@ import { MMIcon, MMLogo } from "@/components/mm/logo";
 import { Accent, NAVY } from "@/components/landing/programs-landing";
 import { cn } from "@/lib/utils";
 import mmWatermark from "@/assets/mm-watermark.png";
-import mmIconGold from "@/assets/mm-icon-gold.png";
 import {
   APLICACAO_LINKS, OPCOES, PAISES_TEL, classificar, validarTelefone,
 } from "@/lib/aplicacao/config";
@@ -184,9 +183,8 @@ function AplicacaoPage() {
       </div>
       {/* Símbolo do MM Club em grande, como marca de água */}
       <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -bottom-[18vh] -right-[45vw] h-[115vw] w-[115vw] sm:-right-[22vw] sm:top-1/2 sm:bottom-auto sm:h-[118vh] sm:w-[118vh] sm:-translate-y-1/2 lg:-right-[18vw]">
-          <img src={mmIconGold} alt="" className="absolute inset-0 h-full w-full opacity-[0.035]" />
-          <img src={mmWatermark} alt="" className="absolute inset-0 h-full w-full opacity-[0.13]" />
+        <div className="absolute -bottom-[22vh] -right-[55vw] h-[140vw] w-[140vw] sm:-right-[30vw] sm:top-1/2 sm:bottom-auto sm:h-[150vh] sm:w-[150vh] sm:-translate-y-[45%] lg:-right-[22vw]">
+          <img src={mmWatermark} alt="" className="absolute inset-0 h-full w-full opacity-[0.045]" />
         </div>
       </div>
       <div className="relative mx-auto flex min-h-screen max-w-2xl flex-col px-5 pb-10 pt-8 sm:px-8">
