@@ -9,8 +9,12 @@ export const commercialSession = createServerFn({ method: "GET" }).middleware([r
   if (error || !data) throw new Error("Sem permissão para a área comercial.");
   // "isAdmin" no Comercial = super admin (só ele vê tudo). Outros admins veem como a equipa.
   const isAdmin = isSuperAdminClaims((context as { claims?: unknown }).claims);
-  const { data: profile } = await context.supabase.from("profiles").select("display_name").eq("id", context.userId).maybeSingle();
-  return { isAdmin: Boolean(isAdmin), userId: context.userId, displayName: (profile?.display_name as string | null | undefined) ?? null };
+  const [{ data: profile }, { data: roleRows }] = await Promise.all([
+    context.supabase.from("profiles").select("display_name").eq("id", context.userId).maybeSingle(),
+    context.supabase.from("user_roles").select("role").eq("user_id", context.userId),
+  ]);
+  const roles = ((roleRows ?? []) as { role: string }[]).map(r => String(r.role));
+  return { isAdmin: Boolean(isAdmin), isCloser: roles.includes("closer"), userId: context.userId, displayName: (profile?.display_name as string | null | undefined) ?? null };
 });
 
 export const commercialMembers = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
