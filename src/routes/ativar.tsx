@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Mail, Lock, AlertCircle, ArrowRight } from "lucide-react";
+import { PasswordInput } from "@/components/ui/password-input";
 import { supabase } from "@/integrations/supabase/client";
 import { MMLogo } from "@/components/mm/logo";
 import { activateLegacyAccount } from "@/lib/legacy/legacy.functions";
@@ -59,9 +60,9 @@ function AtivarPage() {
           <label className="relative block"><Mail className="absolute left-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <input className={input} type="email" required placeholder="Email da compra" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></label>
           <label className="relative block"><Lock className="absolute left-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <input className={input} type="password" required minLength={8} placeholder="Nova palavra-passe" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} /></label>
+            <PasswordInput className={input} required minLength={8} placeholder="Nova palavra-passe" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} /></label>
           <label className="relative block"><Lock className="absolute left-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <input className={input} type="password" required minLength={8} placeholder="Repete a palavra-passe" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} /></label>
+            <PasswordInput className={input} required minLength={8} placeholder="Repete a palavra-passe" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} /></label>
           {error && <div role="alert" className="flex gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
           <button type="submit" disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
             {loading ? "A ativar…" : "Ativar e entrar"} <ArrowRight className="h-4 w-4" />

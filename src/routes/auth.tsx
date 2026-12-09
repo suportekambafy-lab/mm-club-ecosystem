@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate, useSearch, redirect as routeRedirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AlertCircle, ArrowRight, Mail, Lock } from "lucide-react";
+import { PasswordInput } from "@/components/ui/password-input";
 import { supabase } from "@/integrations/supabase/client";
 import { clearIntendedPlan, intendedOfferPath, readIntendedPlan } from "@/lib/intended-plan";
 import { AuthShell, authButtonClass, authFieldClass } from "@/components/landing/auth-shell";
@@ -301,16 +302,28 @@ function Field({
       <span className="text-sm font-medium text-foreground">{label}</span>
       <div className="group relative mt-2">
         <Icon className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground transition group-focus-within:text-primary" />
-        <input
-          type={type}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          autoComplete={autoComplete}
-          required={required}
-          minLength={minLength}
-          placeholder={placeholder}
-          className={authFieldClass}
-        />
+        {type === "password" ? (
+          <PasswordInput
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            autoComplete={autoComplete}
+            required={required}
+            minLength={minLength}
+            placeholder={placeholder}
+            className={authFieldClass}
+          />
+        ) : (
+          <input
+            type={type}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            autoComplete={autoComplete}
+            required={required}
+            minLength={minLength}
+            placeholder={placeholder}
+            className={authFieldClass}
+          />
+        )}
       </div>
     </label>
   );

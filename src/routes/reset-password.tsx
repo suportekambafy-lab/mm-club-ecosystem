@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AlertCircle, ArrowRight, Lock } from "lucide-react";
+import { PasswordInput } from "@/components/ui/password-input";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthShell, authButtonClass, authFieldClass } from "@/components/landing/auth-shell";
@@ -91,8 +92,7 @@ function ResetPasswordPage() {
             <span className="text-sm font-medium text-foreground">Nova palavra-passe</span>
             <div className="group relative mt-2">
               <Lock className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground transition group-focus-within:text-primary" />
-              <input
-                type="password"
+              <PasswordInput
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="new-password"
@@ -106,8 +106,7 @@ function ResetPasswordPage() {
             <span className="text-sm font-medium text-foreground">Confirmar palavra-passe</span>
             <div className="group relative mt-2">
               <Lock className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground transition group-focus-within:text-primary" />
-              <input
-                type="password"
+              <PasswordInput
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
                 autoComplete="new-password"

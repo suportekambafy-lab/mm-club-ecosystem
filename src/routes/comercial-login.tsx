@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, ArrowRight, Loader2, Lock, Mail } from "lucide-react";
+import { PasswordInput } from "@/components/ui/password-input";
 import { supabase } from "@/integrations/supabase/client";
 import { commercialSession } from "@/lib/commercial/commercial.functions";
 import { commercialDestination } from "@/lib/commercial/login-rules";
@@ -86,7 +87,7 @@ function CommercialLogin() {
       <p className="mt-3 text-sm text-muted-foreground">Acesso reservado a administradores, SDR e closers.</p>
       {hasSession ? <div className="mt-8 space-y-3"><Button disabled={loading} onClick={() => void enter(true)} className="h-12 w-full">{loading && <Loader2 className="animate-spin" />}Continuar no comercial<ArrowRight /></Button><Button variant="outline" disabled={loading} className="h-12 w-full" onClick={() => void switchAccount()}>Entrar com outra conta</Button></div> : <form className="mt-8 space-y-5" onSubmit={e => { e.preventDefault(); void enter(); }}>
         <label className="block text-sm font-medium">Email<div className="relative mt-2"><Mail className="pointer-events-none absolute left-3 top-4 h-4 w-4 text-muted-foreground" /><input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} disabled={loading} className="h-12 w-full rounded-md border border-border bg-card pl-10 pr-3 outline-none focus:ring-2 focus:ring-primary" /></div></label>
-        <label className="block text-sm font-medium">Palavra-passe<div className="relative mt-2"><Lock className="pointer-events-none absolute left-3 top-4 h-4 w-4 text-muted-foreground" /><input type="password" required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} disabled={loading} className="h-12 w-full rounded-md border border-border bg-card pl-10 pr-3 outline-none focus:ring-2 focus:ring-primary" /></div></label>
+        <label className="block text-sm font-medium">Palavra-passe<div className="relative mt-2"><Lock className="pointer-events-none absolute left-3 top-4 h-4 w-4 text-muted-foreground" /><PasswordInput required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} disabled={loading} className="h-12 w-full rounded-md border border-border bg-card pl-10 pr-3 outline-none focus:ring-2 focus:ring-primary" /></div></label>
         <Button type="submit" disabled={loading} className="h-12 w-full">{loading && <Loader2 className="animate-spin" />}Entrar no comercial<ArrowRight /></Button>
         <Button type="button" variant="link" className="h-auto px-0 text-muted-foreground" disabled={loading} onClick={() => void reset()}>Esqueci-me da palavra-passe</Button>
       </form>}
