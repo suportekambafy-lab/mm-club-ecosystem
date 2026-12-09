@@ -68,7 +68,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import mmIcon from "@/assets/mm-icon.png.asset.json";
+import mmIconGold from "@/assets/mm-icon-gold.png";
+import { useNavyChrome } from "@/components/landing/navy-chrome";
 
 type View = "fila" | "minhas" | "ativas" | "ia" | "fechadas";
 type Screen = View | "painel";
@@ -168,6 +169,8 @@ function useNow(everyMs = 1000) {
 }
 
 function AtendimentoPage() {
+  // Nova identidade: zonas do telemóvel (barra de estado) em azul-marinho.
+  useNavyChrome();
   const { agent } = Route.useRouteContext();
   const { v } = Route.useSearch();
   const screen: Screen = v ?? "fila";
@@ -288,7 +291,7 @@ function AtendimentoPage() {
     >
       <aside className="commercial-sidebar">
         <Link to="/atendimento" className="flex items-center gap-3 px-3 py-3">
-          <img src={mmIcon.url} alt="MM Club" className="h-9 w-9 shrink-0" />
+          <img src={mmIconGold} alt="MM Club" className="h-9 w-9 shrink-0" />
           <div className="commercial-nav-label">
             <p className="text-lg font-semibold">MM Club</p>
             <p className="text-xs text-muted-foreground">Atendimento</p>

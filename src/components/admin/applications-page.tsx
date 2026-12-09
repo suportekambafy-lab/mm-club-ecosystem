@@ -514,8 +514,8 @@ function StageStepper({ lead }: { lead: Lead }) {
 /** Cartão escuro com a próxima ação sugerida. */
 function NextActionCard({ lead, agenda }: { lead: Lead; agenda?: string }) {
   const act = nextAction({ ...(lead as PipelineLead), call_scheduled_at: lead.call_scheduled_at || agenda || null }, null);
-  return <div className={cn("rounded-xl p-4", act.late ? "bg-destructive/10 ring-1 ring-destructive/40" : "bg-[oklch(0.25_0.06_262)] text-[oklch(0.97_0.005_262)]")}>
-    <p className={cn("text-xs", act.late ? "text-destructive" : "text-[oklch(0.82_0.06_262)]")}>Próxima ação</p>
+  return <div className={cn("rounded-xl p-4", act.late ? "bg-destructive/10 ring-1 ring-destructive/40" : "bg-[#072135] text-white")}>
+    <p className={cn("text-xs", act.late ? "text-destructive" : "text-[#D3B78A]")}>Próxima ação</p>
     <p className="mt-1 text-base font-semibold">{act.label}</p>
   </div>;
 }

@@ -676,7 +676,7 @@ html[data-live-immersive="1"] [data-mobile-tabbar] { display: none !important; }
 }
 .sale-dialog-dark .text-muted-foreground { color: var(--commercial-nav-muted); }
 .sale-dialog-dark input {
-  background: oklch(0.27 0.02 262);
+  background: oklch(0.3 0.055 245);
   border-color: oklch(1 0 0 / 14%);
   color: var(--commercial-nav-foreground);
 }
@@ -1083,3 +1083,63 @@ html.brand-navy.dark[data-dark="preto"] {
   --sidebar-border: oklch(1 0 0 / 6%);
   --sidebar-ring: oklch(0.82 0.13 82 / 60%);
 }
+
+/* ---------------------------------------------------------------
+ * Nova identidade (09/12) no Comercial e no Atendimento: as mesmas
+ * cores da área dos alunos. Claro = menu azul-marinho, fundo branco,
+ * destaques dourados. Escuro (Atendimento) = tudo azul-marinho.
+ * Só muda as cores; o funcionamento é o mesmo.
+ * --------------------------------------------------------------- */
+.commercial-shell {
+  --commercial-accent: oklch(0.6 0.085 70);
+  --commercial-success: oklch(0.74 0.08 74);
+  --commercial-nav-background: oklch(0.24 0.05 245);
+  --commercial-nav-foreground: oklch(0.98 0.003 80);
+  --commercial-nav-muted: oklch(0.82 0.02 245);
+  --commercial-nav-active: oklch(0.3 0.055 245);
+  --commercial-nav-gold: oklch(0.74 0.08 74);
+  --admin-bg: oklch(1 0 0);
+  --admin-panel: oklch(1 0 0);
+  --admin-panel-2: oklch(0.965 0.006 245);
+  --admin-hover: oklch(0.93 0.01 245);
+  --admin-border: oklch(0.24 0.05 245 / 11%);
+  --admin-fg: oklch(0.24 0.05 245);
+  --admin-muted: oklch(0.47 0.03 245);
+  --admin-faint: oklch(0.58 0.025 245);
+  --admin-grid: oklch(0.24 0.05 245 / 8%);
+  --input: oklch(0.24 0.05 245 / 16%);
+  --ring: oklch(0.68 0.08 72 / 60%);
+  --chart-1: oklch(0.68 0.08 72);
+  --chart-2: oklch(0.24 0.05 245);
+  --chart-3: oklch(0.5 0.06 245);
+  --chart-4: oklch(0.8 0.07 78);
+  --chart-5: oklch(0.7 0.04 245);
+}
+.commercial-shell.support-dark {
+  --commercial-accent: oklch(0.74 0.08 74);
+  --commercial-success: oklch(0.8 0.07 78);
+  --commercial-nav-background: oklch(0.24 0.05 245);
+  --commercial-nav-active: oklch(0.3 0.055 245);
+  --admin-bg: oklch(0.2 0.045 245);
+  --admin-panel: oklch(0.24 0.05 245);
+  --admin-panel-2: oklch(0.28 0.052 245);
+  --admin-hover: oklch(0.32 0.055 245);
+  --admin-border: oklch(1 0 0 / 10%);
+  --admin-fg: oklch(0.97 0.004 80);
+  --admin-muted: oklch(0.78 0.02 245);
+  --admin-faint: oklch(0.68 0.02 245);
+  --admin-grid: oklch(1 0 0 / 8%);
+  --input: oklch(1 0 0 / 12%);
+  --primary-foreground: oklch(0.2 0.045 245);
+}
+/* Botões dourados: texto branco no claro, azul-marinho no escuro. */
+.commercial-shell .bg-primary { color: var(--primary-foreground); }
+.commercial-shell ::selection { background: oklch(0.68 0.08 72 / 0.3); }
+/* Menu: item ativo com ícone e traço dourados, como na área dos alunos. */
+.commercial-nav-item[data-active] { position: relative; }
+.commercial-nav-item[data-active] svg { color: var(--commercial-nav-gold, oklch(0.74 0.08 74)); }
+@media (min-width: 768px) {
+  .commercial-nav-item[data-active]::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 999px; background: var(--commercial-nav-gold, oklch(0.74 0.08 74)); }
+}
+.support-dark .commercial-sidebar { border-right-color: oklch(1 0 0 / 8%); }
+.commercial-sidebar .crm-nav-group { color: oklch(0.74 0.08 74 / 0.85); }

@@ -8,7 +8,8 @@ import { SaleBroadcastListener } from "@/components/admin/sale-broadcast";
 import { CallNotificationBell } from "@/components/commercial/scheduled-calls";
 import { AccountMenu } from "@/components/commercial/account-menu";
 import { CommercialAppSetup } from "@/components/commercial/commercial-app-setup";
-import mmIcon from "@/assets/mm-icon.png.asset.json";
+import mmIconGold from "@/assets/mm-icon-gold.png";
+import { useNavyChrome } from "@/components/landing/navy-chrome";
 import { LogOut, Users, UserPlus, LayoutGrid, BriefcaseBusiness, PanelLeftClose, PanelLeftOpen, Receipt, Link2, Flag, ArrowLeftRight, Radio, Store, BarChart3, ShoppingCart, Kanban } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,8 @@ export const Route = createFileRoute("/_authenticated/comercial")({
   pendingComponent: CommercialShellSkeleton,
 });
 function CommercialLayout() {
+  // Nova identidade: zonas do telemóvel (barra de estado) em azul-marinho.
+  useNavyChrome();
   const { isAdmin } = Route.useRouteContext();
   const [collapsed, setCollapsed] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -59,7 +62,7 @@ function CommercialLayout() {
     <ApplicationNotifications commercial />
     <SaleBroadcastListener />
     <aside className="commercial-sidebar">
-      <Link to="/comercial" className="flex items-center gap-3 px-3 py-3"><img src={mmIcon.url} alt="MM Club" className="h-9 w-9 shrink-0" /><div className="commercial-nav-label"><p className="text-lg font-semibold">MM Club</p><p className="text-xs text-muted-foreground">Comercial</p></div></Link>
+      <Link to="/comercial" className="flex items-center gap-3 px-3 py-3"><img src={mmIconGold} alt="MM Club" className="h-9 w-9 shrink-0" /><div className="commercial-nav-label"><p className="text-lg font-semibold">MM Club</p><p className="text-xs text-muted-foreground">Comercial</p></div></Link>
       <nav aria-label="Área comercial" className="commercial-nav mt-4 flex gap-1 md:flex-col">{groups.map(g => <div key={g.title} className="contents md:block"><p className="crm-nav-group commercial-nav-label hidden md:block">{g.title}</p>{g.items.map(({ to, label, icon: Icon }) => <Button key={to} asChild variant="ghost" className="commercial-nav-item w-full justify-start"><Link to={to} title={label} activeOptions={{ exact: true }} activeProps={{ "data-active": true }}><Icon className="shrink-0" /><span className="commercial-nav-label">{label}</span></Link></Button>)}</div>)}</nav>
       <div className="commercial-sidebar-bottom"><Button variant="ghost" className="w-full justify-start text-muted-foreground" title="Sair da conta" aria-label="Sair da conta" disabled={signingOut} onClick={handleSignOut}><LogOut /><span className="commercial-nav-label">{signingOut ? "A sair…" : "Sair"}</span></Button></div>
     </aside>
