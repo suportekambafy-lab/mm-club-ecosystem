@@ -6,14 +6,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
  * Créditos do MM Studio por utilizador, só para o super admin (o victor).
  * Outros admins não veem nem conseguem mudar: o servidor confirma o email do token.
  */
-const SUPER_ADMIN_EMAILS = ["victormuabi20@gmail.com"];
-
-function isSuperAdmin(claims: unknown): boolean {
-  const email = String((claims as { email?: unknown } | null)?.email ?? "")
-    .trim()
-    .toLowerCase();
-  return Boolean(email) && SUPER_ADMIN_EMAILS.includes(email);
-}
+import { isSuperAdminClaims as isSuperAdmin } from "@/lib/commercial/super-admin";
 
 type Ctx = { userId: string; claims?: unknown };
 

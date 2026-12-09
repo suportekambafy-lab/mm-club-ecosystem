@@ -3,10 +3,11 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { groupAbandoned, type Attempt, type Paid } from "./recovery-rules";
 
-type Ctx = { supabase: any; userId: string };
+type Ctx = { supabase: any; userId: string; claims?: unknown };
+/** Recuperar checkouts mostra compradores e valores: só o super admin. */
 async function assertCommercial(ctx: Ctx) {
-  const { data, error } = await ctx.supabase.rpc("has_commercial_access", { _user_id: ctx.userId });
-  if (error || !data) throw new Error("Sem permissão.");
+  const { assertCommercialSuperAdmin } = await import("./super-admin");
+  await assertCommercialSuperAdmin(ctx);
 }
 
 /** Checkouts MMpay abandonados dos últimos dias, para ligar. Não envia nada a ninguém. */

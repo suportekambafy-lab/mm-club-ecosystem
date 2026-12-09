@@ -2,14 +2,14 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-type Ctx = { supabase: any; userId: string };
+type Ctx = { supabase: any; userId: string; claims?: unknown };
 async function assertAccess(ctx: Ctx) {
   const { data, error } = await ctx.supabase.rpc("has_commercial_access", { _user_id: ctx.userId });
   if (error || data !== true) throw new Error("Sem permissão.");
 }
 async function assertAdmin(ctx: Ctx) {
-  const { data, error } = await ctx.supabase.rpc("has_role", { _user_id: ctx.userId, _role: "admin" });
-  if (error || data !== true) throw new Error("Só o super admin pode gerir a equipa.");
+  const { assertCommercialSuperAdmin } = await import("./super-admin");
+  await assertCommercialSuperAdmin(ctx, "Só o super admin pode gerir a equipa.");
 }
 
 export type TeamRole = "sdr" | "closer" | "atendente";
@@ -99,7 +99,8 @@ async function setSupportAgent(db: any, userId: string, active: boolean, by: str
 }
 
 export const listCommercialTeam = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
-  await assertAccess(context as Ctx);
+  // A lista da equipa (com emails) é só para o super admin.
+  await assertAdmin(context as Ctx);
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const { data: roles, error } = await db.from("user_roles").select("user_id, role").in("role", ["sdr", "closer"]);
   if (error) throw new Error("Não foi possível carregar a equipa.");

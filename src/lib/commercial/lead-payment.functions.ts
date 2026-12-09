@@ -113,3 +113,18 @@ export const createLeadPaymentLink = createServerFn({ method: "POST" })
     }
     throw new Error("Não foi possível gerar o link. Tenta novamente.");
   });
+
+/**
+ * Produtos que o vendedor pode escolher ao gerar o link do lead: só nome e preço dos links ativos.
+ * A lista completa do MMpay (com vendas de cada link) fica só para o super admin.
+ */
+export const listLeadPaymentProducts = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data: allowed, error } = await context.supabase.rpc("has_commercial_access", { _user_id: context.userId });
+    if (error || !allowed) throw new Error("Sem permissão.");
+    const { listMmpayLinks } = await import("@/lib/billing/mmpay.server");
+    return (await listMmpayLinks())
+      .filter((l) => l.active)
+      .map((l) => ({ id: l.id, title: l.title, active: true, amountCents: l.amountCents, totalCents: l.totalCents }));
+  });

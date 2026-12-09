@@ -17,11 +17,10 @@ import {
   vivaOrderCodeSchema,
 } from "@/lib/mmpay/rules";
 
-async function requireCommercial(context: { supabase: any; userId: string }) {
-  const { data: allowed, error } = await context.supabase.rpc("has_commercial_access", {
-    _user_id: context.userId,
-  });
-  if (error || !allowed) throw new Error("Sem permissão para gerir links de pagamento.");
+/** Gerir o MMpay (links, vendas de cada link, prestações) é só para o super admin. */
+async function requireCommercial(context: { supabase: any; userId: string; claims?: unknown }) {
+  const { assertCommercialSuperAdmin } = await import("@/lib/commercial/super-admin");
+  await assertCommercialSuperAdmin(context, "Sem permissão para gerir links de pagamento.");
 }
 
 export const listMmpayLinks = createServerFn({ method: "GET" })

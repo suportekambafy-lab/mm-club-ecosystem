@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Maximize2, Minimize2 } from "lucide-react";
@@ -13,6 +13,8 @@ import mmIconGold from "@/assets/mm-icon-gold.png";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/comercial/ao-vivo")({
+  // Só o super admin (pedido do victor, 09/12/2026); o servidor também recusa.
+  beforeLoad: ({ context }) => { if (!(context as { isAdmin?: boolean }).isAdmin) throw redirect({ to: "/comercial" }); },
   head: () => ({ meta: [{ title: "Live View — Comercial MM Club" }, { name: "description", content: "Vendas e visitantes dos checkouts MMpay em tempo real." }, { property: "og:title", content: "Live View — Comercial MM Club" }, { property: "og:description", content: "Vendas e visitantes MMpay em tempo real." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex,nofollow" }] }),
   component: LiveView,
 });

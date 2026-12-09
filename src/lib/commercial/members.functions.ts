@@ -1,10 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { canDeleteMemberAccount, canManageMemberAccounts, deleteMemberSchema, createMemberSchema, updateMemberSchema, resendAccessSchema } from "./member-rules";
+import { assertCommercialSuperAdmin } from "./super-admin";
+import { canDeleteMemberAccount, deleteMemberSchema, createMemberSchema, updateMemberSchema, resendAccessSchema } from "./member-rules";
 
 export const createPlatformMember = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => createMemberSchema.parse(input)).handler(async ({ context, data }) => {
-  const { data: allowed, error } = await context.supabase.rpc("has_commercial_access", { _user_id: context.userId });
-  if (error || !canManageMemberAccounts(Boolean(allowed))) throw new Error("Sem permissão para gerir contas.");
+  await assertCommercialSuperAdmin(context, "Só o super admin pode gerir contas.");
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const { createMemberWithPassword, sendNewMemberAccess } = await import("@/lib/member-onboarding.server");
   const account = await createMemberWithPassword(db, data.email, data.name).catch(() => { throw new Error("Não foi possível criar o utilizador. Verifica se o email já está registado."); });
@@ -23,8 +23,7 @@ export const createPlatformMember = createServerFn({ method: "POST" }).middlewar
 });
 
 export const updatePlatformMember = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => updateMemberSchema.parse(input)).handler(async ({ context, data }) => {
-  const { data: allowed, error } = await context.supabase.rpc("has_commercial_access", { _user_id: context.userId });
-  if (error || !canManageMemberAccounts(Boolean(allowed))) throw new Error("Sem permissão para gerir contas.");
+  await assertCommercialSuperAdmin(context, "Só o super admin pode gerir contas.");
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const original = await db.auth.admin.getUserById(data.userId);
   if (original.error || !original.data.user) throw new Error("Utilizador não encontrado.");
@@ -39,8 +38,7 @@ export const updatePlatformMember = createServerFn({ method: "POST" }).middlewar
 });
 
 export const deletePlatformMember = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => deleteMemberSchema.parse(input)).handler(async ({ context, data }) => {
-  const { data: allowed, error } = await context.supabase.rpc("has_commercial_access", { _user_id: context.userId });
-  if (error || !canManageMemberAccounts(Boolean(allowed))) throw new Error("Sem permissão para gerir contas.");
+  await assertCommercialSuperAdmin(context, "Só o super admin pode gerir contas.");
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const [roles, subscriptions, payments] = await Promise.all([
     db.from("user_roles").select("role").eq("user_id", data.userId),
@@ -56,8 +54,7 @@ export const deletePlatformMember = createServerFn({ method: "POST" }).middlewar
 });
 
 export const resendAccessEmail = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => resendAccessSchema.parse(input)).handler(async ({ context, data }) => {
-  const { data: allowed, error } = await context.supabase.rpc("has_commercial_access", { _user_id: context.userId });
-  if (error || !canManageMemberAccounts(Boolean(allowed))) throw new Error("Sem permissão para gerir contas.");
+  await assertCommercialSuperAdmin(context, "Só o super admin pode gerir contas.");
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const user = await db.auth.admin.getUserById(data.userId);
   if (user.error || !user.data.user?.email) throw new Error("Utilizador não encontrado ou sem email.");

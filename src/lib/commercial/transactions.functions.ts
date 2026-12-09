@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertCommercialSuperAdmin } from "./super-admin";
 
 export type CommercialTransaction = {
   id: string; source: "MMpay" | "Prestação MMpay" | "Assinatura"; amountCents: number; currency: string; status: string; date: string; buyer: string | null; email: string | null; method: string | null; product: string | null;
@@ -8,8 +9,7 @@ export type CommercialTransaction = {
 };
 
 export const listCommercialTransactions = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
-  const { data: allowed, error } = await context.supabase.rpc("has_commercial_access", { _user_id: context.userId });
-  if (error || !allowed) throw new Error("Sem permissão.");
+  await assertCommercialSuperAdmin(context);
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const [mm, charges, billing] = await Promise.all([
     (async () => {
@@ -42,8 +42,7 @@ export type LiveSale = { id: string; amountCents: number; currency: string; at: 
 
 /** Live View: vendas pagas do mês (MMpay e prestações), mais recentes primeiro, com a cidade quando existe. */
 export const listLiveSales = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
-  const { data: allowed, error } = await context.supabase.rpc("has_commercial_access", { _user_id: context.userId });
-  if (error || !allowed) throw new Error("Sem permissão.");
+  await assertCommercialSuperAdmin(context);
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const { monthlyWindow } = await import("./goal-rules");
   const w = monthlyWindow(new Date());

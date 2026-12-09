@@ -20,8 +20,8 @@ export const performanceReport = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ fromIso: z.string().datetime(), toIso: z.string().datetime() }).parse(d))
   .handler(async ({ context, data: { fromIso: from, toIso: to } }) => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
-    if (!isAdmin) throw new Error("Só o super admin vê o desempenho da equipa.");
+    const { assertCommercialSuperAdmin } = await import("./super-admin");
+    await assertCommercialSuperAdmin(context as any, "Só o super admin vê o desempenho da equipa.");
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const [booked, created, lost] = await Promise.all([
       collect<BookedLead>((o, l) => db.from("leads").select("call_scheduled_by, responsavel_id, call_outcome, status, sale_amount_cents").gte("call_booked_at", from).lt("call_booked_at", to).order("id").range(o, o + l - 1)),

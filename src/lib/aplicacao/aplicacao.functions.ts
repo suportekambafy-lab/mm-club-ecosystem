@@ -110,8 +110,12 @@ export const listLeads = createServerFn({ method: "GET" })
       db.from("user_roles").select("user_id, role").in("role", ["admin", "sdr", "closer"]),
     ]);
     const myRoles = (roleRows ?? []).filter(r => r.user_id === context.userId).map(r => r.role as string);
-    const closerOnly = !canScheduleCall(myRoles);
-    const visibleLeads = closerOnly ? (leads ?? []).filter(l => l.responsavel_id === context.userId) : (leads ?? []);
+    const { isSuperAdminClaims } = await import("@/lib/commercial/super-admin");
+    const { visibleLeadsFor } = await import("@/lib/commercial/lead-visibility");
+    const superAdmin = isSuperAdminClaims((context as { claims?: unknown }).claims);
+    // Super admin vê tudo; SDR vê os leads livres e os seus; closer (e outros admins) só os seus.
+    // Valores e comissões de vendas de outros colegas nunca saem do servidor.
+    const { leads: visibleLeads, closerOnly } = visibleLeadsFor(leads ?? [], { userId: context.userId, roles: myRoles, superAdmin });
     const visibleIds = new Set(visibleLeads.map(l => l.id));
     const closerIds = [...new Set((roleRows ?? []).filter(r => r.role === "closer").map(r => r.user_id))];
     const { data: closerProfiles } = closerIds.length ? await db.from("profiles").select("id, display_name").in("id", closerIds) : { data: [] };

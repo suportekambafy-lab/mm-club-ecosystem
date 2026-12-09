@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { queryOptions, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -17,6 +17,8 @@ const teamOptions = queryOptions({ queryKey: ["commercial-team"], queryFn: () =>
 type Member = Awaited<ReturnType<typeof listCommercialTeam>>[number];
 
 export const Route = createFileRoute("/_authenticated/comercial/equipa")({
+  // Só o super admin (pedido do victor, 09/12/2026); o servidor também recusa.
+  beforeLoad: ({ context }) => { if (!(context as { isAdmin?: boolean }).isAdmin) throw redirect({ to: "/comercial" }); },
   loader: ({ context }) => { void context.queryClient.prefetchQuery(teamOptions); },
   head: () => ({ meta: [{ title: "Equipa — Comercial MM Club" }, { name: "description", content: "Conhece a equipa SDR e Closer do MM Club." }, { property: "og:title", content: "Equipa — Comercial MM Club" }, { property: "og:description", content: "As pessoas da equipa comercial MM Club." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex,nofollow" }] }),
   // Mostra o esqueleto logo e carrega os dados por trás, em vez de prender a página anterior.

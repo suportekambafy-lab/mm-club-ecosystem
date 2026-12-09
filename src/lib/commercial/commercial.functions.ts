@@ -2,11 +2,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { commercialRole, manualAccessSchema } from "./rules";
+import { assertCommercialSuperAdmin, isSuperAdminClaims } from "./super-admin";
 
 export const commercialSession = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { data, error } = await context.supabase.rpc("has_commercial_access", { _user_id: context.userId });
   if (error || !data) throw new Error("Sem permissão para a área comercial.");
-  const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+  // "isAdmin" no Comercial = super admin (só ele vê tudo). Outros admins veem como a equipa.
+  const isAdmin = isSuperAdminClaims((context as { claims?: unknown }).claims);
   const { data: profile } = await context.supabase.from("profiles").select("display_name").eq("id", context.userId).maybeSingle();
   return { isAdmin: Boolean(isAdmin), userId: context.userId, displayName: (profile?.display_name as string | null | undefined) ?? null };
 });
@@ -14,8 +16,7 @@ export const commercialSession = createServerFn({ method: "GET" }).middleware([r
 export const commercialMembers = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ search: z.string().max(120).default("") }).parse(input))
   .handler(async ({ context, data }) => {
-    const { data: allowed } = await context.supabase.rpc("has_commercial_access", { _user_id: context.userId });
-    if (!allowed) throw new Error("Sem permissão.");
+    await assertCommercialSuperAdmin(context);
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const [profiles, customers, roles, grants, accounts] = await Promise.all([
       db.from("profiles").select("id, display_name, avatar_url, created_at").order("created_at", { ascending: false }).limit(2000),
@@ -39,6 +40,7 @@ export const commercialMembers = createServerFn({ method: "GET" }).middleware([r
 
 export const giveCommercialAccess = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => manualAccessSchema.parse(input)).handler(async ({ context, data }) => {
+    await assertCommercialSuperAdmin(context);
     const { data: expiresAt, error } = await context.supabase.rpc("grant_commercial_club_access", { _user_id: data.userId, _months: data.months === "lifetime" ? 0 : data.months, _reason: data.reason });
     if (error) throw new Error("Não foi possível atribuir o acesso. Confirma a tua permissão e tenta novamente.");
     return { expiresAt: data.months === "lifetime" ? null : expiresAt };
@@ -47,6 +49,7 @@ export const giveCommercialAccess = createServerFn({ method: "POST" }).middlewar
 export const changeCommercialRole = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ userId: z.string().uuid(), role: commercialRole }).parse(input))
   .handler(async ({ context, data }) => {
+    await assertCommercialSuperAdmin(context, "Só o super admin pode alterar a equipa.");
     const { error } = await context.supabase.rpc("set_commercial_role", { _user_id: data.userId, _role: data.role });
     if (error) throw new Error("Só um administrador pode alterar a equipa.");
     return { ok: true };

@@ -248,6 +248,9 @@ async function assertAdmin(context: unknown): Promise<void> {
   };
   const { data } = await ctx.supabase.rpc("has_role", { _user_id: ctx.userId, _role: "admin" });
   if (!data) throw new Error("Sem permissão.");
+  // Candidaturas: só o super admin (como o resto da gestão do Comercial).
+  const { isSuperAdminClaims } = await import("@/lib/commercial/super-admin");
+  if (!isSuperAdminClaims((context as { claims?: unknown }).claims)) throw new Error("Sem permissão.");
 }
 
 export const listCloserApplications = createServerFn({ method: "POST" })

@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { commercialApplicationsOptions, dailyTeamGoalsOptions, monthlyGoalOptions } from "@/lib/commercial/queries";
+import { commercialApplicationsOptions, dailyTeamGoalsOptions, monthlyGoalOptions, mySalesOptions } from "@/lib/commercial/queries";
+import { TeamHome } from "@/components/commercial/team-home";
 import { DailyTeamGoals, RevenuePeriods, SalesByChannel } from "@/components/commercial/dashboard-panels";
 import { UpcomingCalls } from "@/components/commercial/scheduled-calls";
 import { Button } from "@/components/ui/button";
@@ -20,18 +21,25 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 export const Route = createFileRoute("/_authenticated/comercial/")({
   loader: ({ context }) => {
     void context.queryClient.prefetchQuery(commercialApplicationsOptions);
-    void context.queryClient.prefetchQuery(monthlyGoalOptions);
     void context.queryClient.prefetchQuery(dailyTeamGoalsOptions);
+    // Faturação da empresa só para o super admin; a equipa vê as suas vendas.
+    if ((context as { isAdmin?: boolean }).isAdmin) void context.queryClient.prefetchQuery(monthlyGoalOptions);
+    else void context.queryClient.prefetchQuery(mySalesOptions);
   },
   head: () => ({ meta: [{ title: "Painel — Comercial MM Club" }, { name: "description", content: "Painel da equipa comercial MM Club: faturamento, funil, tarefas e ranking." }, { property: "og:title", content: "Painel — Comercial MM Club" }, { property: "og:description", content: "Faturamento, funil, tarefas e equipa comercial num só lugar." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex,nofollow" }] }),
   // Mostra o esqueleto logo e carrega os dados por trás, em vez de prender a página anterior.
-  component: () => <Suspense fallback={<HomeSkeleton />}><CommercialHome /></Suspense>,
+  component: () => <Suspense fallback={<HomeSkeleton />}><HomeByRole /></Suspense>,
   pendingComponent: HomeSkeleton,
 });
 
 type Period = "today" | "yesterday" | "7" | "30" | "month" | "lastMonth" | "90" | "year" | "lastYear" | "custom";
 const PERIODS: [Period, string][] = [["today", "Hoje"], ["yesterday", "Ontem"], ["7", "Últimos 7 dias"], ["30", "Últimos 30 dias"], ["month", "Este mês"], ["lastMonth", "Mês passado"], ["90", "Últimos 90 dias"], ["year", "Este ano"], ["lastYear", "Ano passado"], ["custom", "Personalizado"]];
 const lisbonDay = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Lisbon" });
+
+function HomeByRole() {
+  const { isAdmin, displayName, userId } = Route.useRouteContext() as { isAdmin?: boolean; displayName?: string | null; userId: string };
+  return isAdmin ? <CommercialHome /> : <TeamHome displayName={displayName} userId={userId} />;
+}
 
 function CommercialHome() {
   const { displayName } = Route.useRouteContext() as { displayName?: string | null };

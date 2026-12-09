@@ -1,5 +1,5 @@
 import { Suspense, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useSuspenseQuery, useQueryClient, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { commercialMembers, giveCommercialAccess } from "@/lib/commercial/commercial.functions";
@@ -18,6 +18,8 @@ import { StudioCreditsDialog } from "@/components/commercial/studio-credits-dial
 import { Coins } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/comercial/utilizadores")({
+  // Só o super admin (pedido do victor, 09/12/2026); o servidor também recusa.
+  beforeLoad: ({ context }) => { if (!(context as { isAdmin?: boolean }).isAdmin) throw redirect({ to: "/comercial" }); },
   loader: ({ context }) => { void context.queryClient.prefetchQuery(commercialMembersOptions); },
   pendingComponent: PageSkeleton,
   head: () => ({ meta: [

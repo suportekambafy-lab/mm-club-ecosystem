@@ -13,6 +13,8 @@ export const updateCommercialCredentials = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const { data: isAdmin, error } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
     if (error || !isAdmin) throw new Error("Só administradores podem alterar os acessos da equipa.");
+    const { isSuperAdminClaims } = await import("./super-admin");
+    if (!isSuperAdminClaims((context as { claims?: unknown }).claims)) throw new Error("Só o super admin pode gerir a equipa.");
     const { data: roles, error: roleError } = await context.supabase.from("user_roles").select("role").eq("user_id", data.userId);
     if (roleError || !canConfirmCommercialAccount(Boolean(isAdmin), (roles ?? []).map(row => row.role))) throw new Error("Esta conta não pertence à equipa comercial.");
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");

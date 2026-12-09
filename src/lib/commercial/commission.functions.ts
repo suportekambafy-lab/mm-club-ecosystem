@@ -4,11 +4,11 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { monthlyWindow } from "./goal-rules";
 import type { CommissionRule } from "./commission-rules";
 
-type Ctx = { supabase: any; userId: string };
+type Ctx = { supabase: any; userId: string; claims?: unknown };
 
 async function assertAdmin(ctx: Ctx) {
-  const { data, error } = await ctx.supabase.rpc("has_role", { _user_id: ctx.userId, _role: "admin" });
-  if (error || data !== true) throw new Error("Só o super admin pode mudar comissões.");
+  const { assertCommercialSuperAdmin } = await import("./super-admin");
+  await assertCommercialSuperAdmin(ctx as any, "Só o super admin vê as comissões da equipa.");
 }
 
 async function admin() {

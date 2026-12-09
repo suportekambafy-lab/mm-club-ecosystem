@@ -4,10 +4,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { Copy, Link2, Loader2, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { listMmpayLinks } from "@/lib/mmpay.functions";
 import {
   createLeadPaymentLink,
   listLeadPaymentLinks,
+  listLeadPaymentProducts,
 } from "@/lib/commercial/lead-payment.functions";
 import { leadPaymentUrl } from "@/lib/commercial/sales-channel-rules";
 import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
@@ -33,8 +33,8 @@ export function LeadPaymentLinks({
   const [linkId, setLinkId] = useState("");
   const [busy, setBusy] = useState(false);
   const products = useQuery({
-    queryKey: ["mmpay-links"],
-    queryFn: () => listMmpayLinks(),
+    queryKey: ["lead-payment-products"],
+    queryFn: () => listLeadPaymentProducts(),
     staleTime: 60_000,
   });
   const refs = useQuery({

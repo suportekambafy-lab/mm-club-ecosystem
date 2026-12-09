@@ -17,7 +17,12 @@ async function collect<T>(fetch: (offset: number, limit: number) => PromiseLike<
   return rows;
 }
 
-type Ctx = { supabase: any; userId: string };
+type Ctx = { supabase: any; userId: string; claims?: unknown };
+/** Faturação da empresa (meta, faturamento, vendas por vendedor): só o super admin. */
+async function assertSuper(context: Ctx) {
+  const { assertCommercialSuperAdmin } = await import("./super-admin");
+  await assertCommercialSuperAdmin(context);
+}
 async function assertCommercial(context: Ctx) {
   const { data: allowed, error } = await context.supabase.rpc("has_commercial_access", { _user_id: context.userId });
   if (error || !allowed) throw new Error("Sem permissão.");
@@ -36,7 +41,7 @@ async function goalsFor(db: any, monthKey: string) {
 export const monthlyGoalProgress = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertCommercial(context);
+    await assertSuper(context);
     const now = new Date();
     const window = monthlyWindow(now);
     const from = previousMonthWindow(now).startIso, to = window.endIso;
@@ -88,11 +93,13 @@ export const dailyTeamGoals = createServerFn({ method: "GET" })
     const { data: profiles } = ids.length ? await db.from("profiles").select("id, display_name").in("id", ids) : { data: [] };
     const name = (id: string) => (profiles ?? []).find((p: any) => p.id === id)?.display_name ?? "Membro";
     const count = (rows: any[] | null, key: string, id: string) => (rows ?? []).filter(r => r[key] === id).length;
-    return {
-      goals,
-      sdrs: roleRows.filter(r => r.role === "sdr").map(r => ({ id: r.user_id, name: name(r.user_id), done: count(calls.data, "call_scheduled_by", r.user_id) })),
-      closers: roleRows.filter(r => r.role === "closer").map(r => ({ id: r.user_id, name: name(r.user_id), done: count(closes.data, "sale_closed_by", r.user_id) })),
-    };
+    const sdrs = roleRows.filter(r => r.role === "sdr").map(r => ({ id: r.user_id, name: name(r.user_id), done: count(calls.data, "call_scheduled_by", r.user_id) }));
+    const closers = roleRows.filter(r => r.role === "closer").map(r => ({ id: r.user_id, name: name(r.user_id), done: count(closes.data, "sale_closed_by", r.user_id) }));
+    const { isSuperAdminClaims } = await import("./super-admin");
+    if (isSuperAdminClaims(context.claims)) return { goals, sdrs, closers };
+    // Equipa: só a própria linha e sem a meta de faturação da empresa.
+    const mine = <T extends { id: string }>(rows: T[]) => rows.filter(r => r.id === context.userId);
+    return { goals: { ...goals, revenueGoalCents: 0 }, sdrs: mine(sdrs), closers: mine(closers) };
   });
 
 export const goalsSchema = z.object({
@@ -106,7 +113,7 @@ export const getCommercialGoals = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ monthKey: z.string().regex(/^\d{4}-\d{2}$/) }).parse(i))
   .handler(async ({ context, data }) => {
-    await assertCommercial(context);
+    await assertSuper(context);
     return goalsFor(context.supabase, data.monthKey);
   });
 
@@ -115,8 +122,7 @@ export const saveCommercialGoals = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => goalsSchema.parse(i))
   .handler(async ({ context, data }) => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
-    if (!isAdmin) throw new Error("Só o administrador pode definir metas.");
+    await assertSuper(context);
     const { error } = await context.supabase.from("commercial_goals").upsert({
       month_key: data.monthKey, revenue_goal_cents: data.revenueGoalCents,
       sdr_daily_calls: data.sdrDailyCalls, closer_daily_closes: data.closerDailyCloses,
@@ -131,7 +137,7 @@ export const revenueInRange = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ fromIso: z.string().datetime(), toIso: z.string().datetime() }).parse(d))
   .handler(async ({ context, data: { fromIso: from, toIso: to } }) => {
-    await assertCommercial(context);
+    await assertSuper(context);
     const db = context.supabase;
     const [closed, payments, charges] = await Promise.all([
       collect<{ sale_amount_cents: number | null }>((o, l) => db.from("leads").select("sale_amount_cents").eq("status", "fechou").is("sale_payment_id", null).gte("sale_closed_at", from).lt("sale_closed_at", to).order("id").range(o, o + l - 1)),
@@ -155,7 +161,7 @@ export const salesByChannel = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ fromIso: z.string().datetime(), toIso: z.string().datetime() }).parse(d))
   .handler(async ({ context, data: { fromIso: from, toIso: to } }) => {
-    await assertCommercial(context);
+    await assertSuper(context);
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const [payments, manual] = await Promise.all([
       collect<ChannelPayment>((o, l) => db.from("mmpay_payments").select("amount_cents, sale_channel, seller_id").eq("status", "paid").gte("paid_at", from).lt("paid_at", to).order("id").range(o, o + l - 1)),
@@ -188,7 +194,7 @@ export const revenueDaily = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ fromIso: z.string().datetime(), toIso: z.string().datetime() }).parse(d))
   .handler(async ({ context, data: range }) => {
-    await assertCommercial(context);
+    await assertSuper(context);
     const { bucketByDay, previousRange } = await import("./dashboard-rules");
     const prev = previousRange(range);
     const [cur, before] = await Promise.all([revenueRows(context.supabase, range.fromIso, range.toIso), revenueRows(context.supabase, prev.fromIso, prev.toIso)]);
