@@ -183,8 +183,8 @@ function AplicacaoPage() {
       </div>
       {/* Símbolo do MM Club em grande, como marca de água */}
       <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -bottom-[22vh] -right-[55vw] h-[140vw] w-[140vw] sm:-right-[30vw] sm:top-1/2 sm:bottom-auto sm:h-[150vh] sm:w-[150vh] sm:-translate-y-[45%] lg:-right-[22vw]">
-          <img src={mmWatermark} alt="" className="absolute inset-0 h-full w-full opacity-[0.045]" />
+        <div className="absolute -bottom-[22vh] -right-[55vw] h-[140vw] w-[140vw] sm:-right-[560px] sm:-top-[180px] sm:bottom-auto sm:h-[1500px] sm:w-[1500px]">
+          <img src={mmWatermark} alt="" className="absolute inset-0 h-full w-full opacity-[0.16]" />
         </div>
       </div>
       <div className="relative mx-auto flex min-h-screen max-w-2xl flex-col px-5 pb-10 pt-8 sm:px-8">
