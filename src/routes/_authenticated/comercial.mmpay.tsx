@@ -15,7 +15,8 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/comercial/mmpay")({
   // Só o super admin (pedido do victor, 09/12/2026); o servidor também recusa.
-  beforeLoad: ({ context }) => { if (!(context as { isAdmin?: boolean }).isAdmin) throw redirect({ to: "/comercial" }); },
+  // Super admin e closers (é o closer que vende, victor 09/12); o servidor limita o closer aos seus links.
+  beforeLoad: ({ context }) => { const c = context as { isAdmin?: boolean; isCloser?: boolean }; if (!c.isAdmin && !c.isCloser) throw redirect({ to: "/comercial" }); },
   ssr: false,
   head: () => ({
     meta: [
@@ -45,6 +46,8 @@ function toBase64(file: File): Promise<string> {
 }
 
 function MmpayAdminPage() {
+  const { isAdmin, userId } = Route.useRouteContext() as { isAdmin?: boolean; userId?: string };
+  const canManage = (link: { createdBy: string | null }) => Boolean(isAdmin) || link.createdBy === userId;
   const qc = useQueryClient();
   const [title, setTitle] = useState("");
   const [amountEur, setAmountEur] = useState("");
@@ -565,26 +568,25 @@ function MmpayAdminPage() {
                     >
                       {link.billing.type === "subscription" ? "Assinatura" : "Avulso"}
                     </span>
-                    <span
+                    {canManage(link) && <span
                       className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary ring-1 ring-primary/30"
                       title="Número de vendas pagas deste link"
                     >
                       {link.paidCount} {link.paidCount === 1 ? "venda" : "vendas"}
-                    </span>
+                    </span>}
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {link.billing.type === "subscription" && link.billing.totalCycles && link.billing.totalCents
                       ? `${formatMoney(link.billing.totalCents, link.currency)} · ${link.billing.scheduleCents?.length ? link.billing.scheduleCents.map((c) => formatMoney(c, link.currency)).join(" + ") : `${link.billing.totalCycles}x de ${formatMoney(splitInstallments(link.billing.totalCents, link.billing.totalCycles)[0], link.currency)}`} ${intervalLabel(link.billing.interval, link.billing.intervalCount)}`
-                      : `${formatMoney(link.amountCents, link.currency)}${link.billing.type === "subscription" ? ` ${intervalLabel(link.billing.interval, link.billing.intervalCount)} · sem fim` : ""}`}{" "}· {link.paidCount}{" "}
-                    {link.paidCount === 1 ? "venda paga" : "vendas pagas"} ·{" "}
+                      : `${formatMoney(link.amountCents, link.currency)}${link.billing.type === "subscription" ? ` ${intervalLabel(link.billing.interval, link.billing.intervalCount)} · sem fim` : ""}`}{" "}·{" "}{canManage(link) ? <>{link.paidCount}{" "}{link.paidCount === 1 ? "venda paga" : "vendas pagas"} ·{" "}</> : null}
                     {new Date(link.createdAt).toLocaleDateString("pt-PT", { timeZone: "Europe/Lisbon" })}
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">mmclub.pt/pagar/{link.code}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button variant="outline" size="sm" aria-label={`Editar produto ${link.title}`} disabled={updateMutation.isPending || uploading} onClick={() => edit(link)}>
+                  {canManage(link) && <Button variant="outline" size="sm" aria-label={`Editar produto ${link.title}`} disabled={updateMutation.isPending || uploading} onClick={() => edit(link)}>
                     <Pencil className="h-4 w-4" /> Editar
-                  </Button>
+                  </Button>}
                   <Button variant="outline" size="sm" onClick={() => duplicate(link)}>
                     <CopyPlus className="h-4 w-4" /> Duplicar
                   </Button>
@@ -592,7 +594,7 @@ function MmpayAdminPage() {
                     {copiedId === link.id ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                     {copiedId === link.id ? "Copiado" : "Copiar link"}
                   </Button>
-                  <button
+                  {canManage(link) && <><button
                     type="button"
                     onClick={() => toggleMutation.mutate({ id: link.id, active: !link.active })}
                     className={cn(
@@ -630,7 +632,7 @@ function MmpayAdminPage() {
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
-                  )}
+                  )}</>}
                 </div>
               </div>
             ))}
@@ -638,7 +640,7 @@ function MmpayAdminPage() {
         )}
       </section>
 
-      <MmpaySubscriptions />
+      {isAdmin && <MmpaySubscriptions />}
     </div>
   );
 }

@@ -17,25 +17,52 @@ import {
   vivaOrderCodeSchema,
 } from "@/lib/mmpay/rules";
 
-/** Gerir o MMpay (links, vendas de cada link, prestações) é só para o super admin. */
-async function requireCommercial(context: { supabase: any; userId: string; claims?: unknown }) {
+type MmpayCtx = { supabase: any; userId: string; claims?: unknown };
+
+/** Prestações e gestão total do MMpay: só o super admin. */
+async function requireCommercial(context: MmpayCtx) {
   const { assertCommercialSuperAdmin } = await import("@/lib/commercial/super-admin");
   await assertCommercialSuperAdmin(context, "Sem permissão para gerir links de pagamento.");
+}
+
+/**
+ * Links MMpay: o super admin gere tudo; o closer (é ele que vende, victor 09/12) vê os links
+ * para enviar, cria os seus e só altera ou apaga os que criou. As vendas dos links dos outros não lhe chegam.
+ */
+async function mmpayAccess(context: MmpayCtx): Promise<{ superAdmin: boolean }> {
+  const { isSuperAdminClaims } = await import("@/lib/commercial/super-admin");
+  const { data: allowed } = await context.supabase.rpc("has_commercial_access", { _user_id: context.userId });
+  if (allowed === true && isSuperAdminClaims(context.claims)) return { superAdmin: true };
+  const { data: closer } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "closer" });
+  if (allowed !== true || closer !== true) throw new Error("Sem permissão para gerir links de pagamento.");
+  return { superAdmin: false };
+}
+
+async function requireOwnLink(context: MmpayCtx, linkId: string) {
+  const { superAdmin } = await mmpayAccess(context);
+  if (superAdmin) return;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin.from("mmpay_links").select("created_by").eq("id", linkId).maybeSingle();
+  if (!data || data.created_by !== context.userId) throw new Error("Só podes alterar os links que criaste.");
 }
 
 export const listMmpayLinks = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await requireCommercial(context);
+    const { superAdmin } = await mmpayAccess(context);
     const { listMmpayLinks: list } = await import("@/lib/billing/mmpay.server");
-    return list();
+    const links = await list();
+    if (superAdmin) return links;
+    return links
+      .filter((l) => l.active || l.createdBy === context.userId)
+      .map((l) => (l.createdBy === context.userId ? l : { ...l, paidCount: 0 }));
   });
 
 export const uploadMmpayCover = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => uploadMmpayCoverSchema.parse(input))
   .handler(async ({ context, data }) => {
-    await requireCommercial(context);
+    await mmpayAccess(context);
     const { uploadMmpayCover: upload } = await import("@/lib/billing/mmpay.server");
     return { url: await upload(data.mime, data.base64) };
   });
@@ -44,7 +71,7 @@ export const createMmpayLink = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => createMmpayLinkSchema.parse(input))
   .handler(async ({ context, data }) => {
-    await requireCommercial(context);
+    await mmpayAccess(context);
     const { createMmpayLink: create } = await import("@/lib/billing/mmpay.server");
     const link = await create({
       createdBy: context.userId,
@@ -70,7 +97,7 @@ export const updateMmpayLink = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => updateMmpayLinkSchema.parse(input))
   .handler(async ({ context, data }) => {
-    await requireCommercial(context);
+    await requireOwnLink(context, data.id);
     const { updateMmpayLink: update } = await import("@/lib/billing/mmpay.server");
     const link = await update({ ...data, description: data.description ?? null, coverUrl: data.coverUrl ?? null });
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -90,7 +117,7 @@ export const setMmpayLinkActive = createServerFn({ method: "POST" })
     z.object({ id: z.string().uuid(), active: z.boolean() }).parse(input),
   )
   .handler(async ({ context, data }) => {
-    await requireCommercial(context);
+    await requireOwnLink(context, data.id);
     const { setMmpayLinkActive: set } = await import("@/lib/billing/mmpay.server");
     await set(data.id, data.active);
     return { ok: true };
@@ -100,7 +127,7 @@ export const deleteMmpayLink = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ context, data }) => {
-    await requireCommercial(context);
+    await requireOwnLink(context, data.id);
     const { deleteMmpayLink: del } = await import("@/lib/billing/mmpay.server");
     await del(data.id);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

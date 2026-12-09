@@ -75,6 +75,8 @@ export type MmpayLinkView = {
   description: string | null;
   coverUrl: string | null;
   paidCount: number;
+  /** Quem criou o link (o closer só edita os seus). */
+  createdBy: string | null;
   billing: MmpayBilling;
   /** Valor total da venda (assinaturas com prestações); igual a amountCents nas vendas únicas. */
   totalCents: number;
@@ -106,6 +108,7 @@ async function toView(rows: MmpayLinkRow[], withStats = false): Promise<MmpayLin
       description: r.description ?? r.custom_description,
       coverUrl: r.cover_url,
       paidCount: paid.get(r.id) ?? 0,
+      createdBy: r.created_by ?? null,
       billing: billingOf(r),
       totalCents: r.total_amount_cents ?? amount,
       paymentMethods: effectiveMethods(r.payment_methods, r.billing_type === "subscription"),

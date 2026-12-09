@@ -27,7 +27,7 @@ export const Route = createFileRoute("/_authenticated/comercial")({
 function CommercialLayout() {
   // Nova identidade: zonas do telemóvel (barra de estado) em azul-marinho.
   useNavyChrome();
-  const { isAdmin } = Route.useRouteContext();
+  const { isAdmin, isCloser } = Route.useRouteContext() as { isAdmin: boolean; isCloser?: boolean };
   const [collapsed, setCollapsed] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const queryClient = useQueryClient();
@@ -48,7 +48,7 @@ function CommercialLayout() {
     }
   }
   const groups = [
-    { title: "VENDAS", items: [{ to: "/comercial", label: "Painel", icon: LayoutGrid }, { to: "/comercial/aplicacoes", label: "Pipeline", icon: Kanban }, { to: "/comercial/servicos", label: "Serviços", icon: Store }, { to: "/comercial/vendas", label: "Minhas vendas", icon: Receipt }] },
+    { title: "VENDAS", items: [{ to: "/comercial", label: "Painel", icon: LayoutGrid }, { to: "/comercial/aplicacoes", label: "Pipeline", icon: Kanban }, { to: "/comercial/servicos", label: "Serviços", icon: Store }, { to: "/comercial/vendas", label: "Minhas vendas", icon: Receipt }, ...(!isAdmin && isCloser ? [{ to: "/comercial/mmpay", label: "MMpay", icon: Link2 }] : [])] },
     // SDR e Closer só veem as suas coisas; receita e equipa ficam para o super admin (pedido do victor, 09/12).
     ...(isAdmin ? [{ title: "RECEITA", items: [{ to: "/comercial/mmpay", label: "MMpay", icon: Link2 }, { to: "/comercial/recuperacao", label: "Recuperar checkouts", icon: ShoppingCart }, { to: "/comercial/transacoes", label: "Transações", icon: ArrowLeftRight }, { to: "/comercial/ao-vivo", label: "Live View", icon: Radio }] },
     { title: "EQUIPA", items: [{ to: "/comercial/utilizadores", label: "Utilizadores", icon: Users }, { to: "/comercial/equipa", label: "Equipa", icon: BriefcaseBusiness }, { to: "/comercial/desempenho", label: "Desempenho", icon: BarChart3 }, { to: "/comercial/metas", label: "Metas", icon: Flag }, { to: "/comercial/candidaturas", label: "Candidaturas", icon: UserPlus }] }] : []),
