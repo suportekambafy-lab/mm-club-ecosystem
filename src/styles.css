@@ -1143,3 +1143,13 @@ html.brand-navy.dark[data-dark="preto"] {
 }
 .support-dark .commercial-sidebar { border-right-color: oklch(1 0 0 / 8%); }
 .commercial-sidebar .crm-nav-group { color: oklch(0.74 0.08 74 / 0.85); }
+/* Topo das páginas de entrada da equipa: azul-marinho com o logótipo dourado. */
+.commercial-login-head {
+  --foreground: oklch(0.98 0.003 80);
+  --muted-foreground: oklch(0.82 0.02 245);
+  --border: oklch(1 0 0 / 10%);
+  --accent: oklch(0.3 0.055 245);
+  --accent-foreground: oklch(0.98 0.003 80);
+  background: oklch(0.24 0.05 245);
+  color: var(--foreground);
+}

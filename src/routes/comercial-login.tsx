@@ -7,7 +7,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { commercialSession } from "@/lib/commercial/commercial.functions";
 import { commercialDestination } from "@/lib/commercial/login-rules";
 import { Button } from "@/components/ui/button";
-import mmIcon from "@/assets/mm-icon.png.asset.json";
+import mmIconGold from "@/assets/mm-icon-gold.png";
+import { useNavyChrome } from "@/components/landing/navy-chrome";
 
 export const Route = createFileRoute("/comercial-login")({
   validateSearch: (search: Record<string, unknown>) => ({ redirect: commercialDestination(search.redirect) }),
@@ -24,6 +25,7 @@ export const Route = createFileRoute("/comercial-login")({
 });
 
 function CommercialLogin() {
+  useNavyChrome();
   const { redirect } = Route.useSearch();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -78,7 +80,7 @@ function CommercialLogin() {
   }
 
   return <div className="admin-shell commercial-shell min-h-screen bg-background text-foreground">
-    <header className="flex items-center justify-between border-b border-border px-5 py-5 sm:px-10"><Link to="/" className="flex items-center gap-3"><img src={mmIcon.url} alt="" className="h-9 w-9" /><span className="text-lg font-semibold">MM Club</span></Link><Button asChild variant="ghost" size="sm"><Link to="/"><ArrowLeft />Voltar ao site</Link></Button></header>
+    <header className="commercial-login-head flex items-center justify-between border-b border-border px-5 py-5 sm:px-10"><Link to="/" className="flex items-center gap-3"><img src={mmIconGold} alt="" className="h-9 w-9" /><span className="text-lg font-semibold">MM Club</span></Link><Button asChild variant="ghost" size="sm"><Link to="/"><ArrowLeft />Voltar ao site</Link></Button></header>
     <main className="mx-auto w-full max-w-md px-6 py-16 sm:py-24">
       <p className="mb-4 text-xs font-medium text-commercial-accent">EQUIPA COMERCIAL</p><h1 className="commercial-page-heading">Entrar no comercial</h1>
       <p className="mt-3 text-sm text-muted-foreground">Acesso reservado a administradores, SDR e closers.</p>
