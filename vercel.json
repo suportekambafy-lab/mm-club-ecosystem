@@ -19,5 +19,15 @@
       "path": "/api/public/hooks/lives-egress-guard",
       "schedule": "* * * * *"
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/comercial",
+      "destination": "https://crm-mmclub.vercel.app/comercial"
+    },
+    {
+      "source": "/comercial/((?!mmpay(?:/|$)|recuperacao(?:/|$)).*)",
+      "destination": "https://crm-mmclub.vercel.app/comercial/$1"
+    }
   ]
 }

@@ -47,12 +47,22 @@ function CommercialLayout() {
       setSigningOut(false);
     }
   }
+  // O Comercial novo (modelo EDA) é outra app, servida em /comercial (ver vercel.json).
+  // Nesta app ficam só o MMpay e a recuperação de checkouts, com as mesmas permissões de antes.
   const groups = [
-    { title: "VENDAS", items: [{ to: "/comercial", label: "Painel", icon: LayoutGrid }, { to: "/comercial/aplicacoes", label: "Pipeline", icon: Kanban }, { to: "/comercial/servicos", label: "Serviços", icon: Store }, { to: "/comercial/vendas", label: "Minhas vendas", icon: Receipt }, ...(!isAdmin && isCloser ? [{ to: "/comercial/mmpay", label: "MMpay", icon: Link2 }] : [])] },
-    // SDR e Closer só veem as suas coisas; receita e equipa ficam para o super admin (pedido do victor, 09/12).
-    ...(isAdmin ? [{ title: "RECEITA", items: [{ to: "/comercial/mmpay", label: "MMpay", icon: Link2 }, { to: "/comercial/recuperacao", label: "Recuperar checkouts", icon: ShoppingCart }, { to: "/comercial/transacoes", label: "Transações", icon: ArrowLeftRight }, { to: "/comercial/ao-vivo", label: "Live View", icon: Radio }] },
-    { title: "EQUIPA", items: [{ to: "/comercial/utilizadores", label: "Utilizadores", icon: Users }, { to: "/comercial/equipa", label: "Equipa", icon: BriefcaseBusiness }, { to: "/comercial/desempenho", label: "Desempenho", icon: BarChart3 }, { to: "/comercial/metas", label: "Metas", icon: Flag }, { to: "/comercial/candidaturas", label: "Candidaturas", icon: UserPlus }] }] : []),
+    { title: "CRM", items: [{ to: "/comercial", label: "Voltar ao CRM", icon: LayoutGrid }] },
+    { title: "RECEITA", items: [...(isAdmin || isCloser ? [{ to: "/comercial/mmpay", label: "MMpay", icon: Link2 }] : []), ...(isAdmin ? [{ to: "/comercial/recuperacao", label: "Recuperar checkouts", icon: ShoppingCart }] : [])] },
   ];
+  // Qualquer navegação interna para fora desses dois ecrãs recarrega a página, para cair no CRM novo.
+  // A marca de tempo evita um ciclo de recargas se o encaminhamento do vercel.json falhar.
+  useEffect(() => {
+    if (/^\/comercial\/(mmpay|recuperacao)(\/|$)/.test(pathname)) return;
+    const chave = "crm-novo-recarga";
+    const agora = Date.now();
+    if (agora - Number(sessionStorage.getItem(chave) ?? 0) < 15_000) return;
+    sessionStorage.setItem(chave, String(agora));
+    window.location.replace("/comercial");
+  }, [pathname]);
   const fullBleed = pathname === "/comercial/ao-vivo";
   // Telemóvel: o separador ativo fica sempre à vista na barra que desliza para o lado.
   useEffect(() => {
@@ -63,7 +73,7 @@ function CommercialLayout() {
     <ApplicationNotifications commercial />
     <SaleBroadcastListener />
     <aside className="commercial-sidebar">
-      <Link to="/comercial" className="flex items-center gap-3 px-3 py-3"><img src={mmIconGold} alt="MM Club" className="h-9 w-9 shrink-0" /><div className="commercial-nav-label"><p className="text-lg font-semibold">MM Club</p><p className="text-xs text-muted-foreground">Comercial</p></div></Link>
+      <a href="/comercial" className="flex items-center gap-3 px-3 py-3"><img src={mmIconGold} alt="MM Club" className="h-9 w-9 shrink-0" /><div className="commercial-nav-label"><p className="text-lg font-semibold">MM Club</p><p className="text-xs text-muted-foreground">Comercial</p></div></a>
       <nav aria-label="Área comercial" className="commercial-nav mt-4 flex gap-1 md:flex-col">{groups.map(g => <div key={g.title} className="contents md:block"><p className="crm-nav-group commercial-nav-label hidden md:block">{g.title}</p>{g.items.map(({ to, label, icon: Icon }) => <Button key={to} asChild variant="ghost" className="commercial-nav-item w-full justify-start"><Link to={to} title={label} activeOptions={{ exact: true }} activeProps={{ "data-active": true }}><Icon className="shrink-0" /><span className="commercial-nav-label">{label}</span></Link></Button>)}</div>)}</nav>
       <div className="commercial-sidebar-bottom"><Button variant="ghost" className="w-full justify-start text-muted-foreground" title="Sair da conta" aria-label="Sair da conta" disabled={signingOut} onClick={handleSignOut}><LogOut /><span className="commercial-nav-label">{signingOut ? "A sair…" : "Sair"}</span></Button></div>
     </aside>
