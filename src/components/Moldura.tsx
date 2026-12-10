@@ -25,6 +25,10 @@ export function useMetaDoMes() {
   }, [crm]);
 }
 
+function Elo({ externo, ...p }: { externo?: boolean; href: string; className?: string; title?: string; children: React.ReactNode; "aria-current"?: "page" }) {
+  return externo ? <a {...p} /> : <Link {...p} />;
+}
+
 const VER_COMO: { papel: Papel; nome: string; nota: string }[] = [
   { papel: "fundador", nome: "Fundador", nota: "Acesso completo" },
   { papel: "gestor", nome: "Gestor", nota: "Comercial, sem financeiro" },
@@ -45,8 +49,8 @@ export function Moldura({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen">
       <aside className={`sticky top-0 z-30 flex h-screen shrink-0 flex-col bg-ink text-white ${recolhido ? "w-[72px]" : "w-[72px] lg:w-[248px]"}`}>
         <div className={`flex h-[76px] items-center justify-center ${so("lg:justify-start lg:px-6")}`}>
-          <Image src="/brand/isotipo.png" alt="MM Club" width={222} height={256} className={`h-9 w-auto ${so("lg:hidden")}`} priority />
-          {!recolhido && <Image src="/brand/logo-claro.png" alt="MM Club" width={426} height={160} className="hidden h-11 w-auto lg:block" priority />}
+          <Image src="/comercial/brand/isotipo.png" alt="MM Club" width={222} height={256} className={`h-9 w-auto ${so("lg:hidden")}`} priority />
+          {!recolhido && <Image src="/comercial/brand/logo-claro.png" alt="MM Club" width={426} height={160} className="hidden h-11 w-auto lg:block" priority />}
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 pb-3">
@@ -63,15 +67,15 @@ export function Moldura({ children }: { children: React.ReactNode }) {
                     return (
                       <li key={item.href} className="relative">
                         {ativo && <span className="ouro absolute -left-3 bottom-2 top-2 w-[3px] rounded-r" aria-hidden />}
-                        <Link
-                          href={item.href} aria-current={ativo ? "page" : undefined} title={item.nome}
+                        <Elo
+                          externo={item.externo} href={item.href} aria-current={ativo ? "page" : undefined} title={item.nome}
                           className={`flex h-10 items-center justify-center gap-3 rounded-xl px-3 text-[14.5px] font-medium transition-colors ${so("lg:justify-start")} ${
                             ativo ? "bg-gold/[0.12] text-white ring-1 ring-inset ring-gold/40" : "text-white/65 hover:bg-white/[0.06] hover:text-white"
                           }`}
                         >
                           <Icone size={18} strokeWidth={1.8} className={ativo ? "text-gold" : ""} />
                           <span className={recolhido ? "sr-only" : "sr-only lg:not-sr-only"}>{item.nome}</span>
-                        </Link>
+                        </Elo>
                       </li>
                     );
                   })}

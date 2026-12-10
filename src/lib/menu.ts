@@ -1,7 +1,8 @@
-import { BookOpen, CalendarDays, ChartColumn, CreditCard, GraduationCap, Landmark, LayoutGrid, Receipt, Repeat, SlidersHorizontal, Trophy, Users, UsersRound, type LucideIcon } from "lucide-react";
+import { Link2, ShoppingCart, BookOpen, CalendarDays, ChartColumn, CreditCard, GraduationCap, Landmark, LayoutGrid, Receipt, Repeat, SlidersHorizontal, Trophy, Users, UsersRound, type LucideIcon } from "lucide-react";
 import type { Papel } from "./db";
 
-export type ItemMenu = { href: string; nome: string; icone: LucideIcon; papeis?: Papel[] };
+/** externo: ecrã que continua na plataforma MM Club (fora deste CRM). */
+export type ItemMenu = { href: string; nome: string; icone: LucideIcon; papeis?: Papel[]; externo?: boolean };
 
 export const MENU: { grupo: string; itens: ItemMenu[] }[] = [
   {
@@ -15,6 +16,13 @@ export const MENU: { grupo: string; itens: ItemMenu[] }[] = [
       { href: "/pagamentos", nome: "Pagamentos", icone: CreditCard },
       { href: "/alunos", nome: "Alunos", icone: GraduationCap },
       { href: "/recorrentes", nome: "Recorrentes", icone: Repeat },
+    ],
+  },
+  {
+    grupo: "Receita",
+    itens: [
+      { href: "/comercial/mmpay", nome: "MMpay", icone: Link2, externo: true },
+      { href: "/comercial/recuperacao", nome: "Recuperar checkouts", icone: ShoppingCart, externo: true },
     ],
   },
   {

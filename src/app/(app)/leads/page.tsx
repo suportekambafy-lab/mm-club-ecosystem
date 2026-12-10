@@ -37,7 +37,7 @@ export default function Leads() {
   }, []);
   function abrir(v: { id: string; acao?: AcaoLead } | null) {
     setAberto(v);
-    window.history.replaceState(null, "", v ? `/leads?lead=${v.id}` : "/leads");
+    window.history.replaceState(null, "", v ? `/comercial/leads?lead=${v.id}` : "/comercial/leads");
   }
 
   const r = useMemo(() => resumo(crm, intervaloDe(janela, crm.hoje)), [crm, janela]);

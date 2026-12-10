@@ -37,7 +37,7 @@ export default function PerfilPagina() {
     if (!error) { setS1(""); setS2(""); }
   }
   async function link() {
-    const { error } = await supabase.auth.resetPasswordForEmail(sessao!.user.email!, { redirectTo: `${window.location.origin}/login` });
+    const { error } = await supabase.auth.resetPasswordForEmail(sessao!.user.email!, { redirectTo: `${window.location.origin}/comercial/login` });
     setMsg({ onde: "senha", texto: error ? "Não foi possível enviar o e-mail." : "Enviámos um link para o teu e-mail.", erro: !!error });
   }
   const Aviso = ({ onde }: { onde: string }) => (msg?.onde === onde ? <span role="status" className={`ml-3 text-[13px] ${msg.erro ? "text-[#b5372b]" : "text-emerald-700"}`}>{msg.texto}</span> : null);

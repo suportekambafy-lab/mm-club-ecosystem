@@ -76,7 +76,7 @@ export default function Equipa() {
       {gestao && pendentes.length > 0 && (
         <>
           <h2 className="mb-2 mt-8 text-[15px] font-bold">Convites à espera</h2>
-          <p className="mb-3 text-[13px] text-muted">Estas pessoas entram em {url}/login, escolhem «Criar conta» com este e-mail e ficam logo com o papel indicado.</p>
+          <p className="mb-3 text-[13px] text-muted">Estas pessoas entram em {url}/comercial/login, escolhem «Criar conta» com este e-mail e ficam logo com o papel indicado.</p>
           <Tabela cabecalho={<><Th>Nome</Th><Th>E-mail</Th><Th>Papel</Th><Th /></>}>
             {pendentes.map((c) => <tr key={c.email}><Td className="font-semibold">{c.nome}</Td><Td className="text-muted">{c.email}</Td><Td>{NOME_PAPEL[c.papel]}{c.cargo ? ` · ${c.cargo}` : ""}</Td><Td><button type="button" aria-label="Retirar convite" onClick={async () => { await supabase.from("convites").delete().eq("email", c.email); await carregar(); }} className="text-muted hover:text-text"><Trash2 size={15} /></button></Td></tr>)}
           </Tabela>

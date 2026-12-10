@@ -55,7 +55,7 @@ export default function Login() {
       const { data, error } = await supabase.auth.signUp({
         email,
         password: senha,
-        options: { data: { nome }, emailRedirectTo: origem },
+        options: { data: { nome }, emailRedirectTo: `${origem}/comercial` },
       });
       setAEnviar(false);
       if (error) {
@@ -71,7 +71,7 @@ export default function Login() {
       return;
     }
 
-    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${origem}/login` });
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${origem}/comercial/login` });
     setAEnviar(false);
     if (error) {
       setErro("Não foi possível enviar o e-mail. Tenta de novo daqui a pouco.");
@@ -84,7 +84,7 @@ export default function Login() {
     setErro(null);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: window.location.origin },
+      options: { redirectTo: `${window.location.origin}/comercial` },
     });
     if (error) setErro("A entrada com o Google ainda não está ativa neste CRM.");
   }
@@ -94,7 +94,7 @@ export default function Login() {
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
       <div className="heroi hidden flex-col justify-between p-12 text-white lg:flex">
-        <Image src="/brand/logo-claro.png" alt="MM Club" width={426} height={160} className="h-12 w-auto self-start" priority />
+        <Image src="/comercial/brand/logo-claro.png" alt="MM Club" width={426} height={160} className="h-12 w-auto self-start" priority />
         <p className="max-w-md text-[34px] font-extrabold leading-[1.1] tracking-tight">
           O comercial do MM Club, <span className="bg-gradient-to-r from-gold to-gold-light bg-clip-text text-transparent">num só sítio</span>.
         </p>
@@ -103,7 +103,7 @@ export default function Login() {
 
       <main className="grid place-items-center px-6 py-12">
         <form onSubmit={enviar} className="w-full max-w-[380px]">
-          <Image src="/brand/logo-escuro.png" alt="MM Club" width={426} height={160} className="mb-10 h-11 w-auto lg:hidden" priority />
+          <Image src="/comercial/brand/logo-escuro.png" alt="MM Club" width={426} height={160} className="mb-10 h-11 w-auto lg:hidden" priority />
           <h1 className="text-[30px] font-extrabold tracking-tight">{titulo}</h1>
           <p className="mt-2 text-[15px] text-muted">
             {modo === "recuperar"
