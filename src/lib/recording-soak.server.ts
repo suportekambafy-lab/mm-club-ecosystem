@@ -52,7 +52,9 @@ function parseConfig(description: string | null): SoakConfig {
 async function signedSourceUrl(uid: string): Promise<string> {
   const cf = await import("./cloudflare-stream.server");
   const dl = await cf.enableVideoDownload(uid);
-  if (!dl.url) throw new Error(`sem download para ${uid} (${dl.status ?? "?"})`);
+  if (!dl.url || dl.status !== "ready") {
+    throw new Error(`download ainda não pronto para ${uid} (${dl.status ?? "?"} ${dl.percentComplete ?? ""}%)`);
+  }
   const token = await cf.signPlaybackToken(uid, { ttlSeconds: 6 * 3600, downloadable: true });
   return dl.url.replace(`/${uid}/`, `/${token}/`);
 }
@@ -138,10 +140,30 @@ export async function tickSoak(row: { id: string; description: string | null; st
     return;
   }
 
-  // Apresentador: se o vídeo acabou, entra o próximo.
+  // Apresentador: se o vídeo acabou (ou a ingress falhou), entra o próximo.
   const participants = await room.listParticipants(roomName).catch(() => []);
   const presenters = participants.filter((p) => p.identity?.startsWith("soak-presenter"));
-  if (presenters.length === 0) {
+  // IngressState.Status: 0 inativa, 1 buffering, 2 a publicar, 3 erro, 4 acabou.
+  const STATUS = ["INACTIVE", "BUFFERING", "PUBLISHING", "ERROR", "COMPLETE"];
+  const ingresses = await ingress.listIngress({ roomName }).catch(() => []);
+  const ingressStates = ingresses.map((i) => ({
+    id: i.ingressId,
+    status: STATUS[Number(i.state?.status ?? 0)] ?? String(i.state?.status),
+    error: i.state?.error || null,
+  }));
+  const pending = ingresses.filter((i) => {
+    const st = Number(i.state?.status ?? 0);
+    return st !== 3 && st !== 4;
+  });
+  // Ingresses acabadas ou com erro: apagar.
+  for (const i of ingresses) {
+    if (!pending.includes(i) && i.ingressId) await ingress.deleteIngress(i.ingressId).catch(() => {});
+  }
+  // Mais do que uma à espera: ficar só com a mais recente.
+  for (const i of pending.slice(0, -1)) {
+    if (presenters.length === 0 && i.ingressId) await ingress.deleteIngress(i.ingressId).catch(() => {});
+  }
+  if (presenters.length === 0 && pending.length === 0) {
     const next = (config.sourceIndex ?? 0) + 1;
     await supabaseAdmin
       .from("lives")
@@ -181,6 +203,7 @@ export async function tickSoak(row: { id: string; description: string | null; st
     egressIds: active.map((e) => e.egressId),
     presenters: presenters.length,
     participants: participants.length,
+    ingress: ingressStates,
     chaos,
   });
 }
