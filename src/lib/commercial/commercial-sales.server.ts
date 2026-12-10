@@ -84,11 +84,11 @@ export async function loadSales(from: string, to: string): Promise<SaleRow[]> {
       .gte("finished_at", from).lt("finished_at", to).order("id").range(o, o + l - 1)),
   ]);
 
-  // Pagamentos do intervalo que já pertencem a um lead fechado: contam pelo lead, na data do fecho.
+  // Pagamentos do intervalo que já pertencem a um lead fechado: contam como venda do Comercial.
   const leadOfPayment = new Map<string, any>();
   for (const l of closedLeads) if (l.sale_payment_id) leadOfPayment.set(l.sale_payment_id, l);
   const otherLeads = await byChunks<any>(paidInRange.map(p => p.id).filter(id => !leadOfPayment.has(id)), chunk =>
-    db.from("leads").select("id, sale_closed_at, sale_payment_id").eq("status", "fechou").not("sale_closed_at", "is", null).in("sale_payment_id", chunk));
+    db.from("leads").select("id, nome, email, sale_amount_cents, sale_closed_at, sale_closed_by, sale_payment_id").eq("status", "fechou").not("sale_closed_at", "is", null).in("sale_payment_id", chunk));
   const closedElsewhere = new Set(otherLeads.map(l => l.sale_payment_id as string));
 
   // Pagamentos de leads fechados no intervalo, mesmo pagos fora dele.
@@ -96,7 +96,14 @@ export async function loadSales(from: string, to: string): Promise<SaleRow[]> {
   const missing = [...leadOfPayment.keys()].filter(id => !known.has(id));
   for (const p of await byChunks<any>(missing, chunk => db.from("mmpay_payments").select(PAYMENT_COLS).in("id", chunk))) known.set(p.id, p);
 
-  const leadSales = closedLeads.map(l => ({ lead: l, payment: l.sale_payment_id ? known.get(l.sale_payment_id) ?? null : null }));
+  // Venda já paga: conta no dia do pagamento (pedido do victor, 10/12), mesmo que o lead seja fechado depois.
+  // Fecho à mão sem pagamento: conta no dia do fecho.
+  const inRange = (iso: string | null | undefined) => Boolean(iso && iso >= from && iso < to);
+  const leadSales = [
+    ...closedLeads.map(l => ({ lead: l, payment: l.sale_payment_id ? known.get(l.sale_payment_id) ?? null : null }))
+      .filter(s => (s.payment ? inRange(s.payment.paid_at) : true)),
+    ...otherLeads.map(l => ({ lead: l, payment: known.get(l.sale_payment_id) ?? null })).filter(s => s.payment),
+  ];
   const loosePayments = paidInRange.filter(p => !leadOfPayment.has(p.id) && !closedElsewhere.has(p.id));
 
   // Planos parcelados/recorrentes: o primeiro pagamento Viva (vvo_<orderCode>) ativa a assinatura.
@@ -145,7 +152,7 @@ export async function loadSales(from: string, to: string): Promise<SaleRow[]> {
 
   const rows: SaleRow[] = [
     ...leadSales.map(({ lead: l, payment: p }): SaleRow => p
-      ? fromPayment(p, "closer", l.sale_closed_at, l.sale_closed_by ?? p.seller_id ?? null, l.id, true)
+      ? fromPayment(p, "closer", p.paid_at, l.sale_closed_by ?? p.seller_id ?? null, l.id, true)
       : {
         id: l.id, kind: "lead", at: l.sale_closed_at, cents: l.sale_amount_cents ?? 0, grossCents: l.sale_amount_cents ?? 0, origin: "manual",
         buyer: l.nome ?? null, email: l.email ?? null, product: null, method: null, plan: null, sellerId: l.sale_closed_by ?? null, contactedBy: null, leadId: l.id, byLead: true,
