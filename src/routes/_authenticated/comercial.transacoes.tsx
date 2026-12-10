@@ -1,17 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
-import { Suspense, useMemo, useState } from "react";
-import { listCommercialTransactions, type CommercialTransaction } from "@/lib/commercial/transactions.functions";
-import { countryFlag, countryFromPhone, findCountry } from "@/lib/mmpay/countries";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Copy, Mail, MessageCircle, Phone } from "lucide-react";
-import { toast } from "sonner";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { Suspense } from "react";
+import { TransactionsView, txOptions } from "@/components/commercial/transactions-view";
 import { TeamSkeleton } from "@/components/ui/page-skeleton";
-
-const txOptions = queryOptions({ queryKey: ["commercial-transactions"], queryFn: () => listCommercialTransactions(), refetchInterval: 30_000 });
-const STATUS: Record<string, string> = { paid: "Pago", pending: "Pendente", failed: "Falhou", expired: "Expirado", canceled: "Cancelado", cancelled: "Cancelado", refunded: "Reembolsado", partially_refunded: "Reemb. parcial", chargeback: "Chargeback", authorized: "Autorizado", processing: "Em processamento" };
 
 export const Route = createFileRoute("/_authenticated/comercial/transacoes")({
   // Só o super admin (pedido do victor, 09/12/2026); o servidor também recusa.
@@ -19,104 +9,6 @@ export const Route = createFileRoute("/_authenticated/comercial/transacoes")({
   loader: ({ context }) => { void context.queryClient.prefetchQuery(txOptions); },
   head: () => ({ meta: [{ title: "Transações — Comercial MM Club" }, { name: "description", content: "Todas as transações MMpay e assinaturas do MM Club." }, { property: "og:title", content: "Transações — Comercial MM Club" }, { property: "og:description", content: "Todas as transações do MM Club." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex,nofollow" }] }),
   // Mostra o esqueleto logo e carrega os dados por trás, em vez de prender a página anterior.
-  component: () => <Suspense fallback={<TeamSkeleton />}><Transactions /></Suspense>,
+  component: () => <Suspense fallback={<TeamSkeleton />}><TransactionsView /></Suspense>,
   pendingComponent: TeamSkeleton,
 });
-
-function Transactions() {
-  const { data } = useSuspenseQuery(txOptions);
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState("all");
-  const [open, setOpen] = useState<CommercialTransaction | null>(null);
-  const rows = useMemo(() => data.filter(r => (status === "all" || r.status === status) && `${r.buyer ?? ""} ${r.email ?? ""} ${r.phone ?? ""} ${r.product ?? ""}`.toLowerCase().includes(q.toLowerCase())), [data, q, status]);
-  const paid = rows.filter(r => r.status === "paid").reduce((s, r) => s + r.amountCents, 0);
-  const fmt = (c: number, cur = "EUR") => new Intl.NumberFormat("pt-PT", { style: "currency", currency: cur }).format(c / 100);
-  return <div className="commercial-enter">
-    <div className="mb-8 flex items-center justify-between border-b border-border pb-4 text-xs text-muted-foreground"><span>Comercial / Transações</span><span>MM Club</span></div>
-    <h1 className="commercial-page-heading">Transações</h1>
-    <p className="mt-2 text-sm text-muted-foreground">{rows.length} transações · {fmt(paid)} pagos</p>
-    <div className="my-6 flex flex-wrap gap-3">
-      <Input placeholder="Procurar nome, email, telefone ou produto" value={q} onChange={e => setQ(e.target.value)} className="max-w-xs" />
-      <select value={status} onChange={e => setStatus(e.target.value)} className="h-9 rounded-md border border-input bg-background px-3 text-sm"><option value="all">Todos os estados</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-    </div>
-    <div className="overflow-x-auto rounded-lg border border-border bg-card"><table className="w-full text-sm"><thead className="text-left text-xs text-muted-foreground"><tr className="border-b border-border">{["Data", "Cliente", "Produto", "Origem", "Método", "Valor", "Estado"].map(h => <th key={h} className="px-4 py-3 font-medium">{h}</th>)}</tr></thead>
-      <tbody>{rows.slice(0, 500).map(r => <tr key={r.id} tabIndex={0} role="button" aria-label={`Ver detalhes da transação de ${r.buyer || r.email || "cliente"}`} onClick={() => setOpen(r)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(r); } }} className="cursor-pointer border-b border-border transition-colors last:border-0 hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none">
-        <td className="whitespace-nowrap px-4 py-3">{new Date(r.date).toLocaleString("pt-PT", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Lisbon" })}</td>
-        <td className="px-4 py-3"><p className="font-medium">{r.buyer || "—"}</p><p className="text-xs text-muted-foreground">{r.email}</p></td>
-        <td className="px-4 py-3">{r.product || "—"}</td>
-        <td className="px-4 py-3">{r.source}</td>
-        <td className="px-4 py-3 capitalize">{r.method || "—"}</td>
-        <td className="whitespace-nowrap px-4 py-3 font-medium">{fmt(r.amountCents, r.currency)}</td>
-        <td className="px-4 py-3"><Badge variant={r.status === "paid" ? "default" : "secondary"}>{STATUS[r.status] ?? r.status}</Badge></td>
-      </tr>)}</tbody></table>
-      {!rows.length && <p className="p-8 text-center text-sm text-muted-foreground">Sem transações.</p>}
-    </div>
-    <Sheet open={!!open} onOpenChange={v => { if (!v) setOpen(null); }}>
-      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
-        {open && <TransactionDetails r={open} fmt={fmt} />}
-      </SheetContent>
-    </Sheet>
-  </div>;
-}
-
-const CHANNEL: Record<string, string> = { direta: "Venda direta", closer: "Closer", sdr: "SDR", suporte: "Atendimento" };
-const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString("pt-PT", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Lisbon" }) : "—");
-
-function copy(text: string, label: string) {
-  void navigator.clipboard?.writeText(text).then(() => toast.success(`${label} copiado`), () => toast.error("Não foi possível copiar"));
-}
-
-function TransactionDetails({ r, fmt }: { r: CommercialTransaction; fmt: (c: number, cur?: string) => string }) {
-  const country = findCountry(r.country) ?? countryFromPhone(r.phone);
-  const place = [r.city, country ? `${countryFlag(country.code)} ${country.name}` : r.country].filter(Boolean).join(", ");
-  const digits = (r.phone ?? "").replace(/\D/g, "");
-  const first = (r.buyer ?? "").trim().split(/\s+/)[0] || "";
-  const wa = digits ? `https://wa.me/${digits}?text=${encodeURIComponent(`Olá${first ? ` ${first}` : ""}, aqui é da equipa do MM Club.`)}` : null;
-  return <>
-    <SheetHeader className="pr-8 text-left">
-      <SheetTitle>{r.buyer || r.email || "Cliente"}</SheetTitle>
-      <SheetDescription>{r.product || r.source} · {fmtDate(r.date)}</SheetDescription>
-    </SheetHeader>
-    <div className="mt-5 flex items-baseline justify-between gap-3 rounded-lg border border-border bg-muted/40 p-4">
-      <span className="text-2xl font-semibold tabular-nums">{fmt(r.amountCents, r.currency)}</span>
-      <Badge variant={r.status === "paid" ? "default" : "secondary"}>{STATUS[r.status] ?? r.status}</Badge>
-    </div>
-
-    <h3 className="mt-6 text-xs font-medium uppercase tracking-wide text-muted-foreground">Contacto</h3>
-    <dl className="mt-2 divide-y divide-border rounded-lg border border-border">
-      <Row label="Nome" value={r.buyer} />
-      <Row label="Email" value={r.email} copyLabel="Email" />
-      <Row label="Telefone" value={r.phone} copyLabel="Telefone" />
-      <Row label="País" value={place || null} />
-    </dl>
-    {(r.email || wa) && <div className="mt-3 grid grid-cols-3 gap-2">
-      {wa ? <a href={wa} target="_blank" rel="noreferrer" className="flex flex-col items-center gap-1 rounded-lg border border-border p-3 text-xs font-medium hover:bg-muted"><MessageCircle className="h-4 w-4" />WhatsApp</a> : <span />}
-      {digits ? <a href={`tel:+${digits}`} className="flex flex-col items-center gap-1 rounded-lg border border-border p-3 text-xs font-medium hover:bg-muted"><Phone className="h-4 w-4" />Ligar</a> : <span />}
-      {r.email ? <a href={`mailto:${r.email}`} className="flex flex-col items-center gap-1 rounded-lg border border-border p-3 text-xs font-medium hover:bg-muted"><Mail className="h-4 w-4" />Email</a> : <span />}
-    </div>}
-
-    <h3 className="mt-6 text-xs font-medium uppercase tracking-wide text-muted-foreground">Pagamento</h3>
-    <dl className="mt-2 divide-y divide-border rounded-lg border border-border">
-      <Row label="Produto" value={r.product} />
-      <Row label="Origem" value={r.source} />
-      <Row label="Método" value={r.method ? r.method.charAt(0).toUpperCase() + r.method.slice(1) : null} />
-      {r.installment && <Row label="Prestação" value={r.installment} />}
-      <Row label="Criada" value={fmtDate(r.createdAt)} />
-      <Row label="Paga" value={r.paidAt ? fmtDate(r.paidAt) : null} />
-      {r.channel && <Row label="Canal" value={CHANNEL[r.channel] ?? r.channel} />}
-      {r.seller && <Row label="Vendedor" value={r.seller} />}
-      {r.linkCode && <Row label="Link MMpay" value={`/pagar/${r.linkCode}`} copyLabel="Link" copyValue={`https://mmclub.pt/pagar/${r.linkCode}`} />}
-      {r.reference && <Row label="Referência" value={r.reference} copyLabel="Referência" mono />}
-    </dl>
-  </>;
-}
-
-function Row({ label, value, copyLabel, copyValue, mono }: { label: string; value: string | null; copyLabel?: string; copyValue?: string; mono?: boolean }) {
-  return <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-    <dt className="shrink-0 text-muted-foreground">{label}</dt>
-    <dd className={`flex min-w-0 items-center gap-2 text-right font-medium ${mono ? "font-mono text-xs" : ""}`}>
-      <span className="truncate" title={value ?? undefined}>{value || "—"}</span>
-      {value && copyLabel && <button type="button" onClick={() => copy(copyValue ?? value, copyLabel)} className="shrink-0 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={`Copiar ${copyLabel.toLowerCase()}`}><Copy className="h-3.5 w-3.5" /></button>}
-    </dd>
-  </div>;
-}

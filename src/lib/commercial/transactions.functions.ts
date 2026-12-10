@@ -6,6 +6,8 @@ export type CommercialTransaction = {
   id: string; source: "MMpay" | "Prestação MMpay" | "Assinatura"; amountCents: number; currency: string; status: string; date: string; buyer: string | null; email: string | null; method: string | null; product: string | null;
   /** Detalhes mostrados ao abrir a transação. */
   phone: string | null; country: string | null; city: string | null; createdAt: string; paidAt: string | null; channel: string | null; seller: string | null; reference: string | null; linkCode: string | null; installment: string | null;
+  /** Lead do pipeline com o mesmo email, para ver se o lead comprou ou só tentou. */
+  leadId: string | null; leadStatus: string | null;
 };
 
 export const listCommercialTransactions = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
@@ -28,10 +30,21 @@ export const listCommercialTransactions = createServerFn({ method: "GET" }).midd
   const nameOf = (id: string | null) => (id ? profiles?.find(p => p.id === id)?.display_name ?? null : null);
   const { data: customers } = userIds.length ? await db.from("billing_customers").select("user_id, email").in("user_id", userIds) : { data: [] };
   const rows: CommercialTransaction[] = [
-    ...((mm.data ?? []) as any[]).map(r => ({ id: `mmpay:${r.id}`, source: "MMpay" as const, amountCents: r.amount_cents, currency: r.currency, status: r.status, date: r.paid_at ?? r.created_at, buyer: r.name, email: r.email, method: r.payment_method, product: r.mmpay_links?.title ?? null, phone: r.phone ?? null, country: r.buyer_country ?? null, city: r.buyer_city ?? null, createdAt: r.created_at, paidAt: r.paid_at ?? null, channel: r.sale_channel ?? null, seller: nameOf(r.seller_id), reference: r.stripe_session_id ?? null, linkCode: r.mmpay_links?.code ?? null, installment: null })),
-    ...(charges.data ?? []).map((r: any) => ({ id: `charge:${r.id}`, source: "Prestação MMpay" as const, amountCents: r.amount_cents, currency: "EUR", status: r.status, date: r.finished_at ?? r.created_at, buyer: r.mmpay_subscriptions?.customer_name ?? null, email: r.mmpay_subscriptions?.customer_email ?? null, method: null, product: `${r.mmpay_subscriptions?.product_title ?? "Assinatura"} · prestação ${r.cycle_number}`, phone: r.mmpay_subscriptions?.customer_phone ?? null, country: null, city: null, createdAt: r.created_at, paidAt: r.finished_at ?? null, channel: null, seller: null, reference: r.mmpay_subscriptions?.viva_initial_order_code ?? null, linkCode: null, installment: `${r.cycle_number}${r.mmpay_subscriptions?.total_cycles ? ` de ${r.mmpay_subscriptions.total_cycles}` : ""}` })),
-    ...(billing.data ?? []).map(r => ({ id: `billing:${r.id}`, source: "Assinatura" as const, amountCents: r.amount_cents, currency: r.currency, status: String(r.status), date: r.paid_at ?? r.created_at, buyer: nameOf(r.user_id), email: customers?.find(c => c.user_id === r.user_id)?.email ?? null, method: r.method ?? r.gateway, product: null, phone: null, country: null, city: null, createdAt: r.created_at, paidAt: r.paid_at ?? null, channel: null, seller: null, reference: null, linkCode: null, installment: null })),
+    ...((mm.data ?? []) as any[]).map(r => ({ id: `mmpay:${r.id}`, source: "MMpay" as const, amountCents: r.amount_cents, currency: r.currency, status: r.status, date: r.paid_at ?? r.created_at, buyer: r.name, email: r.email, method: r.payment_method, product: r.mmpay_links?.title ?? null, phone: r.phone ?? null, country: r.buyer_country ?? null, city: r.buyer_city ?? null, createdAt: r.created_at, paidAt: r.paid_at ?? null, channel: r.sale_channel ?? null, seller: nameOf(r.seller_id), reference: r.stripe_session_id ?? null, linkCode: r.mmpay_links?.code ?? null, installment: null, leadId: null, leadStatus: null })),
+    ...(charges.data ?? []).map((r: any) => ({ id: `charge:${r.id}`, source: "Prestação MMpay" as const, amountCents: r.amount_cents, currency: "EUR", status: r.status, date: r.finished_at ?? r.created_at, buyer: r.mmpay_subscriptions?.customer_name ?? null, email: r.mmpay_subscriptions?.customer_email ?? null, method: null, product: `${r.mmpay_subscriptions?.product_title ?? "Assinatura"} · prestação ${r.cycle_number}`, phone: r.mmpay_subscriptions?.customer_phone ?? null, country: null, city: null, createdAt: r.created_at, paidAt: r.finished_at ?? null, channel: null, seller: null, reference: r.mmpay_subscriptions?.viva_initial_order_code ?? null, linkCode: null, installment: `${r.cycle_number}${r.mmpay_subscriptions?.total_cycles ? ` de ${r.mmpay_subscriptions.total_cycles}` : ""}`, leadId: null, leadStatus: null })),
+    ...(billing.data ?? []).map(r => ({ id: `billing:${r.id}`, source: "Assinatura" as const, amountCents: r.amount_cents, currency: r.currency, status: String(r.status), date: r.paid_at ?? r.created_at, buyer: nameOf(r.user_id), email: customers?.find(c => c.user_id === r.user_id)?.email ?? null, method: r.method ?? r.gateway, product: null, phone: null, country: null, city: null, createdAt: r.created_at, paidAt: r.paid_at ?? null, channel: null, seller: null, reference: null, linkCode: null, installment: null, leadId: null, leadStatus: null })),
   ];
+  // Liga cada transação ao lead com o mesmo email (prefere o lead completo).
+  const { data: leads } = await db.from("leads").select("id, email, status").not("email", "is", null).limit(10000);
+  const byEmail = new Map<string, { id: string; status: string }>();
+  for (const l of (leads ?? []) as { id: string; email: string | null; status: string }[]) {
+    const e = (l.email ?? "").trim().toLowerCase();
+    if (e && (!byEmail.has(e) || byEmail.get(e)!.status === "incompleto")) byEmail.set(e, { id: l.id, status: l.status });
+  }
+  for (const r of rows) {
+    const lead = byEmail.get((r.email ?? "").trim().toLowerCase());
+    r.leadId = lead?.id ?? null; r.leadStatus = lead?.status ?? null;
+  }
   return rows.sort((a, b) => b.date.localeCompare(a.date));
 });
 
