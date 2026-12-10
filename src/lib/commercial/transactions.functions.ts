@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertCommercialSuperAdmin } from "./super-admin";
@@ -56,16 +57,18 @@ export type LiveSale = { id: string; amountCents: number; currency: string; at: 
 /** Live View: vendas pagas do mês (MMpay e prestações), mais recentes primeiro, com a cidade quando existe. */
 /**
  * Live View do Comercial: só vendas do Comercial (pedido do victor, 10/12/2026), com as mesmas regras
- * do Início (lead fechado no CRM, pagamento de closer, fecho à mão). As vendas diretas ficam na /webinar.
+ * do Início (lead fechado no CRM, pagamento de closer, fecho à mão). Com scope "all" (/webinar): todas as vendas.
  */
-export const listLiveSales = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+export const listLiveSales = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ scope: z.enum(["comercial", "all"]).default("comercial") }).parse(d ?? {}))
+  .handler(async ({ context, data: { scope } }) => {
   await assertCommercialSuperAdmin(context);
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const { monthlyWindow } = await import("./goal-rules");
   const { loadSales } = await import("./commercial-sales.server");
   const { isCommercial } = await import("./commercial-scope-rules");
   const w = monthlyWindow(new Date());
-  const rows = (await loadSales(w.startIso, w.endIso)).filter(r => isCommercial(r.origin));
+  const rows = (await loadSales(w.startIso, w.endIso)).filter(r => scope === "all" || isCommercial(r.origin));
   // Cidade de quem pagou (para o globo), quando a base já tem essas colunas.
   const ids = rows.filter(r => r.kind === "mmpay").map(r => r.id);
   const geo = new Map<string, any>();
@@ -84,7 +87,7 @@ export const listLiveSales = createServerFn({ method: "GET" }).middleware([requi
   const payQuery = (cols: string) => db.from("mmpay_payments").select(cols).gte("created_at", since).order("created_at", { ascending: false }).limit(50);
   let pay: any = await payQuery(`${payBase}, buyer_city, buyer_country, buyer_lat, buyer_lng`);
   if (pay.error) pay = await payQuery(payBase);
-  const payingNow: PayingNow[] = ((pay.data ?? []) as any[]).filter(r => r.sale_channel === "closer" || r.lead_id).map(r => ({ id: r.id, status: String(r.status), at: r.created_at, amountCents: r.amount_cents, currency: r.currency ?? "eur", product: r.mmpay_links?.title ?? "MMpay", city: r.buyer_city ?? null, country: r.buyer_country ?? null, lat: r.buyer_lat ?? null, lng: r.buyer_lng ?? null }));
+  const payingNow: PayingNow[] = ((pay.data ?? []) as any[]).filter(r => scope === "all" || r.sale_channel === "closer" || r.lead_id).map(r => ({ id: r.id, status: String(r.status), at: r.created_at, amountCents: r.amount_cents, currency: r.currency ?? "eur", product: r.mmpay_links?.title ?? "MMpay", city: r.buyer_city ?? null, country: r.buyer_country ?? null, lat: r.buyer_lat ?? null, lng: r.buyer_lng ?? null }));
   return { sales: sales.sort((a, b) => b.at.localeCompare(a.at)), payingNow, monthStartIso: w.startIso, monthEndIso: w.endIso };
 });
 

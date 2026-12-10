@@ -1,18 +1,19 @@
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { LogOut } from "lucide-react";
+import { ArrowLeftRight, LayoutGrid, Link2, LogOut, PanelLeftClose, PanelLeftOpen, Radio, Receipt } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { commercialSession } from "@/lib/commercial/commercial.functions";
-import { WebinarDashboard } from "@/components/webinar/webinar-dashboard";
+import { SaleBroadcastListener } from "@/components/admin/sale-broadcast";
 import { useNavyChrome } from "@/components/landing/navy-chrome";
 import { Button } from "@/components/ui/button";
+import { CommercialShellSkeleton } from "@/components/ui/page-skeleton";
 import mmIconGold from "@/assets/mm-icon-gold.png";
 
 /**
- * Área própria /webinar (pedido do victor, 10/12/2026): separada do /comercial, sem o menu da equipa.
- * Só o super admin; o servidor também recusa os dados a qualquer outra pessoa.
+ * Área /webinar (pedido do victor, 10/12/2026): o mesmo aspeto e as mesmas ferramentas do Comercial,
+ * mas sobre TODAS as vendas (Comercial + vendas diretas). Só o super admin; o servidor também recusa.
  */
 export const Route = createFileRoute("/_authenticated/webinar")({
   beforeLoad: async ({ context }) => {
@@ -20,17 +21,28 @@ export const Route = createFileRoute("/_authenticated/webinar")({
     try { session = await context.queryClient.ensureQueryData({ queryKey: ["commercial-session"], queryFn: () => commercialSession(), staleTime: 5 * 60_000, revalidateIfStale: true }); }
     catch { throw redirect({ to: "/", replace: true }); }
     if (!session?.isAdmin) throw redirect({ to: "/", replace: true });
+    return session;
   },
   head: () => ({ meta: [{ title: "Webinar — MM Club" }, { name: "robots", content: "noindex,nofollow" }] }),
   component: WebinarLayout,
+  pendingComponent: CommercialShellSkeleton,
 });
+
+const ITEMS = [
+  { to: "/webinar", label: "Início", icon: LayoutGrid },
+  { to: "/webinar/vendas", label: "Vendas", icon: Receipt },
+  { to: "/webinar/mmpay", label: "MMpay", icon: Link2 },
+  { to: "/webinar/ao-vivo", label: "Live View", icon: Radio },
+] as const;
 
 function WebinarLayout() {
   useNavyChrome();
+  const [collapsed, setCollapsed] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [signingOut, setSigningOut] = useState(false);
-  async function signOut() {
+  const pathname = useRouterState({ select: s => s.location.pathname });
+  async function handleSignOut() {
     if (signingOut) return;
     setSigningOut(true);
     try {
@@ -44,11 +56,26 @@ function WebinarLayout() {
       setSigningOut(false);
     }
   }
-  return <div className="admin-shell commercial-shell min-h-screen bg-background text-foreground">
-    <header className="flex h-16 items-center justify-between gap-3 px-4 sm:px-8" style={{ background: "var(--commercial-nav-background)", color: "var(--commercial-nav-foreground)" }}>
-      <div className="flex items-center gap-3"><img src={mmIconGold} alt="MM Club" className="h-9 w-9" /><div><p className="text-base font-semibold leading-tight">MM Club</p><p className="text-xs leading-tight" style={{ color: "var(--commercial-nav-muted)" }}>Webinar</p></div></div>
-      <Button variant="ghost" size="sm" className="hover:bg-white/10" style={{ color: "var(--commercial-nav-muted)" }} disabled={signingOut} onClick={signOut}><LogOut className="mr-1.5 h-4 w-4" />{signingOut ? "A sair…" : "Sair"}</Button>
-    </header>
-    <main className="mx-auto max-w-[1440px] px-4 py-5 sm:px-5 sm:py-6 md:px-8 md:py-8"><WebinarDashboard /></main>
+  const fullBleed = pathname === "/webinar/ao-vivo";
+  useEffect(() => {
+    const el = document.querySelector<HTMLElement>(".commercial-nav [data-active]");
+    el?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+  }, [pathname]);
+  return <div className={`admin-shell commercial-shell min-h-screen bg-background text-foreground ${collapsed ? "commercial-collapsed" : ""}`}>
+    <SaleBroadcastListener />
+    <aside className="commercial-sidebar">
+      <Link to="/webinar" className="flex items-center gap-3 px-3 py-3"><img src={mmIconGold} alt="MM Club" className="h-9 w-9 shrink-0" /><div className="commercial-nav-label"><p className="text-lg font-semibold">MM Club</p><p className="text-xs text-muted-foreground">Webinar</p></div></Link>
+      <nav aria-label="Área webinar" className="commercial-nav mt-4 flex gap-1 md:flex-col">
+        <p className="crm-nav-group commercial-nav-label hidden md:block">VENDAS</p>
+        {ITEMS.map(({ to, label, icon: Icon }) => <Button key={to} asChild variant="ghost" className="commercial-nav-item w-full justify-start"><Link to={to} title={label} activeOptions={{ exact: true }} activeProps={{ "data-active": true }}><Icon className="shrink-0" /><span className="commercial-nav-label">{label}</span></Link></Button>)}
+        <p className="crm-nav-group commercial-nav-label hidden md:block">OUTRAS ÁREAS</p>
+        <Button asChild variant="ghost" className="commercial-nav-item w-full justify-start"><Link to="/comercial" title="Comercial"><ArrowLeftRight className="shrink-0" /><span className="commercial-nav-label">Comercial</span></Link></Button>
+      </nav>
+      <div className="commercial-sidebar-bottom"><Button variant="ghost" className="w-full justify-start text-muted-foreground" title="Sair da conta" aria-label="Sair da conta" disabled={signingOut} onClick={handleSignOut}><LogOut /><span className="commercial-nav-label">{signingOut ? "A sair…" : "Sair"}</span></Button></div>
+    </aside>
+    <div className="commercial-workspace">
+      <header className="commercial-topbar flex h-16 items-center justify-between gap-3 border-b border-border px-5 md:px-9"><div className="flex items-center gap-3"><Button variant="ghost" size="icon" title={collapsed ? "Expandir menu" : "Recolher menu"} aria-label={collapsed ? "Expandir menu" : "Recolher menu"} onClick={() => setCollapsed(!collapsed)} className="hidden md:inline-flex">{collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button><span className="text-sm text-muted-foreground">MM Club <span className="mx-2 text-border">/</span> Webinar</span></div></header>
+      <main className={fullBleed ? "" : "mx-auto max-w-[1440px] px-4 py-5 sm:px-5 sm:py-6 md:px-8 md:py-8"}><Outlet /></main>
+    </div>
   </div>;
 }

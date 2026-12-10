@@ -29,6 +29,8 @@ export const webinarSales = createServerFn({ method: "GET" })
       previous: { totalCents: tp.commercialCents + tp.outsideCents, sales: tp.commercialCount + tp.outsideCount },
       commercial: { grossCents: t.commercialCents, cashCents: t.cashCents, sales: t.commercialCount, closer: t.closer, manual: t.manual },
       direct: { cents: t.outsideCents, sales: t.outsideCount, direta: t.direta, suporte: t.suporte, prestacao: t.prestacao },
+      products: [...cur.reduce((m, r) => { const k = r.product ?? "Fecho à mão"; const g = m.get(k) ?? { count: 0, cents: 0 }; g.count += 1; g.cents += value(r); m.set(k, g); return m; }, new Map<string, { count: number; cents: number }>())]
+        .map(([name, g]) => ({ name, ...g })).sort((x, y) => y.cents - x.cents).slice(0, 6),
       list: [...cur].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 300)
         .map(r => ({ id: r.id, kind: r.kind, at: r.at, cents: value(r), origin: r.origin, commercial: isCommercial(r.origin), buyer: r.buyer, email: r.email, product: r.product })),
     };
