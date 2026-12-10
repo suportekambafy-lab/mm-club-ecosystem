@@ -10,6 +10,7 @@ import { useNavyChrome } from "@/components/landing/navy-chrome";
 import { Button } from "@/components/ui/button";
 import { CommercialShellSkeleton } from "@/components/ui/page-skeleton";
 import mmIconGold from "@/assets/mm-icon-gold.png";
+import { WebinarPill } from "@/components/webinar/webinar-month";
 
 /**
  * Área /webinar (pedido do victor, 10/12/2026): o mesmo aspeto e as mesmas ferramentas do Comercial,
@@ -74,7 +75,7 @@ function WebinarLayout() {
       <div className="commercial-sidebar-bottom"><Button variant="ghost" className="w-full justify-start text-muted-foreground" title="Sair da conta" aria-label="Sair da conta" disabled={signingOut} onClick={handleSignOut}><LogOut /><span className="commercial-nav-label">{signingOut ? "A sair…" : "Sair"}</span></Button></div>
     </aside>
     <div className="commercial-workspace">
-      <header className="commercial-topbar flex h-16 items-center justify-between gap-3 border-b border-border px-5 md:px-9"><div className="flex items-center gap-3"><Button variant="ghost" size="icon" title={collapsed ? "Expandir menu" : "Recolher menu"} aria-label={collapsed ? "Expandir menu" : "Recolher menu"} onClick={() => setCollapsed(!collapsed)} className="hidden md:inline-flex">{collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button><span className="text-sm text-muted-foreground">MM Club <span className="mx-2 text-border">/</span> Webinar</span></div></header>
+      <header className="commercial-topbar flex h-16 items-center justify-between gap-3 border-b border-border px-5 md:px-9"><div className="flex items-center gap-3"><Button variant="ghost" size="icon" title={collapsed ? "Expandir menu" : "Recolher menu"} aria-label={collapsed ? "Expandir menu" : "Recolher menu"} onClick={() => setCollapsed(!collapsed)} className="hidden md:inline-flex">{collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button><span className="text-sm text-muted-foreground lg:hidden">MM Club <span className="mx-2 text-border">/</span> Webinar</span><WebinarPill /></div></header>
       <main className={fullBleed ? "" : "mx-auto max-w-[1440px] px-4 py-5 sm:px-5 sm:py-6 md:px-8 md:py-8"}><Outlet /></main>
     </div>
   </div>;

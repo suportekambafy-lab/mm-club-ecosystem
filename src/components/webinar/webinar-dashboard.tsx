@@ -8,6 +8,7 @@ import { PERIODS, lisbonDay, periodLabel, periodRange, shortDay, type Period } f
 import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
 import { DayBars } from "@/components/commercial/day-bars";
 import { cn } from "@/lib/utils";
+import { WebinarMetaHero } from "./webinar-month";
 
 /**
  * Início do /webinar (pedido do victor, 10/12/2026): o mesmo formato do Início do Comercial, mas com
@@ -56,6 +57,8 @@ export function WebinarDashboard() {
       </div>
     </section>
     {period === "custom" && <div className="flex items-center gap-2 text-xs"><input type="date" aria-label="Desde" value={from} onChange={e => setFrom(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2" />até<input type="date" aria-label="Até" value={to} onChange={e => setTo(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2" /></div>}
+
+    <WebinarMetaHero />
 
     <section aria-label="Números das vendas">
       <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Números das vendas</h2>
