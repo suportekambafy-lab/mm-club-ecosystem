@@ -88,6 +88,12 @@ function CommercialHome() {
     { label: "No-show", value: pct(missed, held + missed), hint: `${missed} ${missed === 1 ? "falta" : "faltas"}` },
     { label: "Conversão", value: v ? pct(v.sales, held) : "…", hint: "Vendas ÷ calls realizadas" },
   ];
+  // Organizado por tema (pedido do victor, 10/12 20:01): Vendas (4), Calls (3), Taxas (4), sem buracos nas linhas.
+  const tileGroups = [
+    { title: "Vendas", cols: "grid-cols-2 lg:grid-cols-4", items: tiles.slice(0, 4) },
+    { title: "Calls", cols: "grid-cols-3", items: tiles.slice(4, 7) },
+    { title: "Taxas", cols: "grid-cols-2 lg:grid-cols-4", items: [tiles[7], tiles[8], tiles[9], tiles[10]] },
+  ];
 
   const now = Date.now();
   const today = lisbonDay(new Date());
@@ -121,11 +127,16 @@ function CommercialHome() {
 
     <section aria-label="Números da operação">
       <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Números da operação</h2>
-      <div className="commercial-stagger grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {tiles.map(t => <div key={t.label} className={cn("rounded-2xl border p-4 sm:p-5", t.tone === "solid" ? "border-primary bg-primary text-primary-foreground" : t.tone === "soft" ? "border-primary/40 bg-primary/[0.07]" : "border-border bg-card")}>
-          <p className={cn("truncate text-[11px] font-medium uppercase tracking-[0.08em]", t.tone === "solid" ? "text-primary-foreground/80" : t.tone === "soft" ? "text-primary" : "text-muted-foreground")}>{t.label}</p>
-          <p className={cn("mt-2 text-2xl font-bold tabular-nums", t.tone === "soft" && "text-primary")}>{range ? t.value : "—"}</p>
-          <p className={cn("mt-1.5 truncate text-xs", t.tone === "solid" ? "text-primary-foreground/80" : "text-muted-foreground")}>{t.hint}</p>
+      <div className="space-y-4">
+        {tileGroups.map(g => <div key={g.title}>
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-primary">{g.title}</p>
+          <div className={cn("commercial-stagger grid gap-2.5 sm:gap-3", g.cols)}>
+            {g.items.map(t => <div key={t.label} className={cn("min-w-0 rounded-2xl border p-3 sm:p-5", t.tone === "solid" ? "border-primary bg-primary text-primary-foreground" : t.tone === "soft" ? "border-primary/40 bg-primary/[0.07]" : "border-border bg-card")}>
+              <p className={cn("truncate text-[10px] font-medium uppercase tracking-[0.08em] sm:text-[11px]", t.tone === "solid" ? "text-primary-foreground/80" : t.tone === "soft" ? "text-primary" : "text-muted-foreground")}>{t.label}</p>
+              <p className={cn("mt-1.5 truncate text-xl font-bold tabular-nums sm:mt-2 sm:text-2xl", t.tone === "soft" && "text-primary")}>{range ? t.value : "—"}</p>
+              <p className={cn("mt-1 truncate text-[11px] sm:mt-1.5 sm:text-xs", t.tone === "solid" ? "text-primary-foreground/80" : "text-muted-foreground")}>{t.hint}</p>
+            </div>)}
+          </div>
         </div>)}
       </div>
     </section>
