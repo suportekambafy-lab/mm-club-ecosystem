@@ -7,6 +7,7 @@ import { contactOutcomeStatusPatch, leadUpdateSchema } from "./sale-rules";
 import { canScheduleCall } from "./lead-presentation";
 import { normEmail, normPhone } from "./duplicate-rules";
 import { findPaidSaleForLead } from "./lead-paid-sale";
+import { CALL_CHECK_DELAY_MS, CALL_CHECK_WINDOW_MS, needsCallCheck } from "./call-rules";
 
 async function notifyNewLead(leadId: string) {
   const { notifyStaffNewLead } = await import("@/lib/commercial/staff-push.server");
@@ -224,6 +225,24 @@ export const listMyCalls = createServerFn({ method: "GET" })
       .order("call_scheduled_at", { ascending: true }).limit(100);
     if (error) throw new Error("Não foi possível consultar as calls.");
     return { me: context.userId, calls: (data ?? []).flatMap(call => call.call_scheduled_at ? [{ ...call, call_scheduled_at: call.call_scheduled_at }] : []) };
+  });
+
+/** Calls do próprio closer que já passaram há 2 horas e ainda não têm resposta "fez a call?". */
+export const listPendingCallChecks = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertCommercial(context);
+    const now = Date.now();
+    const { data, error } = await context.supabase.from("leads")
+      .select("id, nome, whatsapp, status, call_scheduled_at, call_outcome")
+      .eq("responsavel_id", context.userId)
+      .is("call_outcome", null)
+      .not("call_scheduled_at", "is", null)
+      .lte("call_scheduled_at", new Date(now - CALL_CHECK_DELAY_MS).toISOString())
+      .gte("call_scheduled_at", new Date(now - CALL_CHECK_WINDOW_MS).toISOString())
+      .order("call_scheduled_at", { ascending: true }).limit(20);
+    if (error) throw new Error("Não foi possível consultar as calls.");
+    return { me: context.userId, calls: (data ?? []).filter(l => needsCallCheck(l, now)).map(l => ({ id: l.id, nome: l.nome, whatsapp: l.whatsapp, call_scheduled_at: l.call_scheduled_at as string })) };
   });
 
 export const saveSettings = createServerFn({ method: "POST" })
