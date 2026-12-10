@@ -35,10 +35,16 @@ describe("commercial scope rules", () => {
     expect(t.direta).toEqual({ count: 2, cents: 39400 });
   });
 
-  it("counts a paid sale on the payment day, even when the lead was closed in a later month", () => {
+  it("counts a paid sale on the payment day, or on the lead close date when the lead was closed in a later month", () => {
+    // Paga e fechada no mesmo mês: dia do pagamento.
     expect(saleCountsAt("2026-12-09T22:36:00.000Z", "2026-12-10T00:14:00.000Z")).toBe("2026-12-09T22:36:00.000Z");
-    expect(saleCountsAt("2026-11-30T19:38:00.000Z", "2026-12-10T18:24:00.000Z")).toBe("2026-11-30T19:38:00.000Z");
+    // Paga a 30/11 e fechada em dezembro: conta em dezembro, na data do fecho.
+    expect(saleCountsAt("2026-11-30T19:38:00.000Z", "2026-12-10T18:24:00.000Z")).toBe("2026-12-10T18:24:00.000Z");
+    // Lead fechado antes do pagamento, ou sem data de fecho: dia do pagamento.
+    expect(saleCountsAt("2026-12-05T10:00:00.000Z", "2026-11-28T10:00:00.000Z")).toBe("2026-12-05T10:00:00.000Z");
     expect(saleCountsAt("2026-12-05T10:00:00.000Z", null)).toBe("2026-12-05T10:00:00.000Z");
+    // O mês é o de Lisboa: 23:30 UTC de 31/12 ainda é dezembro.
+    expect(saleCountsAt("2026-12-31T23:30:00.000Z", "2027-01-01T00:10:00.000Z")).toBe("2027-01-01T00:10:00.000Z");
   });
 
   it("uses the contracted value as gross and what was paid as cash for installment plans", () => {

@@ -66,8 +66,8 @@ export async function loadReceived(from: string, to: string): Promise<{ at: stri
 /**
  * Vendas do intervalo, cada uma uma só vez. Só para o super admin: quem chama confirma a permissão antes.
  * - Lead fechado: é venda do Comercial. Se está ligado a um pagamento MMpay, o valor vem do pagamento
- *   e conta sempre no dia do pagamento (saleCountsAt, decisão do victor 10/12 19:56);
- *   senão é um fecho à mão, na data do fecho.
+ *   e conta no dia do pagamento, ou na data do fecho se o lead só foi fechado num mês posterior
+ *   (saleCountsAt); senão é um fecho à mão, na data do fecho.
  * - Pagamento MMpay pago no intervalo e sem lead fechado: conta pelo canal gravado (closer, direta, suporte).
  * - Prestações seguintes pagas no intervalo: ficam de fora como venda; as de uma venda do Comercial
  *   entram no que já foi recebido dessa venda.
@@ -97,8 +97,8 @@ export async function loadSales(from: string, to: string): Promise<SaleRow[]> {
   const missing = [...leadOfPayment.keys()].filter(id => !known.has(id));
   for (const p of await byChunks<any>(missing, chunk => db.from("mmpay_payments").select(PAYMENT_COLS).in("id", chunk))) known.set(p.id, p);
 
-  // Venda já paga com lead fechado: conta sempre no dia do pagamento, mesmo que o lead seja fechado
-  // noutro mês (saleCountsAt, decisão do victor 10/12 19:56). Fecho à mão sem pagamento: no dia do fecho.
+  // Venda já paga com lead fechado: conta no dia do pagamento, ou na data do fecho quando o lead
+  // só foi fechado num mês posterior (ver saleCountsAt). Fecho à mão sem pagamento: no dia do fecho.
   const inRange = (iso: string | null | undefined) => Boolean(iso && iso >= from && iso < to);
   const countsAt = (s: { lead: any; payment: any }): string => (s.payment ? saleCountsAt(s.payment.paid_at, s.lead.sale_closed_at) : s.lead.sale_closed_at);
   const leadSales = [

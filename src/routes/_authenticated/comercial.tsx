@@ -13,7 +13,7 @@ import { StaffAvatar } from "@/components/commercial/staff-avatar";
 import { CommercialAppSetup } from "@/components/commercial/commercial-app-setup";
 import mmIconGold from "@/assets/mm-icon-gold.png";
 import { useNavyChrome } from "@/components/landing/navy-chrome";
-import { LogOut, Users, UserPlus, LayoutGrid, PanelLeftClose, PanelLeftOpen, Receipt, Store, BarChart3, ShoppingCart, Kanban, CalendarDays, CreditCard, GraduationCap, Repeat, Trophy, BookOpen, Landmark, Settings2, MoreHorizontal, ChevronDown } from "lucide-react";
+import { LogOut, Users, UserPlus, LayoutGrid, PanelLeftClose, PanelLeftOpen, Receipt, Store, BarChart3, ShoppingCart, Kanban, CalendarDays, CreditCard, GraduationCap, Repeat, Trophy, BookOpen, Landmark, Settings2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CommercialShellSkeleton } from "@/components/ui/page-skeleton";
@@ -50,33 +50,30 @@ function CommercialLayout() {
       setSigningOut(false);
     }
   }
-  // Menu curto (victor, 10/12 19:45: "deve parecer mais simples"): o essencial à vista e o resto em "Ver mais".
+  // Menu igual ao do CRM de referência (Operação / Equipa / Fundadores), sobre os dados do MM Club.
+  // Pedido do Victor (10/12 19:08) e reconfirmado às 20:18, depois de outra conversa o ter encurtado
+  // para "Ver mais": a barra lateral fica nesta ordem. Não encurtar nem reagrupar sem falar com ele.
   // A equipa só vê o que é seu; faturação, alunos e financeiro ficam para o super admin (pedido do victor, 09/12).
-  const main = [
-    { to: "/comercial", label: "Início", icon: LayoutGrid },
-    { to: "/comercial/aplicacoes", label: "Leads", icon: Kanban },
-    { to: "/comercial/agenda", label: "Agenda", icon: CalendarDays },
-    ...(isAdmin ? [] : [{ to: "/comercial/servicos", label: "Serviços", icon: Store }]),
-    { to: "/comercial/vendas", label: "Vendas", icon: Receipt },
-    ...(isAdmin || isCloser ? [{ to: "/comercial/mmpay", label: "Pagamentos", icon: CreditCard }] : []),
-    ...(isAdmin ? [{ to: "/comercial/equipa", label: "Equipa", icon: Users }] : []),
-  ];
-  const more = [
+  const groups = [
+    { title: "OPERAÇÃO", items: [
+      { to: "/comercial", label: "Início", icon: LayoutGrid },
+      ...(isAdmin ? [{ to: "/comercial/desempenho", label: "Visão geral", icon: BarChart3 }] : []),
+      { to: "/comercial/aplicacoes", label: "Leads", icon: Kanban },
+      { to: "/comercial/agenda", label: "Agenda", icon: CalendarDays },
+      ...(isAdmin ? [] : [{ to: "/comercial/servicos", label: "Serviços", icon: Store }]),
+      { to: "/comercial/vendas", label: "Vendas", icon: Receipt },
+      ...(isAdmin || isCloser ? [{ to: "/comercial/mmpay", label: "Pagamentos", icon: CreditCard }] : []),
+      ...(isAdmin ? [{ to: "/comercial/alunos", label: "Alunos", icon: GraduationCap }, { to: "/comercial/recorrentes", label: "Recorrentes", icon: Repeat }] : []),
+    ] },
+    { title: "EQUIPA", items: [
+      ...(isAdmin ? [{ to: "/comercial/equipa", label: "Equipa", icon: Users }, { to: "/comercial/metas", label: "Metas e recordes", icon: Trophy }] : []),
+      { to: "/comercial/materiais", label: "Materiais", icon: BookOpen },
+    ] },
     ...(isAdmin ? [
-      { to: "/comercial/desempenho", label: "Visão geral", icon: BarChart3 },
-      { to: "/comercial/metas", label: "Metas e recordes", icon: Trophy },
-      { to: "/comercial/alunos", label: "Alunos", icon: GraduationCap },
-      { to: "/comercial/recorrentes", label: "Recorrentes", icon: Repeat },
-      { to: "/comercial/financeiro", label: "Financeiro", icon: Landmark },
-      { to: "/comercial/candidaturas", label: "Candidaturas", icon: UserPlus },
-      { to: "/comercial/recuperacao", label: "Recuperar checkouts", icon: ShoppingCart },
+      { title: "FUNDADORES", items: [{ to: "/comercial/financeiro", label: "Financeiro", icon: Landmark }, { to: "/comercial/configuracoes", label: "Configurações", icon: Settings2 }] },
+      { title: "MM CLUB", items: [{ to: "/comercial/candidaturas", label: "Candidaturas", icon: UserPlus }, { to: "/comercial/recuperacao", label: "Recuperar checkouts", icon: ShoppingCart }] },
     ] : []),
-    { to: "/comercial/materiais", label: "Materiais", icon: BookOpen },
-    ...(isAdmin ? [{ to: "/comercial/configuracoes", label: "Configurações", icon: Settings2 }] : []),
   ];
-  const [moreOpen, setMoreOpen] = useState(false);
-  const showMore = moreOpen || more.some(i => i.to === pathname);
-  const navItem = ({ to, label, icon: Icon }: (typeof main)[number]) => <Button key={to} asChild variant="ghost" className="commercial-nav-item w-full justify-start"><Link to={to} title={label} activeOptions={{ exact: true }} activeProps={{ "data-active": true }}><Icon className="shrink-0" /><span className="commercial-nav-label">{label}</span></Link></Button>;
   const fullBleed = pathname === "/comercial/ao-vivo";
   // Telemóvel: o separador ativo fica sempre à vista na barra que desliza para o lado.
   useEffect(() => {
@@ -88,12 +85,7 @@ function CommercialLayout() {
     <SaleBroadcastListener />
     <aside className="commercial-sidebar">
       <Link to="/comercial" className="flex items-center gap-3 px-3 py-3"><img src={mmIconGold} alt="MM Club" className="h-9 w-9 shrink-0" /><div className="commercial-nav-label"><p className="text-lg font-semibold">MM Club</p><p className="text-xs text-muted-foreground">Comercial</p></div></Link>
-      <nav aria-label="Área comercial" className="commercial-nav mt-4 flex gap-1 md:flex-col">{main.map(navItem)}
-        {more.length > 0 && <div className="contents md:mt-2 md:block">
-          <Button variant="ghost" className="commercial-nav-item w-full justify-start text-muted-foreground" title={showMore ? "Ver menos" : "Ver mais"} aria-expanded={showMore} onClick={() => setMoreOpen(!showMore)}><MoreHorizontal className="shrink-0" /><span className="commercial-nav-label flex-1 text-left">{showMore ? "Ver menos" : "Ver mais"}</span><ChevronDown className={`commercial-nav-label h-4 w-4 shrink-0 transition-transform ${showMore ? "rotate-180" : ""}`} /></Button>
-          {showMore && more.map(navItem)}
-        </div>}
-      </nav>
+      <nav aria-label="Área comercial" className="commercial-nav mt-4 flex gap-1 md:flex-col">{groups.map(g => <div key={g.title} className="contents md:block"><p className="crm-nav-group commercial-nav-label hidden md:block">{g.title}</p>{g.items.map(({ to, label, icon: Icon }) => <Button key={to} asChild variant="ghost" className="commercial-nav-item w-full justify-start"><Link to={to} title={label} activeOptions={{ exact: true }} activeProps={{ "data-active": true }}><Icon className="shrink-0" /><span className="commercial-nav-label">{label}</span></Link></Button>)}</div>)}</nav>
       <div className="commercial-sidebar-bottom">
         <Button variant="ghost" className="hidden w-full justify-start text-muted-foreground md:inline-flex" title={collapsed ? "Expandir menu" : "Recolher menu"} onClick={() => setCollapsed(!collapsed)}>{collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}<span className="commercial-nav-label">Recolher</span></Button>
         <div className="flex items-center gap-2.5 px-2 py-2">

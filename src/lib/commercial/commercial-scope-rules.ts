@@ -30,13 +30,19 @@ export function paymentOrigin(payment: { sale_channel: string | null }): SaleOri
 }
 
 /**
- * Dia em que conta uma venda já paga cujo lead foi fechado no CRM.
- * Decisão do victor (10/12/2026, 19:56): conta SEMPRE no dia do pagamento, mesmo que o lead
- * seja fechado noutro mês (ex.: paga a 30/11 e fechada a 10/12 conta a 30/11).
- * Não mudar sem falar com o victor.
+ * Dia em que conta uma venda já paga cujo lead foi fechado no CRM (decisões do Victor, 10/12/2026):
+ * - conta no dia do pagamento;
+ * - mas, se o lead só foi fechado num mês posterior ao do pagamento, conta na data do fecho,
+ *   porque é nesse mês que a venda entra na operação e a comissão é paga
+ *   (ex.: paga a 30/11 e fechada em dezembro conta em dezembro).
+ * Reconfirmado pelo Victor a 10/12 às 20:18, depois de outra conversa ter mudado para "sempre no dia do
+ * pagamento": a venda paga no fim de novembro cuja comissão não foi recebida nesse mês é a primeira venda
+ * de dezembro. Não voltar a contar só pela data do pagamento: tira vendas do mês em que ele as conta.
  */
-export function saleCountsAt(paidAt: string, _leadClosedAt?: string | null): string {
-  return paidAt;
+export function saleCountsAt(paidAt: string, leadClosedAt: string | null | undefined, timeZone = "Europe/Lisbon"): string {
+  if (!leadClosedAt) return paidAt;
+  const month = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone }).slice(0, 7);
+  return month(leadClosedAt) > month(paidAt) ? leadClosedAt : paidAt;
 }
 
 /** Um contacto de recuperação só serve de pista para um pagamento feito até 30 dias depois. */
