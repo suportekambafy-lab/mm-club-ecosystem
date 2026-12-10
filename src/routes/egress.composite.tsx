@@ -79,7 +79,7 @@ function EgressComposite() {
       const token = params.get("token");
       if (!url || !token) return;
 
-      const { Room, RoomEvent, Track } = await import("livekit-client");
+      const { Room, RoomEvent, Track, DisconnectReason } = await import("livekit-client");
       room = new Room({ adaptiveStream: false, dynacast: false });
 
       const rebuild = () => {
@@ -169,9 +169,44 @@ function EgressComposite() {
         .on(RoomEvent.ParticipantDisconnected, rebuild)
         .on(RoomEvent.TrackMuted, rebuild)
         .on(RoomEvent.TrackUnmuted, rebuild)
-        .on(RoomEvent.Disconnected, () => {
-          console.log("END_RECORDING");
+        .on(RoomEvent.Disconnected, (reason?: unknown) => {
+          if (cancelled) return;
+          // Só termina a gravação quando a sala acabou mesmo. Uma falha de rede
+          // da página de gravação parava o egress e a live ficava sem gravar
+          // até alguém voltar a entrar (lives de 4/12 e 9/12).
+          const DR = DisconnectReason as unknown as Record<string, unknown>;
+          const final =
+            reason === DR.ROOM_DELETED ||
+            reason === DR.ROOM_CLOSED ||
+            reason === DR.PARTICIPANT_REMOVED;
+          console.warn("[egress-template] disconnected", String(reason), final ? "final" : "retry");
+          if (final) {
+            console.log("END_RECORDING");
+            return;
+          }
+          void reconnect();
         });
+
+      // Tenta voltar à sala durante ~3 minutos antes de desistir.
+      let reconnecting = false;
+      const reconnect = async () => {
+        if (reconnecting) return;
+        reconnecting = true;
+        for (let attempt = 0; attempt < 12 && !cancelled; attempt++) {
+          await new Promise((r) => setTimeout(r, Math.min(2000 * (attempt + 1), 20000)));
+          try {
+            await room.connect(url, token, { autoSubscribe: true });
+            console.warn("[egress-template] reconnected", attempt + 1);
+            reconnecting = false;
+            rebuild();
+            return;
+          } catch (err) {
+            console.warn("[egress-template] reconnect failed", attempt + 1, String(err));
+          }
+        }
+        reconnecting = false;
+        if (!cancelled) console.log("END_RECORDING");
+      };
 
       await room.connect(url, token, { autoSubscribe: true });
       if (cancelled) return;

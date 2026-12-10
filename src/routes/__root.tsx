@@ -185,6 +185,8 @@ try {
     var h = location.hostname;
     var blocked = window.top !== window.self
       || location.search.indexOf('sw=off') > -1
+      /* A página da gravação (/egress) nunca pode recarregar a meio: sem service worker. */
+      || location.pathname.indexOf('/egress') === 0
       || h === 'localhost' || h === '127.0.0.1'
       || h.indexOf('id-preview--') === 0 || h.indexOf('preview--') === 0
       || h === 'lovableproject.com' || h.indexOf('.lovableproject.com') > -1

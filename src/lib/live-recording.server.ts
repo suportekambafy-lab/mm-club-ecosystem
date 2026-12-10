@@ -21,7 +21,7 @@ export async function ensureLiveRecording(liveId: string): Promise<{
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: live } = await supabaseAdmin
       .from("lives")
-      .select("id,title,status,mode,recording_egress_id,cf_live_input_id,cf_rtmps_url,cf_stream_key")
+      .select("id,title,status,mode,recording_egress_id,recording_started_at,cf_live_input_id,cf_rtmps_url,cf_stream_key")
       .eq("id", liveId)
       .maybeSingle();
 
@@ -96,13 +96,33 @@ export async function ensureLiveRecording(liveId: string): Promise<{
       }
     }
 
-    // Alternate the ingest flavour when previous attempts for this room failed
-    // (a wedged/refused push otherwise repeats forever and nothing is recorded).
-    const { countRoomEgressFailures } = await import("./live-egress.server");
-    const failures = await countRoomEgressFailures(roomName);
-    const variant: "rtmps" | "rtmp" = failures > 0 && failures % 2 === 1 ? "rtmp" : "rtmps";
+    // Só um arranque de cada vez: várias entradas na sala (e a guarda do cron)
+    // chamavam isto ao mesmo tempo e abriam dois egress para a mesma chave do
+    // Cloudflare, que desliga um deles. Reserva de 45 s na própria live.
+    const previousStartedAt = live.recording_started_at ?? null;
+    const claimAt = new Date().toISOString();
+    const claimCutoff = new Date(Date.now() - 45_000).toISOString();
+    const { data: claimed } = await supabaseAdmin
+      .from("lives")
+      .update({ recording_started_at: claimAt })
+      .eq("id", liveId)
+      .or(`recording_started_at.is.null,recording_started_at.lt.${claimCutoff}`)
+      .select("id");
+    if (!claimed || claimed.length === 0) {
+      return { ok: true, egressId: null, reason: "starting_elsewhere" };
+    }
 
-    const result = await startLiveRecording({ liveId, roomName, rtmpsUrl, streamKey, variant });
+    // Sempre RTMPS primeiro (o RTMP simples só se o RTMPS recusar arrancar).
+    // Antes alternava para RTMP depois de uma falha, e era o RTMP simples que
+    // caía (ver live-egress.server.ts).
+    const result = await startLiveRecording({ liveId, roomName, rtmpsUrl, streamKey, variant: "rtmps" });
+    if (!result.egressId) {
+      await supabaseAdmin
+        .from("lives")
+        .update({ recording_started_at: previousStartedAt })
+        .eq("id", liveId)
+        .eq("recording_started_at", claimAt);
+    }
     if (result.egressId) {
       await supabaseAdmin
         .from("lives")

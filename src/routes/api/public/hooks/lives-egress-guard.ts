@@ -95,6 +95,38 @@ async function run(request: Request): Promise<Response> {
               return p?.liveId === row.id;
             });
             if (hasActive) continue;
+            // Diagnóstico: porque é que a gravação anterior parou (fica nos logs).
+            try {
+              const { getRecordingStatus } = await import("@/lib/live-egress.server");
+              const { livekitRoomName } = await import("@/lib/livekit.server");
+              const history = await getRecordingStatus({ roomName: livekitRoomName(row.id, "main") });
+              const last = history
+                .filter((e) => e.endedAt)
+                .sort((a, b) => Number(b.endedAt) - Number(a.endedAt))[0];
+              let storage: unknown = null;
+              try {
+                const { getStorageUsage } = await import("@/lib/cloudflare-stream.server");
+                storage = await getStorageUsage();
+              } catch {
+                /* sem leitura do armazenamento */
+              }
+              console.warn("[lives-egress-guard] gravação parada, a religar", {
+                liveId: row.id,
+                lastEgress: last
+                  ? {
+                      egressId: last.egressId,
+                      status: last.status,
+                      error: last.error,
+                      startedAt: last.startedAt ? new Date(Number(last.startedAt) / 1e6).toISOString() : null,
+                      endedAt: last.endedAt ? new Date(Number(last.endedAt) / 1e6).toISOString() : null,
+                    }
+                  : null,
+                egressCount: history.length,
+                storage,
+              });
+            } catch (err) {
+              console.warn("[lives-egress-guard] diagnóstico falhou", err);
+            }
             const { ensureLiveRecording } = await import("@/lib/live-recording.server");
             const res = await ensureLiveRecording(row.id);
             actions.push({ liveId: row.id, restartedRecording: res.ok, reason: res.reason });
