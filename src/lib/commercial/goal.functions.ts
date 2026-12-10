@@ -121,7 +121,6 @@ export const revenueInRange = createServerFn({ method: "GET" })
     const t = totalsByOrigin(await loadSales(from, to));
     return {
       totalCents: t.commercialCents, sales: t.commercialCount,
-      allCents: t.commercialCents + t.outsideCents, allSales: t.commercialCount + t.outsideCount,
       closerCents: t.closer.cents, manualCents: t.manual.cents,
       outside: { directCents: t.direta.cents, supportCents: t.suporte.cents, installmentsCents: t.prestacao.cents, totalCents: t.outsideCents },
     };

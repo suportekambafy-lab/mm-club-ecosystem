@@ -52,7 +52,7 @@ function CommercialHome() {
   const [salesOpen, setSalesOpen] = useState(false);
   const range = useMemo(() => periodRange(period, from, to), [period, from, to]);
   const label = periodLabel(period, from, to);
-  const revenue = useQuery({ queryKey: ["commercial-revenue-daily", "all", range?.fromIso, range?.toIso], queryFn: () => revenueDaily({ data: { ...range!, scope: "all" } }), enabled: Boolean(range), refetchInterval: 60_000, retry: 2 });
+  const revenue = useQuery({ queryKey: ["commercial-revenue-daily", range?.fromIso, range?.toIso], queryFn: () => revenueDaily({ data: range! }), enabled: Boolean(range), refetchInterval: 60_000, retry: 2 });
   const split = useQuery({ queryKey: ["commercial-revenue-range", range?.fromIso, range?.toIso], queryFn: () => revenueInRange({ data: range! }), enabled: Boolean(range), refetchInterval: 60_000, retry: 2 });
   const sellers = useQuery({ queryKey: ["commercial-sales-by-channel", range?.fromIso, range?.toIso], queryFn: () => salesByChannel({ data: range! }), enabled: Boolean(range), refetchInterval: 60_000, retry: 2 });
   const list = useQuery({ queryKey: ["commercial-sales-list", range?.fromIso, range?.toIso], queryFn: () => listCommercialSales({ data: range! }), enabled: Boolean(range), refetchInterval: 60_000, retry: 2 });
@@ -76,17 +76,17 @@ function CommercialHome() {
   const pct = (a: number, b: number) => b ? `${((a / b) * 100).toLocaleString("pt-PT", { maximumFractionDigits: 1 })}%` : "—";
 
   const tiles: { label: string; value: string; hint: string; tone?: "soft" | "solid" }[] = [
-    { label: "Faturamento bruto", value: money(v?.allCents), hint: "Todas as vendas pagas", tone: "soft" },
-    { label: "Faturamento do Comercial", value: money(v?.totalCents), hint: v && v.allCents ? `Closer e fechos à mão · ${pct(v.totalCents, v.allCents)} do total` : "Closer e fechos à mão", tone: "solid" },
-    { label: "Vendas", value: v ? String(v.allSales) : split.isError ? "Erro" : "…", hint: v ? `${v.sales} do Comercial` : "Todas as vendas pagas" },
-    { label: "Ticket médio", value: v ? (v.allSales ? formatSaleAmount(Math.round(v.allCents / v.allSales)) : "—") : split.isError ? "Erro" : "…", hint: "Faturamento ÷ vendas" },
+    { label: "Faturamento bruto", value: money(v?.totalCents), hint: "Valor das vendas fechadas", tone: "soft" },
+    { label: "Cash collect (líquido)", value: money(v?.closerCents), hint: v && v.totalCents ? `Pagamentos confirmados · ${pct(v.closerCents, v.totalCents)} do bruto` : "Pagamentos confirmados", tone: "solid" },
+    { label: "Vendas fechadas", value: v ? String(v.sales) : split.isError ? "Erro" : "…", hint: "Só vendas do Comercial" },
+    { label: "Ticket médio", value: v ? (v.sales ? formatSaleAmount(Math.round(v.totalCents / v.sales)) : "—") : split.isError ? "Erro" : "…", hint: "Faturamento ÷ vendas" },
     { label: "Calls marcadas", value: String(callsBooked), hint: "Pela data da marcação" },
     { label: "Calls realizadas", value: String(held), hint: "O lead apareceu" },
     { label: "Realizadas por dia", value: workDays ? (held / workDays).toLocaleString("pt-PT", { maximumFractionDigits: 1 }) : "—", hint: `Média em ${workDays} ${workDays === 1 ? "dia" : "dias"} (seg. a sáb.)` },
     { label: "Taxa de marcação", value: pct(callsBooked, contacted), hint: `Calls marcadas ÷ ${contacted} leads contactados` },
     { label: "Comparecimento", value: pct(held, held + missed), hint: "Realizadas ÷ (realizadas + faltas)" },
     { label: "No-show", value: pct(missed, held + missed), hint: `${missed} ${missed === 1 ? "falta" : "faltas"}` },
-    { label: "Conversão", value: v ? pct(v.sales, held) : "…", hint: "Vendas do Comercial ÷ calls realizadas" },
+    { label: "Conversão", value: v ? pct(v.sales, held) : "…", hint: "Vendas ÷ calls realizadas" },
   ];
 
   const now = Date.now();
@@ -100,7 +100,7 @@ function CommercialHome() {
   const topCents = Math.max(1, ...ranking.map(s => s.cents));
   const firstName = String(displayName ?? "").split(" ")[0];
   const maxDay = Math.max(1, ...(r?.days.map(d => d.cents) ?? [1]));
-  const latest = (list.data?.sales ?? []).slice(0, 6);
+  const latest = (list.data?.sales ?? []).filter(x => x.counts).slice(0, 6);
 
   return <div className="commercial-enter space-y-5">
     <section className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
@@ -156,11 +156,11 @@ function CommercialHome() {
           <div className="flex items-center justify-between gap-3"><h2 className="text-[15px] font-semibold">Últimas vendas</h2><button type="button" onClick={() => setSalesOpen(true)} className="text-xs text-primary hover:underline">Ver todas</button></div>
           <ul className="mt-2">
             {latest.map(x => <li key={`${x.kind}:${x.id}`} className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] items-center gap-3 border-b border-border/60 py-2.5 text-sm last:border-0">
-              <span className="min-w-0"><span className="block truncate font-medium">{x.buyer || x.email || "Cliente"}</span><span className="block truncate text-xs text-muted-foreground">{shortDay(lisbonDay(new Date(x.at)))}{x.seller ? ` · ${x.seller}` : ""}{x.counts ? " · Comercial" : ""}</span></span>
+              <span className="min-w-0"><span className="block truncate font-medium">{x.buyer || x.email || "Cliente"}</span><span className="block truncate text-xs text-muted-foreground">{shortDay(lisbonDay(new Date(x.at)))}{x.seller ? ` · ${x.seller}` : ""}</span></span>
               <span className="truncate text-xs text-muted-foreground">{x.product ?? "Fecho à mão"}</span>
               <span className="text-right font-semibold tabular-nums">{formatSaleAmount(x.cents)}</span>
             </li>)}
-            {list.data && !latest.length && <li className="py-6 text-center text-sm text-muted-foreground">Ainda sem vendas neste período.</li>}
+            {list.data && !latest.length && <li className="py-6 text-center text-sm text-muted-foreground">Ainda sem vendas do Comercial neste período.</li>}
             {!list.data && range && <li className="py-6 text-center text-sm text-muted-foreground">{list.isError ? "Não foi possível carregar." : "A carregar…"}</li>}
           </ul>
         </section>
