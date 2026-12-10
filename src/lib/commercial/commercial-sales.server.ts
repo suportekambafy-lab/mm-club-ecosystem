@@ -1,24 +1,35 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { normalizeEmail, paymentOrigin, recoveryFor, type RecoveryContact, type SaleOrigin } from "./commercial-scope-rules";
+import { contractCents, normalizeEmail, paymentOrigin, recoveryFor, type RecoveryContact, type SaleOrigin } from "./commercial-scope-rules";
 
-/** Uma venda paga, com a origem que decide se conta para o Comercial. */
+/** Uma venda, com a origem que decide se conta para o Comercial. */
 export type SaleRow = {
   id: string;
   kind: "mmpay" | "lead" | "charge";
+  /** Data em que a venda conta: o fecho do lead no CRM, ou o pagamento quando não há lead fechado. */
   at: string;
+  /** O que já entrou desta venda (cash collect). */
   cents: number;
+  /** Valor contratado (faturamento bruto): o total do plano quando é parcelado, senão o valor pago. */
+  grossCents: number;
   origin: SaleOrigin;
   buyer: string | null;
   email: string | null;
   product: string | null;
-  /** Quem vendeu: o closer do pagamento ou quem fechou o lead à mão. */
+  /** Meio de pagamento do pagamento MMpay (ex.: Klarna, Card). */
+  method: string | null;
+  /** Plano parcelado/recorrente: prestações pagas e total (null = sem fim definido). */
+  plan: { paid: number; cycles: number | null } | null;
+  /** Quem vendeu: quem fechou o lead, ou o vendedor gravado no pagamento. */
   sellerId: string | null;
   /** Pista: quem falou com o cliente em "Recuperar checkouts" antes de ele pagar. Não muda a origem. */
   contactedBy: string | null;
   leadId: string | null;
+  /** A venda conta por o lead estar fechado no CRM (e não por marcação no pagamento). */
+  byLead: boolean;
 };
 
 const BATCH = 500;
+const PAYMENT_COLS = "id, amount_cents, paid_at, name, email, sale_channel, seller_id, lead_id, payment_method, stripe_session_id, mmpay_links(title)";
 
 async function collect<T>(fetch: (offset: number, limit: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>): Promise<T[]> {
   const rows: T[] = [];
@@ -31,49 +42,119 @@ async function collect<T>(fetch: (offset: number, limit: number) => PromiseLike<
   return rows;
 }
 
+/** Procura por lotes de ids, para não passar o limite do filtro `in`. */
+async function byChunks<T>(values: string[], fetch: (chunk: string[]) => PromiseLike<{ data: unknown[] | null; error: unknown }>): Promise<T[]> {
+  const out: T[] = [];
+  for (let i = 0; i < values.length; i += 150) {
+    const { data, error } = await fetch(values.slice(i, i + 150));
+    if (error) throw new Error("Não foi possível consultar as vendas.");
+    out.push(...((data ?? []) as T[]));
+  }
+  return out;
+}
+
+/** Dinheiro que entrou no intervalo, pela data do pagamento: pagamentos MMpay e prestações seguintes. Para o Live View. */
+export async function loadReceived(from: string, to: string): Promise<{ at: string; cents: number }[]> {
+  const db = supabaseAdmin as any;
+  const [payments, charges] = await Promise.all([
+    collect<any>((o, l) => db.from("mmpay_payments").select("amount_cents, paid_at").eq("status", "paid").gte("paid_at", from).lt("paid_at", to).order("id").range(o, o + l - 1)),
+    collect<any>((o, l) => db.from("mmpay_subscription_charges").select("amount_cents, finished_at").eq("status", "paid").gt("cycle_number", 1).gte("finished_at", from).lt("finished_at", to).order("id").range(o, o + l - 1)),
+  ]);
+  return [...payments.map(p => ({ at: p.paid_at as string, cents: p.amount_cents as number })), ...charges.map(c => ({ at: c.finished_at as string, cents: c.amount_cents as number }))];
+}
+
 /**
- * Todas as vendas pagas no intervalo, cada uma uma só vez: pagamentos MMpay, leads fechados
- * à mão (sem pagamento ligado) e prestações seguintes de assinaturas. Só para o super admin:
- * quem chama confirma a permissão antes.
+ * Vendas do intervalo, cada uma uma só vez. Só para o super admin: quem chama confirma a permissão antes.
+ * - Lead fechado no intervalo: é venda do Comercial na data do fecho. Se está ligado a um pagamento
+ *   MMpay, o valor vem do pagamento (mesmo pago noutro dia); senão é um fecho à mão.
+ * - Pagamento MMpay pago no intervalo e sem lead fechado: conta pelo canal gravado (closer, direta, suporte).
+ * - Prestações seguintes pagas no intervalo: ficam de fora como venda; as de uma venda do Comercial
+ *   entram no que já foi recebido dessa venda.
  */
 export async function loadSales(from: string, to: string): Promise<SaleRow[]> {
   const db = supabaseAdmin as any;
-  const [payments, closed, charges] = await Promise.all([
-    collect<any>((o, l) => db.from("mmpay_payments")
-      .select("id, amount_cents, paid_at, name, email, sale_channel, seller_id, lead_id, mmpay_links(title)").eq("status", "paid")
+  const [paidInRange, closedLeads, charges] = await Promise.all([
+    collect<any>((o, l) => db.from("mmpay_payments").select(PAYMENT_COLS).eq("status", "paid")
       .gte("paid_at", from).lt("paid_at", to).order("id").range(o, o + l - 1)),
     collect<any>((o, l) => db.from("leads")
-      .select("id, nome, email, sale_amount_cents, sale_closed_at, sale_closed_by").eq("status", "fechou").is("sale_payment_id", null)
+      .select("id, nome, email, sale_amount_cents, sale_closed_at, sale_closed_by, sale_payment_id").eq("status", "fechou")
       .gte("sale_closed_at", from).lt("sale_closed_at", to).order("id").range(o, o + l - 1)),
     collect<any>((o, l) => db.from("mmpay_subscription_charges")
-      .select("id, amount_cents, finished_at, cycle_number, mmpay_subscriptions(customer_name, customer_email, product_title)").eq("status", "paid").gt("cycle_number", 1)
+      .select("id, amount_cents, finished_at, cycle_number, subscription_id, mmpay_subscriptions(customer_name, customer_email, product_title, viva_initial_order_code)").eq("status", "paid").gt("cycle_number", 1)
       .gte("finished_at", from).lt("finished_at", to).order("id").range(o, o + l - 1)),
   ]);
 
-  // Contactos de recuperação: só como pista ao lado de cada pagamento.
-  const emails = [...new Set(payments.map(p => normalizeEmail(p.email)).filter(Boolean))];
-  const contacts = new Map<string, RecoveryContact>();
-  for (let i = 0; i < emails.length; i += 200) {
-    const { data, error } = await db.from("checkout_recovery").select("email, outcome, contacted_by, contacted_at").in("email", emails.slice(i, i + 200));
-    if (error) throw new Error("Não foi possível consultar as recuperações.");
-    for (const c of data ?? []) contacts.set(c.email, c);
+  // Pagamentos do intervalo que já pertencem a um lead fechado: contam pelo lead, na data do fecho.
+  const leadOfPayment = new Map<string, any>();
+  for (const l of closedLeads) if (l.sale_payment_id) leadOfPayment.set(l.sale_payment_id, l);
+  const otherLeads = await byChunks<any>(paidInRange.map(p => p.id).filter(id => !leadOfPayment.has(id)), chunk =>
+    db.from("leads").select("id, sale_closed_at, sale_payment_id").eq("status", "fechou").not("sale_closed_at", "is", null).in("sale_payment_id", chunk));
+  const closedElsewhere = new Set(otherLeads.map(l => l.sale_payment_id as string));
+
+  // Pagamentos de leads fechados no intervalo, mesmo pagos fora dele.
+  const known = new Map<string, any>(paidInRange.map(p => [p.id, p]));
+  const missing = [...leadOfPayment.keys()].filter(id => !known.has(id));
+  for (const p of await byChunks<any>(missing, chunk => db.from("mmpay_payments").select(PAYMENT_COLS).in("id", chunk))) known.set(p.id, p);
+
+  const leadSales = closedLeads.map(l => ({ lead: l, payment: l.sale_payment_id ? known.get(l.sale_payment_id) ?? null : null }));
+  const loosePayments = paidInRange.filter(p => !leadOfPayment.has(p.id) && !closedElsewhere.has(p.id));
+
+  // Planos parcelados/recorrentes: o primeiro pagamento Viva (vvo_<orderCode>) ativa a assinatura.
+  const orderCode = (p: any) => (typeof p?.stripe_session_id === "string" && p.stripe_session_id.startsWith("vvo_") ? p.stripe_session_id.slice(4) : null);
+  const salePayments = [...leadSales.map(s => s.payment).filter(Boolean), ...loosePayments];
+  const codes = [...new Set([...salePayments.map(orderCode), ...charges.map(c => c.mmpay_subscriptions?.viva_initial_order_code ?? null)].filter((v): v is string => Boolean(v)))];
+  const subs = await byChunks<any>(codes, chunk => db.from("mmpay_subscriptions")
+    .select("id, viva_initial_order_code, amount_cents, total_amount_cents, total_cycles, installment_schedule_cents").in("viva_initial_order_code", chunk));
+  const subByCode = new Map<string, any>(subs.map(s => [s.viva_initial_order_code, s]));
+  const laterCharges = await byChunks<any>(subs.map(s => s.id), chunk => db.from("mmpay_subscription_charges")
+    .select("subscription_id, amount_cents").eq("status", "paid").gt("cycle_number", 1).in("subscription_id", chunk));
+  const later = new Map<string, { count: number; cents: number }>();
+  for (const c of laterCharges) {
+    const t = later.get(c.subscription_id) ?? { count: 0, cents: 0 };
+    t.count += 1; t.cents += c.amount_cents;
+    later.set(c.subscription_id, t);
   }
 
-  return [
-    ...payments.map((p): SaleRow => ({
-      id: p.id, kind: "mmpay", at: p.paid_at, cents: p.amount_cents, origin: paymentOrigin(p),
+  // Contactos de recuperação: só como pista ao lado de cada pagamento.
+  const emails = [...new Set(salePayments.map(p => normalizeEmail(p.email)).filter(Boolean))];
+  const contacts = new Map<string, RecoveryContact>();
+  for (const c of await byChunks<any>(emails, chunk => db.from("checkout_recovery").select("email, outcome, contacted_by, contacted_at").in("email", chunk))) contacts.set(c.email, c);
+
+  const fromPayment = (p: any, origin: SaleOrigin, at: string, sellerId: string | null, leadId: string | null, byLead = false): SaleRow => {
+    const sub = subByCode.get(orderCode(p) ?? "") ?? null;
+    const extra = sub ? later.get(sub.id) ?? { count: 0, cents: 0 } : { count: 0, cents: 0 };
+    const commercial = origin === "closer";
+    return {
+      id: p.id, kind: "mmpay", at, origin,
+      // Fora do Comercial mostra-se só o pagamento; no Comercial, o contratado e o que já entrou.
+      cents: commercial ? p.amount_cents + extra.cents : p.amount_cents,
+      grossCents: commercial && sub ? contractCents({ paidCents: p.amount_cents, ...sub }) : p.amount_cents,
       buyer: p.name ?? null, email: p.email ?? null, product: p.mmpay_links?.title ?? null,
-      sellerId: p.seller_id ?? null, contactedBy: recoveryFor(p, contacts)?.contacted_by ?? null,
-      leadId: p.lead_id ?? null,
-    })),
-    ...closed.map((l): SaleRow => ({
-      id: l.id, kind: "lead", at: l.sale_closed_at, cents: l.sale_amount_cents ?? 0, origin: "manual",
-      buyer: l.nome ?? null, email: l.email ?? null, product: null, sellerId: l.sale_closed_by ?? null, contactedBy: null, leadId: l.id,
-    })),
-    ...charges.map((c): SaleRow => ({
-      id: c.id, kind: "charge", at: c.finished_at, cents: c.amount_cents, origin: "prestacao",
+      method: p.payment_method ?? null,
+      plan: sub ? { paid: 1 + extra.count, cycles: sub.total_cycles ?? null } : null,
+      sellerId, contactedBy: recoveryFor(p, contacts)?.contacted_by ?? null, leadId, byLead,
+    };
+  };
+
+  // Prestações de vendas do Comercial já entram no recebido dessa venda; não aparecem outra vez.
+  const firstPayments = await byChunks<any>([...new Set(charges.map(c => c.mmpay_subscriptions?.viva_initial_order_code).filter(Boolean).map((c: string) => `vvo_${c}`))], chunk =>
+    db.from("mmpay_payments").select("id, sale_channel, stripe_session_id").in("stripe_session_id", chunk));
+  const firstLeads = await byChunks<any>(firstPayments.map(p => p.id), chunk => db.from("leads").select("sale_payment_id").eq("status", "fechou").in("sale_payment_id", chunk));
+  const linked = new Set(firstLeads.map(l => l.sale_payment_id as string));
+  const commercialCodes = new Set(firstPayments.filter(p => p.sale_channel === "closer" || linked.has(p.id)).map(p => String(p.stripe_session_id).slice(4)));
+
+  return [
+    ...leadSales.map(({ lead: l, payment: p }): SaleRow => p
+      ? fromPayment(p, "closer", l.sale_closed_at, l.sale_closed_by ?? p.seller_id ?? null, l.id, true)
+      : {
+        id: l.id, kind: "lead", at: l.sale_closed_at, cents: l.sale_amount_cents ?? 0, grossCents: l.sale_amount_cents ?? 0, origin: "manual",
+        buyer: l.nome ?? null, email: l.email ?? null, product: null, method: null, plan: null, sellerId: l.sale_closed_by ?? null, contactedBy: null, leadId: l.id, byLead: true,
+      }),
+    ...loosePayments.map(p => fromPayment(p, paymentOrigin(p), p.paid_at, p.seller_id ?? null, p.lead_id ?? null)),
+    ...charges.filter(c => !commercialCodes.has(c.mmpay_subscriptions?.viva_initial_order_code ?? "")).map((c): SaleRow => ({
+      id: c.id, kind: "charge", at: c.finished_at, cents: c.amount_cents, grossCents: c.amount_cents, origin: "prestacao",
       buyer: c.mmpay_subscriptions?.customer_name ?? null, email: c.mmpay_subscriptions?.customer_email ?? null,
-      product: `${c.mmpay_subscriptions?.product_title ?? "Assinatura"} · prestação ${c.cycle_number}`, sellerId: null, contactedBy: null, leadId: null,
+      product: `${c.mmpay_subscriptions?.product_title ?? "Assinatura"} · prestação ${c.cycle_number}`, method: null, plan: null, sellerId: null, contactedBy: null, leadId: null, byLead: false,
     })),
   ];
 }

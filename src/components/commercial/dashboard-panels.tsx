@@ -12,7 +12,7 @@ export function RevenuePeriods({ range, label, pickDates }: { range?: { fromIso:
   const r = q.data;
   const show = (c: number | undefined) => pickDates ? "—" : q.isError ? "Erro" : r ? formatSaleAmount(c ?? 0) : "…";
   const cards: (readonly [string, string])[] = range || pickDates
-    ? [[`Comercial · ${label ?? ""}`, show(r?.totalCents)], ["Pagamentos confirmados", show(r?.closerCents)], ["Fechos à mão", show(r?.manualCents)], ["Fora do Comercial", show(r?.outside.totalCents)]]
+    ? [[`Faturamento bruto · ${label ?? ""}`, show(r?.totalCents)], ["Cash collect", show(r?.cashCents)], ["A receber", show(r ? r.totalCents - r.cashCents : undefined)], ["Fora do Comercial", show(r?.outside.totalCents)]]
     : [["Faturamento hoje", formatSaleAmount(p.todayCents)], ["Últimos 7 dias", formatSaleAmount(p.last7DaysCents)], ["Este mês", formatSaleAmount(p.monthCents)], ["Último mês", formatSaleAmount(p.lastMonthCents)]];
   return <div className="crm-grid-wrap"><section aria-label="Faturamento" className="commercial-stagger crm-grid-stats">
     {cards.map(([l, v]) => <div key={l} className="crm-numbox card-soft bg-card p-4 sm:p-5"><p className="line-clamp-2 text-xs text-muted-foreground">{l}</p><p className="crm-num mt-3 font-semibold">{v}</p></div>)}

@@ -27,8 +27,8 @@ async function goalsFor(db: any, monthKey: string) {
 
 /**
  * Meta do mês e faturamento hoje / 7 dias / mês / mês anterior, só com vendas do Comercial
- * (vendas de closer e fechos à mão). `companyRevenueCents` mantém o total de todas as vendas
- * pagas, para o Live View.
+ * (leads fechados e pagamentos de closer), pelo valor contratado. `cashCents` é o que já entrou
+ * dessas vendas; `companyRevenueCents` é todo o dinheiro que entrou no mês, para o Live View.
  */
 export const monthlyGoalProgress = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -37,17 +37,18 @@ export const monthlyGoalProgress = createServerFn({ method: "GET" })
     const now = new Date();
     const window = monthlyWindow(now);
     const from = previousMonthWindow(now).startIso, to = window.endIso;
-    const { loadSales } = await import("./commercial-sales.server");
-    const [rows, goals] = await Promise.all([loadSales(from, to), goalsFor(context.supabase, window.monthKey)]);
+    const { loadSales, loadReceived } = await import("./commercial-sales.server");
+    const [rows, received, goals] = await Promise.all([loadSales(from, to), loadReceived(window.startIso, window.endIso), goalsFor(context.supabase, window.monthKey)]);
 
     const month = totalsByOrigin(rows.filter(r => r.at >= window.startIso && r.at < window.endIso));
     const revenueCents = month.commercialCents;
-    const periods = bucketRevenue(rows.filter(r => isCommercial(r.origin)).map(r => ({ at: r.at, cents: r.cents })), now);
+    const periods = bucketRevenue(rows.filter(r => isCommercial(r.origin)).map(r => ({ at: r.at, cents: r.grossCents })), now);
     const goalCents = goals.revenueGoalCents;
     return {
       ...window, goalCents, revenueCents, periods, ...summarizeGoal(revenueCents, goalCents),
       sales: month.commercialCount,
-      companyRevenueCents: month.commercialCents + month.outsideCents,
+      cashCents: month.cashCents,
+      companyRevenueCents: received.reduce((t, r) => t + r.cents, 0),
       breakdown: { closerCents: month.closer.cents, manualCents: month.manual.cents },
       outside: { directCents: month.direta.cents, supportCents: month.suporte.cents, installmentsCents: month.prestacao.cents, totalCents: month.outsideCents },
     };
@@ -120,7 +121,7 @@ export const revenueInRange = createServerFn({ method: "GET" })
     const { loadSales } = await import("./commercial-sales.server");
     const t = totalsByOrigin(await loadSales(from, to));
     return {
-      totalCents: t.commercialCents, sales: t.commercialCount,
+      totalCents: t.commercialCents, cashCents: t.cashCents, sales: t.commercialCount,
       closerCents: t.closer.cents, manualCents: t.manual.cents,
       outside: { directCents: t.direta.cents, supportCents: t.suporte.cents, installmentsCents: t.prestacao.cents, totalCents: t.outsideCents },
     };
@@ -141,7 +142,7 @@ export const salesByChannel = createServerFn({ method: "GET" })
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const { loadSales } = await import("./commercial-sales.server");
     const rows = await loadSales(from, to);
-    const payments: ChannelPayment[] = rows.filter(r => r.kind === "mmpay").map(r => ({ amount_cents: r.cents, sale_channel: r.origin, seller_id: r.sellerId }));
+    const payments: ChannelPayment[] = rows.filter(r => r.kind === "mmpay").map(r => ({ amount_cents: isCommercial(r.origin) ? r.grossCents : r.cents, sale_channel: r.origin, seller_id: r.sellerId }));
     const manual: ManualLeadSale[] = rows.filter(r => r.kind === "lead").map(r => ({ sale_amount_cents: r.cents, sale_closed_by: r.sellerId }));
     const summary = summarizeByChannel(payments, manual);
     const ids = [...summary.sellers, ...summary.support.agents].map(s => s.id).filter((v): v is string => Boolean(v));
@@ -162,10 +163,13 @@ export const revenueDaily = createServerFn({ method: "GET" })
   .handler(async ({ context, data: { scope, ...range } }) => {
     await assertSuper(context);
     const { bucketByDay, previousRange } = await import("./dashboard-rules");
-    const { loadSales } = await import("./commercial-sales.server");
+    const { loadSales, loadReceived } = await import("./commercial-sales.server");
     const prev = previousRange(range);
-    const keep = (rows: Awaited<ReturnType<typeof loadSales>>) => (scope === "all" ? rows : rows.filter(r => isCommercial(r.origin))).map(r => ({ at: r.at, cents: r.cents }));
-    const [cur, before] = await Promise.all([loadSales(range.fromIso, range.toIso).then(keep), loadSales(prev.fromIso, prev.toIso).then(keep)]);
+    // Comercial: valor contratado na data da venda. Tudo: dinheiro que entrou, pela data do pagamento.
+    const load = (from: string, to: string) => scope === "all"
+      ? loadReceived(from, to)
+      : loadSales(from, to).then(rows => rows.filter(r => isCommercial(r.origin)).map(r => ({ at: r.at, cents: r.grossCents })));
+    const [cur, before] = await Promise.all([load(range.fromIso, range.toIso), load(prev.fromIso, prev.toIso)]);
     const sum = (rows: { cents: number }[]) => rows.reduce((t, r) => t + r.cents, 0);
     return {
       days: bucketByDay(cur, range.fromIso, range.toIso),
