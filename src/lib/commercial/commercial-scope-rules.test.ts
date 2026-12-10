@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isCommercial, paymentOrigin, recoveryFor, totalsByOrigin, type RecoveryContact } from "./commercial-scope-rules";
+import { contractCents, isCommercial, paymentOrigin, recoveryFor, totalsByOrigin, type RecoveryContact } from "./commercial-scope-rules";
 
 const contacts = new Map<string, RecoveryContact>([
   ["ana@x.pt", { outcome: "vai_comprar", contacted_at: "2026-12-02T10:00:00.000Z", contacted_by: "daniel" }],
@@ -33,5 +33,20 @@ describe("commercial scope rules", () => {
     expect(t.commercialCount).toBe(2);
     expect(t.outsideCents).toBe(54000);
     expect(t.direta).toEqual({ count: 2, cents: 39400 });
+  });
+
+  it("uses the contracted value as gross and what was paid as cash for installment plans", () => {
+    expect(contractCents({ paidCents: 35000, amount_cents: 35000, total_amount_cents: 70000, total_cycles: 2 })).toBe(70000);
+    expect(contractCents({ paidCents: 6567, installment_schedule_cents: [6567, 6567, 6566] })).toBe(19700);
+    expect(contractCents({ paidCents: 35000, amount_cents: 35000, total_cycles: 2 })).toBe(70000);
+    expect(contractCents({ paidCents: 9700, amount_cents: 9700, total_cycles: null })).toBe(9700);
+    const t = totalsByOrigin([
+      { origin: "closer", cents: 35000, grossCents: 70000 },
+      { origin: "closer", cents: 49700, grossCents: 49700 },
+      { origin: "direta", cents: 19700, grossCents: 19700 },
+    ]);
+    expect(t.commercialCents).toBe(119700);
+    expect(t.cashCents).toBe(84700);
+    expect(t.outsideCents).toBe(19700);
   });
 });

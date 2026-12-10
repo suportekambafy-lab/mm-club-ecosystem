@@ -1,7 +1,8 @@
 /**
  * O que conta como venda do Comercial (pedido do Victor, 10/12/2026).
- * Conta: venda de closer (link gerado no lead, ou pagamento que o super admin marcou como
- * do Comercial em "Ver vendas") e lead fechado à mão.
+ * Conta: lead fechado no CRM (com o pagamento MMpay do cliente ligado, ou fechado à mão) e
+ * pagamento de closer sem lead fechado (link gerado no lead, ou marcado pelo super admin em "Ver vendas").
+ * O faturamento bruto é o valor contratado; o cash collect é o que já entrou.
  * Não conta: venda direta (link MMpay genérico, ex.: lives), venda do chat de suporte
  * e prestações seguintes de assinaturas.
  * Nada entra sozinho por ter havido um contacto de recuperação: esse contacto só aparece
@@ -46,22 +47,48 @@ export function recoveryFor(
   return gap >= 0 && gap <= RECOVERY_WINDOW_MS ? c : null;
 }
 
+/**
+ * Valor contratado de uma venda que ativou um plano parcelado/recorrente: o total do plano,
+ * a soma das prestações ou prestação × número de prestações. Sem fim definido, vale o que foi pago.
+ */
+export function contractCents(plan: {
+  paidCents: number;
+  amount_cents?: number | null;
+  total_amount_cents?: number | null;
+  total_cycles?: number | null;
+  installment_schedule_cents?: number[] | null;
+}): number {
+  if (plan.total_amount_cents && plan.total_amount_cents > 0) return plan.total_amount_cents;
+  if (plan.installment_schedule_cents?.length) return plan.installment_schedule_cents.reduce((t, c) => t + c, 0);
+  if (plan.total_cycles && plan.total_cycles > 0) return (plan.amount_cents ?? plan.paidCents) * plan.total_cycles;
+  return plan.paidCents;
+}
+
 export type OriginTotals = Record<SaleOrigin, { count: number; cents: number }> & {
-  commercialCents: number; commercialCount: number; outsideCents: number; outsideCount: number;
+  /** Faturamento bruto do Comercial: valor contratado das vendas que contam. */
+  commercialCents: number;
+  /** Cash collect: o que já entrou dessas vendas. */
+  cashCents: number;
+  commercialCount: number; outsideCents: number; outsideCount: number;
 };
 
-/** Soma vendas por origem e separa o que conta do que fica de fora. */
-export function totalsByOrigin(rows: { origin: SaleOrigin; cents: number }[]): OriginTotals {
+/**
+ * Soma vendas por origem e separa o que conta do que fica de fora.
+ * Nas vendas do Comercial soma-se o valor contratado (`grossCents`); nas outras, o que foi pago.
+ */
+export function totalsByOrigin(rows: { origin: SaleOrigin; cents: number; grossCents?: number }[]): OriginTotals {
   const zero = () => ({ count: 0, cents: 0 });
   const out: OriginTotals = {
     closer: zero(), manual: zero(), direta: zero(), suporte: zero(), prestacao: zero(),
-    commercialCents: 0, commercialCount: 0, outsideCents: 0, outsideCount: 0,
+    commercialCents: 0, cashCents: 0, commercialCount: 0, outsideCents: 0, outsideCount: 0,
   };
   for (const r of rows) {
+    const commercial = isCommercial(r.origin);
+    const value = commercial ? r.grossCents ?? r.cents : r.cents;
     out[r.origin].count += 1;
-    out[r.origin].cents += r.cents;
-    if (isCommercial(r.origin)) { out.commercialCents += r.cents; out.commercialCount += 1; }
-    else { out.outsideCents += r.cents; out.outsideCount += 1; }
+    out[r.origin].cents += value;
+    if (commercial) { out.commercialCents += value; out.cashCents += r.cents; out.commercialCount += 1; }
+    else { out.outsideCents += value; out.outsideCount += 1; }
   }
   return out;
 }

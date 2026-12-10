@@ -76,8 +76,8 @@ function CommercialHome() {
   const pct = (a: number, b: number) => b ? `${((a / b) * 100).toLocaleString("pt-PT", { maximumFractionDigits: 1 })}%` : "—";
 
   const tiles: { label: string; value: string; hint: string; tone?: "soft" | "solid" }[] = [
-    { label: "Faturamento bruto", value: money(v?.totalCents), hint: "Valor das vendas fechadas", tone: "soft" },
-    { label: "Cash collect (líquido)", value: money(v?.closerCents), hint: v && v.totalCents ? `Pagamentos confirmados · ${pct(v.closerCents, v.totalCents)} do bruto` : "Pagamentos confirmados", tone: "solid" },
+    { label: "Faturamento bruto", value: money(v?.totalCents), hint: "Valor contratado das vendas fechadas", tone: "soft" },
+    { label: "Cash collect (líquido)", value: money(v?.cashCents), hint: v && v.totalCents ? `O que já entrou no caixa · ${pct(v.cashCents, v.totalCents)} do bruto` : "O que já entrou no caixa", tone: "solid" },
     { label: "Vendas fechadas", value: v ? String(v.sales) : split.isError ? "Erro" : "…", hint: "Só vendas do Comercial" },
     { label: "Ticket médio", value: v ? (v.sales ? formatSaleAmount(Math.round(v.totalCents / v.sales)) : "—") : split.isError ? "Erro" : "…", hint: "Faturamento ÷ vendas" },
     { label: "Calls marcadas", value: String(callsBooked), hint: "Pela data da marcação" },
@@ -158,7 +158,7 @@ function CommercialHome() {
             {latest.map(x => <li key={`${x.kind}:${x.id}`} className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] items-center gap-3 border-b border-border/60 py-2.5 text-sm last:border-0">
               <span className="min-w-0"><span className="block truncate font-medium">{x.buyer || x.email || "Cliente"}</span><span className="block truncate text-xs text-muted-foreground">{shortDay(lisbonDay(new Date(x.at)))}{x.seller ? ` · ${x.seller}` : ""}</span></span>
               <span className="truncate text-xs text-muted-foreground">{x.product ?? "Fecho à mão"}</span>
-              <span className="text-right font-semibold tabular-nums">{formatSaleAmount(x.cents)}</span>
+              <span className="text-right font-semibold tabular-nums">{formatSaleAmount(x.grossCents)}{x.cents < x.grossCents && <span className="block text-[11px] font-normal text-muted-foreground">entrou {formatSaleAmount(x.cents)}</span>}</span>
             </li>)}
             {list.data && !latest.length && <li className="py-6 text-center text-sm text-muted-foreground">Ainda sem vendas do Comercial neste período.</li>}
             {!list.data && range && <li className="py-6 text-center text-sm text-muted-foreground">{list.isError ? "Não foi possível carregar." : "A carregar…"}</li>}
