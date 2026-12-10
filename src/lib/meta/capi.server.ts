@@ -5,7 +5,15 @@
  * quando uma venda passa a paga). O mesmo `event_id` no pixel e aqui faz o
  * Meta contar a compra uma só vez. Best-effort: nunca lança.
  */
-import { META_PIXEL_ID } from "./pixel";
+import { META_ALL_PIXEL_IDS, META_PIXEL_ID } from "./pixel";
+
+/** Token por pixel: o principal usa META_CAPI_ACCESS_TOKEN; um pixel extra usa
+ *  META_CAPI_ACCESS_TOKEN_<ID> se existir, senão tenta o principal. */
+function tokenFor(pixelId: string): string | undefined {
+  const main = process.env.META_CAPI_ACCESS_TOKEN?.trim();
+  if (pixelId === META_PIXEL_ID) return main || undefined;
+  return process.env[`META_CAPI_ACCESS_TOKEN_${pixelId}`]?.trim() || main || undefined;
+}
 
 const GRAPH_VERSION = "v21.0";
 
@@ -105,9 +113,23 @@ export async function sendMetaServerEvent(
       : {}),
   };
 
+  const results = await Promise.all(
+    META_ALL_PIXEL_IDS.map((pixelId) => postToPixel(pixelId, tokenFor(pixelId), payload, event)),
+  );
+  // O resultado do pixel principal é o que conta para quem chama.
+  return results[0];
+}
+
+async function postToPixel(
+  pixelId: string,
+  token: string | undefined,
+  payload: unknown,
+  event: MetaServerEvent,
+): Promise<{ sent: boolean; reason?: string }> {
+  if (!token) return { sent: false, reason: "not_configured" };
   try {
     const res = await fetch(
-      `https://graph.facebook.com/${GRAPH_VERSION}/${META_PIXEL_ID}/events?access_token=${encodeURIComponent(token)}`,
+      `https://graph.facebook.com/${GRAPH_VERSION}/${pixelId}/events?access_token=${encodeURIComponent(token)}`,
       {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -115,13 +137,13 @@ export async function sendMetaServerEvent(
       },
     );
     if (!res.ok) {
-      console.error("[meta-capi] rejeitado", event.eventName, res.status, (await res.text()).slice(0, 500));
+      console.error("[meta-capi] rejeitado", pixelId, event.eventName, res.status, (await res.text()).slice(0, 500));
       return { sent: false, reason: "rejected" };
     }
-    console.log("[meta-capi] enviado", event.eventName, event.eventId);
+    console.log("[meta-capi] enviado", pixelId, event.eventName, event.eventId);
     return { sent: true };
   } catch (err) {
-    console.error("[meta-capi] falhou", event.eventName, err);
+    console.error("[meta-capi] falhou", pixelId, event.eventName, err);
     return { sent: false, reason: "error" };
   }
 }

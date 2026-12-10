@@ -10,7 +10,7 @@ import mmWatermark from "@/assets/mm-watermark.png";
 import {
   APLICACAO_LINKS, OPCOES, PAISES_TEL, classificar, validarTelefone,
 } from "@/lib/aplicacao/config";
-import { trackMeta } from "@/lib/meta/pixel";
+import { META_ALL_PIXEL_IDS, trackMeta } from "@/lib/meta/pixel";
 import { saveLead } from "@/lib/aplicacao/aplicacao.functions";
 import { firstMissingApplicationField } from "@/lib/aplicacao/validation";
 
@@ -97,7 +97,8 @@ function AplicacaoPage() {
       const sc = document.createElement("script");
       sc.async = true; sc.src = "https://connect.facebook.net/en_US/fbevents.js";
       document.head.appendChild(sc);
-      f("init", id); f("track", "PageView");
+      for (const pid of META_ALL_PIXEL_IDS) f("init", pid);
+      f("track", "PageView");
     }
     setHydrated(true);
   }, []);

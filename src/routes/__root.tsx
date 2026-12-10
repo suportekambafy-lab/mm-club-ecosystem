@@ -16,7 +16,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { ComingSoon } from "../components/mm/coming-soon";
 import { Toaster } from "../components/ui/sonner";
 import { installZoomLock } from "../lib/zoom-lock";
-import { META_PIXEL_ID, META_PIXEL_SCRIPT, trackMetaPageView } from "../lib/meta/pixel";
+import { META_ALL_PIXEL_IDS, META_PIXEL_SCRIPT, trackMetaPageView } from "../lib/meta/pixel";
 import { pushAppForPath, type PushApp } from "../lib/push-apps";
 
 // Lançamento público concluído — sem hosts em modo "em breve".
@@ -247,13 +247,16 @@ function RootShell({ children }: { children: ReactNode }) {
       </head>
       <body translate="no" className="notranslate" suppressHydrationWarning>
         <noscript>
-          <img
-            height="1"
-            width="1"
-            style={{ display: "none" }}
-            alt=""
-            src={`https://www.facebook.com/tr?id=${META_PIXEL_ID}&ev=PageView&noscript=1`}
-          />
+          {META_ALL_PIXEL_IDS.map((id) => (
+            <img
+              key={id}
+              height="1"
+              width="1"
+              style={{ display: "none" }}
+              alt=""
+              src={`https://www.facebook.com/tr?id=${id}&ev=PageView&noscript=1`}
+            />
+          ))}
         </noscript>
         {children}
         <Scripts />
