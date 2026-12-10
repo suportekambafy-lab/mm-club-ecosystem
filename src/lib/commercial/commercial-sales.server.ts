@@ -143,7 +143,7 @@ export async function loadSales(from: string, to: string): Promise<SaleRow[]> {
   const linked = new Set(firstLeads.map(l => l.sale_payment_id as string));
   const commercialCodes = new Set(firstPayments.filter(p => p.sale_channel === "closer" || linked.has(p.id)).map(p => String(p.stripe_session_id).slice(4)));
 
-  return [
+  const rows: SaleRow[] = [
     ...leadSales.map(({ lead: l, payment: p }): SaleRow => p
       ? fromPayment(p, "closer", l.sale_closed_at, l.sale_closed_by ?? p.seller_id ?? null, l.id, true)
       : {
@@ -157,4 +157,14 @@ export async function loadSales(from: string, to: string): Promise<SaleRow[]> {
       product: `${c.mmpay_subscriptions?.product_title ?? "Assinatura"} · prestação ${c.cycle_number}`, method: null, plan: null, sellerId: null, contactedBy: null, leadId: null, byLead: false,
     })),
   ];
+
+  // Pagamento sem nome (ex.: link externo): usa o nome do lead com o mesmo email.
+  const nameless = rows.filter(r => !r.buyer && r.email).slice(0, 40);
+  if (nameless.length) {
+    const { data } = await db.from("leads").select("nome, email").not("nome", "is", null)
+      .or(nameless.map(r => `email.ilike.${normalizeEmail(r.email).replace(/[,()%*]/g, "")}`).join(","));
+    const names = new Map<string, string>(((data ?? []) as { nome: string; email: string | null }[]).map(l => [normalizeEmail(l.email), l.nome]));
+    for (const r of nameless) r.buyer = names.get(normalizeEmail(r.email)) ?? null;
+  }
+  return rows;
 }
