@@ -29,6 +29,20 @@ export function paymentOrigin(payment: { sale_channel: string | null }): SaleOri
   return "direta";
 }
 
+/**
+ * Dia em que conta uma venda já paga cujo lead foi fechado no CRM (decisões do Victor, 10/12/2026):
+ * - conta no dia do pagamento;
+ * - mas, se o lead só foi fechado num mês posterior ao do pagamento, conta na data do fecho,
+ *   porque é nesse mês que a venda entra na operação e a comissão é paga
+ *   (ex.: paga a 30/11 e fechada em dezembro conta em dezembro).
+ * Não voltar a contar só pela data do pagamento sem falar com o Victor: tira vendas do mês em que ele as conta.
+ */
+export function saleCountsAt(paidAt: string, leadClosedAt: string | null | undefined, timeZone = "Europe/Lisbon"): string {
+  if (!leadClosedAt) return paidAt;
+  const month = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone }).slice(0, 7);
+  return month(leadClosedAt) > month(paidAt) ? leadClosedAt : paidAt;
+}
+
 /** Um contacto de recuperação só serve de pista para um pagamento feito até 30 dias depois. */
 export const RECOVERY_WINDOW_MS = 30 * 86_400_000;
 
