@@ -22,3 +22,12 @@ export function callReminderStage(at: string, now: number): "soon" | "now" | nul
   if (delta > 0 && delta <= 15 * 60_000) return "soon";
   return null;
 }
+/** Depois da call: 2 horas após a hora marcada perguntamos ao closer se a call aconteceu (pedido do victor, 10/12/2026). */
+export const CALL_CHECK_DELAY_MS = 2 * 60 * 60_000;
+export const CALL_CHECK_WINDOW_MS = 7 * 24 * 60 * 60_000;
+export type CallCheckLead = { call_scheduled_at: string | null; call_outcome: string | null; status: string };
+export function needsCallCheck(lead: CallCheckLead, now: number): boolean {
+  if (!lead.call_scheduled_at || lead.call_outcome || lead.status === "fechou") return false;
+  const at = Date.parse(lead.call_scheduled_at);
+  return Number.isFinite(at) && now - at >= CALL_CHECK_DELAY_MS && now - at <= CALL_CHECK_WINDOW_MS;
+}
