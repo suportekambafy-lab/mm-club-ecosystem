@@ -48,6 +48,7 @@ import { Route as AppShortsRouteImport } from './routes/_app.shorts'
 import { Route as AppSubscricaoRouteImport } from './routes/_app.subscricao'
 import { Route as AuthenticatedAtendimentoRouteImport } from './routes/_authenticated/atendimento'
 import { Route as AuthenticatedComercialRouteImport } from './routes/_authenticated/comercial'
+import { Route as AuthenticatedWebinarRouteImport } from './routes/_authenticated/webinar'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAplicacoesRouteImport } from './routes/admin.aplicacoes'
 import { Route as AdminAtivacoesRouteImport } from './routes/admin.ativacoes'
@@ -110,6 +111,7 @@ import { Route as AuthenticatedComercialServicosRouteImport } from './routes/_au
 import { Route as AuthenticatedComercialTransacoesRouteImport } from './routes/_authenticated/comercial.transacoes'
 import { Route as AuthenticatedComercialUtilizadoresRouteImport } from './routes/_authenticated/comercial.utilizadores'
 import { Route as AuthenticatedComercialVendasRouteImport } from './routes/_authenticated/comercial.vendas'
+import { Route as AuthenticatedComercialWebinarRouteImport } from './routes/_authenticated/comercial.webinar'
 import { Route as AdminFinanceiroIndexRouteImport } from './routes/admin.financeiro.index'
 import { Route as AdminFinanceiroCatalogoRouteImport } from './routes/admin.financeiro.catalogo'
 import { Route as AdminFinanceiroCobrancasRouteImport } from './routes/admin.financeiro.cobrancas'
@@ -376,6 +378,11 @@ const AuthenticatedAtendimentoRoute =
 const AuthenticatedComercialRoute = AuthenticatedComercialRouteImport.update({
   id: '/comercial',
   path: '/comercial',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedWebinarRoute = AuthenticatedWebinarRouteImport.update({
+  id: '/webinar',
+  path: '/webinar',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -701,6 +708,12 @@ const AuthenticatedComercialVendasRoute =
   AuthenticatedComercialVendasRouteImport.update({
     id: '/vendas',
     path: '/vendas',
+    getParentRoute: () => AuthenticatedComercialRoute,
+  } as any)
+const AuthenticatedComercialWebinarRoute =
+  AuthenticatedComercialWebinarRouteImport.update({
+    id: '/webinar',
+    path: '/webinar',
     getParentRoute: () => AuthenticatedComercialRoute,
   } as any)
 const AdminFinanceiroIndexRoute = AdminFinanceiroIndexRouteImport.update({
@@ -1163,6 +1176,7 @@ export interface FileRoutesByFullPath {
   '/subscricao': typeof AppSubscricaoRoute
   '/atendimento': typeof AuthenticatedAtendimentoRoute
   '/comercial': typeof AuthenticatedComercialRouteWithChildren
+  '/webinar': typeof AuthenticatedWebinarRoute
   '/admin/aplicacoes': typeof AdminAplicacoesRoute
   '/admin/ativacoes': typeof AdminAtivacoesRoute
   '/admin/aulas': typeof AdminAulasRoute
@@ -1220,6 +1234,7 @@ export interface FileRoutesByFullPath {
   '/comercial/transacoes': typeof AuthenticatedComercialTransacoesRoute
   '/comercial/utilizadores': typeof AuthenticatedComercialUtilizadoresRoute
   '/comercial/vendas': typeof AuthenticatedComercialVendasRoute
+  '/comercial/webinar': typeof AuthenticatedComercialWebinarRoute
   '/admin/financeiro/catalogo': typeof AdminFinanceiroCatalogoRoute
   '/admin/financeiro/cobrancas': typeof AdminFinanceiroCobrancasRoute
   '/admin/financeiro/cupoes': typeof AdminFinanceiroCupoesRoute
@@ -1332,6 +1347,7 @@ export interface FileRoutesByTo {
   '/shorts': typeof AppShortsRoute
   '/subscricao': typeof AppSubscricaoRoute
   '/atendimento': typeof AuthenticatedAtendimentoRoute
+  '/webinar': typeof AuthenticatedWebinarRoute
   '/admin/aplicacoes': typeof AdminAplicacoesRoute
   '/admin/ativacoes': typeof AdminAtivacoesRoute
   '/admin/aulas': typeof AdminAulasRoute
@@ -1385,6 +1401,7 @@ export interface FileRoutesByTo {
   '/comercial/transacoes': typeof AuthenticatedComercialTransacoesRoute
   '/comercial/utilizadores': typeof AuthenticatedComercialUtilizadoresRoute
   '/comercial/vendas': typeof AuthenticatedComercialVendasRoute
+  '/comercial/webinar': typeof AuthenticatedComercialWebinarRoute
   '/admin/financeiro/catalogo': typeof AdminFinanceiroCatalogoRoute
   '/admin/financeiro/cobrancas': typeof AdminFinanceiroCobrancasRoute
   '/admin/financeiro/cupoes': typeof AdminFinanceiroCupoesRoute
@@ -1505,6 +1522,7 @@ export interface FileRoutesById {
   '/_app/subscricao': typeof AppSubscricaoRoute
   '/_authenticated/atendimento': typeof AuthenticatedAtendimentoRoute
   '/_authenticated/comercial': typeof AuthenticatedComercialRouteWithChildren
+  '/_authenticated/webinar': typeof AuthenticatedWebinarRoute
   '/admin/aplicacoes': typeof AdminAplicacoesRoute
   '/admin/ativacoes': typeof AdminAtivacoesRoute
   '/admin/aulas': typeof AdminAulasRoute
@@ -1562,6 +1580,7 @@ export interface FileRoutesById {
   '/_authenticated/comercial/transacoes': typeof AuthenticatedComercialTransacoesRoute
   '/_authenticated/comercial/utilizadores': typeof AuthenticatedComercialUtilizadoresRoute
   '/_authenticated/comercial/vendas': typeof AuthenticatedComercialVendasRoute
+  '/_authenticated/comercial/webinar': typeof AuthenticatedComercialWebinarRoute
   '/admin/financeiro/catalogo': typeof AdminFinanceiroCatalogoRoute
   '/admin/financeiro/cobrancas': typeof AdminFinanceiroCobrancasRoute
   '/admin/financeiro/cupoes': typeof AdminFinanceiroCupoesRoute
@@ -1681,6 +1700,7 @@ export interface FileRouteTypes {
     | '/subscricao'
     | '/atendimento'
     | '/comercial'
+    | '/webinar'
     | '/admin/aplicacoes'
     | '/admin/ativacoes'
     | '/admin/aulas'
@@ -1738,6 +1758,7 @@ export interface FileRouteTypes {
     | '/comercial/transacoes'
     | '/comercial/utilizadores'
     | '/comercial/vendas'
+    | '/comercial/webinar'
     | '/admin/financeiro/catalogo'
     | '/admin/financeiro/cobrancas'
     | '/admin/financeiro/cupoes'
@@ -1850,6 +1871,7 @@ export interface FileRouteTypes {
     | '/shorts'
     | '/subscricao'
     | '/atendimento'
+    | '/webinar'
     | '/admin/aplicacoes'
     | '/admin/ativacoes'
     | '/admin/aulas'
@@ -1903,6 +1925,7 @@ export interface FileRouteTypes {
     | '/comercial/transacoes'
     | '/comercial/utilizadores'
     | '/comercial/vendas'
+    | '/comercial/webinar'
     | '/admin/financeiro/catalogo'
     | '/admin/financeiro/cobrancas'
     | '/admin/financeiro/cupoes'
@@ -2022,6 +2045,7 @@ export interface FileRouteTypes {
     | '/_app/subscricao'
     | '/_authenticated/atendimento'
     | '/_authenticated/comercial'
+    | '/_authenticated/webinar'
     | '/admin/aplicacoes'
     | '/admin/ativacoes'
     | '/admin/aulas'
@@ -2079,6 +2103,7 @@ export interface FileRouteTypes {
     | '/_authenticated/comercial/transacoes'
     | '/_authenticated/comercial/utilizadores'
     | '/_authenticated/comercial/vendas'
+    | '/_authenticated/comercial/webinar'
     | '/admin/financeiro/catalogo'
     | '/admin/financeiro/cobrancas'
     | '/admin/financeiro/cupoes'
@@ -2513,6 +2538,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedComercialRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/webinar': {
+      id: '/_authenticated/webinar'
+      path: '/webinar'
+      fullPath: '/webinar'
+      preLoaderRoute: typeof AuthenticatedWebinarRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/admin/': {
       id: '/admin/'
       path: '/'
@@ -2945,6 +2977,13 @@ declare module '@tanstack/react-router' {
       path: '/vendas'
       fullPath: '/comercial/vendas'
       preLoaderRoute: typeof AuthenticatedComercialVendasRouteImport
+      parentRoute: typeof AuthenticatedComercialRoute
+    }
+    '/_authenticated/comercial/webinar': {
+      id: '/_authenticated/comercial/webinar'
+      path: '/webinar'
+      fullPath: '/comercial/webinar'
+      preLoaderRoute: typeof AuthenticatedComercialWebinarRouteImport
       parentRoute: typeof AuthenticatedComercialRoute
     }
     '/admin/financeiro/': {
@@ -3474,6 +3513,7 @@ interface AuthenticatedComercialRouteChildren {
   AuthenticatedComercialTransacoesRoute: typeof AuthenticatedComercialTransacoesRoute
   AuthenticatedComercialUtilizadoresRoute: typeof AuthenticatedComercialUtilizadoresRoute
   AuthenticatedComercialVendasRoute: typeof AuthenticatedComercialVendasRoute
+  AuthenticatedComercialWebinarRoute: typeof AuthenticatedComercialWebinarRoute
   AuthenticatedComercialIndexRoute: typeof AuthenticatedComercialIndexRoute
 }
 
@@ -3497,6 +3537,7 @@ const AuthenticatedComercialRouteChildren: AuthenticatedComercialRouteChildren =
     AuthenticatedComercialUtilizadoresRoute:
       AuthenticatedComercialUtilizadoresRoute,
     AuthenticatedComercialVendasRoute: AuthenticatedComercialVendasRoute,
+    AuthenticatedComercialWebinarRoute: AuthenticatedComercialWebinarRoute,
     AuthenticatedComercialIndexRoute: AuthenticatedComercialIndexRoute,
   }
 
@@ -3508,11 +3549,13 @@ const AuthenticatedComercialRouteWithChildren =
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAtendimentoRoute: typeof AuthenticatedAtendimentoRoute
   AuthenticatedComercialRoute: typeof AuthenticatedComercialRouteWithChildren
+  AuthenticatedWebinarRoute: typeof AuthenticatedWebinarRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAtendimentoRoute: AuthenticatedAtendimentoRoute,
   AuthenticatedComercialRoute: AuthenticatedComercialRouteWithChildren,
+  AuthenticatedWebinarRoute: AuthenticatedWebinarRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
