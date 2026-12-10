@@ -1,26 +1,51 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: "Manrope Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: #0a0b0c;
+  --color-ink-2: #131314;
+  --color-ink-3: #1d1d1f;
+  --color-gold: #eebb58;
+  --color-gold-light: #fcd48d;
+  --color-gold-deep: #8a661c;
+  --color-gold-wash: #fbf3df;
+  --color-gold-line: #ecd9a6;
+  --color-paper: #f7f5f0;
+  --color-line: #e8e3d8;
+  --color-text: #151515;
+  --color-muted: #77726a;
+  --color-danger: #e2685c;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  height: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-paper);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-feature-settings: "tnum" 0;
+}
+
+.ouro {
+  background: linear-gradient(100deg, #eebb58 0%, #fcd48d 55%, #eebb58 100%);
+}
+
+.heroi {
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgba(238, 187, 88, 0.16) 0%, rgba(238, 187, 88, 0) 55%),
+    linear-gradient(135deg, #0a0b0c 0%, #141312 60%, #1b1811 100%);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
 }
