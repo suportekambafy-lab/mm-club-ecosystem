@@ -98,13 +98,19 @@ import { Route as AppLivesIndexRouteImport } from './routes/_app.lives.index'
 import { Route as AppLivesLiveIdRouteImport } from './routes/_app.lives.$liveId'
 import { Route as AppMmcastEpisodeIdRouteImport } from './routes/_app.mmcast_.$episodeId'
 import { Route as AuthenticatedComercialIndexRouteImport } from './routes/_authenticated/comercial.index'
+import { Route as AuthenticatedComercialAgendaRouteImport } from './routes/_authenticated/comercial.agenda'
+import { Route as AuthenticatedComercialAlunosRouteImport } from './routes/_authenticated/comercial.alunos'
 import { Route as AuthenticatedComercialAoVivoRouteImport } from './routes/_authenticated/comercial.ao-vivo'
 import { Route as AuthenticatedComercialAplicacoesRouteImport } from './routes/_authenticated/comercial.aplicacoes'
 import { Route as AuthenticatedComercialCandidaturasRouteImport } from './routes/_authenticated/comercial.candidaturas'
+import { Route as AuthenticatedComercialConfiguracoesRouteImport } from './routes/_authenticated/comercial.configuracoes'
 import { Route as AuthenticatedComercialDesempenhoRouteImport } from './routes/_authenticated/comercial.desempenho'
 import { Route as AuthenticatedComercialEquipaRouteImport } from './routes/_authenticated/comercial.equipa'
+import { Route as AuthenticatedComercialFinanceiroRouteImport } from './routes/_authenticated/comercial.financeiro'
+import { Route as AuthenticatedComercialMateriaisRouteImport } from './routes/_authenticated/comercial.materiais'
 import { Route as AuthenticatedComercialMetasRouteImport } from './routes/_authenticated/comercial.metas'
 import { Route as AuthenticatedComercialMmpayRouteImport } from './routes/_authenticated/comercial.mmpay'
+import { Route as AuthenticatedComercialRecorrentesRouteImport } from './routes/_authenticated/comercial.recorrentes'
 import { Route as AuthenticatedComercialRecuperacaoRouteImport } from './routes/_authenticated/comercial.recuperacao'
 import { Route as AuthenticatedComercialServicosRouteImport } from './routes/_authenticated/comercial.servicos'
 import { Route as AuthenticatedComercialTransacoesRouteImport } from './routes/_authenticated/comercial.transacoes'
@@ -631,6 +637,18 @@ const AuthenticatedComercialIndexRoute =
     path: '/',
     getParentRoute: () => AuthenticatedComercialRoute,
   } as any)
+const AuthenticatedComercialAgendaRoute =
+  AuthenticatedComercialAgendaRouteImport.update({
+    id: '/agenda',
+    path: '/agenda',
+    getParentRoute: () => AuthenticatedComercialRoute,
+  } as any)
+const AuthenticatedComercialAlunosRoute =
+  AuthenticatedComercialAlunosRouteImport.update({
+    id: '/alunos',
+    path: '/alunos',
+    getParentRoute: () => AuthenticatedComercialRoute,
+  } as any)
 const AuthenticatedComercialAoVivoRoute =
   AuthenticatedComercialAoVivoRouteImport.update({
     id: '/ao-vivo',
@@ -649,6 +667,12 @@ const AuthenticatedComercialCandidaturasRoute =
     path: '/candidaturas',
     getParentRoute: () => AuthenticatedComercialRoute,
   } as any)
+const AuthenticatedComercialConfiguracoesRoute =
+  AuthenticatedComercialConfiguracoesRouteImport.update({
+    id: '/configuracoes',
+    path: '/configuracoes',
+    getParentRoute: () => AuthenticatedComercialRoute,
+  } as any)
 const AuthenticatedComercialDesempenhoRoute =
   AuthenticatedComercialDesempenhoRouteImport.update({
     id: '/desempenho',
@@ -661,6 +685,18 @@ const AuthenticatedComercialEquipaRoute =
     path: '/equipa',
     getParentRoute: () => AuthenticatedComercialRoute,
   } as any)
+const AuthenticatedComercialFinanceiroRoute =
+  AuthenticatedComercialFinanceiroRouteImport.update({
+    id: '/financeiro',
+    path: '/financeiro',
+    getParentRoute: () => AuthenticatedComercialRoute,
+  } as any)
+const AuthenticatedComercialMateriaisRoute =
+  AuthenticatedComercialMateriaisRouteImport.update({
+    id: '/materiais',
+    path: '/materiais',
+    getParentRoute: () => AuthenticatedComercialRoute,
+  } as any)
 const AuthenticatedComercialMetasRoute =
   AuthenticatedComercialMetasRouteImport.update({
     id: '/metas',
@@ -671,6 +707,12 @@ const AuthenticatedComercialMmpayRoute =
   AuthenticatedComercialMmpayRouteImport.update({
     id: '/mmpay',
     path: '/mmpay',
+    getParentRoute: () => AuthenticatedComercialRoute,
+  } as any)
+const AuthenticatedComercialRecorrentesRoute =
+  AuthenticatedComercialRecorrentesRouteImport.update({
+    id: '/recorrentes',
+    path: '/recorrentes',
     getParentRoute: () => AuthenticatedComercialRoute,
   } as any)
 const AuthenticatedComercialRecuperacaoRoute =
@@ -1208,13 +1250,19 @@ export interface FileRoutesByFullPath {
   '/jade/$threadId': typeof AppJadeThreadIdRoute
   '/lives/$liveId': typeof AppLivesLiveIdRoute
   '/mmcast/$episodeId': typeof AppMmcastEpisodeIdRoute
+  '/comercial/agenda': typeof AuthenticatedComercialAgendaRoute
+  '/comercial/alunos': typeof AuthenticatedComercialAlunosRoute
   '/comercial/ao-vivo': typeof AuthenticatedComercialAoVivoRoute
   '/comercial/aplicacoes': typeof AuthenticatedComercialAplicacoesRoute
   '/comercial/candidaturas': typeof AuthenticatedComercialCandidaturasRoute
+  '/comercial/configuracoes': typeof AuthenticatedComercialConfiguracoesRoute
   '/comercial/desempenho': typeof AuthenticatedComercialDesempenhoRoute
   '/comercial/equipa': typeof AuthenticatedComercialEquipaRoute
+  '/comercial/financeiro': typeof AuthenticatedComercialFinanceiroRoute
+  '/comercial/materiais': typeof AuthenticatedComercialMateriaisRoute
   '/comercial/metas': typeof AuthenticatedComercialMetasRoute
   '/comercial/mmpay': typeof AuthenticatedComercialMmpayRoute
+  '/comercial/recorrentes': typeof AuthenticatedComercialRecorrentesRoute
   '/comercial/recuperacao': typeof AuthenticatedComercialRecuperacaoRoute
   '/comercial/servicos': typeof AuthenticatedComercialServicosRoute
   '/comercial/transacoes': typeof AuthenticatedComercialTransacoesRoute
@@ -1373,13 +1421,19 @@ export interface FileRoutesByTo {
   '/jade/$threadId': typeof AppJadeThreadIdRoute
   '/lives/$liveId': typeof AppLivesLiveIdRoute
   '/mmcast/$episodeId': typeof AppMmcastEpisodeIdRoute
+  '/comercial/agenda': typeof AuthenticatedComercialAgendaRoute
+  '/comercial/alunos': typeof AuthenticatedComercialAlunosRoute
   '/comercial/ao-vivo': typeof AuthenticatedComercialAoVivoRoute
   '/comercial/aplicacoes': typeof AuthenticatedComercialAplicacoesRoute
   '/comercial/candidaturas': typeof AuthenticatedComercialCandidaturasRoute
+  '/comercial/configuracoes': typeof AuthenticatedComercialConfiguracoesRoute
   '/comercial/desempenho': typeof AuthenticatedComercialDesempenhoRoute
   '/comercial/equipa': typeof AuthenticatedComercialEquipaRoute
+  '/comercial/financeiro': typeof AuthenticatedComercialFinanceiroRoute
+  '/comercial/materiais': typeof AuthenticatedComercialMateriaisRoute
   '/comercial/metas': typeof AuthenticatedComercialMetasRoute
   '/comercial/mmpay': typeof AuthenticatedComercialMmpayRoute
+  '/comercial/recorrentes': typeof AuthenticatedComercialRecorrentesRoute
   '/comercial/recuperacao': typeof AuthenticatedComercialRecuperacaoRoute
   '/comercial/servicos': typeof AuthenticatedComercialServicosRoute
   '/comercial/transacoes': typeof AuthenticatedComercialTransacoesRoute
@@ -1550,13 +1604,19 @@ export interface FileRoutesById {
   '/_app/jade/$threadId': typeof AppJadeThreadIdRoute
   '/_app/lives/$liveId': typeof AppLivesLiveIdRoute
   '/_app/mmcast_/$episodeId': typeof AppMmcastEpisodeIdRoute
+  '/_authenticated/comercial/agenda': typeof AuthenticatedComercialAgendaRoute
+  '/_authenticated/comercial/alunos': typeof AuthenticatedComercialAlunosRoute
   '/_authenticated/comercial/ao-vivo': typeof AuthenticatedComercialAoVivoRoute
   '/_authenticated/comercial/aplicacoes': typeof AuthenticatedComercialAplicacoesRoute
   '/_authenticated/comercial/candidaturas': typeof AuthenticatedComercialCandidaturasRoute
+  '/_authenticated/comercial/configuracoes': typeof AuthenticatedComercialConfiguracoesRoute
   '/_authenticated/comercial/desempenho': typeof AuthenticatedComercialDesempenhoRoute
   '/_authenticated/comercial/equipa': typeof AuthenticatedComercialEquipaRoute
+  '/_authenticated/comercial/financeiro': typeof AuthenticatedComercialFinanceiroRoute
+  '/_authenticated/comercial/materiais': typeof AuthenticatedComercialMateriaisRoute
   '/_authenticated/comercial/metas': typeof AuthenticatedComercialMetasRoute
   '/_authenticated/comercial/mmpay': typeof AuthenticatedComercialMmpayRoute
+  '/_authenticated/comercial/recorrentes': typeof AuthenticatedComercialRecorrentesRoute
   '/_authenticated/comercial/recuperacao': typeof AuthenticatedComercialRecuperacaoRoute
   '/_authenticated/comercial/servicos': typeof AuthenticatedComercialServicosRoute
   '/_authenticated/comercial/transacoes': typeof AuthenticatedComercialTransacoesRoute
@@ -1726,13 +1786,19 @@ export interface FileRouteTypes {
     | '/jade/$threadId'
     | '/lives/$liveId'
     | '/mmcast/$episodeId'
+    | '/comercial/agenda'
+    | '/comercial/alunos'
     | '/comercial/ao-vivo'
     | '/comercial/aplicacoes'
     | '/comercial/candidaturas'
+    | '/comercial/configuracoes'
     | '/comercial/desempenho'
     | '/comercial/equipa'
+    | '/comercial/financeiro'
+    | '/comercial/materiais'
     | '/comercial/metas'
     | '/comercial/mmpay'
+    | '/comercial/recorrentes'
     | '/comercial/recuperacao'
     | '/comercial/servicos'
     | '/comercial/transacoes'
@@ -1891,13 +1957,19 @@ export interface FileRouteTypes {
     | '/jade/$threadId'
     | '/lives/$liveId'
     | '/mmcast/$episodeId'
+    | '/comercial/agenda'
+    | '/comercial/alunos'
     | '/comercial/ao-vivo'
     | '/comercial/aplicacoes'
     | '/comercial/candidaturas'
+    | '/comercial/configuracoes'
     | '/comercial/desempenho'
     | '/comercial/equipa'
+    | '/comercial/financeiro'
+    | '/comercial/materiais'
     | '/comercial/metas'
     | '/comercial/mmpay'
+    | '/comercial/recorrentes'
     | '/comercial/recuperacao'
     | '/comercial/servicos'
     | '/comercial/transacoes'
@@ -2067,13 +2139,19 @@ export interface FileRouteTypes {
     | '/_app/jade/$threadId'
     | '/_app/lives/$liveId'
     | '/_app/mmcast_/$episodeId'
+    | '/_authenticated/comercial/agenda'
+    | '/_authenticated/comercial/alunos'
     | '/_authenticated/comercial/ao-vivo'
     | '/_authenticated/comercial/aplicacoes'
     | '/_authenticated/comercial/candidaturas'
+    | '/_authenticated/comercial/configuracoes'
     | '/_authenticated/comercial/desempenho'
     | '/_authenticated/comercial/equipa'
+    | '/_authenticated/comercial/financeiro'
+    | '/_authenticated/comercial/materiais'
     | '/_authenticated/comercial/metas'
     | '/_authenticated/comercial/mmpay'
+    | '/_authenticated/comercial/recorrentes'
     | '/_authenticated/comercial/recuperacao'
     | '/_authenticated/comercial/servicos'
     | '/_authenticated/comercial/transacoes'
@@ -2863,6 +2941,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedComercialIndexRouteImport
       parentRoute: typeof AuthenticatedComercialRoute
     }
+    '/_authenticated/comercial/agenda': {
+      id: '/_authenticated/comercial/agenda'
+      path: '/agenda'
+      fullPath: '/comercial/agenda'
+      preLoaderRoute: typeof AuthenticatedComercialAgendaRouteImport
+      parentRoute: typeof AuthenticatedComercialRoute
+    }
+    '/_authenticated/comercial/alunos': {
+      id: '/_authenticated/comercial/alunos'
+      path: '/alunos'
+      fullPath: '/comercial/alunos'
+      preLoaderRoute: typeof AuthenticatedComercialAlunosRouteImport
+      parentRoute: typeof AuthenticatedComercialRoute
+    }
     '/_authenticated/comercial/ao-vivo': {
       id: '/_authenticated/comercial/ao-vivo'
       path: '/ao-vivo'
@@ -2884,6 +2976,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedComercialCandidaturasRouteImport
       parentRoute: typeof AuthenticatedComercialRoute
     }
+    '/_authenticated/comercial/configuracoes': {
+      id: '/_authenticated/comercial/configuracoes'
+      path: '/configuracoes'
+      fullPath: '/comercial/configuracoes'
+      preLoaderRoute: typeof AuthenticatedComercialConfiguracoesRouteImport
+      parentRoute: typeof AuthenticatedComercialRoute
+    }
     '/_authenticated/comercial/desempenho': {
       id: '/_authenticated/comercial/desempenho'
       path: '/desempenho'
@@ -2898,6 +2997,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedComercialEquipaRouteImport
       parentRoute: typeof AuthenticatedComercialRoute
     }
+    '/_authenticated/comercial/financeiro': {
+      id: '/_authenticated/comercial/financeiro'
+      path: '/financeiro'
+      fullPath: '/comercial/financeiro'
+      preLoaderRoute: typeof AuthenticatedComercialFinanceiroRouteImport
+      parentRoute: typeof AuthenticatedComercialRoute
+    }
+    '/_authenticated/comercial/materiais': {
+      id: '/_authenticated/comercial/materiais'
+      path: '/materiais'
+      fullPath: '/comercial/materiais'
+      preLoaderRoute: typeof AuthenticatedComercialMateriaisRouteImport
+      parentRoute: typeof AuthenticatedComercialRoute
+    }
     '/_authenticated/comercial/metas': {
       id: '/_authenticated/comercial/metas'
       path: '/metas'
@@ -2910,6 +3023,13 @@ declare module '@tanstack/react-router' {
       path: '/mmpay'
       fullPath: '/comercial/mmpay'
       preLoaderRoute: typeof AuthenticatedComercialMmpayRouteImport
+      parentRoute: typeof AuthenticatedComercialRoute
+    }
+    '/_authenticated/comercial/recorrentes': {
+      id: '/_authenticated/comercial/recorrentes'
+      path: '/recorrentes'
+      fullPath: '/comercial/recorrentes'
+      preLoaderRoute: typeof AuthenticatedComercialRecorrentesRouteImport
       parentRoute: typeof AuthenticatedComercialRoute
     }
     '/_authenticated/comercial/recuperacao': {
@@ -3462,13 +3582,19 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedComercialRouteChildren {
+  AuthenticatedComercialAgendaRoute: typeof AuthenticatedComercialAgendaRoute
+  AuthenticatedComercialAlunosRoute: typeof AuthenticatedComercialAlunosRoute
   AuthenticatedComercialAoVivoRoute: typeof AuthenticatedComercialAoVivoRoute
   AuthenticatedComercialAplicacoesRoute: typeof AuthenticatedComercialAplicacoesRoute
   AuthenticatedComercialCandidaturasRoute: typeof AuthenticatedComercialCandidaturasRoute
+  AuthenticatedComercialConfiguracoesRoute: typeof AuthenticatedComercialConfiguracoesRoute
   AuthenticatedComercialDesempenhoRoute: typeof AuthenticatedComercialDesempenhoRoute
   AuthenticatedComercialEquipaRoute: typeof AuthenticatedComercialEquipaRoute
+  AuthenticatedComercialFinanceiroRoute: typeof AuthenticatedComercialFinanceiroRoute
+  AuthenticatedComercialMateriaisRoute: typeof AuthenticatedComercialMateriaisRoute
   AuthenticatedComercialMetasRoute: typeof AuthenticatedComercialMetasRoute
   AuthenticatedComercialMmpayRoute: typeof AuthenticatedComercialMmpayRoute
+  AuthenticatedComercialRecorrentesRoute: typeof AuthenticatedComercialRecorrentesRoute
   AuthenticatedComercialRecuperacaoRoute: typeof AuthenticatedComercialRecuperacaoRoute
   AuthenticatedComercialServicosRoute: typeof AuthenticatedComercialServicosRoute
   AuthenticatedComercialTransacoesRoute: typeof AuthenticatedComercialTransacoesRoute
@@ -3479,16 +3605,25 @@ interface AuthenticatedComercialRouteChildren {
 
 const AuthenticatedComercialRouteChildren: AuthenticatedComercialRouteChildren =
   {
+    AuthenticatedComercialAgendaRoute: AuthenticatedComercialAgendaRoute,
+    AuthenticatedComercialAlunosRoute: AuthenticatedComercialAlunosRoute,
     AuthenticatedComercialAoVivoRoute: AuthenticatedComercialAoVivoRoute,
     AuthenticatedComercialAplicacoesRoute:
       AuthenticatedComercialAplicacoesRoute,
     AuthenticatedComercialCandidaturasRoute:
       AuthenticatedComercialCandidaturasRoute,
+    AuthenticatedComercialConfiguracoesRoute:
+      AuthenticatedComercialConfiguracoesRoute,
     AuthenticatedComercialDesempenhoRoute:
       AuthenticatedComercialDesempenhoRoute,
     AuthenticatedComercialEquipaRoute: AuthenticatedComercialEquipaRoute,
+    AuthenticatedComercialFinanceiroRoute:
+      AuthenticatedComercialFinanceiroRoute,
+    AuthenticatedComercialMateriaisRoute: AuthenticatedComercialMateriaisRoute,
     AuthenticatedComercialMetasRoute: AuthenticatedComercialMetasRoute,
     AuthenticatedComercialMmpayRoute: AuthenticatedComercialMmpayRoute,
+    AuthenticatedComercialRecorrentesRoute:
+      AuthenticatedComercialRecorrentesRoute,
     AuthenticatedComercialRecuperacaoRoute:
       AuthenticatedComercialRecuperacaoRoute,
     AuthenticatedComercialServicosRoute: AuthenticatedComercialServicosRoute,
