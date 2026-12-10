@@ -69,7 +69,9 @@ const STAGE_PT: Record<string, string> = { viewing: "A ver", filling: "A preench
 function LiveView() {
   const now = useNow(15_000);
   const live = useQuery({ queryKey: ["commercial-live-sales"], queryFn: () => listLiveSales(), refetchInterval: 10_000 });
-  const tracked = useCheckoutVisitors(now);
+  // Só quem está num checkout aberto por um link do Comercial; as vendas diretas ficam na /webinar.
+  const allVisitors = useCheckoutVisitors(now);
+  const tracked = useMemo(() => allVisitors.filter(v => v.p.commercial), [allVisitors]);
   // Como no Shopify: conta quem esteve no checkout nos últimos 5 minutos, mesmo que já tenha saído.
   const visible = useMemo(() => tracked.filter(v => visitorVisible(v, now)).sort((a, b) => Number(b.online) - Number(a.online) || Date.parse(a.p.since) - Date.parse(b.p.since)), [tracked, now]);
   const people = useMemo(() => visible.map(v => v.p), [visible]);
@@ -84,14 +86,14 @@ function LiveView() {
 
   const goal = useQuery({ ...monthlyGoalOptions, refetchInterval: 20_000 });
   const range = live.data ? { fromIso: live.data.monthStartIso, toIso: live.data.monthEndIso } : null;
-  const daily = useQuery({ queryKey: ["commercial-revenue-daily", "all", range?.fromIso, range?.toIso], queryFn: () => revenueDaily({ data: { ...range!, scope: "all" } }), enabled: Boolean(range), refetchInterval: 60_000 });
+  const daily = useQuery({ queryKey: ["commercial-revenue-daily", range?.fromIso, range?.toIso], queryFn: () => revenueDaily({ data: range! }), enabled: Boolean(range), refetchInterval: 60_000 });
 
   const sales = useMemo(() => live.data?.sales ?? [], [live.data]);
   const today = lisbonDay(new Date(now));
   const salesToday = sales.filter(s => lisbonDay(s.at) === today);
   const todayCents = salesToday.reduce((t, s) => t + s.amountCents, 0);
-  // O Live View mostra todas as vendas pagas (lives incluídas), não só as do Comercial.
-  const monthCents = goal.data?.companyRevenueCents ?? sales.reduce((t, s) => t + s.amountCents, 0);
+  // Só vendas do Comercial (pedido do victor, 10/12): o mesmo valor da meta do mês.
+  const monthCents = goal.data?.revenueCents ?? sales.reduce((t, s) => t + s.amountCents, 0);
   const latest = sales[0];
   const fresh = latest && now - Date.parse(latest.at) < 6 * 3_600_000 ? latest : null;
   const count = (st: keyof typeof stages) => stages[st];
@@ -136,7 +138,7 @@ function LiveView() {
     <div className="mt-5 grid gap-5 sm:mt-6 sm:gap-6 xl:grid-cols-[360px_minmax(0,1fr)_300px]">
       <section aria-label="Resumo do mês" className="crm-numbox flex flex-col gap-4">
         <div>
-          <p className="text-[13px] text-[#a9b8c6]">Vendas totais · {new Date(now).toLocaleDateString("pt-PT", { timeZone: "Europe/Lisbon", month: "long" })}</p>
+          <p className="text-[13px] text-[#a9b8c6]">Vendas do Comercial · {new Date(now).toLocaleDateString("pt-PT", { timeZone: "Europe/Lisbon", month: "long" })}</p>
           <div className="mt-1 flex flex-wrap items-start gap-x-3">
             <span className="whitespace-nowrap text-[clamp(2rem,14cqi,3.75rem)] font-bold leading-none tabular-nums tracking-tight">{goal.data || live.data ? fmt(monthCents) : "…"}</span>
             {fresh && <span className="mt-2 text-lg font-bold text-[#E2C389]">+{fmt(fresh.amountCents, fresh.currency)}</span>}

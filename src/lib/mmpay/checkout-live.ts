@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 /** Shared Realtime presence room for MMpay checkouts. Payload carries no personal data. */
 export const CHECKOUT_LIVE_CHANNEL = "mmpay-checkout-live";
 export type CheckoutStage = "viewing" | "filling" | "paying";
-export type CheckoutPresence = { code: string; title: string; stage: CheckoutStage; method: string; amountCents: number; currency: string; since: string; active?: string; left?: Partial<Record<CheckoutStage, string>>; country?: string; city?: string; lat?: number; lng?: number };
+export type CheckoutPresence = { code: string; title: string; /** Checkout aberto por um link do Comercial (?ref= do lead). */ commercial?: boolean; stage: CheckoutStage; method: string; amountCents: number; currency: string; since: string; active?: string; left?: Partial<Record<CheckoutStage, string>>; country?: string; city?: string; lat?: number; lng?: number };
 
 /** Um visitante parado há mais do que isto deixa de contar como "no checkout" (como no Shopify). */
 export const CHECKOUT_IDLE_MS = 5 * 60_000;

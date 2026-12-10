@@ -41,26 +41,37 @@ export type PayingNow = { id: string; status: string; at: string; amountCents: n
 export type LiveSale = { id: string; amountCents: number; currency: string; at: string; product: string; buyer: string | null; city: string | null; country: string | null; lat: number | null; lng: number | null };
 
 /** Live View: vendas pagas do mês (MMpay e prestações), mais recentes primeiro, com a cidade quando existe. */
+/**
+ * Live View do Comercial: só vendas do Comercial (pedido do victor, 10/12/2026), com as mesmas regras
+ * do Início (lead fechado no CRM, pagamento de closer, fecho à mão). As vendas diretas ficam na /webinar.
+ */
 export const listLiveSales = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   await assertCommercialSuperAdmin(context);
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const { monthlyWindow } = await import("./goal-rules");
+  const { loadSales } = await import("./commercial-sales.server");
+  const { isCommercial } = await import("./commercial-scope-rules");
   const w = monthlyWindow(new Date());
-  const base = "id, amount_cents, currency, paid_at, name, mmpay_links(title)";
-  const query = (cols: string) => db.from("mmpay_payments").select(cols).eq("status", "paid").gte("paid_at", w.startIso).lt("paid_at", w.endIso).order("paid_at", { ascending: false }).limit(500);
-  let mm: any = await query(`${base}, buyer_city, buyer_country, buyer_lat, buyer_lng`);
-  if (mm.error) mm = await query(base); // a base ainda sem as colunas da cidade
-  const charges = await db.from("mmpay_subscription_charges").select("id, amount_cents, finished_at, cycle_number, mmpay_subscriptions(customer_name, product_title)").eq("status", "paid").gt("cycle_number", 1).gte("finished_at", w.startIso).lt("finished_at", w.endIso).order("finished_at", { ascending: false }).limit(500);
-  if (mm.error || charges.error) throw new Error("Não foi possível carregar as vendas.");
-  const sales: LiveSale[] = [
-    ...((mm.data ?? []) as any[]).map(r => ({ id: `mmpay:${r.id}`, amountCents: r.amount_cents, currency: r.currency ?? "eur", at: r.paid_at, product: r.mmpay_links?.title ?? "MMpay", buyer: r.name ?? null, city: r.buyer_city ?? null, country: r.buyer_country ?? null, lat: r.buyer_lat ?? null, lng: r.buyer_lng ?? null })),
-    ...((charges.data ?? []) as any[]).map(r => ({ id: `charge:${r.id}`, amountCents: r.amount_cents, currency: "eur", at: r.finished_at, product: `${r.mmpay_subscriptions?.product_title ?? "Assinatura"} · prestação ${r.cycle_number}`, buyer: r.mmpay_subscriptions?.customer_name ?? null, city: null, country: null, lat: null, lng: null })),
-  ];
+  const rows = (await loadSales(w.startIso, w.endIso)).filter(r => isCommercial(r.origin));
+  // Cidade de quem pagou (para o globo), quando a base já tem essas colunas.
+  const ids = rows.filter(r => r.kind === "mmpay").map(r => r.id);
+  const geo = new Map<string, any>();
+  for (let i = 0; i < ids.length; i += 150) {
+    const { data, error } = await db.from("mmpay_payments").select("id, currency, buyer_city, buyer_country, buyer_lat, buyer_lng").in("id", ids.slice(i, i + 150));
+    if (error) break; // a base ainda sem as colunas da cidade
+    for (const r of (data ?? []) as any[]) geo.set(r.id, r);
+  }
+  const sales: LiveSale[] = rows.map(r => {
+    const g = r.kind === "mmpay" ? geo.get(r.id) : null;
+    return { id: `${r.kind}:${r.id}`, amountCents: r.grossCents, currency: g?.currency ?? "eur", at: r.at, product: r.product ?? "Fecho à mão", buyer: r.buyer, city: g?.buyer_city ?? null, country: g?.buyer_country ?? null, lat: g?.buyer_lat ?? null, lng: g?.buyer_lng ?? null };
+  });
+  // "A pagar" agora: só checkouts abertos por um link do Comercial (pagamento já com lead ou canal closer).
   const since = new Date(Date.now() - 5 * 60_000).toISOString();
-  const payBase = "id, status, created_at, amount_cents, currency, mmpay_links(title)";
+  const payBase = "id, status, created_at, amount_cents, currency, sale_channel, lead_id, mmpay_links(title)";
   const payQuery = (cols: string) => db.from("mmpay_payments").select(cols).gte("created_at", since).order("created_at", { ascending: false }).limit(50);
   let pay: any = await payQuery(`${payBase}, buyer_city, buyer_country, buyer_lat, buyer_lng`);
   if (pay.error) pay = await payQuery(payBase);
-  const payingNow: PayingNow[] = ((pay.data ?? []) as any[]).map(r => ({ id: r.id, status: String(r.status), at: r.created_at, amountCents: r.amount_cents, currency: r.currency ?? "eur", product: r.mmpay_links?.title ?? "MMpay", city: r.buyer_city ?? null, country: r.buyer_country ?? null, lat: r.buyer_lat ?? null, lng: r.buyer_lng ?? null }));
+  const payingNow: PayingNow[] = ((pay.data ?? []) as any[]).filter(r => r.sale_channel === "closer" || r.lead_id).map(r => ({ id: r.id, status: String(r.status), at: r.created_at, amountCents: r.amount_cents, currency: r.currency ?? "eur", product: r.mmpay_links?.title ?? "MMpay", city: r.buyer_city ?? null, country: r.buyer_country ?? null, lat: r.buyer_lat ?? null, lng: r.buyer_lng ?? null }));
   return { sales: sales.sort((a, b) => b.at.localeCompare(a.at)), payingNow, monthStartIso: w.startIso, monthEndIso: w.endIso };
 });
+
