@@ -20,19 +20,19 @@ export const listCommercialSales = createServerFn({ method: "GET" })
       db.from("user_roles").select("user_id, role").in("role", ["sdr", "closer"]),
     ]);
     const staffIds = [...new Set(((roles.data ?? []) as { user_id: string }[]).map(r => r.user_id))];
-    const ids = [...new Set([...staffIds, ...rows.map(r => r.sellerId).filter((v): v is string => Boolean(v))])];
+    const ids = [...new Set([...staffIds, ...rows.flatMap(r => [r.sellerId, r.contactedBy]).filter((v): v is string => Boolean(v))])];
     const { data: profiles } = ids.length ? await db.from("profiles").select("id, display_name").in("id", ids) : { data: [] as { id: string; display_name: string | null }[] };
     const nameOf = (id: string | null) => (id ? (profiles ?? []).find(p => p.id === id)?.display_name ?? "Membro" : null);
     return {
       totals: totalsByOrigin(rows),
-      sales: rows.map(r => ({ ...r, counts: isCommercial(r.origin), seller: nameOf(r.sellerId) })).sort((a, b) => b.at.localeCompare(a.at)),
+      sales: rows.map(r => ({ ...r, counts: isCommercial(r.origin), seller: nameOf(r.sellerId), contacted: nameOf(r.contactedBy) })).sort((a, b) => b.at.localeCompare(a.at)),
       staff: staffIds.map(id => ({ id, name: nameOf(id) ?? "Membro" })).sort((a, b) => a.name.localeCompare(b.name, "pt")),
     };
   });
 
 /**
  * O super admin corrige se um pagamento MMpay conta para o Comercial.
- * Contar: passa a venda de closer, atribuída a quem vendeu. Tirar: volta a venda direta
+ * Contar: passa a venda do Comercial, atribuída a quem vendeu (ou a ninguém). Tirar: volta a venda direta
  * (ou do suporte, se nasceu de uma conversa de suporte). Só muda o canal e o vendedor; nunca o pagamento.
  */
 export const setSaleCommercial = createServerFn({ method: "POST" })
@@ -50,10 +50,12 @@ export const setSaleCommercial = createServerFn({ method: "POST" })
     if (payment.status !== "paid") throw new Error("Só vendas pagas podem ser corrigidas.");
     let patch: { sale_channel: string; seller_id: string | null };
     if (data.commercial) {
-      if (!data.sellerId) throw new Error("Escolhe quem fez a venda.");
-      const { data: role } = await db.from("user_roles").select("user_id").eq("user_id", data.sellerId).in("role", ["sdr", "closer", "admin"]).limit(1);
-      if (!role?.length) throw new Error("Essa pessoa não é da equipa comercial.");
-      patch = { sale_channel: "closer", seller_id: data.sellerId };
+      // O vendedor é opcional: a venda pode contar no Comercial sem estar atribuída a ninguém.
+      if (data.sellerId) {
+        const { data: role } = await db.from("user_roles").select("user_id").eq("user_id", data.sellerId).in("role", ["sdr", "closer", "admin"]).limit(1);
+        if (!role?.length) throw new Error("Essa pessoa não é da equipa comercial.");
+      }
+      patch = { sale_channel: "closer", seller_id: data.sellerId ?? null };
     } else {
       patch = { sale_channel: payment.support_thread_id ? "suporte" : "direta", seller_id: null };
     }

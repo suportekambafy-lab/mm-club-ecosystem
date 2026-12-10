@@ -27,7 +27,7 @@ async function goalsFor(db: any, monthKey: string) {
 
 /**
  * Meta do mês e faturamento hoje / 7 dias / mês / mês anterior, só com vendas do Comercial
- * (closer, fecho à mão e recuperação). `companyRevenueCents` mantém o total de todas as vendas
+ * (vendas de closer e fechos à mão). `companyRevenueCents` mantém o total de todas as vendas
  * pagas, para o Live View.
  */
 export const monthlyGoalProgress = createServerFn({ method: "GET" })
@@ -48,7 +48,7 @@ export const monthlyGoalProgress = createServerFn({ method: "GET" })
       ...window, goalCents, revenueCents, periods, ...summarizeGoal(revenueCents, goalCents),
       sales: month.commercialCount,
       companyRevenueCents: month.commercialCents + month.outsideCents,
-      breakdown: { closerCents: month.closer.cents, manualCents: month.manual.cents, recoveryCents: month.recuperacao.cents },
+      breakdown: { closerCents: month.closer.cents, manualCents: month.manual.cents },
       outside: { directCents: month.direta.cents, supportCents: month.suporte.cents, installmentsCents: month.prestacao.cents, totalCents: month.outsideCents },
     };
   });
@@ -121,7 +121,7 @@ export const revenueInRange = createServerFn({ method: "GET" })
     const t = totalsByOrigin(await loadSales(from, to));
     return {
       totalCents: t.commercialCents, sales: t.commercialCount,
-      closerCents: t.closer.cents, manualCents: t.manual.cents, recoveryCents: t.recuperacao.cents,
+      closerCents: t.closer.cents, manualCents: t.manual.cents,
       outside: { directCents: t.direta.cents, supportCents: t.suporte.cents, installmentsCents: t.prestacao.cents, totalCents: t.outsideCents },
     };
   });

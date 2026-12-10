@@ -2,7 +2,7 @@ import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { revenueInRange, salesByChannel } from "@/lib/commercial/goal.functions";
 import { dailyTeamGoalsOptions, monthlyGoalOptions } from "@/lib/commercial/queries";
 import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
-import { CalendarCheck, Handshake, Headset, Link2, PhoneCall, UserRound } from "lucide-react";
+import { CalendarCheck, Handshake, Headset, Link2, UserRound } from "lucide-react";
 import { StaffAvatar } from "@/components/commercial/staff-avatar";
 
 export function RevenuePeriods({ range, label, pickDates }: { range?: { fromIso: string; toIso: string } | null; label?: string; pickDates?: boolean }) {
@@ -12,7 +12,7 @@ export function RevenuePeriods({ range, label, pickDates }: { range?: { fromIso:
   const r = q.data;
   const show = (c: number | undefined) => pickDates ? "—" : q.isError ? "Erro" : r ? formatSaleAmount(c ?? 0) : "…";
   const cards: (readonly [string, string])[] = range || pickDates
-    ? [[`Comercial · ${label ?? ""}`, show(r?.totalCents)], ["Closers (link do lead)", show(r?.closerCents)], ["Fechos à mão", show(r?.manualCents)], ["Recuperação", show(r?.recoveryCents)]]
+    ? [[`Comercial · ${label ?? ""}`, show(r?.totalCents)], ["Pagamentos confirmados", show(r?.closerCents)], ["Fechos à mão", show(r?.manualCents)], ["Fora do Comercial", show(r?.outside.totalCents)]]
     : [["Faturamento hoje", formatSaleAmount(p.todayCents)], ["Últimos 7 dias", formatSaleAmount(p.last7DaysCents)], ["Este mês", formatSaleAmount(p.monthCents)], ["Último mês", formatSaleAmount(p.lastMonthCents)]];
   return <div className="crm-grid-wrap"><section aria-label="Faturamento" className="commercial-stagger crm-grid-stats">
     {cards.map(([l, v]) => <div key={l} className="crm-numbox card-soft bg-card p-4 sm:p-5"><p className="line-clamp-2 text-xs text-muted-foreground">{l}</p><p className="crm-num mt-3 font-semibold">{v}</p></div>)}
@@ -53,7 +53,7 @@ export function SalesByChannel({ range, label }: { range?: { fromIso: string; to
   const sub = (count?: number) => r ? `${count ?? 0} ${count === 1 ? "venda" : "vendas"}` : "";
   const support = r?.support;
   const supportSub = support ? [sub(support.count), support.ai.count ? `${support.ai.count} pela IA` : "", ...support.agents.slice(0, 2).map(a => `${a.name.split(/\s+/)[0]} ${a.count}`)].filter(Boolean).join(" · ") : "";
-  return <section aria-label="Vendas por canal" className="grid gap-4 md:grid-cols-2 2xl:grid-cols-5">
+  return <section aria-label="Vendas por canal" className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
     <div className="crm-numbox card-soft bg-card p-5">
       <p className="flex items-center gap-2 text-xs text-muted-foreground"><Link2 className="h-4 w-4" />Vendas diretas · {label ?? ""}</p>
       <p className="crm-num mt-3 font-semibold">{value(r?.direct.cents)}</p>
@@ -63,11 +63,6 @@ export function SalesByChannel({ range, label }: { range?: { fromIso: string; to
       <p className="flex items-center gap-2 text-xs text-muted-foreground"><Handshake className="h-4 w-4" />Vendas de closer · {label ?? ""}</p>
       <p className="crm-num mt-3 font-semibold">{value(r?.closer.cents)}</p>
       <p className="mt-1 text-xs text-muted-foreground">{sub(r?.closer.count)}{r && r.closer.manual.count > 0 ? ` · ${r.closer.manual.count} registada${r.closer.manual.count === 1 ? "" : "s"} à mão` : ""}</p>
-    </div>
-    <div className="crm-numbox card-soft bg-card p-5">
-      <p className="flex items-center gap-2 text-xs text-muted-foreground"><PhoneCall className="h-4 w-4" />Recuperação · {label ?? ""}</p>
-      <p className="crm-num mt-3 font-semibold">{value(r?.recovery.cents)}</p>
-      <p className="mt-1 text-xs text-muted-foreground">{sub(r?.recovery.count)} · contactados antes de pagar</p>
     </div>
     <div className="crm-numbox card-soft bg-card p-5">
       <p className="flex items-center gap-2 text-xs text-muted-foreground"><Headset className="h-4 w-4" />Vendas do suporte · {label ?? ""}</p>

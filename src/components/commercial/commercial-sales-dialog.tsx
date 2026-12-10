@@ -29,8 +29,7 @@ export function CommercialSalesDialog({ range, label, open, onOpenChange }: { ra
   const rows = (q.data?.sales ?? []).filter(s => s.counts === (tab === "in"));
 
   async function change(paymentId: string, commercial: boolean) {
-    const sellerId = commercial ? seller[paymentId] : null;
-    if (commercial && !sellerId) { toast.error("Escolhe quem fez a venda."); return; }
+    const sellerId = commercial ? seller[paymentId] || null : null;
     setBusy(paymentId);
     try {
       await setFn({ data: { paymentId, commercial, sellerId } });
@@ -42,13 +41,13 @@ export function CommercialSalesDialog({ range, label, open, onOpenChange }: { ra
   }
 
   const outside = t ? [["Diretas (links e lives)", t.direta], ["Suporte", t.suporte], ["Prestações", t.prestacao]] as const : [];
-  const inside = t ? [["Closer", t.closer], ["Fecho à mão", t.manual], ["Recuperação", t.recuperacao]] as const : [];
+  const inside = t ? [["Pagamentos confirmados", t.closer], ["Fechos à mão", t.manual]] as const : [];
 
   return <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent className="flex max-h-[88vh] w-[calc(100vw-1.5rem)] max-w-3xl flex-col gap-0 p-0">
       <div className="border-b border-border p-5">
         <DialogTitle className="text-base">Vendas · {label}</DialogTitle>
-        <DialogDescription className="mt-1 text-xs">Contam para o Comercial as vendas de closer, os fechos à mão e os checkouts recuperados. Vendas diretas (links e lives), do suporte e prestações ficam de fora.</DialogDescription>
+        <DialogDescription className="mt-1 text-xs">Contam as vendas com link do lead, os fechos à mão e os pagamentos que marcares aqui com "Contar". Vendas diretas (links e lives), do suporte e prestações ficam de fora.</DialogDescription>
         <div className="mt-4 grid grid-cols-2 gap-2">
           {([["in", "Contam no Comercial", t?.commercialCents, t?.commercialCount, inside], ["out", "Ficam de fora", t?.outsideCents, t?.outsideCount, outside]] as const).map(([key, title, cents, count, parts]) => <button key={key} type="button" onClick={() => setTab(key)} aria-pressed={tab === key} className={cn("rounded-xl border p-3 text-left transition-colors", tab === key ? "border-primary bg-primary/5" : "border-border hover:bg-muted/40")}>
             <span className="block text-xs text-muted-foreground">{title}</span>
@@ -62,20 +61,19 @@ export function CommercialSalesDialog({ range, label, open, onOpenChange }: { ra
           <span className="w-[86px] shrink-0 text-xs tabular-nums text-muted-foreground">{when(s.at)}</span>
           <span className="min-w-0 flex-1 basis-40">
             <span className="block truncate font-medium">{s.buyer || s.email || "Cliente"}</span>
-            <span className="block truncate text-xs text-muted-foreground">{[s.product, `${ORIGIN_LABEL[s.origin]}${s.seller ? ` · ${s.seller}` : ""}`].filter(Boolean).join(" · ")}</span>
+            <span className="block truncate text-xs text-muted-foreground">{[s.product, `${ORIGIN_LABEL[s.origin]}${s.seller ? ` · ${s.seller}` : ""}`, s.contacted ? `contactado por ${s.contacted} antes de pagar` : ""].filter(Boolean).join(" · ")}</span>
           </span>
           <span className="w-24 shrink-0 text-right font-semibold tabular-nums">{formatSaleAmount(s.cents)}</span>
           <span className="flex w-full shrink-0 items-center justify-end gap-2 sm:w-[250px]">
             {s.kind === "mmpay" && s.origin === "closer" && <Button size="sm" variant="outline" className="h-8 text-xs" disabled={busy === s.id} onClick={() => change(s.id, false)}>Tirar do Comercial</Button>}
             {s.kind === "mmpay" && (s.origin === "direta" || s.origin === "suporte") && <>
               <select aria-label="Quem vendeu" value={seller[s.id] ?? ""} onChange={e => setSeller(v => ({ ...v, [s.id]: e.target.value }))} className="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-xs">
-                <option value="">Quem vendeu?</option>
+                <option value="">Sem vendedor</option>
                 {(q.data?.staff ?? []).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
               <Button size="sm" className="h-8 text-xs" disabled={busy === s.id} onClick={() => change(s.id, true)}>Contar</Button>
             </>}
             {s.kind === "lead" && s.leadId && <Button asChild size="sm" variant="outline" className="h-8 text-xs"><Link to="/comercial/aplicacoes" search={{ lead: s.leadId }}>Abrir lead</Link></Button>}
-            {s.origin === "recuperacao" && <span className="text-xs text-muted-foreground">Contactado antes de pagar</span>}
           </span>
         </li>)}
         {q.data && !rows.length && <li className="py-10 text-center text-sm text-muted-foreground">{tab === "in" ? "Ainda sem vendas do Comercial neste período." : "Nada ficou de fora neste período."}</li>}

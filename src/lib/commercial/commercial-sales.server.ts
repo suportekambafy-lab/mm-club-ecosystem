@@ -11,8 +11,10 @@ export type SaleRow = {
   buyer: string | null;
   email: string | null;
   product: string | null;
-  /** Closer (ou quem fechou o lead à mão); na recuperação, quem falou com o cliente. */
+  /** Quem vendeu: o closer do pagamento ou quem fechou o lead à mão. */
   sellerId: string | null;
+  /** Pista: quem falou com o cliente em "Recuperar checkouts" antes de ele pagar. Não muda a origem. */
+  contactedBy: string | null;
   leadId: string | null;
 };
 
@@ -48,8 +50,8 @@ export async function loadSales(from: string, to: string): Promise<SaleRow[]> {
       .gte("finished_at", from).lt("finished_at", to).order("id").range(o, o + l - 1)),
   ]);
 
-  // Contactos de recuperação só interessam para as vendas diretas.
-  const emails = [...new Set(payments.filter(p => p.sale_channel !== "closer" && p.sale_channel !== "suporte").map(p => normalizeEmail(p.email)).filter(Boolean))];
+  // Contactos de recuperação: só como pista ao lado de cada pagamento.
+  const emails = [...new Set(payments.map(p => normalizeEmail(p.email)).filter(Boolean))];
   const contacts = new Map<string, RecoveryContact>();
   for (let i = 0; i < emails.length; i += 200) {
     const { data, error } = await db.from("checkout_recovery").select("email, outcome, contacted_by, contacted_at").in("email", emails.slice(i, i + 200));
@@ -58,23 +60,20 @@ export async function loadSales(from: string, to: string): Promise<SaleRow[]> {
   }
 
   return [
-    ...payments.map((p): SaleRow => {
-      const origin = paymentOrigin(p, contacts);
-      return {
-        id: p.id, kind: "mmpay", at: p.paid_at, cents: p.amount_cents, origin,
-        buyer: p.name ?? null, email: p.email ?? null, product: p.mmpay_links?.title ?? null,
-        sellerId: origin === "recuperacao" ? recoveryFor(p, contacts)?.contacted_by ?? null : p.seller_id ?? null,
-        leadId: p.lead_id ?? null,
-      };
-    }),
+    ...payments.map((p): SaleRow => ({
+      id: p.id, kind: "mmpay", at: p.paid_at, cents: p.amount_cents, origin: paymentOrigin(p),
+      buyer: p.name ?? null, email: p.email ?? null, product: p.mmpay_links?.title ?? null,
+      sellerId: p.seller_id ?? null, contactedBy: recoveryFor(p, contacts)?.contacted_by ?? null,
+      leadId: p.lead_id ?? null,
+    })),
     ...closed.map((l): SaleRow => ({
       id: l.id, kind: "lead", at: l.sale_closed_at, cents: l.sale_amount_cents ?? 0, origin: "manual",
-      buyer: l.nome ?? null, email: l.email ?? null, product: null, sellerId: l.sale_closed_by ?? null, leadId: l.id,
+      buyer: l.nome ?? null, email: l.email ?? null, product: null, sellerId: l.sale_closed_by ?? null, contactedBy: null, leadId: l.id,
     })),
     ...charges.map((c): SaleRow => ({
       id: c.id, kind: "charge", at: c.finished_at, cents: c.amount_cents, origin: "prestacao",
       buyer: c.mmpay_subscriptions?.customer_name ?? null, email: c.mmpay_subscriptions?.customer_email ?? null,
-      product: `${c.mmpay_subscriptions?.product_title ?? "Assinatura"} · prestação ${c.cycle_number}`, sellerId: null, leadId: null,
+      product: `${c.mmpay_subscriptions?.product_title ?? "Assinatura"} · prestação ${c.cycle_number}`, sellerId: null, contactedBy: null, leadId: null,
     })),
   ];
 }

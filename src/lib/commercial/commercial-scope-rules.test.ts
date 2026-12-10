@@ -7,29 +7,30 @@ const contacts = new Map<string, RecoveryContact>([
 ]);
 
 describe("commercial scope rules", () => {
-  it("keeps the recorded channel for closer and support sales", () => {
-    expect(paymentOrigin({ sale_channel: "closer", email: "ana@x.pt", paid_at: "2026-12-03T10:00:00.000Z" }, contacts)).toBe("closer");
-    expect(paymentOrigin({ sale_channel: "suporte", email: "ana@x.pt", paid_at: "2026-12-03T10:00:00.000Z" }, contacts)).toBe("suporte");
+  it("takes the origin from the channel recorded on the payment", () => {
+    expect(paymentOrigin({ sale_channel: "closer" })).toBe("closer");
+    expect(paymentOrigin({ sale_channel: "suporte" })).toBe("suporte");
+    expect(paymentOrigin({ sale_channel: "direta" })).toBe("direta");
+    expect(paymentOrigin({ sale_channel: null })).toBe("direta");
   });
 
-  it("counts a direct sale as recovered only when the buyer was reached before paying", () => {
-    expect(paymentOrigin({ sale_channel: "direta", email: " Ana@X.pt ", paid_at: "2026-12-03T10:00:00.000Z" }, contacts)).toBe("recuperacao");
-    expect(paymentOrigin({ sale_channel: "direta", email: "ana@x.pt", paid_at: "2026-12-01T10:00:00.000Z" }, contacts)).toBe("direta");
-    expect(paymentOrigin({ sale_channel: "direta", email: "ana@x.pt", paid_at: "2027-02-01T10:00:00.000Z" }, contacts)).toBe("direta");
-    expect(paymentOrigin({ sale_channel: "direta", email: "rui@x.pt", paid_at: "2026-12-03T10:00:00.000Z" }, contacts)).toBe("direta");
-    expect(paymentOrigin({ sale_channel: null, email: null, paid_at: "2026-12-03T10:00:00.000Z" }, contacts)).toBe("direta");
-    expect(recoveryFor({ email: "ana@x.pt", paid_at: "2026-12-03T10:00:00.000Z" }, contacts)?.contacted_by).toBe("daniel");
+  it("offers a recovery contact as a hint only when the buyer was reached before paying", () => {
+    expect(recoveryFor({ email: " Ana@X.pt ", paid_at: "2026-12-03T10:00:00.000Z" }, contacts)?.contacted_by).toBe("daniel");
+    expect(recoveryFor({ email: "ana@x.pt", paid_at: "2026-12-01T10:00:00.000Z" }, contacts)).toBeNull();
+    expect(recoveryFor({ email: "ana@x.pt", paid_at: "2027-02-01T10:00:00.000Z" }, contacts)).toBeNull();
+    expect(recoveryFor({ email: "rui@x.pt", paid_at: "2026-12-03T10:00:00.000Z" }, contacts)).toBeNull();
+    expect(recoveryFor({ email: null, paid_at: "2026-12-03T10:00:00.000Z" }, contacts)).toBeNull();
   });
 
   it("leaves direct, support and later installments out of the commercial total", () => {
-    expect(["closer", "manual", "recuperacao"].every(o => isCommercial(o as never))).toBe(true);
+    expect(["closer", "manual"].every(o => isCommercial(o as never))).toBe(true);
     expect(["direta", "suporte", "prestacao"].some(o => isCommercial(o as never))).toBe(false);
     const t = totalsByOrigin([
-      { origin: "closer", cents: 99700 }, { origin: "manual", cents: 50000 }, { origin: "recuperacao", cents: 19700 },
+      { origin: "closer", cents: 99700 }, { origin: "manual", cents: 50000 },
       { origin: "direta", cents: 19700 }, { origin: "direta", cents: 19700 }, { origin: "suporte", cents: 9700 }, { origin: "prestacao", cents: 4900 },
     ]);
-    expect(t.commercialCents).toBe(169400);
-    expect(t.commercialCount).toBe(3);
+    expect(t.commercialCents).toBe(149700);
+    expect(t.commercialCount).toBe(2);
     expect(t.outsideCents).toBe(54000);
     expect(t.direta).toEqual({ count: 2, cents: 39400 });
   });
