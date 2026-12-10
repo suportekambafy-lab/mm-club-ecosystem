@@ -8,7 +8,7 @@ import { Download, Loader2, MessageCircle, Phone, X } from "lucide-react";
 import { toast } from "sonner";
 import { setCallOutcome } from "@/lib/aplicacao/aplicacao.functions";
 import { cn } from "@/lib/utils";
-import { listLeads, updateLead, saveSettings } from "@/lib/aplicacao/aplicacao.functions";
+import { listLeads, updateLead, saveSettings, leadPaidSale } from "@/lib/aplicacao/aplicacao.functions";
 import { Button } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -20,6 +20,7 @@ import { canScheduleCall, isLeadLocked, leadAttribution } from "@/lib/aplicacao/
 import { supabase } from "@/integrations/supabase/client";
 import { csvCell } from "@/lib/security/input-boundaries";
 import { LeadPaymentLinks } from "@/components/commercial/lead-payment-links";
+import { listLeadPaymentProducts } from "@/lib/commercial/lead-payment.functions";
 import { PIPELINE_STAGES, SAVED_VIEWS, STAGE_LABEL, dealValueCents, idleDays, initials, leadSource, matchesView, nextAction, pipelineStage, type LeadProposal, type PipelineLead, type PipelineStage, type SavedView } from "@/lib/commercial/pipeline-rules";
 import { LeadTimeline } from "@/components/commercial/lead-timeline";
 
@@ -43,6 +44,7 @@ export function AplicacoesPage({ commercial = false }: { commercial?: boolean })
   const [fCls, setFCls] = useState(""); const [fStatus, setFStatus] = useState("");
   const [fFrom, setFFrom] = useState(""); const [search, setSearch] = useState("");
   const [open, setOpen] = useState<Lead | null>(null);
+  const [openAction, setOpenAction] = useState<"fechou" | "perdido" | "call_marcada" | null>(null);
   const [tab, setTab] = useState<"leads" | "config">("leads");
   const [view, setView] = useState<"kanban" | "lista">("kanban");
   const [savedView, setSavedView] = useState<SavedView>("todos");
@@ -200,7 +202,7 @@ export function AplicacoesPage({ commercial = false }: { commercial?: boolean })
       </div>
       </div>
 
-      {view === "kanban" ? <Kanban leads={filtered} dupIds={dupIds} names={actorNames} proposals={proposals} onOpen={setOpen} onMoved={() => { refresh(); qc.invalidateQueries({queryKey:["commercial-home-applications"]}); }} /> :
+      {view === "kanban" ? <Kanban leads={filtered} dupIds={dupIds} names={actorNames} proposals={proposals} onOpen={(l, action) => { setOpenAction(action ?? null); setOpen(l); }} onMoved={() => { refresh(); qc.invalidateQueries({queryKey:["commercial-home-applications"]}); }} /> :
       <div className="overflow-x-auto rounded-xl ring-1 ring-border">
         <table className="w-full text-sm">
           <thead className="bg-surface-1 text-left text-xs text-muted-foreground">
@@ -220,7 +222,7 @@ export function AplicacoesPage({ commercial = false }: { commercial?: boolean })
         </table>
       </div>}
       </>}
-      {open && <Detail commercial={commercial} lead={open} actorNames={actorNames} me={data?.me ?? ""} canSchedule={canScheduleCall((data as any)?.myRoles ?? [])} isAdmin={((data as any)?.myRoles ?? []).includes("admin")} closers={((data as any)?.closers ?? []) as { id: string; name: string }[]} agenda={agByLead.get(open.id) as string | undefined} onClose={closeDetail} onChanged={(l) => { setOpen(l); refresh(); qc.invalidateQueries({queryKey:["commercial-home-applications"]}); }} />}
+      {open && <Detail commercial={commercial} lead={open} actorNames={actorNames} me={data?.me ?? ""} canSchedule={canScheduleCall((data as any)?.myRoles ?? [])} isAdmin={((data as any)?.myRoles ?? []).includes("admin")} closers={((data as any)?.closers ?? []) as { id: string; name: string }[]} agenda={agByLead.get(open.id) as string | undefined} proposal={proposals[open.id]} startAction={openAction} onActionStarted={() => setOpenAction(null)} onClose={closeDetail} onChanged={(l) => { setOpen(l); refresh(); qc.invalidateQueries({queryKey:["commercial-home-applications"]}); }} />}
     </div>
   );
 }
@@ -252,7 +254,7 @@ function Attribution({ lead, names }: { lead: Lead; names: Record<string, string
   return <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">{attribution.kind === "sale" ? "Fechado por" : "Marcado por"}: <StaffAvatar name={attribution.name} size={16} />{attribution.name}</p>;
 }
 
-function Detail({ lead, actorNames, me, canSchedule, isAdmin = false, closers, agenda, onClose, onChanged, commercial }: { lead: Lead; actorNames: Record<string, string>; me: string; canSchedule: boolean; isAdmin?: boolean; closers: { id: string; name: string }[]; agenda?: string; onClose: () => void; onChanged: (l: Lead) => void; commercial: boolean }) {
+function Detail({ lead, actorNames, me, canSchedule, isAdmin = false, closers, agenda, proposal, startAction, onActionStarted, onClose, onChanged, commercial }: { lead: Lead; actorNames: Record<string, string>; me: string; canSchedule: boolean; isAdmin?: boolean; closers: { id: string; name: string }[]; agenda?: string; proposal?: LeadProposal; startAction?: "fechou" | "perdido" | "call_marcada" | null; onActionStarted?: () => void; onClose: () => void; onChanged: (l: Lead) => void; commercial: boolean }) {
   const upd = useServerFn(updateLead);
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -276,6 +278,30 @@ function Detail({ lead, actorNames, me, canSchedule, isAdmin = false, closers, a
   const dismissCelebration = useCallback(() => setCelebration(null), []);
   const bell = useSaleBell();
   const locked = isLeadLocked(lead, me);
+  const products = useQuery({ queryKey: ["lead-payment-products"], queryFn: () => listLeadPaymentProducts(), staleTime: 60_000, enabled: closing });
+  const amountChoices = [
+    ...(proposal?.amountCents ? [{ key: "proposal", label: `Link enviado: ${proposal.title}`, cents: proposal.amountCents }] : []),
+    ...((products.data ?? []).map(p => ({ key: p.id, label: p.title, cents: p.totalCents ?? p.amountCents })).filter((p): p is { key: string; label: string; cents: number } => typeof p.cents === "number" && p.cents > 0)),
+  ].filter((c, i, all) => all.findIndex(o => o.cents === c.cents && o.label === c.label) === i).slice(0, 8);
+  const paidSaleFn = useServerFn(leadPaidSale);
+  const [paidSale, setPaidSale] = useState<{ amountCents: number; paidAt: string | null; title: string | null; linked: boolean } | null>(null);
+  const [checkingPaid, setCheckingPaid] = useState(false);
+  function openClosing() {
+    setPaidSale(null); setCheckingPaid(true);
+    void paidSaleFn({ data: { id: String(lead.id) } }).then(r => {
+      if (r.sale) { setPaidSale(r.sale); setAmount(String(r.sale.amountCents / 100).replace(".", ",")); }
+    }).catch(() => {}).finally(() => setCheckingPaid(false));
+    setAmount(lead.sale_amount_cents != null ? String(lead.sale_amount_cents / 100).replace(".", ",") : proposal?.amountCents ? String(proposal.amountCents / 100).replace(".", ",") : ""); setClosing(true); }
+  useEffect(() => {
+    if (!startAction) return;
+    onActionStarted?.();
+    if (locked) { toast.error("Este lead é de outra pessoa."); return; }
+    if (startAction === "fechou") openClosing();
+    else if (startAction === "perdido") { setLostReason(""); setLostOther(""); setLosing(true); }
+    else if (canSchedule) { setCallTime(""); setCloserId(""); setScheduling(true); }
+    else toast.info("Só o SDR marca calls.");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startAction]);
   const canReschedule = canSchedule && lead.status === "call_marcada" && (!locked || lead.call_scheduled_by === me);
   const first = String(lead.nome ?? "").split(" ")[0];
   const wa = `https://wa.me/${String(lead.whatsapp ?? "").replace(/\D/g, "")}?text=${encodeURIComponent(`Olá ${first}, tudo bem? Aqui é da equipa do MM Club, vi a tua aplicação.`)}`;
@@ -325,6 +351,7 @@ function Detail({ lead, actorNames, me, canSchedule, isAdmin = false, closers, a
                 <Button variant="outline" asChild><a href={`tel:${lead.whatsapp}`}><Phone /> Ligar</a></Button>
               </>}
               {!lead.responsavel_id && <Button variant="outline" disabled={busy} onClick={() => run({ assumir: true })}>Assumir lead</Button>}
+              {!locked && <Button variant="outline" disabled={busy} onClick={openClosing}>{lead.status === "fechou" ? "Alterar valor da venda" : "Fechar venda"}</Button>}
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <span className="text-xs text-muted-foreground">Registar contacto:</span>
@@ -334,7 +361,7 @@ function Detail({ lead, actorNames, me, canSchedule, isAdmin = false, closers, a
             </div>
             {lead.contact_outcome && <p className="mt-2 text-xs text-muted-foreground">Último contacto: {OUTCOME[lead.contact_outcome] ?? lead.contact_outcome} · {lead.last_contact_at ? new Date(lead.last_contact_at).toLocaleString("pt-PT") : "—"}</p>}
             <label className="mt-4 block text-xs text-muted-foreground">Estado
-              <select key={`${lead.status}-${closing}-${scheduling}-${busy}`} aria-label="Estado" disabled={busy || locked} value={lead.status} onChange={(e) => { const status = e.target.value as Parameters<typeof run>[0]["status"]; if (status === "call_marcada") { setCallTime(""); setCloserId(""); setScheduling(true); } else if (status === "fechou") { setAmount(lead.sale_amount_cents != null ? String(lead.sale_amount_cents / 100) : ""); setClosing(true); } else if (status === "perdido") { setLostReason(""); setLostOther(""); setLosing(true); } else void run({status}); }} className="mt-1 block w-full rounded-lg bg-surface-1 px-3 py-2 text-sm text-foreground ring-1 ring-border disabled:cursor-not-allowed disabled:opacity-50">
+              <select key={`${lead.status}-${closing}-${scheduling}-${busy}`} aria-label="Estado" disabled={busy || locked} value={lead.status} onChange={(e) => { const status = e.target.value as Parameters<typeof run>[0]["status"]; if (status === "call_marcada") { setCallTime(""); setCloserId(""); setScheduling(true); } else if (status === "fechou") openClosing(); else if (status === "perdido") { setLostReason(""); setLostOther(""); setLosing(true); } else void run({status}); }} className="mt-1 block w-full rounded-lg bg-surface-1 px-3 py-2 text-sm text-foreground ring-1 ring-border disabled:cursor-not-allowed disabled:opacity-50">
                 {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k} disabled={k === "call_marcada" && !canSchedule && lead.status !== "call_marcada"}>{v}{k === "call_marcada" && !canSchedule ? " (só SDR)" : ""}</option>)}
               </select>
             </label>
@@ -383,10 +410,13 @@ function Detail({ lead, actorNames, me, canSchedule, isAdmin = false, closers, a
         <div className="flex justify-end gap-2"><Button type="button" variant="outline" className="btn-dialog-ghost" disabled={busy} onClick={() => setScheduling(false)}>Cancelar</Button><Button type="submit" disabled={busy}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}Confirmar call</Button></div>
       </form>
     </DialogContent></Dialog>
-    <Dialog open={closing} onOpenChange={value => { if (!busy) setClosing(value); }}><DialogContent className={cn("admin-shell max-w-md text-foreground", commercial && "commercial-shell sale-dialog-dark")}><DialogTitle className="font-display text-xl">Qual foi o valor da venda?</DialogTitle><DialogDescription>Fechar a aplicação de {lead.nome || "este lead"}.</DialogDescription>
+    <Dialog open={closing} onOpenChange={value => { if (!busy) setClosing(value); }}><DialogContent className={cn("admin-shell max-w-md text-foreground", commercial && "commercial-shell sale-dialog-dark")}><DialogTitle className="font-display text-xl">{paidSale ? "Venda já paga" : "Qual foi o valor da venda?"}</DialogTitle><DialogDescription>Fechar a aplicação de {lead.nome || "este lead"}.</DialogDescription>
       <form className="mt-4 space-y-5" onSubmit={e => { e.preventDefault(); const cents = parseSaleAmount(amount); if (cents === null) return toast.error("Indica um valor superior a zero, com até duas casas decimais."); bell.prepare(); void run({status:"fechou",saleAmountCents:cents}); }}>
-        <label className="block text-sm">Valor da venda (€)<input autoFocus required inputMode="decimal" aria-label="Valor da venda (€)" value={amount} disabled={busy} onChange={e=>setAmount(e.target.value)} placeholder="0,00" className="mt-2 h-12 w-full rounded-md border border-border bg-muted px-3 text-lg tabular-nums" /></label>
-        <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={()=>setClosing(false)} className="btn-dialog-ghost">Cancelar</Button><Button type="submit" disabled={busy}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}Confirmar venda</Button></div>
+        {checkingPaid ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />A ver se esta pessoa já pagou…</p> : paidSale ? <div className="rounded-xl p-4 ring-1 ring-primary/50"><p className="text-2xl font-semibold tabular-nums">{formatSaleAmount(paidSale.amountCents)}</p><p className="mt-1 text-sm text-muted-foreground">{paidSale.linked ? "Este lead já está ligado ao pagamento." : `Pagamento já registado${paidSale.title ? ` · ${paidSale.title}` : ""}${paidSale.paidAt ? ` · ${new Date(paidSale.paidAt).toLocaleDateString("pt-PT")}` : ""}.`} Usamos este valor, para a venda não contar duas vezes.</p></div> : <>
+        <label className="block text-sm">Valor da venda (€)<input autoFocus required inputMode="decimal" aria-label="Valor da venda (€)" value={amount} disabled={busy} onChange={e=>setAmount(e.target.value)} placeholder="Ex.: 1500 ou 1.500,00" className="mt-2 h-12 w-full rounded-md border border-border bg-muted px-3 text-lg tabular-nums" /></label>
+        {amountChoices.length > 0 && <div><p className="text-xs text-muted-foreground">Ou escolhe o produto vendido:</p><div className="mt-2 flex flex-wrap gap-2">{amountChoices.map(c => <button key={c.key} type="button" disabled={busy} onClick={() => setAmount(String(c.cents / 100).replace(".", ","))} className={cn("btn-dialog-ghost rounded-full border px-3 py-1.5 text-left text-xs", parseSaleAmount(amount) === c.cents && "ring-2 ring-primary")}><span className="font-semibold tabular-nums">{formatSaleAmount(c.cents)}</span> · {c.label}</button>)}</div></div>}
+        </>}
+        <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={()=>setClosing(false)} className="btn-dialog-ghost">Cancelar</Button><Button type="submit" disabled={busy || checkingPaid}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}Confirmar venda</Button></div>
       </form>
     </DialogContent></Dialog>
     <Dialog open={losing} onOpenChange={value => { if (!busy) setLosing(value); }}><DialogContent className={cn("admin-shell max-w-md text-foreground", commercial && "commercial-shell sale-dialog-dark")}><DialogTitle>Porque se perdeu?</DialogTitle><DialogDescription>Marcar {lead.nome || "este lead"} como perdido.</DialogDescription>
@@ -445,7 +475,7 @@ function DupBadge({ n }: { n: number }) {
 
 const STAGE_DOT: Record<PipelineStage, string> = { novo: "bg-muted-foreground/60", em_contato: "bg-[oklch(0.7_0.13_75)]", call_marcada: "bg-[oklch(0.6_0.16_300)]", fechou: "bg-primary", perdido: "bg-destructive/70" };
 
-function Kanban({ leads, dupIds, names, proposals, onOpen, onMoved }: { leads: Lead[]; dupIds: Set<string>; names: Record<string, string>; proposals: Record<string, LeadProposal>; onOpen: (l: Lead) => void; onMoved: () => void }) {
+function Kanban({ leads, dupIds, names, proposals, onOpen, onMoved }: { leads: Lead[]; dupIds: Set<string>; names: Record<string, string>; proposals: Record<string, LeadProposal>; onOpen: (l: Lead, action?: "fechou" | "perdido" | "call_marcada") => void; onMoved: () => void }) {
   const upd = useServerFn(updateLead);
   const [over, setOver] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -456,8 +486,8 @@ function Kanban({ leads, dupIds, names, proposals, onOpen, onMoved }: { leads: L
     if (!lead || pipelineStage(lead as PipelineLead) === stage) return;
     // Call, fecho e perda precisam de dados: abrem a ficha do lead.
     if (stage === "call_marcada" || stage === "fechou" || stage === "perdido") {
-      onOpen(lead);
-      toast.info(stage === "fechou" ? "Indica o valor para marcar como fechado." : stage === "perdido" ? "Escolhe Perdido no estado e indica o motivo." : "Escolhe a data e o closer para marcar a call.");
+      // Abre logo a janela certa (valor da venda, motivo ou data da call) em vez de só a ficha.
+      onOpen(lead, stage);
       return;
     }
     setBusy(id);

@@ -28,8 +28,20 @@ export const leadUpdateSchema = z.object({
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["saleAmountCents"], message: "O valor só pode ser registado ao fechar a venda." });
 });
 
+// Aceita o valor como as pessoas o escrevem: "1500", "1 500", "1.500", "1.500,00", "149,90", "1500 €", "€1,500.50".
 export function parseSaleAmount(value: string): number | null {
-  const normalized = value.trim().replace(",", ".");
+  let v = value.replace(/€|eur(os?)?/gi, "").replace(/[\s\u00a0\u202f']/g, "");
+  const lastComma = v.lastIndexOf(","), lastDot = v.lastIndexOf(".");
+  if (lastComma >= 0 && lastDot >= 0) {
+    // O último separador é o das casas decimais; o outro é de milhares.
+    v = lastComma > lastDot ? v.replace(/\./g, "").replace(",", ".") : v.replace(/,/g, "");
+  } else if (lastComma >= 0 || lastDot >= 0) {
+    const sep = lastComma >= 0 ? "," : ".";
+    const parts = v.split(sep);
+    // "1.500" ou "1.500.000" = milhares; "149,9" ou "149.90" = decimais ("1,234" fica ambíguo e é recusado).
+    v = sep === "." && (parts.length > 2 || parts[1].length === 3) ? parts.join("") : parts.join(".");
+  }
+  const normalized = v;
   if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) return null;
   const cents = Math.round(Number(normalized) * 100);
   return Number.isSafeInteger(cents) && cents > 0 ? cents : null;

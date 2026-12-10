@@ -6,6 +6,7 @@ import { leadSchema } from "./validation";
 import { contactOutcomeStatusPatch, leadUpdateSchema } from "./sale-rules";
 import { canScheduleCall } from "./lead-presentation";
 import { normEmail, normPhone } from "./duplicate-rules";
+import { findPaidSaleForLead } from "./lead-paid-sale";
 
 async function notifyNewLead(leadId: string) {
   const { notifyStaffNewLead } = await import("@/lib/commercial/staff-push.server");
@@ -136,7 +137,7 @@ export const updateLead = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     await assertCommercial(context);
     const db = await admin();
-    const { data: lead } = await db.from("leads").select("responsavel_id, status, sale_closed_by, sale_closed_at, call_scheduled_by, call_booked_at, call_outcome").eq("id", data.id).maybeSingle();
+    const { data: lead } = await db.from("leads").select("responsavel_id, status, sale_closed_by, sale_closed_at, call_scheduled_by, call_booked_at, call_outcome, sale_payment_id, sale_amount_cents").eq("id", data.id).maybeSingle();
     if (!lead) throw new Error("Lead não encontrado.");
     const effectiveStatus = data.status ?? contactOutcomeStatusPatch(lead.status, data.contactOutcome);
     const reschedulingOwnCall = data.status === "call_marcada" && lead.status === "call_marcada" && lead.call_scheduled_by === context.userId;
@@ -173,8 +174,15 @@ export const updateLead = createServerFn({ method: "POST" })
       patch.call_outcome_at = new Date().toISOString();
       patch.call_outcome_by = context.userId;
     }
+    let paidSale: Awaited<ReturnType<typeof findPaidSaleForLead>> = null;
+    if (data.status === "fechou" && !lead.sale_payment_id) {
+      const { data: contact } = await db.from("leads").select("id, email, whatsapp").eq("id", data.id).maybeSingle();
+      paidSale = contact ? await findPaidSaleForLead(db, contact) : null;
+    }
     if (data.status === "fechou") {
-      patch.sale_amount_cents = data.saleAmountCents;
+      // Venda já paga (MMpay): usa o valor pago e liga o lead ao pagamento, para não contar duas vezes.
+      patch.sale_amount_cents = paidSale ? paidSale.amountCents : lead.sale_payment_id ? lead.sale_amount_cents : data.saleAmountCents;
+      if (paidSale) patch.sale_payment_id = paidSale.id;
       patch.sale_closed_by = lead.status === "fechou" && lead.sale_closed_by ? lead.sale_closed_by : context.userId;
       patch.sale_closed_at = lead.status === "fechou" && lead.sale_closed_at ? lead.sale_closed_at : new Date().toISOString();
     }
@@ -188,6 +196,10 @@ export const updateLead = createServerFn({ method: "POST" })
     const { data: updated, error } = await q.select("*").maybeSingle();
     if (error) throw new Error("Não foi possível atualizar.");
     if (!updated) throw new Error("O lead não foi atualizado. Volta a abrir a aplicação.");
+    if (paidSale) {
+      // O pagamento passa a apontar para este lead (e para quem fechou, se ainda não tinha vendedor).
+      await db.from("mmpay_payments").update((paidSale.sellerId ? { lead_id: data.id } : { lead_id: data.id, seller_id: context.userId, sale_channel: "closer" }) as never).eq("id", paidSale.id);
+    }
     let closerName: string | null = null;
     if (data.status === "fechou") {
       const { data: p } = await db.from("profiles").select("display_name").eq("id", context.userId).maybeSingle();
@@ -273,4 +285,19 @@ export const setCallOutcome = createServerFn({ method: "POST" })
     const { data: updated, error } = await db.from("leads").update({ call_outcome: data.outcome, call_outcome_at: new Date().toISOString(), call_outcome_by: context.userId, updated_at: new Date().toISOString() }).eq("id", data.id).select("*").maybeSingle();
     if (error || !updated) throw new Error("Não foi possível registar o resultado.");
     return { ok: true, lead: updated };
+  });
+
+/** Antes de fechar: há uma venda MMpay já paga por este lead? Se sim, o ecrã mostra o valor e não pergunta. */
+export const leadPaidSale = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .handler(async ({ context, data }) => {
+    await assertCommercial(context);
+    const db = await admin();
+    const { data: lead } = await db.from("leads").select("id, email, whatsapp, responsavel_id, sale_payment_id, sale_amount_cents").eq("id", data.id).maybeSingle();
+    if (!lead) throw new Error("Lead não encontrado.");
+    if (lead.responsavel_id && lead.responsavel_id !== context.userId) return { sale: null };
+    if (lead.sale_payment_id) return { sale: { id: lead.sale_payment_id as string, amountCents: (lead.sale_amount_cents as number) ?? 0, paidAt: null, title: null, linked: true } };
+    const sale = await findPaidSaleForLead(db, lead);
+    return { sale: sale ? { id: sale.id, amountCents: sale.amountCents, paidAt: sale.paidAt, title: sale.title, linked: false } : null };
   });
