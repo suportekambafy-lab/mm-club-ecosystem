@@ -11,13 +11,17 @@ describe("abandoned checkouts", () => {
       a("ana@x.pt", "2026-11-27T11:00:00Z", { amount_cents: 99700, title: "Mentoria" }),
       a("rui@x.pt", "2026-11-26T10:00:00Z"),
       a("new@x.pt", "2026-11-28T11:50:00Z"),
-    ], [{ email: "rui@x.pt", created_at: "2026-11-26T10:05:00Z" }], now);
+    ], [{ email: "rui@x.pt" }], now);
     expect(r).toHaveLength(1);
     expect(r[0]).toMatchObject({ email: "ana@x.pt", attempts: 2, maxAmountCents: 99700, products: ["Legacy", "Mentoria"], lastAttemptAt: "2026-11-27T11:00:00Z" });
   });
 
-  it("keeps someone whose payment was before a newer abandoned attempt", () => {
-    const r = groupAbandoned([a("ana@x.pt", "2026-11-27T10:00:00Z")], [{ email: "ana@x.pt", created_at: "2026-11-01T10:00:00Z" }], now);
-    expect(r).toHaveLength(1);
+  it("drops anyone who already bought, whatever the date, the link or the email used", () => {
+    const r = groupAbandoned([
+      a("ana@x.pt", "2026-11-27T10:00:00Z"),
+      a("rui@x.pt", "2026-11-27T10:00:00Z", { phone: "+351 912 345 678" }),
+      a("eva@x.pt", "2026-11-27T10:00:00Z", { phone: "+55 11 98888-7777" }),
+    ], [{ email: " ANA@x.pt" }, { email: "outro@x.pt", phone: "00351912345678" }], now);
+    expect(r.map(c => c.email)).toEqual(["eva@x.pt"]);
   });
 });
