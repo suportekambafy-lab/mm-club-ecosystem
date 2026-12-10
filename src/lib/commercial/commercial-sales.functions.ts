@@ -1,0 +1,63 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { isCommercial, totalsByOrigin } from "./commercial-scope-rules";
+
+/**
+ * Lista de vendas pagas num intervalo, com a origem de cada uma e se conta para o Comercial.
+ * É a mesma leitura que alimenta a meta do mês, para a soma da lista bater com o painel.
+ */
+export const listCommercialSales = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ fromIso: z.string().datetime(), toIso: z.string().datetime() }).parse(d))
+  .handler(async ({ context, data }) => {
+    const { assertCommercialSuperAdmin } = await import("./super-admin");
+    await assertCommercialSuperAdmin(context);
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { loadSales } = await import("./commercial-sales.server");
+    const [rows, roles] = await Promise.all([
+      loadSales(data.fromIso, data.toIso),
+      db.from("user_roles").select("user_id, role").in("role", ["sdr", "closer"]),
+    ]);
+    const staffIds = [...new Set(((roles.data ?? []) as { user_id: string }[]).map(r => r.user_id))];
+    const ids = [...new Set([...staffIds, ...rows.map(r => r.sellerId).filter((v): v is string => Boolean(v))])];
+    const { data: profiles } = ids.length ? await db.from("profiles").select("id, display_name").in("id", ids) : { data: [] as { id: string; display_name: string | null }[] };
+    const nameOf = (id: string | null) => (id ? (profiles ?? []).find(p => p.id === id)?.display_name ?? "Membro" : null);
+    return {
+      totals: totalsByOrigin(rows),
+      sales: rows.map(r => ({ ...r, counts: isCommercial(r.origin), seller: nameOf(r.sellerId) })).sort((a, b) => b.at.localeCompare(a.at)),
+      staff: staffIds.map(id => ({ id, name: nameOf(id) ?? "Membro" })).sort((a, b) => a.name.localeCompare(b.name, "pt")),
+    };
+  });
+
+/**
+ * O super admin corrige se um pagamento MMpay conta para o Comercial.
+ * Contar: passa a venda de closer, atribuída a quem vendeu. Tirar: volta a venda direta
+ * (ou do suporte, se nasceu de uma conversa de suporte). Só muda o canal e o vendedor; nunca o pagamento.
+ */
+export const setSaleCommercial = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ paymentId: z.string().uuid(), commercial: z.boolean(), sellerId: z.string().uuid().nullable().optional() }).parse(d))
+  .handler(async ({ context, data }) => {
+    const { assertCommercialSuperAdmin } = await import("./super-admin");
+    await assertCommercialSuperAdmin(context, "Só o super admin pode corrigir vendas.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as any;
+    const find = (cols: string) => db.from("mmpay_payments").select(cols).eq("id", data.paymentId).maybeSingle();
+    let { data: payment, error } = await find("id, status, support_thread_id");
+    if (error) ({ data: payment, error } = await find("id, status")); // base ainda sem a coluna do suporte
+    if (error || !payment) throw new Error("Venda não encontrada.");
+    if (payment.status !== "paid") throw new Error("Só vendas pagas podem ser corrigidas.");
+    let patch: { sale_channel: string; seller_id: string | null };
+    if (data.commercial) {
+      if (!data.sellerId) throw new Error("Escolhe quem fez a venda.");
+      const { data: role } = await db.from("user_roles").select("user_id").eq("user_id", data.sellerId).in("role", ["sdr", "closer", "admin"]).limit(1);
+      if (!role?.length) throw new Error("Essa pessoa não é da equipa comercial.");
+      patch = { sale_channel: "closer", seller_id: data.sellerId };
+    } else {
+      patch = { sale_channel: payment.support_thread_id ? "suporte" : "direta", seller_id: null };
+    }
+    const { error: failed } = await db.from("mmpay_payments").update(patch).eq("id", data.paymentId);
+    if (failed) throw new Error("Não foi possível guardar.");
+    return { ok: true };
+  });

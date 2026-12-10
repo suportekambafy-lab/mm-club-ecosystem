@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { commercialApplicationsOptions, dailyTeamGoalsOptions, monthlyGoalOptions, mySalesOptions } from "@/lib/commercial/queries";
-import { MetaHero } from "@/components/commercial/meta-hero";
+import { CommercialSalesDialog } from "@/components/commercial/commercial-sales-dialog";
 import { TeamHome } from "@/components/commercial/team-home";
 import { DailyTeamGoals, RevenuePeriods, SalesByChannel } from "@/components/commercial/dashboard-panels";
 import { UpcomingCalls } from "@/components/commercial/scheduled-calls";
@@ -16,7 +16,7 @@ import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
 import { DayBars } from "@/components/commercial/day-bars";
 import { StaffAvatar } from "@/components/commercial/staff-avatar";
 import { cn } from "@/lib/utils";
-import { ArrowRight, ArrowUpRight, CalendarDays, Kanban } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CalendarDays, Kanban, Receipt } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const Route = createFileRoute("/_authenticated/comercial/")({
@@ -48,6 +48,7 @@ function CommercialHome() {
   const { data: goal } = useSuspenseQuery(monthlyGoalOptions);
   const [period, setPeriod] = useState<Period>("month");
   const [from, setFrom] = useState(""); const [to, setTo] = useState("");
+  const [salesOpen, setSalesOpen] = useState(false);
   const range = useMemo(() => periodRange(period, from, to), [period, from, to]);
   const label = periodLabel(period, from, to);
   const revenue = useQuery({ queryKey: ["commercial-revenue-daily", range?.fromIso, range?.toIso], queryFn: () => revenueDaily({ data: range! }), enabled: Boolean(range), refetchInterval: 60_000, retry: 2 });
@@ -76,7 +77,7 @@ function CommercialHome() {
   const money = (c?: number | null) => revenue.isError ? "Erro" : c == null ? "…" : formatSaleAmount(c);
 
   const kpis = [
-    { label: `Faturamento · ${label}`, value: money(r?.totalCents), delta: r ? deltaPercent(r.totalCents, r.previous.totalCents) : null, spark: r?.days.map(d => d.cents) },
+    { label: `Faturamento do Comercial · ${label}`, value: money(r?.totalCents), delta: r ? deltaPercent(r.totalCents, r.previous.totalCents) : null, spark: r?.days.map(d => d.cents) },
     { label: "Novos leads", value: String(leads.length), delta: deltaPercent(leads.length, prevLeads.length), spark: leadsPerDay },
     { label: "Calls marcadas", value: String(callsBooked), delta: deltaPercent(callsBooked, prevCalls) },
     { label: "Taxa de fecho", value: closeRate == null ? "—" : `${closeRate}%`, hint: "fechos ÷ calls feitas" },
@@ -108,10 +109,10 @@ function CommercialHome() {
           <SelectTrigger aria-label="Período" className="h-8 w-[170px] shrink-0 rounded-lg text-xs"><CalendarDays className="mr-1.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" /><SelectValue /></SelectTrigger>
           <SelectContent>{PERIODS.map(([k, l]) => <SelectItem key={k} value={k} className="text-xs">{l}</SelectItem>)}</SelectContent>
         </Select>
+        <Button variant="outline" size="sm" className="h-8 shrink-0 rounded-lg text-xs" disabled={!range} onClick={() => setSalesOpen(true)}><Receipt className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" />Ver vendas</Button>
         {period === "custom" && <span className="flex shrink-0 items-center gap-2 text-xs"><input type="date" aria-label="Desde" value={from} onChange={e => setFrom(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2" />até<input type="date" aria-label="Até" value={to} onChange={e => setTo(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2" /></span>}
       </div>
     </section>
-    <MetaHero revenueCents={goal.revenueCents} goalCents={goal.goalCents} sales={r?.sales ?? null} />
 
     <section aria-label="Indicadores" className="commercial-stagger grid grid-cols-2 gap-3 lg:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
       {kpis.map(k => <div key={k.label} className="crm-numbox crm-card p-3.5 sm:p-4">
@@ -141,6 +142,7 @@ function CommercialHome() {
         <section className="crm-card p-4 sm:p-5" aria-label="Faturamento por dia">
           <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-[15px] font-semibold">Faturamento por dia · {label}</h2><span className="text-xs text-muted-foreground">Meta do mês: {formatSaleAmount(goal.revenueCents)} de {formatSaleAmount(goal.goalCents)} · {goal.percent}%</span></div>
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={goal.percent} aria-valuemin={0} aria-valuemax={100} aria-label="Meta do mês"><div className="h-full rounded-full bg-primary transition-[width] duration-700" style={{ width: `${goal.percent}%` }} /></div>
+          <GoalPace revenueCents={goal.revenueCents} goalCents={goal.goalCents} sales={goal.sales} />
           <DayBars className="mt-4 h-40 border-b border-border" days={r?.days ?? []} max={maxDay} format={formatSaleAmount} barClass={(_, i, on) => on ? "bg-primary" : i === (r?.days.length ?? 0) - 1 ? "bg-primary" : "bg-primary/35"}>
             {!r && <p className="m-auto text-xs text-muted-foreground">{revenue.isError ? "Não foi possível carregar." : range ? "A carregar…" : "Escolhe as datas."}</p>}
           </DayBars>
@@ -178,6 +180,7 @@ function CommercialHome() {
     </div>
 
     <SalesByChannel range={range} label={label} />
+    <CommercialSalesDialog range={range} label={label} open={salesOpen} onOpenChange={setSalesOpen} />
     <DailyTeamGoals />
     <div className="grid gap-4 xl:grid-cols-2">
       <div className="crm-card px-5 pt-5"><UpcomingCalls /></div>
@@ -188,6 +191,25 @@ function CommercialHome() {
       </div>
     </div>
   </div>;
+}
+
+/** Ritmo da meta do mês numa linha: quanto falta, quanto é preciso por dia e a distância ao ritmo ideal. */
+function GoalPace({ revenueCents, goalCents, sales }: { revenueCents: number; goalCents: number; sales: number }) {
+  if (goalCents <= 0) return null;
+  const [y, m, d] = lisbonDay(new Date()).split("-").map(Number);
+  const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const left = Math.max(goalCents - revenueCents, 0);
+  const daysLeft = daysInMonth - d;
+  const pace = revenueCents - Math.round(goalCents * (d / daysInMonth));
+  const items: [string, string, string?][] = [
+    ["Faltam", formatSaleAmount(left)],
+    ["Por dia até ao fim", formatSaleAmount(daysLeft > 0 ? Math.round(left / daysLeft) : left)],
+    ["Ritmo ideal", `${pace < 0 ? "-" : "+"}${formatSaleAmount(Math.abs(pace))}`, pace < 0 ? "text-[oklch(0.5_0.15_40)]" : "text-primary"],
+    ["Vendas do mês", String(sales)],
+  ];
+  return <dl className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
+    {items.map(([k, v, tone]) => <div key={k} className="flex items-baseline gap-1.5"><dt>{k}</dt><dd className={cn("font-semibold tabular-nums text-foreground", tone)}>{v}</dd></div>)}
+  </dl>;
 }
 
 function Sparkline({ values }: { values: number[] }) {

@@ -2,20 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { summarizeByChannel, type ChannelPayment, type ManualLeadSale } from "./sales-channel-rules";
+import { isCommercial, totalsByOrigin } from "./commercial-scope-rules";
 import { bucketRevenue, dayWindow, monthlyGoalEurCents, monthlyWindow, previousMonthWindow, summarizeGoal } from "./goal-rules";
-
-const BATCH = 500;
-
-async function collect<T>(fetch: (offset: number, limit: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>): Promise<T[]> {
-  const rows: T[] = [];
-  for (let offset = 0; ; offset += BATCH) {
-    const { data, error } = await fetch(offset, BATCH);
-    if (error) throw new Error("Não foi possível consultar as vendas.");
-    rows.push(...((data ?? []) as T[]));
-    if (!data || data.length < BATCH) break;
-  }
-  return rows;
-}
 
 type Ctx = { supabase: any; userId: string; claims?: unknown };
 /** Faturação da empresa (meta, faturamento, vendas por vendedor): só o super admin. */
@@ -37,7 +25,11 @@ async function goalsFor(db: any, monthKey: string) {
   };
 }
 
-/** Vendas confirmadas: meta do mês e faturamento hoje / 7 dias / mês / mês anterior. */
+/**
+ * Meta do mês e faturamento hoje / 7 dias / mês / mês anterior, só com vendas do Comercial
+ * (closer, fecho à mão e recuperação). `companyRevenueCents` mantém o total de todas as vendas
+ * pagas, para o Live View.
+ */
 export const monthlyGoalProgress = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -45,33 +37,20 @@ export const monthlyGoalProgress = createServerFn({ method: "GET" })
     const now = new Date();
     const window = monthlyWindow(now);
     const from = previousMonthWindow(now).startIso, to = window.endIso;
-    const db = context.supabase;
+    const { loadSales } = await import("./commercial-sales.server");
+    const [rows, goals] = await Promise.all([loadSales(from, to), goalsFor(context.supabase, window.monthKey)]);
 
-    const [closed, payments, charges, goals] = await Promise.all([
-      collect<{ sale_amount_cents: number | null; sale_closed_at: string }>((o, l) => db.from("leads")
-        .select("sale_amount_cents, sale_closed_at").eq("status", "fechou").is("sale_payment_id", null)
-        .gte("sale_closed_at", from).lt("sale_closed_at", to).order("id").range(o, o + l - 1)),
-      collect<{ amount_cents: number; paid_at: string }>((o, l) => db.from("mmpay_payments")
-        .select("amount_cents, paid_at").eq("status", "paid")
-        .gte("paid_at", from).lt("paid_at", to).order("id").range(o, o + l - 1)),
-      collect<{ amount_cents: number; finished_at: string }>((o, l) => db.from("mmpay_subscription_charges")
-        .select("amount_cents, finished_at").eq("status", "paid").gt("cycle_number", 1)
-        .gte("finished_at", from).lt("finished_at", to).order("id").range(o, o + l - 1)),
-      goalsFor(db, window.monthKey),
-    ]);
-
-    const inMonth = (at: string) => at >= window.startIso && at < window.endIso;
-    const applicationsCents = closed.filter(r => inMonth(r.sale_closed_at)).reduce((t, r) => t + (r.sale_amount_cents ?? 0), 0);
-    const mmpayCents = payments.filter(r => inMonth(r.paid_at)).reduce((t, r) => t + r.amount_cents, 0);
-    const recurringCents = charges.filter(r => inMonth(r.finished_at)).reduce((t, r) => t + r.amount_cents, 0);
-    const revenueCents = applicationsCents + mmpayCents + recurringCents;
-    const periods = bucketRevenue([
-      ...closed.map(r => ({ at: r.sale_closed_at, cents: r.sale_amount_cents ?? 0 })),
-      ...payments.map(r => ({ at: r.paid_at, cents: r.amount_cents })),
-      ...charges.map(r => ({ at: r.finished_at, cents: r.amount_cents })),
-    ], now);
+    const month = totalsByOrigin(rows.filter(r => r.at >= window.startIso && r.at < window.endIso));
+    const revenueCents = month.commercialCents;
+    const periods = bucketRevenue(rows.filter(r => isCommercial(r.origin)).map(r => ({ at: r.at, cents: r.cents })), now);
     const goalCents = goals.revenueGoalCents;
-    return { ...window, goalCents, revenueCents, periods, ...summarizeGoal(revenueCents, goalCents), breakdown: { applicationsCents, mmpayCents, recurringCents } };
+    return {
+      ...window, goalCents, revenueCents, periods, ...summarizeGoal(revenueCents, goalCents),
+      sales: month.commercialCount,
+      companyRevenueCents: month.commercialCents + month.outsideCents,
+      breakdown: { closerCents: month.closer.cents, manualCents: month.manual.cents, recoveryCents: month.recuperacao.cents },
+      outside: { directCents: month.direta.cents, supportCents: month.suporte.cents, installmentsCents: month.prestacao.cents, totalCents: month.outsideCents },
+    };
   });
 
 /** Metas diárias da equipa: calls marcadas por SDR e fechos por closer hoje. */
@@ -132,22 +111,19 @@ export const saveCommercialGoals = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Faturamento confirmado num intervalo escolhido (mesmas fontes da meta mensal). */
+/** Faturamento do Comercial num intervalo escolhido, por origem, e o que ficou de fora. */
 export const revenueInRange = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ fromIso: z.string().datetime(), toIso: z.string().datetime() }).parse(d))
   .handler(async ({ context, data: { fromIso: from, toIso: to } }) => {
     await assertSuper(context);
-    const db = context.supabase;
-    const [closed, payments, charges] = await Promise.all([
-      collect<{ sale_amount_cents: number | null }>((o, l) => db.from("leads").select("sale_amount_cents").eq("status", "fechou").is("sale_payment_id", null).gte("sale_closed_at", from).lt("sale_closed_at", to).order("id").range(o, o + l - 1)),
-      collect<{ amount_cents: number }>((o, l) => db.from("mmpay_payments").select("amount_cents").eq("status", "paid").gte("paid_at", from).lt("paid_at", to).order("id").range(o, o + l - 1)),
-      collect<{ amount_cents: number }>((o, l) => db.from("mmpay_subscription_charges").select("amount_cents").eq("status", "paid").gt("cycle_number", 1).gte("finished_at", from).lt("finished_at", to).order("id").range(o, o + l - 1)),
-    ]);
-    const applicationsCents = closed.reduce((t, r) => t + (r.sale_amount_cents ?? 0), 0);
-    const mmpayCents = payments.reduce((t, r) => t + r.amount_cents, 0);
-    const recurringCents = charges.reduce((t, r) => t + r.amount_cents, 0);
-    return { totalCents: applicationsCents + mmpayCents + recurringCents, applicationsCents, mmpayCents, recurringCents, sales: closed.length + payments.length + charges.length };
+    const { loadSales } = await import("./commercial-sales.server");
+    const t = totalsByOrigin(await loadSales(from, to));
+    return {
+      totalCents: t.commercialCents, sales: t.commercialCount,
+      closerCents: t.closer.cents, manualCents: t.manual.cents, recoveryCents: t.recuperacao.cents,
+      outside: { directCents: t.direta.cents, supportCents: t.suporte.cents, installmentsCents: t.prestacao.cents, totalCents: t.outsideCents },
+    };
   });
 
 
@@ -163,10 +139,10 @@ export const salesByChannel = createServerFn({ method: "GET" })
   .handler(async ({ context, data: { fromIso: from, toIso: to } }) => {
     await assertSuper(context);
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-    const [payments, manual] = await Promise.all([
-      collect<ChannelPayment>((o, l) => db.from("mmpay_payments").select("amount_cents, sale_channel, seller_id").eq("status", "paid").gte("paid_at", from).lt("paid_at", to).order("id").range(o, o + l - 1)),
-      collect<ManualLeadSale>((o, l) => db.from("leads").select("sale_amount_cents, sale_closed_by").eq("status", "fechou").is("sale_payment_id", null).gte("sale_closed_at", from).lt("sale_closed_at", to).order("id").range(o, o + l - 1)),
-    ]);
+    const { loadSales } = await import("./commercial-sales.server");
+    const rows = await loadSales(from, to);
+    const payments: ChannelPayment[] = rows.filter(r => r.kind === "mmpay").map(r => ({ amount_cents: r.cents, sale_channel: r.origin, seller_id: r.sellerId }));
+    const manual: ManualLeadSale[] = rows.filter(r => r.kind === "lead").map(r => ({ sale_amount_cents: r.cents, sale_closed_by: r.sellerId }));
     const summary = summarizeByChannel(payments, manual);
     const ids = [...summary.sellers, ...summary.support.agents].map(s => s.id).filter((v): v is string => Boolean(v));
     const { data: profiles } = ids.length ? await db.from("profiles").select("id, display_name").in("id", ids) : { data: [] as { id: string; display_name: string | null }[] };
@@ -176,28 +152,20 @@ export const salesByChannel = createServerFn({ method: "GET" })
     return { ...summary, sellers, support };
   });
 
-async function revenueRows(db: any, from: string, to: string): Promise<{ at: string; cents: number }[]> {
-  const [closed, payments, charges] = await Promise.all([
-    collect<{ sale_amount_cents: number | null; sale_closed_at: string }>((o, l) => db.from("leads").select("sale_amount_cents, sale_closed_at").eq("status", "fechou").is("sale_payment_id", null).gte("sale_closed_at", from).lt("sale_closed_at", to).order("id").range(o, o + l - 1)),
-    collect<{ amount_cents: number; paid_at: string }>((o, l) => db.from("mmpay_payments").select("amount_cents, paid_at").eq("status", "paid").gte("paid_at", from).lt("paid_at", to).order("id").range(o, o + l - 1)),
-    collect<{ amount_cents: number; finished_at: string }>((o, l) => db.from("mmpay_subscription_charges").select("amount_cents, finished_at").eq("status", "paid").gt("cycle_number", 1).gte("finished_at", from).lt("finished_at", to).order("id").range(o, o + l - 1)),
-  ]);
-  return [
-    ...closed.map(r => ({ at: r.sale_closed_at, cents: r.sale_amount_cents ?? 0 })),
-    ...payments.map(r => ({ at: r.paid_at, cents: r.amount_cents })),
-    ...charges.map(r => ({ at: r.finished_at, cents: r.amount_cents })),
-  ];
-}
-
-/** Painel do CRM: faturamento por dia no intervalo e o total do intervalo anterior, para comparar. */
+/**
+ * Painel do CRM: faturamento por dia no intervalo e o total do intervalo anterior, para comparar.
+ * Por omissão só vendas do Comercial; o Live View pede `scope: "all"` (todas as vendas pagas).
+ */
 export const revenueDaily = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ fromIso: z.string().datetime(), toIso: z.string().datetime() }).parse(d))
-  .handler(async ({ context, data: range }) => {
+  .inputValidator((d: unknown) => z.object({ fromIso: z.string().datetime(), toIso: z.string().datetime(), scope: z.enum(["comercial", "all"]).optional() }).parse(d))
+  .handler(async ({ context, data: { scope, ...range } }) => {
     await assertSuper(context);
     const { bucketByDay, previousRange } = await import("./dashboard-rules");
+    const { loadSales } = await import("./commercial-sales.server");
     const prev = previousRange(range);
-    const [cur, before] = await Promise.all([revenueRows(context.supabase, range.fromIso, range.toIso), revenueRows(context.supabase, prev.fromIso, prev.toIso)]);
+    const keep = (rows: Awaited<ReturnType<typeof loadSales>>) => (scope === "all" ? rows : rows.filter(r => isCommercial(r.origin))).map(r => ({ at: r.at, cents: r.cents }));
+    const [cur, before] = await Promise.all([loadSales(range.fromIso, range.toIso).then(keep), loadSales(prev.fromIso, prev.toIso).then(keep)]);
     const sum = (rows: { cents: number }[]) => rows.reduce((t, r) => t + r.cents, 0);
     return {
       days: bucketByDay(cur, range.fromIso, range.toIso),

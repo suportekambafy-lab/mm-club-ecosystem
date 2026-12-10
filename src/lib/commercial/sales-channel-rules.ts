@@ -5,6 +5,8 @@
  *   (ex.: transferência). Um lead fechado por um pagamento conta só pelo pagamento.
  * - "suporte": o cliente pagou um link enviado no chat de suporte, por um atendente
  *   (seller_id) ou pela IA (seller_id nulo).
+ * Ao somar por canal aceita-se ainda "recuperacao": venda direta de um checkout recuperado
+ * (ver commercial-scope-rules), creditada a quem falou com o cliente.
  */
 export type SaleChannel = "direta" | "closer" | "suporte";
 
@@ -39,6 +41,8 @@ export type SalesByChannel = {
   direct: ChannelTotals;
   closer: ChannelTotals & { viaLink: ChannelTotals; manual: ChannelTotals };
   sellers: SellerTotals[];
+  /** Checkouts recuperados: venda direta de um cliente com quem a equipa falou antes de pagar. */
+  recovery: ChannelTotals;
   /** Vendas por links enviados no chat de suporte; `ai` = enviados pela IA. */
   support: ChannelTotals & { ai: ChannelTotals; agents: SellerTotals[] };
 };
@@ -60,6 +64,7 @@ export function summarizeByChannel(
     direct: { count: 0, cents: 0 },
     closer: { count: 0, cents: 0, viaLink: { count: 0, cents: 0 }, manual: { count: 0, cents: 0 } },
     sellers: [],
+    recovery: { count: 0, cents: 0 },
     support: { count: 0, cents: 0, ai: { count: 0, cents: 0 }, agents: [] },
   };
   const agents = new Map<string, SellerTotals>();
@@ -81,6 +86,9 @@ export function summarizeByChannel(
     } else if (p.sale_channel === "closer") {
       add(out.closer, p.amount_cents);
       add(out.closer.viaLink, p.amount_cents);
+      credit(p.seller_id, p.amount_cents);
+    } else if (p.sale_channel === "recuperacao") {
+      add(out.recovery, p.amount_cents);
       credit(p.seller_id, p.amount_cents);
     } else add(out.direct, p.amount_cents);
   }

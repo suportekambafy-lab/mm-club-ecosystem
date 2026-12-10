@@ -84,13 +84,14 @@ function LiveView() {
 
   const goal = useQuery({ ...monthlyGoalOptions, refetchInterval: 20_000 });
   const range = live.data ? { fromIso: live.data.monthStartIso, toIso: live.data.monthEndIso } : null;
-  const daily = useQuery({ queryKey: ["commercial-revenue-daily", range?.fromIso, range?.toIso], queryFn: () => revenueDaily({ data: range! }), enabled: Boolean(range), refetchInterval: 60_000 });
+  const daily = useQuery({ queryKey: ["commercial-revenue-daily", "all", range?.fromIso, range?.toIso], queryFn: () => revenueDaily({ data: { ...range!, scope: "all" } }), enabled: Boolean(range), refetchInterval: 60_000 });
 
   const sales = useMemo(() => live.data?.sales ?? [], [live.data]);
   const today = lisbonDay(new Date(now));
   const salesToday = sales.filter(s => lisbonDay(s.at) === today);
   const todayCents = salesToday.reduce((t, s) => t + s.amountCents, 0);
-  const monthCents = goal.data?.revenueCents ?? sales.reduce((t, s) => t + s.amountCents, 0);
+  // O Live View mostra todas as vendas pagas (lives incluídas), não só as do Comercial.
+  const monthCents = goal.data?.companyRevenueCents ?? sales.reduce((t, s) => t + s.amountCents, 0);
   const latest = sales[0];
   const fresh = latest && now - Date.parse(latest.at) < 6 * 3_600_000 ? latest : null;
   const count = (st: keyof typeof stages) => stages[st];
@@ -140,7 +141,7 @@ function LiveView() {
             <span className="whitespace-nowrap text-[clamp(2rem,14cqi,3.75rem)] font-bold leading-none tabular-nums tracking-tight">{goal.data || live.data ? fmt(monthCents) : "…"}</span>
             {fresh && <span className="mt-2 text-lg font-bold text-[#E2C389]">+{fmt(fresh.amountCents, fresh.currency)}</span>}
           </div>
-          {goal.data && <p className="mt-2 text-[13px] text-[#a9b8c6]">{goal.data.percent}% da meta de {fmt(goal.data.goalCents)}</p>}
+          {goal.data && <p className="mt-2 text-[13px] text-[#a9b8c6]">{goal.data.goalCents > 0 ? Math.min(100, Math.floor((monthCents / goal.data.goalCents) * 100)) : 0}% da meta de {fmt(goal.data.goalCents)}</p>}
         </div>
         <div className="grid grid-cols-2 gap-3">
           <Stat label="Vendas no mês" value={String(sales.length)} sub={sales.length ? `ticket médio ${fmt(Math.round(sales.reduce((t, s) => t + s.amountCents, 0) / sales.length))}` : "—"} />
