@@ -11,7 +11,8 @@ export function MetaHero({ revenueCents, goalCents, sales }: { revenueCents: num
   const daysLeft = daysInMonth - now.getDate();
   const left = Math.max(goalCents - revenueCents, 0);
   const pace = revenueCents - Math.round(goalCents * (now.getDate() / daysInMonth));
-  const percent = goalCents > 0 ? Math.round((revenueCents / goalCents) * 100) : 0;
+  // Mesma conta da pílula do topo: percentagem inteira, arredondada para baixo.
+  const percent = goalCents > 0 ? Math.floor((revenueCents / goalCents) * 100) : 0;
   const month = new Intl.DateTimeFormat("pt-PT", { month: "long" }).format(now);
   const hasGoal = goalCents > 0;
   const boxes: { label: string; value: string; tone?: string }[] = [
