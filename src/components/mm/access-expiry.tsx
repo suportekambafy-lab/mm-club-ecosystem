@@ -14,8 +14,16 @@ export function useClubAccessExpiry(userId: string) {
  const offset = snapshot ? snapshot.serverNow - query.dataUpdatedAt : 0;
  const state = snapshot ? resolveAccessState(snapshot.grants,now + offset) : null;
  useEffect(() => {
+  // Só volta a desenhar quando o estado do acesso muda (ex.: acabou de expirar).
+  // Antes mudava o "now" a cada segundo e redesenhava o layout inteiro, o que
+  // fazia o menu "Mais"/lateral voltar ao topo enquanto o aluno descia.
+  const key = (t: number) => {
+   if (!snapshot) return "";
+   const s = resolveAccessState(snapshot.grants, t + offset);
+   return `${s.hasAccess}|${s.expired}|${s.expiresAt}`;
+  };
   setNow(Date.now());
-  const tick = () => setNow(Date.now());
+  const tick = () => setNow((prev) => { const t = Date.now(); return key(t) === key(prev) ? prev : t; });
   const interval = window.setInterval(tick,1000);
   window.addEventListener("focus",tick);
   document.addEventListener("visibilitychange",tick);

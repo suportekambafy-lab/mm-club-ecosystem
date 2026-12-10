@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, Check, Loader2 } from "lucide-react";
 import { MMIcon, MMLogo } from "@/components/mm/logo";
 import { Accent, NAVY } from "@/components/landing/programs-landing";
 import { cn } from "@/lib/utils";
+import mmWatermark from "@/assets/mm-watermark.png";
 import {
   APLICACAO_LINKS, OPCOES, PAISES_TEL, classificar, validarTelefone,
 } from "@/lib/aplicacao/config";
@@ -180,7 +181,13 @@ function AplicacaoPage() {
       <div className="fixed inset-x-0 top-0 z-10 h-1 bg-white/10">
         <div className="h-full bg-primary transition-all duration-500" style={{ width: `${Math.max(pct, 2)}%` }} />
       </div>
-      <div className="mx-auto flex min-h-screen max-w-2xl flex-col px-5 pb-10 pt-8 sm:px-8">
+      {/* Símbolo do MM Club em grande, como marca de água */}
+      <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div className="absolute -bottom-[22vh] -right-[55vw] h-[140vw] w-[140vw] sm:-right-[560px] sm:-top-[180px] sm:bottom-auto sm:h-[1500px] sm:w-[1500px]">
+          <img src={mmWatermark} alt="" className="absolute inset-0 h-full w-full opacity-[0.16]" />
+        </div>
+      </div>
+      <div className="relative mx-auto flex min-h-screen max-w-2xl flex-col px-5 pb-10 pt-8 sm:px-8">
         <header className="flex items-center justify-between gap-4 border-b border-border pb-5">
           <MMLogo size={30} gold />
           <span className="text-right text-sm font-semibold sm:text-base">Aplicação MM Club</span>

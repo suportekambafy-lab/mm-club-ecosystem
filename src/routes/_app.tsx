@@ -524,6 +524,8 @@ function AppLayout() {
         ? "Tema claro"
         : "Tema escuro";
 
+  // Chamado como função (não <SidebarInner />): um componente criado dentro do
+  // layout é novo a cada render, o React remontava o menu e o scroll voltava ao topo.
   const SidebarInner = ({ compact }: { compact: boolean }) => (
     <>
       <div className={cn("flex h-20 items-center pt-[env(safe-area-inset-top)]", compact ? "justify-center px-2" : "justify-between px-6")}>
@@ -687,7 +689,7 @@ function AppLayout() {
           collapsed ? "w-[76px]" : "w-72",
         )}
       >
-        <SidebarInner compact={collapsed} />
+        {SidebarInner({ compact: collapsed })}
       </aside>
 
       {/* Mobile drawer */}
@@ -712,7 +714,7 @@ function AppLayout() {
             mobileOpen ? "translate-x-0" : "-translate-x-full",
           )}
         >
-          <SidebarInner compact={false} />
+          {SidebarInner({ compact: false })}
         </aside>
       </div>
 
