@@ -81,11 +81,30 @@ async function run(request: Request): Promise<Response> {
             }
           }
 
-          // Lives no ar sem gravação ativa → reiniciar (alterna RTMPS/RTMP).
+          // Teste automático de gravação (lives de teste "[SOAK]").
+          try {
+            const soak = await import("@/lib/recording-soak.server");
+            await soak.finalizeSoaks();
+            await soak.maybeAutoStartSoak();
+          } catch (err) {
+            console.warn("[soak] erro", err);
+          }
+
+          // Lives no ar sem gravação ativa → reiniciar.
           const { data: onAir } = await supabaseAdmin
             .from("lives")
-            .select("id,mode,started_at,recording_stopped_at")
+            .select("id,mode,started_at,recording_stopped_at,is_test,description")
             .eq("status", "live");
+
+          for (const row of onAir ?? []) {
+            if (!row.is_test || !row.description?.startsWith("[SOAK]")) continue;
+            try {
+              const { tickSoak } = await import("@/lib/recording-soak.server");
+              await tickSoak(row);
+            } catch (err) {
+              console.warn("[soak] tick falhou", err);
+            }
+          }
 
           for (const row of onAir ?? []) {
             // O anfitrião parou a gravação de propósito → não voltar a ligar.
