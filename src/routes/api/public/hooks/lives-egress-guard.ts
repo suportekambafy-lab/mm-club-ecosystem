@@ -135,6 +135,9 @@ async function run(request: Request): Promise<Response> {
                       egressId: last.egressId,
                       status: last.status,
                       error: last.error,
+                      details: last.details,
+                      kind: last.kind,
+                      streams: last.streams,
                       startedAt: last.startedAt ? new Date(Number(last.startedAt) / 1e6).toISOString() : null,
                       endedAt: last.endedAt ? new Date(Number(last.endedAt) / 1e6).toISOString() : null,
                     }

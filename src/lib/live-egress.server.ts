@@ -361,6 +361,14 @@ export async function getLiveRecordingStatus(liveId: string, opts: { active?: bo
       roomName: e.roomName,
       status: EgressStatus[e.status] ?? String(e.status),
       error: e.error || null,
+      details: (e as { details?: string }).details || null,
+      kind: e.request?.case ?? null,
+      streams: (e.streamResults ?? []).map((r) => ({
+        status: String(r.status),
+        error: r.error || null,
+        startedAt: r.startedAt ? new Date(Number(r.startedAt) / 1e6).toISOString() : null,
+        endedAt: r.endedAt ? new Date(Number(r.endedAt) / 1e6).toISOString() : null,
+      })),
       startedAt: e.startedAt ? Number(e.startedAt) : null,
       endedAt: e.endedAt ? Number(e.endedAt) : null,
     }));

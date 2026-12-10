@@ -20,7 +20,7 @@ export const SOAK_RUN = "2026-12-10-a";
 const SOAK_MINUTES = 180;
 const SOURCES = ["36a58255281e67458d131016eb041aec", "c46a936aeaf362ed3359bef98d9b1b02"];
 
-type SoakConfig = { minutes: number; sourceIndex?: number; run?: string };
+type SoakConfig = { minutes: number; sourceIndex?: number; run?: string; lastChaos?: number };
 
 function lkEnv() {
   const url = process.env.LIVEKIT_URL;
@@ -171,9 +171,20 @@ export async function tickSoak(row: { id: string; description: string | null; st
     }
   }
 
-  // Falhas provocadas.
+  // Falhas provocadas (uma vez por minuto, mesmo que o cron corra duas vezes).
   let chaos: string | null = null;
-  if (minute > 0 && minute % 30 === 15) {
+  const chaosMinute = [5, 15, 25].includes(minute % 30) && config.lastChaos !== minute;
+  if (chaosMinute) {
+    const { data: cur } = await supabaseAdmin.from("lives").select("description").eq("id", row.id).maybeSingle();
+    const curConfig = parseConfig(cur?.description ?? row.description);
+    await supabaseAdmin
+      .from("lives")
+      .update({ description: SOAK_MARK + JSON.stringify({ ...curConfig, lastChaos: minute }) })
+      .eq("id", row.id);
+  }
+  if (!chaosMinute) {
+    /* sem falha provocada neste minuto */
+  } else if (minute > 0 && minute % 30 === 15) {
     const { stopLiveRecording, getLiveRecordingStatus: liveStatus } = await import("./live-egress.server");
     const list = await liveStatus(row.id, { active: true });
     for (const e of list) if (e.egressId) await stopLiveRecording(e.egressId);
@@ -190,7 +201,7 @@ export async function tickSoak(row: { id: string; description: string | null; st
     chaos = `8 arranques ao mesmo tempo: ${results.map((r) => r.reason).join(",")}`;
   }
 
-  if (!chaos && minute % 30 === 25) {
+  if (chaosMinute && minute % 30 === 25) {
     // O "anfitrião" sai da sala (como uma falha de internet): a gravação tem
     // de continuar com o mesmo egress.
     for (const i of ingresses) if (i.ingressId) await ingress.deleteIngress(i.ingressId).catch(() => {});
