@@ -8,7 +8,7 @@ import { Download, Loader2, MessageCircle, Phone, X } from "lucide-react";
 import { toast } from "sonner";
 import { setCallOutcome } from "@/lib/aplicacao/aplicacao.functions";
 import { cn } from "@/lib/utils";
-import { listLeads, updateLead, saveSettings } from "@/lib/aplicacao/aplicacao.functions";
+import { listLeads, updateLead, saveSettings, leadPaidSale } from "@/lib/aplicacao/aplicacao.functions";
 import { Button } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -283,7 +283,15 @@ function Detail({ lead, actorNames, me, canSchedule, isAdmin = false, closers, a
     ...(proposal?.amountCents ? [{ key: "proposal", label: `Link enviado: ${proposal.title}`, cents: proposal.amountCents }] : []),
     ...((products.data ?? []).map(p => ({ key: p.id, label: p.title, cents: p.totalCents ?? p.amountCents })).filter((p): p is { key: string; label: string; cents: number } => typeof p.cents === "number" && p.cents > 0)),
   ].filter((c, i, all) => all.findIndex(o => o.cents === c.cents && o.label === c.label) === i).slice(0, 8);
-  function openClosing() { setAmount(lead.sale_amount_cents != null ? String(lead.sale_amount_cents / 100).replace(".", ",") : proposal?.amountCents ? String(proposal.amountCents / 100).replace(".", ",") : ""); setClosing(true); }
+  const paidSaleFn = useServerFn(leadPaidSale);
+  const [paidSale, setPaidSale] = useState<{ amountCents: number; paidAt: string | null; title: string | null; linked: boolean } | null>(null);
+  const [checkingPaid, setCheckingPaid] = useState(false);
+  function openClosing() {
+    setPaidSale(null); setCheckingPaid(true);
+    void paidSaleFn({ data: { id: String(lead.id) } }).then(r => {
+      if (r.sale) { setPaidSale(r.sale); setAmount(String(r.sale.amountCents / 100).replace(".", ",")); }
+    }).catch(() => {}).finally(() => setCheckingPaid(false));
+    setAmount(lead.sale_amount_cents != null ? String(lead.sale_amount_cents / 100).replace(".", ",") : proposal?.amountCents ? String(proposal.amountCents / 100).replace(".", ",") : ""); setClosing(true); }
   useEffect(() => {
     if (!startAction) return;
     onActionStarted?.();
@@ -402,11 +410,13 @@ function Detail({ lead, actorNames, me, canSchedule, isAdmin = false, closers, a
         <div className="flex justify-end gap-2"><Button type="button" variant="outline" className="btn-dialog-ghost" disabled={busy} onClick={() => setScheduling(false)}>Cancelar</Button><Button type="submit" disabled={busy}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}Confirmar call</Button></div>
       </form>
     </DialogContent></Dialog>
-    <Dialog open={closing} onOpenChange={value => { if (!busy) setClosing(value); }}><DialogContent className={cn("admin-shell max-w-md text-foreground", commercial && "commercial-shell sale-dialog-dark")}><DialogTitle className="font-display text-xl">Qual foi o valor da venda?</DialogTitle><DialogDescription>Fechar a aplicação de {lead.nome || "este lead"}.</DialogDescription>
+    <Dialog open={closing} onOpenChange={value => { if (!busy) setClosing(value); }}><DialogContent className={cn("admin-shell max-w-md text-foreground", commercial && "commercial-shell sale-dialog-dark")}><DialogTitle className="font-display text-xl">{paidSale ? "Venda já paga" : "Qual foi o valor da venda?"}</DialogTitle><DialogDescription>Fechar a aplicação de {lead.nome || "este lead"}.</DialogDescription>
       <form className="mt-4 space-y-5" onSubmit={e => { e.preventDefault(); const cents = parseSaleAmount(amount); if (cents === null) return toast.error("Indica um valor superior a zero, com até duas casas decimais."); bell.prepare(); void run({status:"fechou",saleAmountCents:cents}); }}>
+        {checkingPaid ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />A ver se esta pessoa já pagou…</p> : paidSale ? <div className="rounded-xl p-4 ring-1 ring-primary/50"><p className="text-2xl font-semibold tabular-nums">{formatSaleAmount(paidSale.amountCents)}</p><p className="mt-1 text-sm text-muted-foreground">{paidSale.linked ? "Este lead já está ligado ao pagamento." : `Pagamento já registado${paidSale.title ? ` · ${paidSale.title}` : ""}${paidSale.paidAt ? ` · ${new Date(paidSale.paidAt).toLocaleDateString("pt-PT")}` : ""}.`} Usamos este valor, para a venda não contar duas vezes.</p></div> : <>
         <label className="block text-sm">Valor da venda (€)<input autoFocus required inputMode="decimal" aria-label="Valor da venda (€)" value={amount} disabled={busy} onChange={e=>setAmount(e.target.value)} placeholder="Ex.: 1500 ou 1.500,00" className="mt-2 h-12 w-full rounded-md border border-border bg-muted px-3 text-lg tabular-nums" /></label>
         {amountChoices.length > 0 && <div><p className="text-xs text-muted-foreground">Ou escolhe o produto vendido:</p><div className="mt-2 flex flex-wrap gap-2">{amountChoices.map(c => <button key={c.key} type="button" disabled={busy} onClick={() => setAmount(String(c.cents / 100).replace(".", ","))} className={cn("btn-dialog-ghost rounded-full border px-3 py-1.5 text-left text-xs", parseSaleAmount(amount) === c.cents && "ring-2 ring-primary")}><span className="font-semibold tabular-nums">{formatSaleAmount(c.cents)}</span> · {c.label}</button>)}</div></div>}
-        <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={()=>setClosing(false)} className="btn-dialog-ghost">Cancelar</Button><Button type="submit" disabled={busy}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}Confirmar venda</Button></div>
+        </>}
+        <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={()=>setClosing(false)} className="btn-dialog-ghost">Cancelar</Button><Button type="submit" disabled={busy || checkingPaid}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}Confirmar venda</Button></div>
       </form>
     </DialogContent></Dialog>
     <Dialog open={losing} onOpenChange={value => { if (!busy) setLosing(value); }}><DialogContent className={cn("admin-shell max-w-md text-foreground", commercial && "commercial-shell sale-dialog-dark")}><DialogTitle>Porque se perdeu?</DialogTitle><DialogDescription>Marcar {lead.nome || "este lead"} como perdido.</DialogDescription>
