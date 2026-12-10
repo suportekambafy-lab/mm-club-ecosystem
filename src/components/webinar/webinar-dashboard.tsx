@@ -1,4 +1,3 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { webinarSales } from "@/lib/commercial/webinar.functions";
@@ -9,14 +8,8 @@ import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
 import { DayBars } from "@/components/commercial/day-bars";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/_authenticated/comercial/webinar")({
-  // Só o super admin (pedido do victor, 10/12/2026); o servidor também recusa.
-  beforeLoad: ({ context }) => { if (!(context as { isAdmin?: boolean }).isAdmin) throw redirect({ to: "/comercial" }); },
-  head: () => ({ meta: [{ title: "Webinar — MM Club" }, { name: "robots", content: "noindex,nofollow" }] }),
-  component: Webinar,
-});
-
-function Webinar() {
+/** Painel das vendas (pedido do victor, 10/12/2026): total de tudo e detalhe Comercial / diretas. */
+export function WebinarDashboard() {
   const [period, setPeriod] = useState<Period>("month");
   const [from, setFrom] = useState(""); const [to, setTo] = useState("");
   const [origin, setOrigin] = useState<"all" | "comercial" | "direta" | "suporte" | "prestacao">("all");

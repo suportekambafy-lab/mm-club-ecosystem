@@ -11,7 +11,7 @@ import { GoalPill } from "@/components/commercial/goal-pill";
 import { CommercialAppSetup } from "@/components/commercial/commercial-app-setup";
 import mmIconGold from "@/assets/mm-icon-gold.png";
 import { useNavyChrome } from "@/components/landing/navy-chrome";
-import { LogOut, Users, UserPlus, LayoutGrid, BriefcaseBusiness, PanelLeftClose, PanelLeftOpen, Receipt, Link2, Flag, ArrowLeftRight, Radio, Store, BarChart3, ShoppingCart, Kanban, MonitorPlay } from "lucide-react";
+import { LogOut, Users, UserPlus, LayoutGrid, BriefcaseBusiness, PanelLeftClose, PanelLeftOpen, Receipt, Link2, Flag, ArrowLeftRight, Radio, Store, BarChart3, ShoppingCart, Kanban } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CommercialShellSkeleton } from "@/components/ui/page-skeleton";
@@ -58,7 +58,7 @@ function CommercialLayout() {
       { to: "/comercial/servicos", label: "Serviços", icon: Store },
       { to: "/comercial/vendas", label: "Minhas vendas", icon: Receipt },
       ...(isAdmin || isCloser ? [{ to: "/comercial/mmpay", label: "MMpay", icon: Link2 }] : []),
-      ...(isAdmin ? [{ to: "/comercial/recuperacao", label: "Recuperar checkouts", icon: ShoppingCart }, { to: "/comercial/transacoes", label: "Transações", icon: ArrowLeftRight }, { to: "/comercial/ao-vivo", label: "Live View", icon: Radio }, { to: "/comercial/webinar", label: "Webinar", icon: MonitorPlay }] : []),
+      ...(isAdmin ? [{ to: "/comercial/recuperacao", label: "Recuperar checkouts", icon: ShoppingCart }, { to: "/comercial/transacoes", label: "Transações", icon: ArrowLeftRight }, { to: "/comercial/ao-vivo", label: "Live View", icon: Radio }] : []),
     ] },
     ...(isAdmin ? [{ title: "EQUIPA", items: [{ to: "/comercial/equipa", label: "Equipa", icon: BriefcaseBusiness }, { to: "/comercial/utilizadores", label: "Utilizadores", icon: Users }, { to: "/comercial/metas", label: "Metas e recordes", icon: Flag }, { to: "/comercial/candidaturas", label: "Candidaturas", icon: UserPlus }] }] : []),
   ];
