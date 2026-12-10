@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 /**
- * Guarda de gravações (cron, cada 5 min).
+ * Guarda de gravações (Vercel Cron, cada minuto; GET ou POST).
  *
  * Corrige a falha que gerou um "replay" de 11 horas: se o `stopEgress` do fim
  * da live falhar, o egress continua a empurrar RTMP para o Cloudflare durante
@@ -19,7 +19,14 @@ const MAX_HOURS = 6;
 export const Route = createFileRoute("/api/public/hooks/lives-egress-guard")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      GET: async ({ request }) => run(request),
+      POST: async ({ request }) => run(request),
+    },
+  },
+});
+
+async function run(request: Request): Promise<Response> {
+      {
         const { verifyCronRequest } = await import("@/lib/cron-auth.server");
         const denied = verifyCronRequest(request);
         if (denied) return denied;
@@ -125,7 +132,5 @@ export const Route = createFileRoute("/api/public/hooks/lives-egress-guard")({
             headers: { "Content-Type": "application/json" },
           });
         }
-      },
-    },
-  },
-});
+      }
+}
