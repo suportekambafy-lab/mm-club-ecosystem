@@ -73,11 +73,6 @@ async function addPresenter(liveId: string, index: number) {
   console.log("[soak] apresentador entrou", { liveId, source: uid, ingressId: info.ingressId });
 }
 
-async function activeEgress(roomName: string) {
-  const { egress } = await clients();
-  return egress.listEgress({ roomName, active: true });
-}
-
 export async function startSoak(minutes = SOAK_MINUTES) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: running } = await supabaseAdmin
@@ -179,8 +174,8 @@ export async function tickSoak(row: { id: string; description: string | null; st
   // Falhas provocadas.
   let chaos: string | null = null;
   if (minute > 0 && minute % 30 === 15) {
-    const list = await activeEgress(roomName);
-    const { stopLiveRecording } = await import("./live-egress.server");
+    const { stopLiveRecording, getLiveRecordingStatus: liveStatus } = await import("./live-egress.server");
+    const list = await liveStatus(row.id, { active: true });
     for (const e of list) if (e.egressId) await stopLiveRecording(e.egressId);
     chaos = `egress parado (${list.length})`;
   } else if (minute % 30 === 5) {
@@ -195,7 +190,15 @@ export async function tickSoak(row: { id: string; description: string | null; st
     chaos = `8 arranques ao mesmo tempo: ${results.map((r) => r.reason).join(",")}`;
   }
 
-  const active = await activeEgress(roomName);
+  if (!chaos && minute % 30 === 25) {
+    // O "anfitrião" sai da sala (como uma falha de internet): a gravação tem
+    // de continuar com o mesmo egress.
+    for (const i of ingresses) if (i.ingressId) await ingress.deleteIngress(i.ingressId).catch(() => {});
+    chaos = "apresentador saiu da sala";
+  }
+
+  const { getLiveRecordingStatus } = await import("./live-egress.server");
+  const active = await getLiveRecordingStatus(row.id, { active: true });
   console.log("[soak] minuto", {
     liveId: row.id,
     minute,

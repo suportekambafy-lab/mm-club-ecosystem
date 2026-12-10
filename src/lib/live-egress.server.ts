@@ -148,6 +148,30 @@ export async function startLiveRecording(args: {
         args.variant === "rtmp" ? ["rtmp", "rtmps"] : ["rtmps", "rtmp"];
       let lastError: string | null = null;
 
+      // Web Egress: a gravação não depende de haver gente na sala. Com o
+      // RoomComposite, o LiveKit terminava a gravação sempre que a sala ficava
+      // vazia por um instante (ex.: o anfitrião perde a internet e volta), e
+      // ela só voltava quando alguém entrava de novo.
+      try {
+        const { mintRecorderToken } = await import("./livekit.server");
+        const rec = await mintRecorderToken(args.liveId);
+        const origin = (process.env.EGRESS_TEMPLATE_ORIGIN || "https://mmclub.pt").replace(/\/+$/, "");
+        const pageUrl =
+          `${origin}/egress/composite?layout=mmclub&live=${encodeURIComponent(args.liveId)}` +
+          `&url=${encodeURIComponent(rec.url)}&token=${encodeURIComponent(rec.token)}`;
+        const stream = new StreamOutput({
+          protocol: StreamProtocol.RTMP,
+          urls: [buildRtmpTarget(args.rtmpsUrl, args.streamKey, "rtmps")],
+        });
+        const info = await egress.startWebEgress(pageUrl, { stream }, {
+          encodingOptions: compositeOptions().encodingOptions,
+          awaitStartSignal: true,
+        });
+        return { egressId: info.egressId ?? null, target: "cloudflare", filepath: null, error: null };
+      } catch (err) {
+        console.warn("[live-egress] web egress start failed, a usar room composite", err instanceof Error ? err.message : String(err));
+      }
+
       for (const variant of variants) {
         try {
           const stream = new StreamOutput({
@@ -271,8 +295,13 @@ export async function getRecordingStatus(args: { egressId?: string; roomName?: s
 export async function stopAllRoomEgress(roomName: string): Promise<boolean> {
   try {
     const { egress } = client();
+    const liveId = parseRoomName(roomName)?.liveId ?? null;
+    const activeForRoom = async () =>
+      (await egress.listEgress({ active: true })).filter(
+        (e) => e.roomName === roomName || (liveId !== null && !e.roomName && liveIdFromEgress(e) === liveId),
+      );
     for (let attempt = 0; attempt < 4; attempt++) {
-      const list = await egress.listEgress({ roomName, active: true });
+      const list = await activeForRoom();
       if (list.length === 0) return true;
       for (const e of list) {
         if (!e.egressId) continue;
@@ -284,7 +313,7 @@ export async function stopAllRoomEgress(roomName: string): Promise<boolean> {
       }
       await new Promise((r) => setTimeout(r, 1200));
     }
-    const left = await egress.listEgress({ roomName, active: true });
+    const left = await activeForRoom();
     if (left.length) console.error("[live-egress] room still has active egress", roomName);
     return left.length === 0;
   } catch (err) {
@@ -307,13 +336,46 @@ export async function countRoomEgressFailures(roomName: string): Promise<number>
   }
 }
 
+/** liveId de um egress: pelo nome da sala (RoomComposite) ou pelo URL (Web). */
+export function liveIdFromEgress(e: { roomName?: string; request?: { case?: string; value?: unknown } }): string | null {
+  if (e.roomName) return parseRoomName(e.roomName)?.liveId ?? null;
+  if (e.request?.case === "web") {
+    try {
+      const url = (e.request.value as { url?: string })?.url;
+      return url ? new URL(url).searchParams.get("live") : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/** Todos os egress de uma live (RoomComposite e Web). */
+export async function getLiveRecordingStatus(liveId: string, opts: { active?: boolean } = {}) {
+  const { egress } = client();
+  const list = await egress.listEgress(opts.active ? { active: true } : {});
+  return list
+    .filter((e) => liveIdFromEgress(e) === liveId)
+    .map((e) => ({
+      egressId: e.egressId,
+      roomName: e.roomName,
+      status: EgressStatus[e.status] ?? String(e.status),
+      error: e.error || null,
+      startedAt: e.startedAt ? Number(e.startedAt) : null,
+      endedAt: e.endedAt ? Number(e.endedAt) : null,
+    }));
+}
+
 /** All egresses currently active/starting across the LiveKit project. */
 export async function listActiveEgress() {
   const { egress } = client();
   const list = await egress.listEgress({ active: true });
   return list.map((e) => ({
     egressId: e.egressId ?? null,
-    roomName: e.roomName ?? null,
+    roomName: e.roomName || (() => {
+      const id = liveIdFromEgress(e);
+      return id ? `mmclub_main_${id}` : null;
+    })(),
     status: EgressStatus[e.status] ?? String(e.status),
     startedAtMs: e.startedAt ? Math.round(Number(e.startedAt) / 1e6) : null,
   }));

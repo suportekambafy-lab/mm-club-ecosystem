@@ -98,6 +98,22 @@ export async function mintLiveKitToken({
 }
 
 /**
+ * Token da página de gravação (Web Egress): participante escondido, só vê.
+ * Dura 12 h para cobrir lives longas e reconexões.
+ */
+export async function mintRecorderToken(liveId: string): Promise<{ token: string; url: string; room: string }> {
+  const { url, apiKey, apiSecret } = readEnv();
+  const room = livekitRoomName(liveId, "main");
+  const at = new AccessToken(apiKey, apiSecret, {
+    identity: `EG_web_${liveId.slice(0, 8)}_${Date.now().toString(36)}`,
+    name: "Gravação",
+    ttl: 60 * 60 * 12,
+  });
+  at.addGrant({ room, roomJoin: true, canSubscribe: true, canPublish: false, canPublishData: false, hidden: true, recorder: true });
+  return { token: await at.toJwt(), url, room };
+}
+
+/**
  * Room admin client — mute/kick/update metadata on active rooms.
  * Load lazily inside handlers to avoid client-bundle leakage.
  */

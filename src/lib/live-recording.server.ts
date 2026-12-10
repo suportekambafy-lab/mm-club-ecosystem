@@ -9,7 +9,7 @@
  * egress with "requested room does not exist" in that window).
  */
 import { livekitRoomName } from "./livekit.server";
-import { startLiveRecording, getRecordingStatus } from "./live-egress.server";
+import { startLiveRecording, getLiveRecordingStatus } from "./live-egress.server";
 import { recordingStorageBlock } from "./recording-rules";
 
 export async function ensureLiveRecording(liveId: string): Promise<{
@@ -32,7 +32,7 @@ export async function ensureLiveRecording(liveId: string): Promise<{
 
     // Already recording?
     try {
-      const active = await getRecordingStatus({ roomName });
+      const active = await getLiveRecordingStatus(liveId, { active: true });
       const running = active.find(
         (e) => e.status === "EGRESS_ACTIVE" || e.status === "EGRESS_STARTING",
       );

@@ -116,9 +116,8 @@ async function run(request: Request): Promise<Response> {
             if (hasActive) continue;
             // Diagnóstico: porque é que a gravação anterior parou (fica nos logs).
             try {
-              const { getRecordingStatus } = await import("@/lib/live-egress.server");
-              const { livekitRoomName } = await import("@/lib/livekit.server");
-              const history = await getRecordingStatus({ roomName: livekitRoomName(row.id, "main") });
+              const { getLiveRecordingStatus } = await import("@/lib/live-egress.server");
+              const history = await getLiveRecordingStatus(row.id);
               const last = history
                 .filter((e) => e.endedAt)
                 .sort((a, b) => Number(b.endedAt) - Number(a.endedAt))[0];

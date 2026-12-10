@@ -175,10 +175,14 @@ function EgressComposite() {
           // da página de gravação parava o egress e a live ficava sem gravar
           // até alguém voltar a entrar (lives de 4/12 e 9/12).
           const DR = DisconnectReason as unknown as Record<string, unknown>;
+          // Web Egress (?live=...): nunca termina sozinha; só o servidor a pára
+          // no fim da live. Fica sempre a tentar voltar à sala.
+          const webMode = Boolean(params.get("live"));
           const final =
-            reason === DR.ROOM_DELETED ||
+            !webMode &&
+            (reason === DR.ROOM_DELETED ||
             reason === DR.ROOM_CLOSED ||
-            reason === DR.PARTICIPANT_REMOVED;
+            reason === DR.PARTICIPANT_REMOVED);
           console.warn("[egress-template] disconnected", String(reason), final ? "final" : "retry");
           if (final) {
             console.log("END_RECORDING");
@@ -192,7 +196,8 @@ function EgressComposite() {
       const reconnect = async () => {
         if (reconnecting) return;
         reconnecting = true;
-        for (let attempt = 0; attempt < 12 && !cancelled; attempt++) {
+        const maxAttempts = params.get("live") ? Number.POSITIVE_INFINITY : 12;
+        for (let attempt = 0; attempt < maxAttempts && !cancelled; attempt++) {
           await new Promise((r) => setTimeout(r, Math.min(2000 * (attempt + 1), 20000)));
           try {
             await room.connect(url, token, { autoSubscribe: true });
