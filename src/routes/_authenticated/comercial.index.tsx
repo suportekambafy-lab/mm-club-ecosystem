@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { commercialApplicationsOptions, dailyTeamGoalsOptions, monthlyGoalOptions, mySalesOptions } from "@/lib/commercial/queries";
+import { MetaHero } from "@/components/commercial/meta-hero";
 import { TeamHome } from "@/components/commercial/team-home";
 import { DailyTeamGoals, RevenuePeriods, SalesByChannel } from "@/components/commercial/dashboard-panels";
 import { UpcomingCalls } from "@/components/commercial/scheduled-calls";
@@ -110,6 +111,7 @@ function CommercialHome() {
         {period === "custom" && <span className="flex shrink-0 items-center gap-2 text-xs"><input type="date" aria-label="Desde" value={from} onChange={e => setFrom(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2" />até<input type="date" aria-label="Até" value={to} onChange={e => setTo(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2" /></span>}
       </div>
     </section>
+    <MetaHero revenueCents={goal.revenueCents} goalCents={goal.goalCents} sales={r?.sales ?? null} />
 
     <section aria-label="Indicadores" className="commercial-stagger grid grid-cols-2 gap-3 lg:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
       {kpis.map(k => <div key={k.label} className="crm-numbox crm-card p-3.5 sm:p-4">

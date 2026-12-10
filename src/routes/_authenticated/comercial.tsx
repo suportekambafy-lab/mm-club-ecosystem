@@ -47,11 +47,19 @@ function CommercialLayout() {
       setSigningOut(false);
     }
   }
+  // Menu no formato do CRM de referência (Operação / Equipa), sobre os mesmos ecrãs e as mesmas permissões:
+  // SDR e Closer só veem as suas coisas; receita e equipa ficam para o super admin (pedido do victor, 09/12).
   const groups = [
-    { title: "VENDAS", items: [{ to: "/comercial", label: "Painel", icon: LayoutGrid }, { to: "/comercial/aplicacoes", label: "Pipeline", icon: Kanban }, { to: "/comercial/servicos", label: "Serviços", icon: Store }, { to: "/comercial/vendas", label: "Minhas vendas", icon: Receipt }, ...(!isAdmin && isCloser ? [{ to: "/comercial/mmpay", label: "MMpay", icon: Link2 }] : [])] },
-    // SDR e Closer só veem as suas coisas; receita e equipa ficam para o super admin (pedido do victor, 09/12).
-    ...(isAdmin ? [{ title: "RECEITA", items: [{ to: "/comercial/mmpay", label: "MMpay", icon: Link2 }, { to: "/comercial/recuperacao", label: "Recuperar checkouts", icon: ShoppingCart }, { to: "/comercial/transacoes", label: "Transações", icon: ArrowLeftRight }, { to: "/comercial/ao-vivo", label: "Live View", icon: Radio }] },
-    { title: "EQUIPA", items: [{ to: "/comercial/utilizadores", label: "Utilizadores", icon: Users }, { to: "/comercial/equipa", label: "Equipa", icon: BriefcaseBusiness }, { to: "/comercial/desempenho", label: "Desempenho", icon: BarChart3 }, { to: "/comercial/metas", label: "Metas", icon: Flag }, { to: "/comercial/candidaturas", label: "Candidaturas", icon: UserPlus }] }] : []),
+    { title: "OPERAÇÃO", items: [
+      { to: "/comercial", label: "Início", icon: LayoutGrid },
+      ...(isAdmin ? [{ to: "/comercial/desempenho", label: "Visão geral", icon: BarChart3 }] : []),
+      { to: "/comercial/aplicacoes", label: "Leads", icon: Kanban },
+      { to: "/comercial/servicos", label: "Serviços", icon: Store },
+      { to: "/comercial/vendas", label: "Minhas vendas", icon: Receipt },
+      ...(isAdmin || isCloser ? [{ to: "/comercial/mmpay", label: "MMpay", icon: Link2 }] : []),
+      ...(isAdmin ? [{ to: "/comercial/recuperacao", label: "Recuperar checkouts", icon: ShoppingCart }, { to: "/comercial/transacoes", label: "Transações", icon: ArrowLeftRight }, { to: "/comercial/ao-vivo", label: "Live View", icon: Radio }] : []),
+    ] },
+    ...(isAdmin ? [{ title: "EQUIPA", items: [{ to: "/comercial/equipa", label: "Equipa", icon: BriefcaseBusiness }, { to: "/comercial/utilizadores", label: "Utilizadores", icon: Users }, { to: "/comercial/metas", label: "Metas e recordes", icon: Flag }, { to: "/comercial/candidaturas", label: "Candidaturas", icon: UserPlus }] }] : []),
   ];
   const fullBleed = pathname === "/comercial/ao-vivo";
   // Telemóvel: o separador ativo fica sempre à vista na barra que desliza para o lado.
