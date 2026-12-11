@@ -198,13 +198,25 @@ export async function listSubscriptions() {
     .order("created_at", { ascending: false })
     .limit(300);
   if (error) throw new Error(error.message);
+  // O que já entrou de cada assinatura: a soma das cobranças pagas (inclui valores manuais e marcadas à mão).
+  const paidBySub = new Map<string, number>();
+  const ids = (data ?? []).map(s => s.id);
+  for (let i = 0; i < ids.length; i += 150) {
+    const { data: paid, error: paidErr } = await supabaseAdmin.from("mmpay_subscription_charges").select("subscription_id, amount_cents").eq("status", "paid").in("subscription_id", ids.slice(i, i + 150)).limit(5000);
+    if (paidErr) throw new Error(paidErr.message);
+    for (const c of paid ?? []) paidBySub.set(c.subscription_id, (paidBySub.get(c.subscription_id) ?? 0) + c.amount_cents);
+  }
   return (data ?? []).map(({ viva_initial_order_code, ...s }) => {
     const manual = isManualSubscription(viva_initial_order_code);
+    const paid_cents = paidBySub.get(s.id) ?? 0;
+    // Só se sabe o que falta nos planos com fim definido e ainda em curso.
+    const total_cents = s.total_cycles ? s.total_amount_cents ?? s.amount_cents * s.total_cycles : null;
+    const left_cents = total_cents != null && (s.status === "active" || s.status === "past_due") ? Math.max(0, total_cents - paid_cents) : total_cents != null ? 0 : null;
     // Adicionada à mão e em atraso: não há cobrança automática marcada, mostra-se a data em que a prestação vencia.
     const overdueSince = manual && s.status === "past_due" && !s.next_charge_at && s.started_at
       ? cycleDueDate(new Date(s.started_at), s.billing_interval as BillingInterval, s.billing_interval_count, s.charges_count + 1).toISOString()
       : null;
-    return { ...s, manual, next_charge_at: s.next_charge_at ?? overdueSince };
+    return { ...s, manual, paid_cents, total_cents, left_cents, next_charge_at: s.next_charge_at ?? overdueSince };
   });
 }
 

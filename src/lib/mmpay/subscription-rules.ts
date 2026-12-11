@@ -150,3 +150,19 @@ export function manualSubscriptionPlan(input: {
     leftCents: totalAmountCents == null ? null : totalAmountCents - amountCents * paid,
   };
 }
+
+/** Dias (de calendário, em Lisboa) até uma data: 0 = hoje, negativo = já passou. */
+export function daysUntil(iso: string, now = new Date()): number {
+  const day = (d: Date) => Date.parse(`${d.toLocaleDateString("sv-SE", { timeZone: "Europe/Lisbon" })}T12:00:00Z`);
+  return Math.round((day(new Date(iso)) - day(now)) / 86_400_000);
+}
+
+/** "hoje", "amanhã", "em 12 dias", "ontem", "há 3 dias". */
+export function dueInLabel(iso: string, now = new Date()): string {
+  const d = daysUntil(iso, now);
+  if (d === 0) return "hoje";
+  if (d === 1) return "amanhã";
+  if (d === -1) return "ontem";
+  return d > 0 ? `em ${d} dias` : `há ${-d} dias`;
+}
+

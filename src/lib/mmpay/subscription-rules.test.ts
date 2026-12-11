@@ -96,3 +96,20 @@ describe("assinaturas adicionadas à mão", () => {
     expect(manualRules.manualSubscriptionPlan({ ...base, totalCycles: 2, paidCycles: 9 }).paidDates).toHaveLength(2);
   });
 });
+
+describe("tempo até à próxima cobrança", () => {
+  const now = new Date("2026-12-11T13:55:00.000Z");
+  it("conta dias de calendário em Lisboa", () => {
+    expect(manualRules.daysUntil("2026-12-23T19:38:00.000Z", now)).toBe(12);
+    expect(manualRules.daysUntil("2026-12-11T23:30:00.000Z", now)).toBe(0);
+    expect(manualRules.daysUntil("2026-12-08T09:00:00.000Z", now)).toBe(-3);
+  });
+  it("escreve-o como se diz", () => {
+    expect(manualRules.dueInLabel("2026-12-11T20:00:00.000Z", now)).toBe("hoje");
+    expect(manualRules.dueInLabel("2026-12-12T08:00:00.000Z", now)).toBe("amanhã");
+    expect(manualRules.dueInLabel("2026-12-23T19:38:00.000Z", now)).toBe("em 12 dias");
+    expect(manualRules.dueInLabel("2026-12-10T08:00:00.000Z", now)).toBe("ontem");
+    expect(manualRules.dueInLabel("2026-12-08T09:00:00.000Z", now)).toBe("há 3 dias");
+  });
+});
+

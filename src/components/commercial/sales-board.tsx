@@ -104,7 +104,8 @@ function useFilters(rows: Sale[]) {
   return { filtered, bar };
 }
 
-function Tiles({ items }: { items: [string, string, string][] }) {
+/** Quadro de números do topo (um cartão com quatro células), partilhado por Vendas e Recorrentes. */
+export function Tiles({ items }: { items: [string, string, string][] }) {
   return <section aria-label="Resumo" className="grid grid-cols-2 overflow-hidden rounded-2xl border border-border bg-card lg:grid-cols-4">
     {items.map(([label, value, sub], i) => <div key={label} className={cn("min-w-0 p-5", i % 2 === 1 && "border-l border-border", i >= 2 && "border-t border-border lg:border-t-0", i === 2 && "lg:border-l")}>
       <p className="truncate text-[13px] text-muted-foreground">{label}</p>

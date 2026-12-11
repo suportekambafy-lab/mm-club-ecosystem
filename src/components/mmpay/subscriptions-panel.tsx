@@ -1,21 +1,26 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Plus, Repeat } from "lucide-react";
+import { Plus, Repeat, Search } from "lucide-react";
 import { cancelMmpaySubscription, chargeMmpaySubscriptionNow, createManualMmpaySubscription, deleteMmpaySubscription, listMmpaySubscriptionCharges, listMmpaySubscriptions, markMmpaySubscriptionChargePaid } from "@/lib/mmpay.functions";
-import { intervalLabel, manualSubscriptionPlan, type BillingInterval } from "@/lib/mmpay/subscription-rules";
+import { daysUntil, dueInLabel, intervalLabel, manualSubscriptionPlan, type BillingInterval } from "@/lib/mmpay/subscription-rules";
 import { formatMoney } from "@/lib/billing/types";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
+// Mesmas cores da página Vendas: azul a decorrer, verde tudo pago, vermelho em atraso.
 const STATUS: Record<string, { label: string; cls: string }> = {
   pending: { label: "Pendente", cls: "bg-muted text-muted-foreground" },
-  active: { label: "Ativa", cls: "bg-primary/15 text-primary" },
-  past_due: { label: "Em atraso", cls: "bg-destructive/15 text-destructive" },
+  active: { label: "Ativa", cls: "bg-[oklch(0.95_0.04_250)] text-[oklch(0.45_0.16_255)]" },
+  past_due: { label: "Em atraso", cls: "bg-destructive/10 text-destructive" },
   cancelled: { label: "Cancelada", cls: "bg-muted text-muted-foreground" },
-  completed: { label: "Concluída", cls: "bg-secondary text-secondary-foreground" },
+  completed: { label: "Concluída", cls: "bg-[oklch(0.95_0.05_160)] text-[oklch(0.4_0.11_160)]" },
 };
+type StateFilter = "all" | "active" | "past_due" | "completed" | "cancelled";
+const STATE_FILTERS: [StateFilter, string][] = [["all", "Todas"], ["active", "Ativas"], ["past_due", "Em atraso"], ["completed", "Concluídas"], ["cancelled", "Canceladas"]];
+const TH = "px-4 py-3 text-left text-xs font-medium text-muted-foreground";
+const filterChip = (on: boolean) => cn("whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors", on ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground");
 const date = (d: string | null) => (d ? new Date(d).toLocaleDateString("pt-PT", { timeZone: "Europe/Lisbon" }) : "—");
 
 const FIELD = "w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm outline-none focus:border-primary";
@@ -61,7 +66,7 @@ export function AddSubscriptionButton() {
   });
 
   return <>
-    <Button onClick={() => setOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Adicionar assinatura</Button>
+    <Button variant="outline" onClick={() => setOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Adicionar assinatura</Button>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="max-h-[92vh] max-w-xl overflow-y-auto">
         <DialogHeader>
@@ -104,12 +109,20 @@ export function AddSubscriptionButton() {
   </>;
 }
 
-/** `canManage` (só o super admin, em Recorrentes) mostra "marcar como paga" e "apagar". */
-export function MmpaySubscriptions({ canManage = false }: { canManage?: boolean } = {}) {
+/** `canManage` (só o super admin, em Recorrentes) mostra "marcar como paga" e "apagar". `heading` mostra o título "Assinaturas". */
+export function MmpaySubscriptions({ canManage = false, heading = true }: { canManage?: boolean; heading?: boolean } = {}) {
   const qc = useQueryClient();
   const subs = useQuery({ queryKey: ["mmpay-subs"], queryFn: () => listMmpaySubscriptions() });
   const [openId, setOpenId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
+  const [stateFilter, setStateFilter] = useState<StateFilter>("all");
+  const [needle, setNeedle] = useState("");
+  const [product, setProduct] = useState("");
+  const all = subs.data ?? [];
+  const products = [...new Set(all.map(s => s.product_title))].sort((a, b) => a.localeCompare(b, "pt"));
+  const n = needle.trim().toLocaleLowerCase();
+  const rows = all.filter(s => (stateFilter === "all" || s.status === stateFilter) && (!product || s.product_title === product) && (!n || `${s.customer_name ?? ""} ${s.customer_email}`.toLocaleLowerCase().includes(n)));
+  const countOf = (k: StateFilter) => (k === "all" ? all.length : all.filter(s => s.status === k).length);
   const open = subs.data?.find((s) => s.id === openId) ?? null;
   const charges = useQuery({
     queryKey: ["mmpay-sub-charges", openId],
@@ -168,54 +181,63 @@ export function MmpaySubscriptions({ canManage = false }: { canManage?: boolean 
   });
 
   return (
-    <section aria-label="Assinaturas">
-      <div className="mb-5 flex items-center justify-between">
+    <section aria-label="Assinaturas" className="space-y-4">
+      {heading && <div className="flex items-center justify-between">
         <h2 className="text-xl font-semibold">Assinaturas</h2>
-        <span className="text-sm text-muted-foreground">{subs.data?.length ?? 0}</span>
+        <span className="text-sm text-muted-foreground">{all.length}</span>
+      </div>}
+      <div className="flex flex-wrap items-center gap-2">
+        <div role="tablist" aria-label="Estado" className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-border bg-card p-1">
+          {STATE_FILTERS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={stateFilter === k} onClick={() => setStateFilter(k)} className={filterChip(stateFilter === k)}>{l}<span className="ml-1.5 tabular-nums opacity-70">{countOf(k)}</span></button>)}
+        </div>
+        <label className="relative min-w-[220px] flex-1 sm:max-w-[290px]"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <input value={needle} onChange={(e) => setNeedle(e.target.value)} placeholder="Procurar pelo nome do cliente" className="h-10 w-full rounded-xl border border-border bg-card pl-9 pr-3 text-sm outline-none focus:border-primary" /></label>
+        <select aria-label="Produto" value={product} onChange={(e) => setProduct(e.target.value)} className="h-10 max-w-[240px] rounded-xl border border-border bg-card px-3 text-sm outline-none focus:border-primary">
+          <option value="">Todos os produtos</option>{products.map(p => <option key={p} value={p}>{p}</option>)}
+        </select>
       </div>
       {subs.isLoading ? (
-        <div className="h-24 animate-pulse rounded-2xl border border-border bg-surface-1" />
-      ) : !subs.data?.length ? (
-        <div className="border-y border-border py-12 text-center text-sm text-muted-foreground">
+        <div className="h-24 animate-pulse rounded-2xl border border-border bg-card" />
+      ) : !all.length ? (
+        <div className="rounded-2xl border border-border bg-card py-12 text-center text-sm text-muted-foreground">
           <Repeat className="mx-auto mb-3 h-6 w-6" />
           Ainda não há assinaturas. Aparecem aqui depois do primeiro pagamento.
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-border bg-surface-1">
-          <table className="w-full min-w-[860px] text-sm">
-            <thead className="text-left text-xs uppercase tracking-wider text-muted-foreground">
+        <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+          <table className="w-full min-w-[980px] text-sm">
+            <thead className="bg-muted/40">
               <tr>
-                {["Cliente", "Produto", "Valor", "Periodicidade", "Próxima", "Cobranças", "Duração", "Estado"].map((h) => (
-                  <th key={h} className="px-4 py-3 font-medium">{h}</th>
-                ))}
+                {["Cliente", "Produto", "Plano", "Pagas"].map((h) => <th key={h} className={TH}>{h}</th>)}
+                <th className={cn(TH, "text-right")}>Recebido</th><th className={cn(TH, "text-right")}>Falta</th>
+                <th className={TH}>Próxima cobrança</th><th className={TH}>Estado</th>
               </tr>
             </thead>
             <tbody>
-              {subs.data.map((s) => (
+              {rows.map((s) => {
+                const live = s.status === "active" || s.status === "past_due";
+                const late = Boolean(s.next_charge_at) && live && (s.status === "past_due" || daysUntil(s.next_charge_at!) < 0);
+                return (
                 <tr key={s.id} onClick={() => setOpenId(s.id)} className="cursor-pointer border-t border-border hover:bg-muted/40">
-                  <td className="px-4 py-3"><p className="font-medium">{s.customer_name ?? "—"}</p><p className="text-xs text-muted-foreground">{s.customer_email}</p></td>
-                  <td className="px-4 py-3">{s.product_title}</td>
-                  <td className="px-4 py-3">
-                    {s.total_amount_cents && s.total_cycles ? (
-                      <>
-                        <p>{formatMoney(s.total_amount_cents, s.currency)}</p>
-                        <p className="text-xs text-muted-foreground">{s.total_cycles}x de {formatMoney(s.amount_cents, s.currency)}</p>
-                      </>
-                    ) : (
-                      formatMoney(s.amount_cents, s.currency)
-                    )}
+                  <td className="max-w-[260px] px-4 py-3.5"><p className="truncate font-semibold">{s.customer_name ?? "—"}</p><p className="truncate text-xs text-muted-foreground">{s.customer_email}</p></td>
+                  <td className="max-w-[190px] truncate px-4 py-3.5 text-muted-foreground">{s.product_title}{s.manual ? <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">à mão</span> : null}</td>
+                  <td className="px-4 py-3.5">
+                    <p className="font-bold tabular-nums">{formatMoney(s.total_cents ?? s.amount_cents, s.currency)}</p>
+                    <p className="whitespace-nowrap text-xs text-muted-foreground">{s.total_cycles ? `${s.total_cycles}x de ${formatMoney(s.amount_cents, s.currency)} · ` : ""}{intervalLabel(s.billing_interval as BillingInterval, s.billing_interval_count)}{s.total_cycles ? "" : " · sem fim"}</p>
                   </td>
-                  <td className="px-4 py-3">{intervalLabel(s.billing_interval as BillingInterval, s.billing_interval_count)}</td>
-                  <td className="px-4 py-3">{date(s.next_charge_at)}</td>
-                  <td className="px-4 py-3">{s.charges_count}{s.total_cycles ? ` / ${s.total_cycles}` : ""}</td>
-                  <td className="px-4 py-3">{s.total_cycles ? `${s.total_cycles} cobranças` : "Indeterminada"}</td>
-                  <td className="px-4 py-3"><span className={cn("rounded-full px-2.5 py-1 text-xs", STATUS[s.status]?.cls)}>{STATUS[s.status]?.label ?? s.status}</span></td>
+                  <td className="px-4 py-3.5 tabular-nums">{s.charges_count}{s.total_cycles ? ` / ${s.total_cycles}` : ""}</td>
+                  <td className="px-4 py-3.5 text-right tabular-nums">{formatMoney(s.paid_cents, s.currency)}</td>
+                  <td className="px-4 py-3.5 text-right font-bold tabular-nums">{s.left_cents == null ? "—" : formatMoney(s.left_cents, s.currency)}</td>
+                  <td className="px-4 py-3.5">{s.next_charge_at && live ? <><p className="tabular-nums">{date(s.next_charge_at)}</p><p className={cn("text-xs", late ? "font-semibold text-destructive" : "text-muted-foreground")}>{s.status === "past_due" ? `venceu ${dueInLabel(s.next_charge_at)}` : dueInLabel(s.next_charge_at)}</p></> : <span className="text-muted-foreground">—</span>}</td>
+                  <td className="px-4 py-3.5"><span className={cn("inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium", STATUS[s.status]?.cls)}>{STATUS[s.status]?.label ?? s.status}</span></td>
                 </tr>
-              ))}
+              ); })}
             </tbody>
           </table>
+          {!rows.length && <p className="py-12 text-center text-sm text-muted-foreground">Nenhuma assinatura com estes filtros.</p>}
         </div>
       )}
+      {canManage && all.length > 0 && <p className="text-xs text-muted-foreground">Carrega numa assinatura para ver as cobranças, marcar uma prestação como paga, cancelar ou apagar.</p>}
 
       <Dialog open={Boolean(open)} onOpenChange={(o) => !o && setOpenId(null)}>
         <DialogContent className="max-w-2xl">
