@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { listCommissions, saveCommission, saveEurBrlRate } from "@/lib/commercial/commission.functions";
 import { describeRule, parsePercent, type CommissionRule } from "@/lib/commercial/commission-rules";
 import { teamRoleLabel } from "@/lib/commercial/team-roles";
-import { listCommercialTeam, addCommercialTeamMember, updateCommercialTeamMember, removeCommercialTeamMember, syncTeamAccess, type TeamRole } from "@/lib/commercial/team.functions";
+import { listCommercialTeam, addCommercialTeamMember, updateCommercialTeamMember, removeCommercialTeamMember, sendTeamAccess, syncTeamAccess, type TeamRole } from "@/lib/commercial/team.functions";
 
 const teamOptions = queryOptions({ queryKey: ["commercial-team"], queryFn: () => listCommercialTeam() });
 type Member = Awaited<ReturnType<typeof listCommercialTeam>>[number];
@@ -56,7 +56,7 @@ function CommercialTeam() {
     <div className="mb-10 flex items-center justify-between border-b border-border pb-4 text-xs text-muted-foreground"><span>Comercial / Equipa</span><span>MM Club</span></div>
     <div className="commercial-team-layout">
       <header className="commercial-team-intro"><p className="mb-5 text-xs font-medium text-commercial-accent">EQUIPA COMERCIAL</p><h1 className="commercial-page-heading">A nossa equipa</h1><p className="mt-5 max-w-xs text-sm leading-7 text-muted-foreground">Sócios, gestor comercial, SDR, closers e atendentes do MM Club.</p><div className="mt-8 h-px w-12 bg-commercial-accent" />
-        {isAdmin && <Button className="mt-8" onClick={() => setAdding(true)}><Plus /> Adicionar colaborador</Button>}
+        {isAdmin && <div className="mt-8 flex flex-wrap gap-2"><Button onClick={() => setAdding(true)}><Plus /> Adicionar colaborador</Button><SendAccessButton /></div>}
         {isAdmin && commissions.data && <RateEditor rate={commissions.data.eurBrlRate} onDone={() => qc.invalidateQueries({ queryKey: ["commercial-commissions"] })} />}
       </header>
       <div className="commercial-stagger grid gap-6 sm:grid-cols-2">{data.map(m => { const photo = m.photo ?? fallbackPhoto(m.name); return <article key={m.id} className="commercial-person overflow-hidden rounded-lg border border-border bg-card">
@@ -115,6 +115,22 @@ function EditDialog({ member, onClose, onDone }: { member: Member; onClose: () =
     <DialogFooter><Button variant="ghost" onClick={onClose}>Cancelar</Button><Button disabled={busy || name.trim().length < 2 || !roles.length} onClick={save}>{busy ? "A guardar…" : "Guardar"}</Button></DialogFooter></DialogContent></Dialog>;
 }
 
+
+/** Envia a toda a equipa o email para escolher a palavra-passe e entrar no Comercial. */
+function SendAccessButton() {
+  const [busy, setBusy] = useState(false);
+  async function send() {
+    if (!window.confirm("Enviar agora a toda a equipa o email de acesso ao Comercial? Cada pessoa recebe uma ligação para escolher a palavra-passe e entrar.")) return;
+    setBusy(true);
+    try {
+      const r = await sendTeamAccess();
+      if (r.sent.length) toast.success(`Email de acesso enviado a ${r.sent.join(", ")}.`, { duration: 15000 });
+      if (r.failed.length) toast.error(`Não foi possível enviar a ${r.failed.join(", ")}. Tenta de novo daqui a uns minutos.`, { duration: 15000 });
+      if (!r.sent.length && !r.failed.length) toast.info("Não há mais ninguém na equipa.");
+    } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
+  }
+  return <Button variant="outline" disabled={busy} onClick={send}>{busy ? "A enviar…" : "Enviar acesso à equipa"}</Button>;
+}
 
 function RateEditor({ rate, onDone }: { rate: number; onDone: () => void }) {
   const [value, setValue] = useState(String(rate).replace(".", ","));

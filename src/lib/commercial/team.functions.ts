@@ -232,3 +232,33 @@ export const removeCommercialTeamMember = createServerFn({ method: "POST" }).mid
     await db.from("entitlement_grants").update({ revoked_at: new Date().toISOString() }).eq("user_id", data.userId).is("revoked_at", null);
     return { ok: true };
   });
+
+/**
+ * "Enviar acesso à equipa": cada pessoa da equipa (SDR, closers e suporte) recebe o email para escolher a sua
+ * palavra-passe e entrar no Comercial. Não muda a palavra-passe de ninguém: quem não usar a ligação continua
+ * a entrar como antes. Só o fundador, e nunca para a própria conta.
+ */
+export const sendTeamAccess = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  await assertAdmin(context as Ctx);
+  const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+  const [roles, agents] = await Promise.all([
+    db.from("user_roles").select("user_id").in("role", ["sdr", "closer"]),
+    (db as any).from("support_agents").select("user_id").eq("active", true),
+  ]);
+  if (roles.error || agents.error) throw new Error("Não foi possível carregar a equipa.");
+  const ids = [...new Set([...(roles.data ?? []), ...((agents.data ?? []) as { user_id: string }[])].map(r => r.user_id))].filter(id => id !== context.userId);
+  const { data: profiles } = ids.length ? await db.from("profiles").select("id, display_name").in("id", ids) : { data: [] };
+  const sent: string[] = []; const failed: string[] = [];
+  for (const id of ids) {
+    const name = (profiles ?? []).find(p => p.id === id)?.display_name ?? "Membro";
+    const { data: u } = await db.auth.admin.getUserById(id);
+    const email = u?.user?.email;
+    const banned = Boolean((u?.user as { banned_until?: string | null } | undefined)?.banned_until && Date.parse(String((u?.user as { banned_until?: string | null }).banned_until)) > Date.now());
+    if (!email || banned) { failed.push(name); continue; }
+    const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo: `${SITE}/reset-password?next=${encodeURIComponent("/comercial")}` });
+    if (error) failed.push(name); else sent.push(name);
+  }
+  await db.from("admin_action_log").insert({ actor_id: context.userId, action: "commercial.send_team_access", entity_type: "commercial_team", after: { sent: sent.length, failed: failed.length } } as never).then(() => null, () => null);
+  return { sent, failed };
+});
+
