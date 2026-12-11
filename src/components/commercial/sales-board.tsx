@@ -107,12 +107,15 @@ function useFilters(rows: Sale[]) {
 
 /** Quadro de números do topo (um cartão com quatro células), partilhado por Vendas e Recorrentes. */
 export function Tiles({ items }: { items: [string, string, string][] }) {
-  return <section aria-label="Resumo" className="grid grid-cols-2 overflow-hidden rounded-2xl border border-border bg-card lg:grid-cols-4">
-    {items.map(([label, value, sub], i) => <div key={label} className={cn("min-w-0 p-5", i % 2 === 1 && "border-l border-border", i >= 2 && "border-t border-border lg:border-t-0", i === 2 && "lg:border-l")}>
-      <p className="truncate text-[13px] text-muted-foreground">{label}</p>
-      <p className="mt-1.5 truncate text-[26px] font-bold leading-tight tabular-nums">{value}</p>
-      <p className="mt-1.5 min-h-4 truncate text-xs text-muted-foreground">{sub}</p>
-    </div>)}
+  const cols = items.length >= 5 ? "lg:grid-cols-5" : "lg:grid-cols-4";
+  return <section aria-label="Resumo" className="overflow-hidden rounded-2xl border border-border bg-card">
+    <div className={cn("-ml-px -mt-px grid grid-cols-2", cols)}>
+      {items.map(([label, value, sub]) => <div key={label} className="min-w-0 border-l border-t border-border p-5">
+        <p className="truncate text-[13px] text-muted-foreground">{label}</p>
+        <p className="mt-1.5 truncate text-[26px] font-bold leading-tight tabular-nums">{value}</p>
+        <p className="mt-1.5 min-h-4 truncate text-xs text-muted-foreground" title={sub}>{sub}</p>
+      </div>)}
+    </div>
   </section>;
 }
 
@@ -130,23 +133,19 @@ export function SalesBoard({ tab, readOnly = false }: { tab: "geral" | "registo"
   const [open, setOpen] = useState<Sale | null>(null);
   const t = summarizeSales(filtered);
   const outside = q.data?.totals;
-  const tiles: [string, string, string][] = [
-    ["Faturamento bruto", q.data ? formatSaleAmount(t.grossCents) : "…", "valor contratado"],
-    ["Recebido destas vendas", q.data ? formatSaleAmount(t.receivedCents) : "…", "o que já entrou"],
-    ["Por receber", q.data ? formatSaleAmount(t.pendingCents) : "…", t.partial ? `${t.partial} ${t.partial === 1 ? "venda com prestações" : "vendas com prestações"} por pagar` : ""],
-    ["Vendas", q.data ? String(t.count) : "…", q.data ? `${t.avista} à vista · ${t.recorrente} ${t.recorrente === 1 ? "recorrente" : "recorrentes"}${t.manual ? ` · ${t.manual} à mão` : ""} · lives e links diretos fora` : ""],
-  ];
   // Caixa do período: o que entrou de facto nestas datas, separando as vendas do período das prestações de meses anteriores.
   const flowFn = useServerFn(recurringCashflowReport);
   const flow = useQuery({ queryKey: ["commercial-recurring-cashflow", range?.fromIso, range?.toIso], queryFn: () => flowFn({ data: range! }), enabled: Boolean(range) && tab === "geral", refetchInterval: 60_000 });
-  const firstCents = commercial.reduce((sum, s) => sum + (s.firstCents ?? Math.min(s.cents, s.grossCents)), 0);
   const f = flow.data;
-  const fromPeriod = f ? firstCents + f.receivedSameCents : null;
-  const cashTiles: [string, string, string][] = [
-    ["Caixa do período", f && fromPeriod != null ? formatSaleAmount(fromPeriod + f.receivedOlderCents) : flow.isError ? "Erro" : "…", "tudo o que entrou nestas datas"],
-    ["Das vendas deste período", fromPeriod != null ? formatSaleAmount(fromPeriod) : "…", f && f.pendingSameCents > 0 ? `ainda ${formatSaleAmount(f.pendingSameCents)} previstos nestas datas` : "entradas e prestações já pagas"],
-    ["Recorrentes de meses anteriores", f ? formatSaleAmount(f.receivedOlderCents) : "…", f ? `recebido de ${formatSaleAmount(f.expectedOlderCents)} previstos` : ""],
-    ["Falta entrar dos anteriores", f ? formatSaleAmount(f.pendingOlderCents + f.overdueOlderCents) : "…", f ? (f.overdueOlderCents > 0 ? `${formatSaleAmount(f.overdueOlderCents)} em atraso` : `${f.items.filter(i => i.kind === "prevista").length} prestações por cobrar nestas datas`) : ""],
+  const toCome = f ? f.pendingOlderCents + f.overdueOlderCents + f.pendingSameCents : 0;
+  const due = f ? f.items.filter(i => i.kind !== "recebida").length : 0;
+  // Uma só linha, só deste período (pedido do Victor, 11/12): bruto, líquido, recorrentes antigos recebidos, recorrentes por receber e vendas.
+  const tiles: [string, string, string][] = [
+    ["Faturamento bruto", q.data ? formatSaleAmount(t.grossCents) : "…", "valor das vendas fechadas neste período"],
+    ["Líquido (já recebido)", q.data ? formatSaleAmount(t.receivedCents) : "…", t.pendingCents > 0 ? `faltam ${formatSaleAmount(t.pendingCents)} destas vendas` : "destas vendas, já entrou tudo"],
+    ["Recebido de recorrentes antigos", f ? formatSaleAmount(f.receivedOlderCents) : flow.isError ? "Erro" : "…", "prestações de vendas de meses anteriores"],
+    ["Por receber dos recorrentes", f ? formatSaleAmount(toCome) : flow.isError ? "Erro" : "…", f ? (f.overdueOlderCents > 0 ? `${formatSaleAmount(f.overdueOlderCents)} em atraso` : due ? `${due} ${due === 1 ? "prestação" : "prestações"} até ao fim do período` : "nada por cobrar neste período") : ""],
+    ["Vendas", q.data ? String(t.count) : "…", q.data ? `${t.avista} à vista · ${t.recorrente} ${t.recorrente === 1 ? "recorrente" : "recorrentes"}${t.manual ? ` · ${t.manual} à mão` : ""}` : ""],
   ];
   const groups = useMemo(() => {
     const m = new Map<string, { label: string; rows: Sale[] }>();
@@ -157,11 +156,9 @@ export function SalesBoard({ tab, readOnly = false }: { tab: "geral" | "registo"
   return <div className="space-y-4">
     {control}
     {tab === "geral" && <Tiles items={tiles} />}
-    {tab === "geral" && range && <section aria-label="Caixa do período" className="space-y-2">
-      <p className="text-sm font-semibold">Caixa do período <span className="ml-1.5 text-xs font-normal text-muted-foreground">O que entrou nestas datas e o que ainda é suposto entrar dos recorrentes de meses anteriores. Não muda com os filtros.</span></p>
-      <Tiles items={cashTiles} />
+    {tab === "geral" && range && <section aria-label="Recorrentes antigos neste período">
       {f && f.items.length > 0 && <details className="rounded-2xl border border-border bg-card">
-        <summary className="cursor-pointer px-5 py-3 text-sm font-medium">Prestações de meses anteriores nestas datas ({f.items.length})</summary>
+        <summary className="cursor-pointer px-5 py-3 text-sm font-medium">Ver as {f.items.length} prestações de recorrentes antigos deste período</summary>
         <div className="overflow-x-auto border-t border-border"><table className="w-full min-w-[720px] text-sm">
           <thead className="bg-muted/40"><tr>{["Data", "Cliente", "Produto", "Prestação", "Responsável", "Estado"].map(h => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Valor</th></tr></thead>
           <tbody>{f.items.map(i => <tr key={`${i.subscriptionId}-${i.kind}-${i.cycle}`} className="border-t border-border">
