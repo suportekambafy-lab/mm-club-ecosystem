@@ -8,7 +8,7 @@ describe("caixa dos recorrentes no período", () => {
   it("plano de novembro com prestação marcada para dezembro conta como prevista", () => {
     const r = recurringCashflow([sub({})], [], from, to);
     expect(r).toMatchObject({ receivedOlderCents: 0, pendingOlderCents: 33234, expectedOlderCents: 33234 });
-    expect(r.items).toEqual([{ subscriptionId: "s", kind: "prevista", at: "2026-12-23T19:00:00.000Z", cents: 33234, cycle: 2 }]);
+    expect(r.items).toEqual([{ subscriptionId: "s", kind: "prevista", at: "2026-12-23T19:00:00.000Z", cents: 33234, cycle: 2, older: true }]);
   });
   it("depois de paga passa de prevista a recebida e o previsto não muda", () => {
     const r = recurringCashflow([sub({ chargesCount: 2, nextChargeAt: "2027-01-23T19:00:00.000Z" })], [{ subscriptionId: "s", at: "2026-12-23T19:05:00.000Z", cents: 33234, cycle: 2 }], from, to);
@@ -17,7 +17,7 @@ describe("caixa dos recorrentes no período", () => {
   it("venda do próprio mês: a segunda prestação paga no mês fica nas vendas do período", () => {
     const r = recurringCashflow([sub({ id: "m", startedAt: "2026-12-07T16:40:00.000Z", chargesCount: 2, totalCycles: 2, status: "completed", nextChargeAt: null })], [{ subscriptionId: "m", at: "2026-12-11T16:50:00.000Z", cents: 35000, cycle: 2 }], from, to);
     expect(r).toMatchObject({ receivedSameCents: 35000, receivedOlderCents: 0, expectedOlderCents: 0 });
-    expect(r.items).toEqual([]);
+    expect(r.items).toEqual([{ subscriptionId: "m", kind: "recebida", at: "2026-12-11T16:50:00.000Z", cents: 35000, cycle: 2, older: false }]);
   });
   it("em atraso conta no previsto e fica assinalada", () => {
     const r = recurringCashflow([sub({ status: "past_due", nextChargeAt: null })], [], from, to);

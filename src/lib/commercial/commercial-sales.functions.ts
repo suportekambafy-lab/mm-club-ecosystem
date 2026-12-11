@@ -74,6 +74,60 @@ export const setSubscriptionSeller = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/**
+ * Vendas: corrige o closer e o SDR de uma venda (pedido do Victor, 11/12/2026: tem de dar para mudar em qualquer venda).
+ * - Closer: fica no lead fechado (quem fechou) e no pagamento; numa venda marcada só no pagamento, fica no pagamento.
+ * - SDR: é quem marcou a call do lead dessa venda; só há onde guardar quando a venda tem lead.
+ * A base de dados recalcula as comissões do lead quando o closer é gravado, por isso grava-se sempre junto.
+ */
+export const setSalePeople = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ kind: z.enum(["lead", "mmpay"]), id: z.string().uuid(), closerId: z.string().uuid().nullable(), sdrId: z.string().uuid().nullable() }).parse(d))
+  .handler(async ({ context, data }) => {
+    const { assertCommercialSuperAdmin } = await import("./super-admin");
+    await assertCommercialSuperAdmin(context, "Sem permissão para corrigir vendas.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as any;
+    for (const person of [data.closerId, data.sdrId]) if (person && !(await canOwnSales(db, person))) throw new Error("Essa pessoa não é da equipa.");
+    type LeadRef = { id: string; status: string; sale_closed_by: string | null; call_scheduled_by: string | null };
+    let payment: { id: string; status: string; email: string | null } | null = null;
+    let lead: LeadRef | null = null;
+    const cols = "id, status, sale_closed_by, call_scheduled_by";
+    if (data.kind === "lead") {
+      const { data: l } = await db.from("leads").select(cols).eq("id", data.id).maybeSingle();
+      if (!l || l.status !== "fechou") throw new Error("Venda não encontrada.");
+      lead = l;
+    } else {
+      const { data: p } = await db.from("mmpay_payments").select("id, status, email").eq("id", data.id).maybeSingle();
+      if (!p) throw new Error("Venda não encontrada.");
+      if (p.status !== "paid") throw new Error("Só vendas pagas podem ser corrigidas.");
+      payment = p;
+      const { data: closed } = await db.from("leads").select(cols).eq("status", "fechou").eq("sale_payment_id", p.id).limit(1);
+      lead = closed?.[0] ?? null;
+      if (!lead && p.email) {
+        // Venda marcada só no pagamento: o lead com o mesmo email é o desta venda (é dele que vem o SDR).
+        const { normalizeEmail } = await import("./commercial-scope-rules");
+        const email = normalizeEmail(p.email).replace(/[,()%*]/g, "");
+        if (email) { const { data: byEmail } = await db.from("leads").select(cols).neq("status", "incompleto").ilike("email", email).order("created_at", { ascending: false }).limit(1); lead = byEmail?.[0] ?? null; }
+      }
+    }
+    if (data.sdrId !== (lead?.call_scheduled_by ?? null) && !lead) throw new Error("Esta venda não tem lead no Kanban, por isso não há onde guardar o SDR. Fica sem SDR.");
+    const closedLead = lead?.status === "fechou" ? lead : null;
+    if (lead) {
+      const patch: Record<string, unknown> = { call_scheduled_by: data.sdrId };
+      // Gravar o closer no lead fechado faz a base recalcular as duas comissões (closer e SDR).
+      if (closedLead) patch.sale_closed_by = data.closerId;
+      const { error } = await db.from("leads").update(patch).eq("id", lead.id);
+      if (error) throw new Error("Não foi possível guardar o closer e o SDR no lead.");
+    }
+    if (payment) {
+      const { error } = await db.from("mmpay_payments").update({ sale_channel: "closer", seller_id: data.closerId }).eq("id", payment.id);
+      if (error) throw new Error("Não foi possível guardar o closer.");
+    }
+    await db.from("admin_action_log").insert({ actor_id: context.userId, action: "commercial.set_sale_people", entity_type: data.kind === "lead" ? "lead" : "mmpay_payment", entity_id: data.id, before: { closer_id: closedLead?.sale_closed_by ?? null, sdr_id: lead?.call_scheduled_by ?? null }, after: { closer_id: data.closerId, sdr_id: data.sdrId, lead_id: lead?.id ?? null } }).then(() => null, () => null);
+    return { ok: true };
+  });
+
 export const setSaleCommercial = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ paymentId: z.string().uuid(), commercial: z.boolean(), sellerId: z.string().uuid().nullable().optional() }).parse(d))

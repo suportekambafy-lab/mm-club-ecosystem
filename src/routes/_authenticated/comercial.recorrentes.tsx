@@ -26,14 +26,18 @@ function Recurring() {
   const left = open.reduce((t, s) => t + (s.left_cents ?? 0), 0);
   const received = open.reduce((t, s) => t + s.paid_cents, 0);
   const upcoming = open.filter(s => s.next_charge_at).sort((a, b) => a.next_charge_at!.localeCompare(b.next_charge_at!));
-  const in30 = upcoming.filter(s => { const d = daysUntil(s.next_charge_at!); return d >= 0 && d <= 30; });
+  // Mesma conta da página Vendas: prestações com data até ao fim deste mês, mais as que estão em atraso.
+  const monthKey = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Lisbon" }).slice(0, 7);
+  const sameMonth = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Europe/Lisbon" }).slice(0, 7) === monthKey;
+  const canCharge = (s: (typeof open)[number]) => !s.total_cycles || s.charges_count < s.total_cycles;
+  const in30 = open.filter(s => canCharge(s) && (s.status === "past_due" || (s.next_charge_at != null && sameMonth(s.next_charge_at))));
   const next = upcoming.find(s => s.status === "active" && daysUntil(s.next_charge_at!) >= 0) ?? null;
   const ready = Boolean(subs.data);
   const v = (text: string) => (subs.isError ? "Erro" : ready ? text : "…");
   const tiles: [string, string, string][] = [
     ["Assinaturas ativas", v(String(count("active"))), ready ? `${count("past_due")} em atraso · ${count("completed")} ${count("completed") === 1 ? "concluída" : "concluídas"}` : ""],
     ["Falta receber", v(formatSaleAmount(left)), ready ? `já entrou ${formatSaleAmount(received)} destes planos` : ""],
-    ["Próximos 30 dias", v(formatSaleAmount(in30.reduce((t, s) => t + s.amount_cents, 0))), ready ? `${in30.length} ${in30.length === 1 ? "cobrança prevista" : "cobranças previstas"}` : ""],
+    ["A receber este mês", v(formatSaleAmount(in30.reduce((t, s) => t + s.amount_cents, 0))), ready ? `${in30.length} ${in30.length === 1 ? "prestação" : "prestações"} até ao fim do mês` : ""],
     ["Próxima cobrança", v(next ? dueInLabel(next.next_charge_at!) : "—"), next ? `${new Date(next.next_charge_at!).toLocaleDateString("pt-PT", { timeZone: "Europe/Lisbon" })} · ${formatSaleAmount(next.amount_cents)}` : ""],
   ];
   return <div className="commercial-enter space-y-5">

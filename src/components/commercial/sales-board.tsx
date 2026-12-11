@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { StaffAvatar } from "@/components/commercial/staff-avatar";
-import { listCommercialSales, setSaleCommercial } from "@/lib/commercial/commercial-sales.functions";
+import { listCommercialSales, setSaleCommercial, setSalePeople } from "@/lib/commercial/commercial-sales.functions";
 import { recurringCashflowReport } from "@/lib/commercial/crm.functions";
 import { ORIGIN_LABEL } from "@/lib/commercial/commercial-scope-rules";
 import {
@@ -142,9 +142,9 @@ export function SalesBoard({ tab, readOnly = false }: { tab: "geral" | "registo"
   // Uma só linha, só deste período (pedido do Victor, 11/12): bruto, líquido, recorrentes antigos recebidos, recorrentes por receber e vendas.
   const tiles: [string, string, string][] = [
     ["Faturamento bruto", q.data ? formatSaleAmount(t.grossCents) : "…", "valor das vendas fechadas neste período"],
-    ["Líquido (já recebido)", q.data ? formatSaleAmount(t.receivedCents) : "…", t.pendingCents > 0 ? `faltam ${formatSaleAmount(t.pendingCents)} destas vendas` : "destas vendas, já entrou tudo"],
-    ["Recebido de recorrentes antigos", f ? formatSaleAmount(f.receivedOlderCents) : flow.isError ? "Erro" : "…", "prestações de vendas de meses anteriores"],
-    ["Por receber dos recorrentes", f ? formatSaleAmount(toCome) : flow.isError ? "Erro" : "…", f ? (f.overdueOlderCents > 0 ? `${formatSaleAmount(f.overdueOlderCents)} em atraso` : due ? `${due} ${due === 1 ? "prestação" : "prestações"} até ao fim do período` : "nada por cobrar neste período") : ""],
+    ["Líquido (já recebido)", q.data ? formatSaleAmount(t.receivedCents) : "…", t.pendingCents > 0 ? `entradas e prestações pagas · faltam ${formatSaleAmount(t.pendingCents)}` : "entradas e prestações pagas destas vendas"],
+    ["Recebido de recorrentes", f ? formatSaleAmount(f.receivedSameCents + f.receivedOlderCents) : flow.isError ? "Erro" : "…", f ? `${formatSaleAmount(f.receivedSameCents)} de vendas deste período · ${formatSaleAmount(f.receivedOlderCents)} de meses anteriores` : ""],
+    ["Por receber dos recorrentes", f ? formatSaleAmount(toCome) : flow.isError ? "Erro" : "…", f ? (f.overdueOlderCents > 0 ? `${formatSaleAmount(f.overdueOlderCents)} em atraso` : due ? `${due} ${due === 1 ? "prestação" : "prestações"} com data neste período` : "nada por cobrar neste período") : ""],
     ["Vendas", q.data ? String(t.count) : "…", q.data ? `${t.avista} à vista · ${t.recorrente} ${t.recorrente === 1 ? "recorrente" : "recorrentes"}${t.manual ? ` · ${t.manual} à mão` : ""}` : ""],
   ];
   const groups = useMemo(() => {
@@ -156,16 +156,17 @@ export function SalesBoard({ tab, readOnly = false }: { tab: "geral" | "registo"
   return <div className="space-y-4">
     {control}
     {tab === "geral" && <Tiles items={tiles} />}
-    {tab === "geral" && range && <section aria-label="Recorrentes antigos neste período">
+    {tab === "geral" && range && <section aria-label="Prestações de recorrentes neste período">
       {f && f.items.length > 0 && <details className="rounded-2xl border border-border bg-card">
-        <summary className="cursor-pointer px-5 py-3 text-sm font-medium">Ver as {f.items.length} prestações de recorrentes antigos deste período</summary>
+        <summary className="cursor-pointer px-5 py-3 text-sm font-medium">Ver as {f.items.length} prestações de recorrentes deste período (recebidas e por receber)</summary>
         <div className="overflow-x-auto border-t border-border"><table className="w-full min-w-[720px] text-sm">
-          <thead className="bg-muted/40"><tr>{["Data", "Cliente", "Produto", "Prestação", "Responsável", "Estado"].map(h => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Valor</th></tr></thead>
+          <thead className="bg-muted/40"><tr>{["Data", "Cliente", "Produto", "Prestação", "Venda de", "Responsável", "Estado"].map(h => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Valor</th></tr></thead>
           <tbody>{f.items.map(i => <tr key={`${i.subscriptionId}-${i.kind}-${i.cycle}`} className="border-t border-border">
             <td className="px-4 py-3 tabular-nums text-muted-foreground">{i.at ? day(i.at) : "—"}</td>
             <td className="max-w-[220px] truncate px-4 py-3 font-medium">{i.buyer ?? "Cliente"}</td>
             <td className="max-w-[170px] truncate px-4 py-3 text-muted-foreground">{i.product ?? "—"}</td>
             <td className="px-4 py-3 tabular-nums">{i.cycle}{i.cycles ? `/${i.cycles}` : ""}</td>
+            <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{i.older ? "mês anterior" : "este período"}</td>
             <td className="max-w-[180px] px-4 py-3"><Person id={i.sellerId} name={i.seller} empty="Sem responsável" /></td>
             <td className="px-4 py-3"><Pill className={i.kind === "recebida" ? STATE_CLS.pago : i.kind === "atraso" ? STATE_CLS.atraso : STATE_CLS.parcial}>{i.kind === "recebida" ? "Recebida" : i.kind === "atraso" ? "Em atraso" : "Por cobrar"}</Pill></td>
             <td className="px-4 py-3 text-right font-semibold tabular-nums">{formatSaleAmount(i.cents)}</td>
@@ -180,13 +181,14 @@ export function SalesBoard({ tab, readOnly = false }: { tab: "geral" | "registo"
     {bar}
     {!range && <Empty loading={false} error={false} text="Escolhe as datas." />}
     {range && tab === "geral" && <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-      <table className="w-full min-w-[920px] text-sm">
-        <thead className="bg-muted/40"><tr>{["Lead", "Produto", "Closer", "Pagamento", "Data", "Estado"].map(h => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Recebido</th><th className={cn(TH, "text-right")}>Valor</th></tr></thead>
+      <table className="w-full min-w-[1080px] text-sm">
+        <thead className="bg-muted/40"><tr>{["Lead", "Produto", "Closer", "SDR", "Pagamento", "Data", "Estado"].map(h => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Recebido</th><th className={cn(TH, "text-right")}>Valor</th></tr></thead>
         <tbody>
           {filtered.map(s => { const st = saleState(s); const kind = payKind(s); return <tr key={`${s.kind}:${s.id}`} onClick={() => setOpen(s)} className="cursor-pointer border-t border-border hover:bg-muted/40">
             <td className="max-w-[240px] px-4 py-3.5"><p className="truncate font-semibold">{s.buyer || s.email || "Cliente"}</p></td>
             <td className="max-w-[180px] truncate px-4 py-3.5 text-muted-foreground">{s.product ?? "—"}</td>
-            <td className="max-w-[200px] px-4 py-3.5"><Person id={s.sellerId} name={s.seller} empty="Sem closer" /></td>
+            <td className="max-w-[190px] px-4 py-3.5"><Person id={s.sellerId} name={s.seller} empty="Sem closer" /></td>
+            <td className="max-w-[190px] px-4 py-3.5"><Person id={s.sdrId} name={s.sdr} empty="Sem SDR" /></td>
             <td className="px-4 py-3.5"><Pill className={KIND_CLS[kind]}>{payLabel(s)}</Pill></td>
             <td className="px-4 py-3.5 tabular-nums text-muted-foreground" title={fullWhen(s.at)}>{day(s.at)}</td>
             <td className="px-4 py-3.5"><Pill className={STATE_CLS[st]}>{SALE_STATE_LABEL[st]}</Pill></td>
@@ -290,10 +292,28 @@ function useSaleChange(done?: () => void) {
 
 /** Ficha de uma venda: tudo o que se sabe dela e, no que foi marcado no pagamento, quem vendeu. */
 function SaleDetail({ sale, staff, onClose, readOnly = false }: { sale: Sale | null; staff: SalesData["staff"]; onClose: () => void; readOnly?: boolean }) {
-  const { busy, change } = useSaleChange(onClose);
-  const [seller, setSeller] = useState<string | null>(null);
-  const editable = Boolean(!readOnly && sale && sale.kind === "mmpay" && sale.origin === "closer" && !sale.byLead);
-  const chosen = seller ?? sale?.sellerId ?? "";
+  const qc = useQueryClient();
+  const saveFn = useServerFn(setSalePeople);
+  const [busy, setBusy] = useState(false);
+  const [closerPick, setCloserPick] = useState<string | null>(null);
+  const [sdrPick, setSdrPick] = useState<string | null>(null);
+  // O closer muda-se em qualquer venda; o SDR precisa de um lead no Kanban onde ficar guardado.
+  const editable = Boolean(!readOnly && sale && (sale.kind === "lead" || sale.kind === "mmpay"));
+  const canSdr = Boolean(sale?.leadId);
+  const closer = closerPick ?? sale?.sellerId ?? "";
+  const sdr = sdrPick ?? sale?.sdrId ?? "";
+  const changed = Boolean(sale) && (closer !== (sale!.sellerId ?? "") || sdr !== (sale!.sdrId ?? ""));
+  const reset = () => { setCloserPick(null); setSdrPick(null); };
+  async function save() {
+    if (!sale) return;
+    setBusy(true);
+    try {
+      await saveFn({ data: { kind: sale.kind as "lead" | "mmpay", id: sale.id, closerId: closer || null, sdrId: canSdr ? sdr || null : null } });
+      await Promise.all([...SALES_KEYS, "commercial-recurring-people", "commercial-performance", "commercial-my-sales"].map(k => qc.invalidateQueries({ queryKey: [k] })));
+      toast.success("Closer e SDR guardados."); reset(); onClose();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível guardar."); }
+    finally { setBusy(false); }
+  }
   const lines: [string, ReactNode][] = sale ? [
     ["Cliente", <>{sale.buyer || "—"}{sale.email ? <span className="block text-xs text-muted-foreground">{sale.email}</span> : null}</>],
     ["Produto", sale.product ?? "—"],
@@ -303,24 +323,29 @@ function SaleDetail({ sale, staff, onClose, readOnly = false }: { sale: Sale | n
     ["Valor contratado", formatSaleAmount(sale.grossCents)],
     ["Já recebido", formatSaleAmount(Math.min(sale.cents, sale.grossCents))],
     ...(sale.cents < sale.grossCents ? [["Por receber", <>{formatSaleAmount(sale.grossCents - sale.cents)}{sale.plan?.nextAt ? ` · próxima a ${dayYear(sale.plan.nextAt)}` : ""}</>] as [string, ReactNode]] : []),
-    ["Closer", sale.seller ?? "Sem closer"],
-    ["SDR", sale.sdr ?? "—"],
+    ...(editable ? [] : [["Closer", sale.seller ?? "Sem closer"] as [string, ReactNode], ["SDR", sale.sdr ?? "Sem SDR"] as [string, ReactNode]]),
     ["Como entrou", sale.byLead ? "Lead fechado no Kanban" : `${ORIGIN_LABEL[sale.origin]} · marcada no pagamento`],
   ] : [];
-  return <Dialog open={Boolean(sale)} onOpenChange={o => { if (!o) { setSeller(null); onClose(); } }}>
+  const pickClass = cn(FIELD, "w-full");
+  return <Dialog open={Boolean(sale)} onOpenChange={o => { if (!o && !busy) { reset(); onClose(); } }}>
     <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
       <DialogHeader><DialogTitle>{sale?.buyer || sale?.email || "Venda"}</DialogTitle><DialogDescription>{sale?.product ?? "Venda do Comercial"}</DialogDescription></DialogHeader>
       {sale && <div className="space-y-4 text-sm">
         <dl className="divide-y divide-border rounded-xl border border-border">
           {lines.map(([k, v]) => <div key={k} className="flex items-start justify-between gap-4 px-3.5 py-2.5"><dt className="shrink-0 text-muted-foreground">{k}</dt><dd className="min-w-0 text-right font-medium">{v}</dd></div>)}
         </dl>
-        {editable ? <div className="space-y-2">
-          <p className="text-xs text-muted-foreground">Esta venda foi marcada no pagamento. Podes dizer quem a fechou.</p>
-          <div className="flex flex-wrap gap-2">
-            <select aria-label="Closer" value={chosen} onChange={e => setSeller(e.target.value)} className={cn(FIELD, "min-w-0 flex-1")}><option value="">Sem closer</option>{staff.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-            <Button disabled={busy === sale.id || chosen === (sale.sellerId ?? "")} onClick={() => change(sale.id, true, chosen || null, "Closer guardado.")}>Guardar closer</Button>
+        {editable && <div className="space-y-3 rounded-xl bg-muted/60 p-3.5">
+          <p className="text-sm font-semibold">Quem fez esta venda</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1"><span className="text-xs text-muted-foreground">Closer</span>
+              <select aria-label="Closer" value={closer} onChange={e => setCloserPick(e.target.value)} className={pickClass}><option value="">Sem closer</option>{staff.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+            <label className="space-y-1"><span className="text-xs text-muted-foreground">SDR</span>
+              <select aria-label="SDR" value={sdr} disabled={!canSdr} onChange={e => setSdrPick(e.target.value)} className={cn(pickClass, !canSdr && "opacity-60")}><option value="">Sem SDR</option>{staff.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
           </div>
-        </div> : sale.byLead && !readOnly ? <p className="text-xs text-muted-foreground">O closer é quem fechou o lead no Kanban e o SDR é quem marcou a call. Para corrigir, abre o lead.</p> : null}
+          {!canSdr && <p className="text-xs text-muted-foreground">Esta venda não veio de um lead do Kanban (por exemplo, recuperação de vendas), por isso fica sem SDR.</p>}
+          <p className="text-xs text-muted-foreground">Ao guardar, a venda, o ranking e as comissões passam para as pessoas escolhidas.</p>
+          <Button disabled={busy || !changed} onClick={save}>{busy ? "A guardar…" : "Guardar closer e SDR"}</Button>
+        </div>}
         {sale.leadId && !readOnly && <Button asChild variant="outline" className="w-full"><Link to="/comercial/aplicacoes" search={{ lead: sale.leadId }}>Abrir lead</Link></Button>}
       </div>}
     </DialogContent>
