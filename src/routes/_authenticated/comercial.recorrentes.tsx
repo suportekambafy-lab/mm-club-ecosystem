@@ -1,7 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { listMmpaySubscriptions } from "@/lib/mmpay.functions";
-import { MmpaySubscriptions } from "@/components/mmpay/subscriptions-panel";
+import { AddSubscriptionButton, MmpaySubscriptions } from "@/components/mmpay/subscriptions-panel";
 import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 
@@ -28,7 +28,10 @@ function Recurring() {
     ["Cobranças nos próximos 30 dias", subs.data ? formatSaleAmount(next) : "…"],
   ];
   return <div className="commercial-enter space-y-5">
-    <section><h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Recorrentes</h1><p className="mt-1 text-sm text-muted-foreground">Planos parcelados e recorrentes do MMpay: quem está a pagar, quanto falta e quando é a próxima cobrança.</p></section>
+    <section className="flex flex-wrap items-start justify-between gap-3">
+      <div><h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Recorrentes</h1><p className="mt-1 text-sm text-muted-foreground">Planos parcelados e recorrentes do MMpay: quem está a pagar, quanto falta e quando é a próxima cobrança.</p></div>
+      <AddSubscriptionButton />
+    </section>
     <section aria-label="Resumo" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {tiles.map(([l, v]) => <div key={l} className="rounded-2xl border border-border bg-card p-4"><p className="truncate text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{l}</p><p className="mt-2 text-2xl font-bold tabular-nums">{subs.isError ? "Erro" : v}</p></div>)}
     </section>
