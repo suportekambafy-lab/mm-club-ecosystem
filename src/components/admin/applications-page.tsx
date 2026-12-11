@@ -8,7 +8,9 @@ import { ChevronLeft, ChevronRight, Download, Loader2, MessageCircle, Phone, X }
 import { toast } from "sonner";
 import { setCallOutcome } from "@/lib/aplicacao/aplicacao.functions";
 import { cn } from "@/lib/utils";
-import { listLeads, updateLead, saveSettings, leadPaidSale } from "@/lib/aplicacao/aplicacao.functions";
+import { createManualLead, listLeads, updateLead, saveSettings, leadPaidSale } from "@/lib/aplicacao/aplicacao.functions";
+import { contactStats } from "@/lib/commercial/day-close.functions";
+import { daysToRange, periodDays } from "@/lib/commercial/sales-view-rules";
 import { Button } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -189,6 +191,7 @@ export function AplicacoesPage({ commercial = false, ownNumbers = false }: { com
 
       </>}
 
+      {commercial && <div className="flex justify-end"><NewLeadButton onCreated={refresh} /></div>}
       {commercial && <TeamNumbers own={ownNumbers} leads={leads} followUps={leads.filter(l => boardStage(l as PipelineLead, proposals[l.id], payments[l.id]) === "follow_up").length} />}
 
       <div className="space-y-3">
@@ -482,6 +485,40 @@ const STAGE_DOT: Record<BoardStage, string> = {
   venda: "bg-primary", no_show: "bg-[oklch(0.62_0.17_45)]", sinal: "bg-[oklch(0.6_0.13_160)]", follow_up: "bg-[oklch(0.65_0.12_200)]", perdido: "bg-destructive/70",
 };
 
+/** "+ Novo lead": cria um lead à mão (indicação, contacto direto). Entra na coluna Novo lead. */
+function NewLeadButton({ onCreated }: { onCreated: () => void }) {
+  const createFn = useServerFn(createManualLead);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [f, setF] = useState({ nome: "", whatsapp: "", email: "", instagram: "" });
+  const field = "w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm outline-none focus:border-primary";
+  const valid = f.nome.trim().length >= 2 && /^[+\d][\d\s().-]{5,}$/.test(f.whatsapp.trim()) && (!f.email.trim() || /^\S+@\S+\.\S+$/.test(f.email.trim()));
+  async function save() {
+    setBusy(true);
+    try {
+      await createFn({ data: { nome: f.nome.trim(), whatsapp: f.whatsapp.trim(), email: f.email.trim() || null, instagram: f.instagram.trim() || null } });
+      toast.success("Lead criado."); setF({ nome: "", whatsapp: "", email: "", instagram: "" }); setOpen(false); onCreated();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível criar o lead."); }
+    finally { setBusy(false); }
+  }
+  return <>
+    <Button variant="outline" onClick={() => setOpen(true)}>+ Novo lead</Button>
+    <Dialog open={open} onOpenChange={v => { if (!busy) setOpen(v); }}>
+      <DialogContent className="commercial-shell max-w-md text-foreground">
+        <DialogTitle>Novo lead</DialogTitle>
+        <DialogDescription>Para quem chegou por indicação ou contacto direto, sem preencher a aplicação. Fica na coluna Novo lead, com a origem "manual".</DialogDescription>
+        <form className="space-y-3 text-sm" onSubmit={e => { e.preventDefault(); if (valid && !busy) void save(); }}>
+          <label className="block space-y-1"><span className="text-xs text-muted-foreground">Nome</span><input className={field} value={f.nome} maxLength={120} autoComplete="off" onChange={e => setF(v => ({ ...v, nome: e.target.value }))} /></label>
+          <label className="block space-y-1"><span className="text-xs text-muted-foreground">WhatsApp (com indicativo)</span><input className={field} value={f.whatsapp} maxLength={30} inputMode="tel" placeholder="+351 912 345 678" autoComplete="off" onChange={e => setF(v => ({ ...v, whatsapp: e.target.value }))} /></label>
+          <label className="block space-y-1"><span className="text-xs text-muted-foreground">Email (opcional)</span><input className={field} type="email" value={f.email} maxLength={200} autoComplete="off" onChange={e => setF(v => ({ ...v, email: e.target.value }))} /></label>
+          <label className="block space-y-1"><span className="text-xs text-muted-foreground">Instagram (opcional)</span><input className={field} value={f.instagram} maxLength={80} autoComplete="off" onChange={e => setF(v => ({ ...v, instagram: e.target.value }))} /></label>
+          <div className="flex justify-end gap-2 pt-1"><Button type="button" variant="outline" disabled={busy} onClick={() => setOpen(false)}>Fechar</Button><Button type="submit" disabled={!valid || busy}>{busy ? "A criar…" : "Criar lead"}</Button></div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  </>;
+}
+
 type Span = "hoje" | "semana" | "mes";
 const SPANS: [Span, string][] = [["hoje", "Hoje"], ["semana", "Semana"], ["mes", "Mês"]];
 
@@ -501,9 +538,14 @@ function TeamNumbers({ leads, followUps, own = false }: { leads: Lead[]; followU
   const held = real.filter(l => l.call_outcome === "realizada" && inSpan(l.call_outcome_at));
   const missed = real.filter(l => l.call_outcome === "faltou" && inSpan(l.call_outcome_at));
   const sold = real.filter(l => l.status === "fechou" && inSpan(l.sale_closed_at));
+  // Ligações: cada contacto registado num lead (a equipa toda, ou só os meus para SDR e closer).
+  const spanRange = useMemo(() => { const d = periodDays(span === "hoje" ? "today" : span === "semana" ? "week" : "month"); return daysToRange(d.from, d.to)!; }, [span]);
+  const statsFn = useServerFn(contactStats);
+  const stats = useQuery({ queryKey: ["commercial-contact-stats", spanRange.fromIso, spanRange.toIso], queryFn: () => statsFn({ data: spanRange }), refetchInterval: 60_000 });
   const tiles: [string, string, string][] = [
     ["Leads que entraram", String(real.filter(l => inSpan(l.created_at)).length), ""],
     ["Contactados", String(contacted.length), `${contacted.filter(l => l.contact_outcome === "atendeu").length} atenderam`],
+    ["Ligações", stats.data ? String(stats.data.contacts) : "…", stats.data ? `${stats.data.answered} atendidas` : ""],
     ["Calls marcadas", String(real.filter(l => inSpan(l.call_booked_at)).length), ""],
     ["Calls realizadas", String(held.length), `${missed.length} no-show`],
     ["Follow-ups em aberto", String(followUps), "agora no Kanban"],
@@ -516,7 +558,7 @@ function TeamNumbers({ leads, followUps, own = false }: { leads: Lead[]; followU
         {SPANS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={span === k} onClick={() => setSpan(k)} className={cn("rounded-md px-3 py-1 text-xs font-medium", span === k ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground")}>{l}</button>)}
       </div>
     </div>
-    <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+    <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
       {tiles.map(([label, value, sub]) => <div key={label} className="rounded-xl bg-muted/50 px-3 py-2.5">
         <dt className="truncate text-[11px] text-muted-foreground">{label}</dt>
         <dd className="mt-0.5 text-xl font-bold tabular-nums">{value}</dd>

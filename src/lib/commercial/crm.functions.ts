@@ -24,7 +24,8 @@ const missingTable = (error: { code?: string; message?: string } | null) => Bool
 export const listStudents = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertSuper(context);
+    const { assertSalesReader } = await import("./super-admin");
+    await assertSalesReader(context);
     const db = await adminDb();
     const { loadSales } = await import("./commercial-sales.server");
     const rows = (await loadSales("2020-01-01T00:00:00.000Z", new Date(Date.now() + 86_400_000).toISOString())).filter(r => isCommercial(r.origin));

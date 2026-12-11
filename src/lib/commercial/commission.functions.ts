@@ -11,6 +11,11 @@ async function assertAdmin(ctx: Ctx) {
   await assertCommercialSuperAdmin(ctx as any, "Só o super admin vê as comissões da equipa.");
 }
 
+async function assertFounder(ctx: Ctx) {
+  const { assertCommercialFounder } = await import("./super-admin");
+  await assertCommercialFounder(ctx as any, "Só o fundador altera comissões e o câmbio.");
+}
+
 async function admin() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 }
@@ -44,7 +49,7 @@ export const saveCommission = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => ruleSchema.parse(i))
   .handler(async ({ context, data }) => {
-    await assertAdmin(context as Ctx);
+    await assertFounder(context as Ctx);
     const db = await admin();
     const { error } = await db.from("commercial_commissions").upsert({
       user_id: data.userId, kind: data.kind,
@@ -63,7 +68,7 @@ export const saveEurBrlRate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ rate: z.number().positive().max(100) }).parse(i))
   .handler(async ({ context, data }) => {
-    await assertAdmin(context as Ctx);
+    await assertFounder(context as Ctx);
     const db = await admin();
     const { error } = await db.from("commercial_settings").upsert({ id: 1, eur_brl_rate: data.rate, updated_by: context.userId, updated_at: new Date().toISOString() });
     if (error) throw new Error("Não foi possível guardar o câmbio.");

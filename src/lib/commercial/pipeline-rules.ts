@@ -180,6 +180,7 @@ export function initials(name?: string | null): string {
 export function leadSource(lead: PipelineLead): string {
   const s = String(lead.utm_source ?? "").trim();
   if (!s) return "Aplicação";
+  if (s.toLowerCase() === "manual") return "Criado pela equipa";
   const pretty: Record<string, string> = { ig: "Instagram", instagram: "Instagram", fb: "Facebook", facebook: "Facebook", yt: "YouTube", youtube: "YouTube", google: "Google", tiktok: "TikTok" };
   return `Aplicação · ${pretty[s.toLowerCase()] ?? s}`;
 }

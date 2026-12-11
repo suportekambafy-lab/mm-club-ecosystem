@@ -29,14 +29,15 @@ export const Route = createFileRoute("/_authenticated/comercial/equipa")({
 
 const fallbackPhoto = (name: string | null) => FEATURED_TEAM.find(p => name?.toLocaleLowerCase().includes(p.match))?.photo ?? null;
 const roleLabel = teamRoleLabel;
-const isCommercial = (roles: TeamRole[]) => roles.includes("sdr") || roles.includes("closer") || roles.includes("gestor");
+const isCommercial = (roles: TeamRole[]) => roles.includes("sdr") || roles.includes("closer") || roles.includes("gestor") || roles.includes("socio");
 
 function fileToBase64(file: File) {
   return new Promise<string>((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1] ?? ""); fr.onerror = rej; fr.readAsDataURL(file); });
 }
 
 function CommercialTeam() {
-  const { isAdmin } = Route.useRouteContext();
+  // Ver a equipa: acesso total. Mexer na equipa (cargos, comissões, câmbio): só o fundador.
+  const { isFounder: isAdmin } = Route.useRouteContext() as { isFounder?: boolean };
   const { data } = useSuspenseQuery(teamOptions);
   const qc = useQueryClient();
   const [editing, setEditing] = useState<Member | null>(null);
@@ -55,7 +56,7 @@ function CommercialTeam() {
   return <div className="commercial-enter">
     <div className="mb-10 flex items-center justify-between border-b border-border pb-4 text-xs text-muted-foreground"><span>Comercial / Equipa</span><span>MM Club</span></div>
     <div className="commercial-team-layout">
-      <header className="commercial-team-intro"><p className="mb-5 text-xs font-medium text-commercial-accent">EQUIPA COMERCIAL</p><h1 className="commercial-page-heading">A nossa equipa</h1><p className="mt-5 max-w-xs text-sm leading-7 text-muted-foreground">Gestor comercial, SDR, closers e atendentes do MM Club.</p><div className="mt-8 h-px w-12 bg-commercial-accent" />
+      <header className="commercial-team-intro"><p className="mb-5 text-xs font-medium text-commercial-accent">EQUIPA COMERCIAL</p><h1 className="commercial-page-heading">A nossa equipa</h1><p className="mt-5 max-w-xs text-sm leading-7 text-muted-foreground">Sócios, gestor comercial, SDR, closers e atendentes do MM Club.</p><div className="mt-8 h-px w-12 bg-commercial-accent" />
         {isAdmin && <Button className="mt-8" onClick={() => setAdding(true)}><Plus /> Adicionar colaborador</Button>}
         {isAdmin && commissions.data && <RateEditor rate={commissions.data.eurBrlRate} onDone={() => qc.invalidateQueries({ queryKey: ["commercial-commissions"] })} />}
       </header>
@@ -74,20 +75,21 @@ function CommercialTeam() {
 /** SDR e Closer excluem-se; Gestor comercial e Atendente juntam-se a qualquer um. */
 function RolePicker({ value, onChange }: { value: TeamRole[]; onChange: (v: TeamRole[]) => void }) {
   const opts: { id: TeamRole; label: string; hint: string }[] = [
-    { id: "gestor", label: "Gestor comercial", hint: "Gere a equipa comercial. Entra no Comercial como closer, ou como SDR se o escolheres também." },
+    { id: "socio", label: "Sócio", hint: "Acesso total ao Comercial: todas as páginas e todos os números." },
+    { id: "gestor", label: "Gestor comercial", hint: "Gere a equipa comercial, com acesso total ao Comercial." },
     { id: "sdr", label: "SDR", hint: "Comercial: marca as calls dos leads." },
     { id: "closer", label: "Closer", hint: "Comercial: fecha as vendas." },
     { id: "atendente", label: "Atendente (suporte)", hint: "Portal de atendimento e app MM Atendimento." },
   ];
   function toggle(id: TeamRole) {
     if (value.includes(id)) return onChange(value.filter(r => r !== id));
-    const other = id === "sdr" ? "closer" : id === "closer" ? "sdr" : null;
+    const other = id === "sdr" ? "closer" : id === "closer" ? "sdr" : id === "gestor" ? "socio" : id === "socio" ? "gestor" : null;
     onChange([...value.filter(r => r !== other), id]);
   }
   return <div className="space-y-2">{opts.map(o => <label key={o.id} className="flex cursor-pointer items-start gap-3 rounded-md border border-input px-3 py-2 text-sm">
     <input type="checkbox" className="mt-1" checked={value.includes(o.id)} onChange={() => toggle(o.id)} />
     <span><span className="font-medium">{o.label}</span><span className="block text-xs text-muted-foreground">{o.hint}</span></span>
-  </label>)}<p className="text-xs text-muted-foreground">Podes escolher mais de um. SDR e Closer não vão juntos.</p></div>;
+  </label>)}<p className="text-xs text-muted-foreground">Podes escolher mais de um. SDR e Closer não vão juntos, nem Sócio e Gestor comercial.</p></div>;
 }
 
 function AddDialog({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {

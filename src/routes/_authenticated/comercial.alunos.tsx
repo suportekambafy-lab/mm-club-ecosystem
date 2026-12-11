@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useAccess, type SessionAccess } from "@/lib/commercial/use-access";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { listStudents } from "@/lib/commercial/crm.functions";
@@ -8,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 
 export const Route = createFileRoute("/_authenticated/comercial/alunos")({
-  beforeLoad: ({ context }) => { if (!(context as { isAdmin?: boolean }).isAdmin) throw redirect({ to: "/comercial" }); },
+  beforeLoad: ({ context }) => { const c = context as { isAdmin?: boolean; isSupport?: boolean }; if (!c.isAdmin && !c.isSupport) throw redirect({ to: "/comercial" }); },
   head: () => ({ meta: [{ title: "Comercial MM Club" }, { name: "description", content: "Quem comprou pelo Comercial: o que contratou e o que já pagou." }, { name: "robots", content: "noindex,nofollow" }] }),
   component: Students,
   pendingComponent: PageSkeleton,
@@ -17,6 +18,8 @@ export const Route = createFileRoute("/_authenticated/comercial/alunos")({
 const day = (iso: string) => new Date(iso).toLocaleDateString("pt-PT", { timeZone: "Europe/Lisbon", day: "2-digit", month: "short", year: "numeric" });
 
 function Students() {
+  // O suporte consulta; gerir contas e abrir leads é de quem tem acesso total.
+  const { full } = useAccess(Route.useRouteContext() as SessionAccess);
   const q = useQuery({ queryKey: ["commercial-students"], queryFn: () => listStudents(), refetchInterval: 120_000 });
   const [search, setSearch] = useState("");
   const [only, setOnly] = useState<"all" | "paying">("all");
@@ -27,7 +30,7 @@ function Students() {
   return <div className="commercial-enter space-y-5">
     <section className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div><h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Alunos</h1><p className="mt-1 text-sm text-muted-foreground">Quem comprou pelo Comercial, desde o início.</p></div>
-      <Button asChild variant="outline" size="sm" className="h-9 w-fit rounded-xl text-xs"><Link to="/comercial/utilizadores">Contas e acessos</Link></Button>
+      {full && <Button asChild variant="outline" size="sm" className="h-9 w-fit rounded-xl text-xs"><Link to="/comercial/utilizadores">Contas e acessos</Link></Button>}
     </section>
     <section aria-label="Resumo" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {tiles.map(([l, v]) => <div key={l} className="rounded-2xl border border-border bg-card p-4"><p className="truncate text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{l}</p><p className="mt-2 text-2xl font-bold tabular-nums">{v}</p></div>)}
@@ -47,7 +50,7 @@ function Students() {
         <td className="whitespace-nowrap px-4 py-3 font-medium tabular-nums">{formatSaleAmount(s.grossCents)}</td>
         <td className="whitespace-nowrap px-4 py-3 tabular-nums">{formatSaleAmount(s.cashCents)}</td>
         <td className="px-4 py-3">{s.cashCents >= s.grossCents ? <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary">Pago</span> : <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">{s.plan ? `${s.plan.paid}/${s.plan.cycles ?? "…"} pagas` : "A receber"}</span>}</td>
-        <td className="px-4 py-3 text-right">{s.leadId && <Link to="/comercial/aplicacoes" search={{ lead: s.leadId }} className="text-xs text-primary hover:underline">Abrir lead</Link>}</td>
+        <td className="px-4 py-3 text-right">{s.leadId && full && <Link to="/comercial/aplicacoes" search={{ lead: s.leadId }} className="text-xs text-primary hover:underline">Abrir lead</Link>}</td>
       </tr>)}</tbody></table>
       {q.data && !rows.length && <p className="p-8 text-center text-sm text-muted-foreground">Sem alunos para mostrar.</p>}
       {!q.data && <p className="p-8 text-center text-sm text-muted-foreground">{q.isError ? "Não foi possível carregar os alunos." : "A carregar…"}</p>}

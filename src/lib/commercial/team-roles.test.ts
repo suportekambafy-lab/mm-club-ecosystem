@@ -27,4 +27,11 @@ describe("cargos da equipa comercial", () => {
     expect(validTeamRoles(["gestor"])).toBe(true);
     expect(validTeamRoles([])).toBe(false);
   });
+  it("sócio é um título com acesso total, como o gestor", () => {
+    expect(commercialBaseRole(["socio"])).toBe("closer");
+    expect(isManagerOnly(["socio"])).toBe(true);
+    expect(shownTeamRoles(["closer"], { is: true, solo: true, partner: true })).toEqual(["socio"]);
+    expect(teamRoleLabel(["socio"])).toBe("Sócio");
+    expect(validTeamRoles(["gestor", "socio"])).toBe(false);
+  });
 });

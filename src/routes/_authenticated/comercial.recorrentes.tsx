@@ -1,4 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import { useAccess, type SessionAccess } from "@/lib/commercial/use-access";
 import { useQuery } from "@tanstack/react-query";
 import { listMmpaySubscriptions } from "@/lib/mmpay.functions";
 import { AddSubscriptionButton, MmpaySubscriptions } from "@/components/mmpay/subscriptions-panel";
@@ -8,13 +9,15 @@ import { Tiles } from "@/components/commercial/sales-board";
 import { daysUntil, dueInLabel } from "@/lib/mmpay/subscription-rules";
 
 export const Route = createFileRoute("/_authenticated/comercial/recorrentes")({
-  beforeLoad: ({ context }) => { if (!(context as { isAdmin?: boolean }).isAdmin) throw redirect({ to: "/comercial" }); },
+  beforeLoad: ({ context }) => { const c = context as { isAdmin?: boolean; isSupport?: boolean }; if (!c.isAdmin && !c.isSupport) throw redirect({ to: "/comercial" }); },
   head: () => ({ meta: [{ title: "Comercial MM Club" }, { name: "description", content: "Planos parcelados e recorrentes: o que falta receber e as próximas cobranças." }, { name: "robots", content: "noindex,nofollow" }] }),
   component: Recurring,
   pendingComponent: PageSkeleton,
 });
 
 function Recurring() {
+  // O suporte consulta; adicionar, marcar prestações como pagas e apagar é de quem tem acesso total.
+  const { full } = useAccess(Route.useRouteContext() as SessionAccess);
   // Mesma consulta do painel de assinaturas, para os números baterem com a lista.
   const subs = useQuery({ queryKey: ["mmpay-subs"], queryFn: () => listMmpaySubscriptions() });
   const all = subs.data ?? [];
@@ -36,9 +39,9 @@ function Recurring() {
   return <div className="commercial-enter space-y-5">
     <section className="flex flex-wrap items-start justify-between gap-3">
       <div><h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Recorrentes</h1><p className="mt-1 text-sm text-muted-foreground">Todas as assinaturas e planos parcelados: quem está a pagar, quanto falta e quando é a próxima cobrança.</p></div>
-      <AddSubscriptionButton />
+      {full && <AddSubscriptionButton />}
     </section>
     <Tiles items={tiles} />
-    <MmpaySubscriptions canManage heading={false} />
+    <MmpaySubscriptions canManage={full} readOnly={!full} heading={false} />
   </div>;
 }

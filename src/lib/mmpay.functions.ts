@@ -30,9 +30,9 @@ async function requireCommercial(context: MmpayCtx) {
  * para enviar, cria os seus e só altera ou apaga os que criou. As vendas dos links dos outros não lhe chegam.
  */
 async function mmpayAccess(context: MmpayCtx): Promise<{ superAdmin: boolean }> {
-  const { isSuperAdminClaims } = await import("@/lib/commercial/super-admin");
+  const { hasFullAccessClaims } = await import("@/lib/commercial/super-admin");
   const { data: allowed } = await context.supabase.rpc("has_commercial_access", { _user_id: context.userId });
-  if (allowed === true && isSuperAdminClaims(context.claims)) return { superAdmin: true };
+  if (allowed === true && hasFullAccessClaims(context.claims)) return { superAdmin: true };
   const { data: closer } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "closer" });
   if (allowed !== true || closer !== true) throw new Error("Sem permissão para gerir links de pagamento.");
   return { superAdmin: false };
@@ -228,7 +228,7 @@ export const resolveVivaReturn = createServerFn({ method: "POST" })
 export const listMmpaySubscriptions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await requireCommercial(context);
+    { const { assertSalesReader } = await import("@/lib/commercial/super-admin"); await assertSalesReader(context); }
     const { listSubscriptions } = await import("@/lib/billing/mmpay-subscriptions.server");
     return listSubscriptions();
   });
@@ -237,7 +237,7 @@ export const listMmpaySubscriptionCharges = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ context, data }) => {
-    await requireCommercial(context);
+    { const { assertSalesReader } = await import("@/lib/commercial/super-admin"); await assertSalesReader(context); }
     const { listSubscriptionCharges } = await import("@/lib/billing/mmpay-subscriptions.server");
     return listSubscriptionCharges(data.id);
   });

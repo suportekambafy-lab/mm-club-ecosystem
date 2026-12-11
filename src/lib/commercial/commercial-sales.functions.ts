@@ -11,8 +11,9 @@ export const listCommercialSales = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ fromIso: z.string().datetime(), toIso: z.string().datetime() }).parse(d))
   .handler(async ({ context, data }) => {
-    const { assertCommercialSuperAdmin } = await import("./super-admin");
-    await assertCommercialSuperAdmin(context);
+    // Leitura: acesso total ou suporte. Alterar vendas (setSaleCommercial) continua a pedir acesso total.
+    const { assertSalesReader } = await import("./super-admin");
+    await assertSalesReader(context);
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const { loadSales } = await import("./commercial-sales.server");
     const [rows, roles] = await Promise.all([

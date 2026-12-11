@@ -1,4 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useAccess, type SessionAccess } from "@/lib/commercial/use-access";
+import { Tiles } from "@/components/commercial/sales-board";
 import { daysToRange, periodDays } from "@/lib/commercial/sales-view-rules";
 import { callTotals } from "@/lib/commercial/performance-rules";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
@@ -41,8 +43,39 @@ const PERIODS: [Period, string][] = [["today", "Hoje"], ["week", "Esta semana"],
 const lisbonDay = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Lisbon" });
 
 function HomeByRole() {
-  const { isAdmin, displayName, userId } = Route.useRouteContext() as { isAdmin?: boolean; displayName?: string | null; userId: string };
-  return isAdmin ? <CommercialHome /> : <TeamHome displayName={displayName} userId={userId} />;
+  const session = Route.useRouteContext() as SessionAccess & { displayName?: string | null; userId: string };
+  const access = useAccess(session);
+  if (access.full) return <CommercialHome />;
+  // Suporte sem cargo comercial: um painel só de consulta. Quem também é SDR ou closer fica com o painel da equipa.
+  if (access.support && !access.team) return <SupportHome displayName={session.displayName} />;
+  return <TeamHome displayName={session.displayName} userId={session.userId} />;
+}
+
+/** Início do suporte: as vendas do Comercial deste mês e os atalhos para o que pode consultar. */
+function SupportHome({ displayName }: { displayName?: string | null }) {
+  const range = useMemo(() => { const d = periodDays("month"); return daysToRange(d.from, d.to)!; }, []);
+  const q = useQuery({ queryKey: ["commercial-sales-list", range.fromIso, range.toIso], queryFn: () => listCommercialSales({ data: range }), refetchInterval: 120_000 });
+  const sales = (q.data?.sales ?? []).filter(s => s.counts);
+  const gross = sales.reduce((t, s) => t + s.grossCents, 0);
+  const received = sales.reduce((t, s) => t + Math.min(s.cents, s.grossCents), 0);
+  const v = (text: string) => (q.isError ? "Erro" : q.data ? text : "…");
+  return <div className="commercial-enter space-y-6">
+    <section><p className="text-sm text-muted-foreground">Olá{displayName ? `, ${displayName.split(" ")[0]}` : ""}</p><h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Início</h1><p className="mt-1 text-sm text-muted-foreground">As vendas do Comercial deste mês. Em Vendas, Alunos e Recorrentes consultas quem comprou e o que falta pagar.</p></section>
+    <Tiles items={[
+      ["Faturamento bruto", v(formatSaleAmount(gross)), "vendas do Comercial neste mês"],
+      ["Já recebido", v(formatSaleAmount(received)), "destas vendas"],
+      ["Por receber", v(formatSaleAmount(gross - received)), "prestações por pagar"],
+      ["Vendas", v(String(sales.length)), "neste mês"],
+    ]} />
+    <section className="overflow-hidden rounded-2xl border border-border bg-card">
+      <h2 className="border-b border-border px-5 py-3 text-sm font-semibold">Últimas vendas</h2>
+      <ul className="divide-y divide-border">
+        {sales.slice(0, 8).map(s => <li key={`${s.kind}:${s.id}`} className="flex items-center justify-between gap-3 px-5 py-3 text-sm"><span className="min-w-0"><span className="block truncate font-medium">{s.buyer || s.email || "Cliente"}</span><span className="block truncate text-xs text-muted-foreground">{[new Date(s.at).toLocaleDateString("pt-PT", { day: "2-digit", month: "2-digit", timeZone: "Europe/Lisbon" }), s.product].filter(Boolean).join(" · ")}</span></span><span className="shrink-0 font-semibold tabular-nums">{formatSaleAmount(s.grossCents)}</span></li>)}
+        {!sales.length && <li className="px-5 py-8 text-center text-sm text-muted-foreground">{q.isError ? "Não foi possível carregar as vendas." : q.isLoading ? "A carregar…" : "Ainda sem vendas neste mês."}</li>}
+      </ul>
+    </section>
+    <div className="flex flex-wrap gap-2">{[["/comercial/vendas", "Vendas"], ["/comercial/alunos", "Alunos"], ["/comercial/recorrentes", "Recorrentes"]].map(([to, l]) => <Button key={to} asChild variant="outline"><Link to={to}>{l}</Link></Button>)}</div>
+  </div>;
 }
 
 function CommercialHome() {

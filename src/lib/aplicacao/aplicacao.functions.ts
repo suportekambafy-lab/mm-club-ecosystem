@@ -112,9 +112,9 @@ export const listLeads = createServerFn({ method: "GET" })
       db.from("user_roles").select("user_id, role").in("role", ["admin", "sdr", "closer"]),
     ]);
     const myRoles = (roleRows ?? []).filter(r => r.user_id === context.userId).map(r => r.role as string);
-    const { isSuperAdminClaims } = await import("@/lib/commercial/super-admin");
+    const { hasFullAccessClaims } = await import("@/lib/commercial/super-admin");
     const { visibleLeadsFor } = await import("@/lib/commercial/lead-visibility");
-    const superAdmin = isSuperAdminClaims((context as { claims?: unknown }).claims);
+    const superAdmin = hasFullAccessClaims((context as { claims?: unknown }).claims);
     // Super admin vê tudo; SDR vê os leads livres e os seus; closer (e outros admins) só os seus.
     // Valores e comissões de vendas de outros colegas nunca saem do servidor.
     const { leads: visibleLeads, closerOnly } = visibleLeadsFor(leads ?? [], { userId: context.userId, roles: myRoles, superAdmin });
@@ -152,6 +152,36 @@ export const listLeads = createServerFn({ method: "GET" })
       }
     }
     return { leads: visibleLeads, agendamentos: (ag ?? []).filter(a => !closerOnly || visibleIds.has(a.lead_id)), settings: cfg, me: context.userId, myRoles, closers, proposals, payments };
+  });
+
+/**
+ * "+ Novo lead": lead criado à mão pela equipa (indicação, contacto direto), como no CRM de referência.
+ * Entra em "Novo lead" sem dono; criado por um closer fica logo com ele, porque o closer só vê os seus.
+ */
+export const createManualLead = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({
+    nome: z.string().trim().min(2).max(120),
+    whatsapp: z.string().trim().min(6).max(30).regex(/^[+\d][\d\s().-]+$/, "Telefone inválido."),
+    email: z.string().trim().toLowerCase().email().max(200).nullable(),
+    instagram: z.string().trim().max(80).nullable(),
+  }).strict().parse(i))
+  .handler(async ({ context, data }) => {
+    await assertCommercial(context);
+    const db = await admin();
+    const { hasFullAccessClaims } = await import("@/lib/commercial/super-admin");
+    const { data: roleRows } = await db.from("user_roles").select("role").eq("user_id", context.userId);
+    const roles = ((roleRows ?? []) as { role: string }[]).map(r => String(r.role));
+    const keep = !hasFullAccessClaims((context as { claims?: unknown }).claims) && !roles.includes("sdr");
+    const row: Record<string, unknown> = { nome: data.nome, whatsapp: data.whatsapp, email: data.email, instagram: data.instagram, status: "novo", utm_source: "manual" };
+    if (keep) {
+      const { data: p } = await db.from("profiles").select("display_name").eq("id", context.userId).maybeSingle();
+      row.status = "em_contato"; row.responsavel_id = context.userId; row.responsavel = p?.display_name ?? "Equipa";
+    }
+    const { data: created, error } = await db.from("leads").insert(row as never).select("id").single();
+    if (error || !created) throw new Error("Não foi possível criar o lead.");
+    await db.from("admin_action_log").insert({ actor_id: context.userId, action: "commercial.create_lead", entity_type: "lead", entity_id: created.id, after: { source: "manual" } } as never).then(() => null, () => null);
+    return { id: created.id as string };
   });
 
 export const updateLead = createServerFn({ method: "POST" })
@@ -220,6 +250,10 @@ export const updateLead = createServerFn({ method: "POST" })
     const { data: updated, error } = await q.select("*").maybeSingle();
     if (error) throw new Error("Não foi possível atualizar.");
     if (!updated) throw new Error("O lead não foi atualizado. Volta a abrir a aplicação.");
+    if (data.contactOutcome) {
+      // Cada contacto registado fica no histórico, para contar ligações por pessoa e por dia. Falhar aqui não trava o lead.
+      await db.from("admin_action_log").insert({ actor_id: context.userId, action: "commercial.contact", entity_type: "lead", entity_id: data.id, after: { outcome: data.contactOutcome } } as never).then(() => null, () => null);
+    }
     if (paidSale) {
       // O pagamento passa a apontar para este lead (e para quem fechou, se ainda não tinha vendedor).
       await db.from("mmpay_payments").update((paidSale.sellerId ? { lead_id: data.id } : { lead_id: data.id, seller_id: context.userId, sale_channel: "closer" }) as never).eq("id", paidSale.id);

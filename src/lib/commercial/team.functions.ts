@@ -8,11 +8,11 @@ async function assertAccess(ctx: Ctx) {
   if (error || data !== true) throw new Error("Sem permissão.");
 }
 async function assertAdmin(ctx: Ctx) {
-  const { assertCommercialSuperAdmin } = await import("./super-admin");
-  await assertCommercialSuperAdmin(ctx, "Só o super admin pode gerir a equipa.");
+  const { assertCommercialFounder } = await import("./super-admin");
+  await assertCommercialFounder(ctx, "Só o fundador pode gerir a equipa.");
 }
 
-import { TEAM_ROLES, commercialBaseRole, isManagerOnly, shownTeamRoles, type TeamRole } from "./team-roles";
+import { TEAM_ROLES, commercialBaseRole, hasFullAccessTitle, isManagerOnly, shownTeamRoles, type TeamRole } from "./team-roles";
 export type { TeamRole };
 const ROLES = z.array(z.enum(TEAM_ROLES)).min(1, "Escolhe pelo menos um cargo.")
   .refine(r => !(r.includes("sdr") && r.includes("closer")), "Escolhe SDR ou Closer, não os dois.");
@@ -44,19 +44,19 @@ async function grantTeamAccess(db: any, userIds: string[]): Promise<number> {
   return new Set([...rows.map(r => r.user_id), ...(existing ?? []).filter((g: { revoked_at: string | null }) => g.revoked_at).map((g: { user_id: string }) => g.user_id)]).size;
 }
 
-type ManagerMeta = { commercial_manager?: unknown; commercial_manager_solo?: unknown };
-const managerOf = (meta: unknown) => ({ is: (meta as ManagerMeta | null)?.commercial_manager === true, solo: (meta as ManagerMeta | null)?.commercial_manager_solo === true });
+type ManagerMeta = { commercial_manager?: unknown; commercial_manager_solo?: unknown; commercial_partner?: unknown };
+const managerOf = (meta: unknown) => ({ is: (meta as ManagerMeta | null)?.commercial_manager === true, solo: (meta as ManagerMeta | null)?.commercial_manager_solo === true, partner: (meta as ManagerMeta | null)?.commercial_partner === true });
 
 /**
  * "Gestor comercial" é um título guardado na própria conta (app_metadata, que só o servidor escreve).
  * Não muda permissões: o acesso vem do papel SDR/Closer. Só escreve quando o valor muda.
  */
-async function setManagerTitle(db: any, userId: string, manager: boolean, solo: boolean) {
+async function setManagerTitle(db: any, userId: string, manager: boolean, solo: boolean, partner = false) {
   const { data, error } = await db.auth.admin.getUserById(userId);
   if (error || !data?.user) throw new Error("Não foi possível ler a conta.");
   const current = managerOf(data.user.app_metadata);
-  if (current.is === manager && current.solo === (manager && solo)) return;
-  const { error: failed } = await db.auth.admin.updateUserById(userId, { app_metadata: { ...(data.user.app_metadata ?? {}), commercial_manager: manager, commercial_manager_solo: manager && solo } });
+  if (current.is === manager && current.solo === (manager && solo) && current.partner === (manager && partner)) return;
+  const { error: failed } = await db.auth.admin.updateUserById(userId, { app_metadata: { ...(data.user.app_metadata ?? {}), commercial_manager: manager, commercial_manager_solo: manager && solo, commercial_partner: manager && partner } });
   if (failed) throw new Error("Não foi possível guardar o cargo de gestor comercial.");
 }
 
@@ -64,7 +64,7 @@ async function setManagerTitle(db: any, userId: string, manager: boolean, solo: 
 async function applyRoles(ctx: Ctx, db: any, userId: string, roles: TeamRole[]) {
   const { error } = await ctx.supabase.rpc("set_commercial_role", { _user_id: userId, _role: commercialBaseRole(roles) });
   if (error) throw new Error("Não foi possível alterar o cargo.");
-  await setManagerTitle(db, userId, roles.includes("gestor"), isManagerOnly(roles));
+  await setManagerTitle(db, userId, hasFullAccessTitle(roles), isManagerOnly(roles), roles.includes("socio"));
   await setSupportAgent(db, userId, roles.includes("atendente"), ctx.userId);
   // Toda a equipa tem também acesso de aluno ao MM Club.
   await grantTeamAccess(db, [userId]);
@@ -116,8 +116,8 @@ async function setSupportAgent(db: any, userId: string, active: boolean, by: str
 }
 
 export const listCommercialTeam = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
-  // A lista da equipa (com emails) é só para o super admin.
-  await assertAdmin(context as Ctx);
+  // A lista da equipa (com emails) é para quem tem acesso total; alterar a equipa é só do fundador.
+  { const { assertCommercialSuperAdmin } = await import("./super-admin"); await assertCommercialSuperAdmin(context as Ctx, "Sem permissão para ver a equipa."); }
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const { data: roles, error } = await db.from("user_roles").select("user_id, role").in("role", ["sdr", "closer"]);
   if (error) throw new Error("Não foi possível carregar a equipa.");

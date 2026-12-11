@@ -1,0 +1,45 @@
+/**
+ * Quem vê o quê no Comercial (pedido do Victor, 11/12/2026): cada cargo só com o que precisa.
+ * - Acesso total: fundador, gestor comercial e sócio. Veem tudo.
+ * - SDR: Início, Leads, Agenda, Serviços, Vendas (as suas) e Materiais.
+ * - Closer: o mesmo e ainda Pagamentos (os links MMpay que envia).
+ * - Suporte: Início, Vendas, Alunos e Recorrentes, só para ler.
+ * Quem acumula cargos (ex.: SDR e suporte) vê a soma. O servidor confirma cada pedido; isto decide o menu e as páginas.
+ */
+export type AccessFlags = { full: boolean; team: boolean; sdr: boolean; closer: boolean; support: boolean };
+export type NavKey = "inicio" | "visao" | "leads" | "agenda" | "servicos" | "vendas" | "pagamentos" | "alunos" | "recorrentes" | "equipa" | "metas" | "materiais" | "financeiro" | "configuracoes" | "candidaturas" | "recuperacao";
+
+export function canSee(key: NavKey, f: AccessFlags): boolean {
+  switch (key) {
+    case "inicio": case "vendas": return f.full || f.team || f.support;
+    case "leads": case "agenda": case "materiais": return f.full || f.team;
+    case "servicos": return f.team && !f.full;
+    case "pagamentos": return f.full || f.closer;
+    case "alunos": case "recorrentes": return f.full || f.support;
+    default: return f.full;
+  }
+}
+
+/** Páginas que o suporte (sem cargo comercial) pode abrir. Tudo o resto volta ao Início. */
+export const SUPPORT_PATHS = ["/comercial", "/comercial/vendas", "/comercial/alunos", "/comercial/recorrentes"];
+export function blockedForSupport(pathname: string, f: AccessFlags): boolean {
+  if (f.full || f.team || !f.support) return false;
+  return !SUPPORT_PATHS.includes(pathname.replace(/\/+$/, "") || "/comercial");
+}
+
+/** "Ver como": quem tem acesso total pode ver o menu e as páginas como cada cargo as vê. */
+export type ViewAs = "real" | "sdr" | "closer" | "support";
+export const VIEW_AS_LABEL: Record<ViewAs, string> = { real: "O meu acesso", sdr: "Ver como SDR", closer: "Ver como Closer", support: "Ver como Suporte" };
+export function viewFlags(real: AccessFlags, as: ViewAs): AccessFlags {
+  if (!real.full || as === "real") return real;
+  if (as === "support") return { full: false, team: false, sdr: false, closer: false, support: true };
+  return { full: false, team: true, sdr: as === "sdr", closer: as === "closer", support: false };
+}
+
+export function accessTitle(input: { founder: boolean; partner: boolean; manager: boolean; closer: boolean; sdr: boolean; support: boolean }): string {
+  if (input.founder) return "Sócio fundador";
+  if (input.partner) return "Sócio";
+  if (input.manager) return "Gestor comercial";
+  const parts = [input.sdr ? "SDR" : input.closer ? "Closer" : null, input.support ? "Suporte" : null].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "Equipa comercial";
+}

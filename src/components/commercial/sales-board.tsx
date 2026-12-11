@@ -120,7 +120,7 @@ function Empty({ loading, error, text }: { loading: boolean; error: boolean; tex
 }
 
 /** Visão geral e Registo de vendas: o mesmo período e os mesmos filtros, duas formas de ler. */
-export function SalesBoard({ tab }: { tab: "geral" | "registo" }) {
+export function SalesBoard({ tab, readOnly = false }: { tab: "geral" | "registo"; readOnly?: boolean }) {
   const { range, control } = usePeriod();
   const listFn = useServerFn(listCommercialSales);
   const q = useQuery({ queryKey: ["commercial-sales-list", range?.fromIso, range?.toIso], queryFn: () => listFn({ data: range! }), enabled: Boolean(range), refetchInterval: 60_000 });
@@ -194,13 +194,13 @@ export function SalesBoard({ tab }: { tab: "geral" | "registo" }) {
       </section>; })}
       {!groups.length && <div className="rounded-2xl border border-border bg-card"><Empty loading={q.isLoading} error={q.isError} text={commercial.length ? "Nenhuma venda com estes filtros." : "Ainda sem vendas do Comercial neste período."} /></div>}
     </>}
-    {tab === "geral" && outside && outside.outsideCount > 0 && <p className="text-xs text-muted-foreground">Fora do Comercial neste período: {outside.outsideCount} {outside.outsideCount === 1 ? "venda" : "vendas"}, {formatSaleAmount(outside.outsideCents)} (lives, links diretos, suporte e prestações soltas). Se alguma for do Comercial, usa "Registar venda".</p>}
-    <SaleDetail sale={open} staff={q.data?.staff ?? []} onClose={() => setOpen(null)} />
+    {tab === "geral" && outside && outside.outsideCount > 0 && <p className="text-xs text-muted-foreground">Fora do Comercial neste período: {outside.outsideCount} {outside.outsideCount === 1 ? "venda" : "vendas"}, {formatSaleAmount(outside.outsideCents)} (lives, links diretos, suporte e prestações soltas).{readOnly ? "" : ' Se alguma for do Comercial, usa "Registar venda".'}</p>}
+    <SaleDetail readOnly={readOnly} sale={open} staff={q.data?.staff ?? []} onClose={() => setOpen(null)} />
   </div>;
 }
 
 /** Sinais: vendas com uma parte paga e o resto por receber, de qualquer mês do último ano. */
-export function SalesSignals() {
+export function SalesSignals({ readOnly = false }: { readOnly?: boolean } = {}) {
   const range = useMemo(() => { const months = monthChoices(new Date(), 12); return daysToRange(months[months.length - 1].from, months[0].to); }, []);
   const listFn = useServerFn(listCommercialSales);
   const q = useQuery({ queryKey: ["commercial-sales-list", range?.fromIso, range?.toIso], queryFn: () => listFn({ data: range! }), enabled: Boolean(range), refetchInterval: 120_000 });
@@ -211,7 +211,7 @@ export function SalesSignals() {
   const left = filtered.reduce((t, s) => t + (s.grossCents - s.cents), 0);
   const late = filtered.filter(s => saleState(s) === "atraso").length;
   return <div className="space-y-4">
-    <p className="max-w-3xl text-sm text-muted-foreground">Quem já pagou uma parte e ainda tem valor por receber, nos últimos 12 meses. A venda conta inteira no mês em que foi fechada; aqui acompanhas o que falta entrar. Para marcar uma prestação como paga, vai a Recorrentes.</p>
+    <p className="max-w-3xl text-sm text-muted-foreground">Quem já pagou uma parte e ainda tem valor por receber, nos últimos 12 meses. A venda conta inteira no mês em que foi fechada; aqui acompanhas o que falta entrar.{readOnly ? "" : " Para marcar uma prestação como paga, vai a Recorrentes."}</p>
     <Tiles items={[
       ["Em aberto", q.data ? String(filtered.length) : "…", "vendas com valor por receber"],
       ["Já recebido", q.data ? formatSaleAmount(received) : "…", "destas vendas"],
@@ -239,7 +239,7 @@ export function SalesSignals() {
       </table>
       {!filtered.length && <Empty loading={q.isLoading} error={q.isError} text={pending.length ? "Nenhuma venda com estes filtros." : "Não há vendas com valor por receber."} />}
     </div>
-    <SaleDetail sale={open} staff={q.data?.staff ?? []} onClose={() => setOpen(null)} />
+    <SaleDetail readOnly={readOnly} sale={open} staff={q.data?.staff ?? []} onClose={() => setOpen(null)} />
   </div>;
 }
 
@@ -260,10 +260,10 @@ function useSaleChange(done?: () => void) {
 }
 
 /** Ficha de uma venda: tudo o que se sabe dela e, no que foi marcado no pagamento, quem vendeu. */
-function SaleDetail({ sale, staff, onClose }: { sale: Sale | null; staff: SalesData["staff"]; onClose: () => void }) {
+function SaleDetail({ sale, staff, onClose, readOnly = false }: { sale: Sale | null; staff: SalesData["staff"]; onClose: () => void; readOnly?: boolean }) {
   const { busy, change } = useSaleChange(onClose);
   const [seller, setSeller] = useState<string | null>(null);
-  const editable = Boolean(sale && sale.kind === "mmpay" && sale.origin === "closer" && !sale.byLead);
+  const editable = Boolean(!readOnly && sale && sale.kind === "mmpay" && sale.origin === "closer" && !sale.byLead);
   const chosen = seller ?? sale?.sellerId ?? "";
   const lines: [string, ReactNode][] = sale ? [
     ["Cliente", <>{sale.buyer || "—"}{sale.email ? <span className="block text-xs text-muted-foreground">{sale.email}</span> : null}</>],
@@ -286,14 +286,13 @@ function SaleDetail({ sale, staff, onClose }: { sale: Sale | null; staff: SalesD
           {lines.map(([k, v]) => <div key={k} className="flex items-start justify-between gap-4 px-3.5 py-2.5"><dt className="shrink-0 text-muted-foreground">{k}</dt><dd className="min-w-0 text-right font-medium">{v}</dd></div>)}
         </dl>
         {editable ? <div className="space-y-2">
-          <p className="text-xs text-muted-foreground">Esta venda foi marcada no pagamento. Podes dizer quem a fechou, ou tirá-la do Comercial se entrou por engano.</p>
+          <p className="text-xs text-muted-foreground">Esta venda foi marcada no pagamento. Podes dizer quem a fechou.</p>
           <div className="flex flex-wrap gap-2">
             <select aria-label="Closer" value={chosen} onChange={e => setSeller(e.target.value)} className={cn(FIELD, "min-w-0 flex-1")}><option value="">Sem closer</option>{staff.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
             <Button disabled={busy === sale.id || chosen === (sale.sellerId ?? "")} onClick={() => change(sale.id, true, chosen || null, "Closer guardado.")}>Guardar closer</Button>
           </div>
-          <Button variant="outline" disabled={busy === sale.id} onClick={() => change(sale.id, false, null, "Venda saiu do Comercial.")}>Tirar do Comercial</Button>
-        </div> : sale.byLead ? <p className="text-xs text-muted-foreground">O closer é quem fechou o lead no Kanban e o SDR é quem marcou a call. Para corrigir, abre o lead.</p> : null}
-        {sale.leadId && <Button asChild variant="outline" className="w-full"><Link to="/comercial/aplicacoes" search={{ lead: sale.leadId }}>Abrir lead</Link></Button>}
+        </div> : sale.byLead && !readOnly ? <p className="text-xs text-muted-foreground">O closer é quem fechou o lead no Kanban e o SDR é quem marcou a call. Para corrigir, abre o lead.</p> : null}
+        {sale.leadId && !readOnly && <Button asChild variant="outline" className="w-full"><Link to="/comercial/aplicacoes" search={{ lead: sale.leadId }}>Abrir lead</Link></Button>}
       </div>}
     </DialogContent>
   </Dialog>;

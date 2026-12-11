@@ -1,4 +1,5 @@
 import { Suspense, useState } from "react";
+import { useAccess, type SessionAccess } from "@/lib/commercial/use-access";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowUpRight, Receipt, TrendingUp, Wallet } from "lucide-react";
@@ -34,8 +35,25 @@ const chip = (on: boolean) => cn("whitespace-nowrap rounded-lg px-3 py-1.5 text-
 
 /** Super admin: todas as vendas do Comercial, as transações e as suas próprias vendas. A equipa vê só as suas. */
 function Sales() {
-  const { isAdmin } = Route.useRouteContext() as { isAdmin?: boolean };
-  return isAdmin ? <AdminSales /> : <MySales />;
+  const access = useAccess(Route.useRouteContext() as SessionAccess);
+  if (access.full) return <AdminSales />;
+  // Suporte: as vendas do Comercial só para ler; se também for SDR ou closer, junta as suas.
+  if (access.support) return <SupportSales withOwn={access.team} />;
+  return <MySales />;
+}
+
+function SupportSales({ withOwn }: { withOwn: boolean }) {
+  const [tab, setTab] = useState<Tab>("geral");
+  const tabs = TABS.filter(([k]) => k === "geral" || k === "registo" || k === "sinais" || (withOwn && k === "minhas"));
+  return <div className="commercial-enter space-y-5">
+    <section><h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Vendas</h1><p className="mt-1 text-sm text-muted-foreground">As vendas do Comercial, para consulta: quem comprou, o que pagou e o que falta receber.</p></section>
+    <div role="tablist" aria-label="Vendas" className="flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-border bg-card p-1">
+      {tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={chip(tab === k)}>{l}</button>)}
+    </div>
+    {(tab === "geral" || tab === "registo") && <SalesBoard tab={tab} readOnly />}
+    {tab === "sinais" && <SalesSignals readOnly />}
+    {tab === "minhas" && <Suspense fallback={<p className="py-10 text-center text-sm text-muted-foreground">A carregar…</p>}><MySales embedded /></Suspense>}
+  </div>;
 }
 
 function AdminSales() {

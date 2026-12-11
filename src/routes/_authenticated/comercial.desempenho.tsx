@@ -1,4 +1,5 @@
 import { PageSkeleton } from "@/components/ui/page-skeleton";
+import { DayCloseTeam } from "@/components/commercial/day-close";
 import { StaffAvatar } from "@/components/commercial/staff-avatar";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -40,6 +41,7 @@ function PeopleTable({ title, rows, hint }: { title: string; rows: Row[]; hint: 
 }
 
 function Performance() {
+  const [view, setView] = useState<"numeros" | "fecho">("numeros");
   const [period, setPeriod] = useState<Period>("month");
   const range = useMemo(() => rangeFor(period), [period]);
   const q = useQuery({ queryKey: ["commercial-performance", range.fromIso, range.toIso], queryFn: () => performanceReport({ data: range }) });
@@ -57,9 +59,12 @@ function Performance() {
 
   return <div className="commercial-enter space-y-9">
     <section className="flex flex-wrap items-end justify-between gap-6 border-b border-border pb-8">
-      <div><p className="mb-4 text-xs font-medium text-commercial-accent">EQUIPA</p><h1 className="commercial-page-heading">Números da equipa</h1><p className="mt-3 max-w-2xl text-sm text-muted-foreground">Calls pela data da call e o que aconteceu a cada uma. Vendas e faturamento são os da página Vendas, por quem fechou.</p></div>
-      <Button variant="outline" disabled={!q.data} onClick={exportExcel}><Download />Exportar para Excel</Button>
+      <div><p className="mb-4 text-xs font-medium text-commercial-accent">EQUIPA</p><h1 className="commercial-page-heading">Visão geral</h1><p className="mt-3 max-w-2xl text-sm text-muted-foreground">Calls pela data da call e o que aconteceu a cada uma. Vendas e faturamento são os da página Vendas, por quem fechou.</p>
+        <div role="tablist" aria-label="Vista" className="mt-5 flex w-fit items-center gap-0.5 rounded-xl border border-border bg-card p-1">{([["numeros", "Números da equipa"], ["fecho", "Fecho do dia"]] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)} className={`rounded-lg px-3 py-1.5 text-[13px] font-medium ${view === k ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>)}</div></div>
+      {view === "numeros" && <Button variant="outline" disabled={!q.data} onClick={exportExcel}><Download />Exportar para Excel</Button>}
     </section>
+    {view === "fecho" && <DayCloseTeam />}
+    {view === "numeros" && <>
     <section className="flex flex-wrap items-center gap-2"><span className="mr-1 text-xs text-muted-foreground">Período:</span>{PERIODS.map(([k, l]) => <Button key={k} size="sm" variant={period === k ? "default" : "outline"} onClick={() => setPeriod(k)}>{l}</Button>)}</section>
     {q.isLoading && <PageSkeleton />}
     {q.isError && <p className="text-sm text-destructive">{(q.error as Error).message}</p>}
@@ -76,6 +81,7 @@ function Performance() {
             {!q.data.campaigns.length && <tr><td colSpan={7} className="px-3 py-8 text-center text-muted-foreground">Sem aplicações neste período.</td></tr>}</tbody></table></div></section>
       <section className="space-y-3"><h2 className="text-xl font-semibold">Motivos de perda</h2>
         <ul className="divide-y divide-border border-y border-border text-sm">{q.data.lostReasons.map(r => <li key={r.reason} className="flex justify-between px-3 py-3"><span>{r.reason}</span><span className="tabular-nums text-muted-foreground">{r.count}</span></li>)}{!q.data.lostReasons.length && <li className="px-3 py-6 text-center text-muted-foreground">Sem leads perdidos neste período.</li>}</ul></section>
+    </>}
     </>}
   </div>;
 }

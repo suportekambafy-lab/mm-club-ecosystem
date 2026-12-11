@@ -111,7 +111,7 @@ export function AddSubscriptionButton() {
 }
 
 /** `canManage` (só o super admin, em Recorrentes) mostra "marcar como paga" e "apagar". `heading` mostra o título "Assinaturas". */
-export function MmpaySubscriptions({ canManage = false, heading = true }: { canManage?: boolean; heading?: boolean } = {}) {
+export function MmpaySubscriptions({ canManage = false, heading = true, readOnly = false }: { canManage?: boolean; heading?: boolean; readOnly?: boolean } = {}) {
   const qc = useQueryClient();
   const subs = useQuery({ queryKey: ["mmpay-subs"], queryFn: () => listMmpaySubscriptions() });
   const [openId, setOpenId] = useState<string | null>(null);
@@ -290,7 +290,7 @@ export function MmpaySubscriptions({ canManage = false, heading = true }: { canM
                   </ul>
                 )}
               </div>
-              {!open.manual && ["active", "past_due"].includes(open.status) && (!open.total_cycles || open.charges_count < open.total_cycles) ? (
+              {!readOnly && !open.manual && ["active", "past_due"].includes(open.status) && (!open.total_cycles || open.charges_count < open.total_cycles) ? (
                 <div className="space-y-2 border-t border-border pt-4">
                   <h3 className="font-semibold">Cobrar agora (antecipar)</h3>
                   <p className="text-xs text-muted-foreground">
@@ -335,7 +335,7 @@ export function MmpaySubscriptions({ canManage = false, heading = true }: { canM
                   </Button>
                 </div>
               ) : null}
-              {["pending", "active", "past_due"].includes(open.status) ? (
+              {!readOnly && ["pending", "active", "past_due"].includes(open.status) ? (
                 <div className="space-y-2 border-t border-border pt-4">
                   <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="Motivo do cancelamento (opcional)"
                     className="w-full rounded-xl border border-border bg-background px-4 py-2.5 outline-none focus:border-primary" />

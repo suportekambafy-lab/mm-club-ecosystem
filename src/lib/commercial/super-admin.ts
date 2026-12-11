@@ -10,11 +10,48 @@ export function isSuperAdminClaims(claims: unknown): boolean {
   return Boolean(email) && SUPER_ADMIN_EMAILS.includes(email);
 }
 
+/**
+ * Acesso total ao Comercial (pedido do Victor, 11/12/2026): o fundador e quem ele marcou na Equipa como
+ * Gestor comercial ou Sócio. A marca vive em app_metadata da conta, que só o servidor escreve e que vem
+ * dentro do token verificado; depois de a tirar, deixa de valer quando o token renova (até cerca de 1 hora),
+ * ou logo, se a pessoa for removida da equipa. Gerir a equipa (cargos, contas, credenciais) continua só do fundador.
+ */
+export function hasFullAccessClaims(claims: unknown): boolean {
+  if (isSuperAdminClaims(claims)) return true;
+  return (claims as { app_metadata?: { commercial_manager?: unknown } } | null)?.app_metadata?.commercial_manager === true;
+}
+
 type Ctx = { supabase: any; userId: string; claims?: unknown };
 
-/** Super admin e da equipa comercial; senão recusa. */
-export async function assertCommercialSuperAdmin(ctx: Ctx, message = "Só o super admin pode ver isto.") {
+/** Acesso total (fundador, gestor comercial ou sócio) e da equipa comercial; senão recusa. */
+export async function assertCommercialSuperAdmin(ctx: Ctx, message = "Sem permissão para ver isto.") {
+  if (!hasFullAccessClaims(ctx.claims)) throw new Error(message);
+  const { data, error } = await ctx.supabase.rpc("has_commercial_access", { _user_id: ctx.userId });
+  if (error || data !== true) throw new Error(message);
+}
+
+/** Só o fundador: gerir a equipa (quem entra, cargos, comissões, contas). */
+export async function assertCommercialFounder(ctx: Ctx, message = "Só o fundador pode gerir a equipa.") {
   if (!isSuperAdminClaims(ctx.claims)) throw new Error(message);
   const { data, error } = await ctx.supabase.rpc("has_commercial_access", { _user_id: ctx.userId });
   if (error || data !== true) throw new Error(message);
+}
+
+/** Atendente de suporte ativo (linha em support_agents). */
+export async function isActiveSupportAgent(userId: string): Promise<boolean> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await (supabaseAdmin as any).from("support_agents").select("user_id").eq("user_id", userId).eq("active", true).maybeSingle();
+  return Boolean(data);
+}
+
+/**
+ * Quem pode ler Vendas, Alunos e Recorrentes: acesso total, ou o suporte (só leitura).
+ * Nada do que altera dinheiro ou vendas usa esta verificação.
+ */
+export async function assertSalesReader(ctx: Ctx, message = "Sem permissão para ver isto.") {
+  if (hasFullAccessClaims(ctx.claims)) {
+    const { data } = await ctx.supabase.rpc("has_commercial_access", { _user_id: ctx.userId });
+    if (data === true) return;
+  }
+  if (!(await isActiveSupportAgent(ctx.userId))) throw new Error(message);
 }
