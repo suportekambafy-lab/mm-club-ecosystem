@@ -29,7 +29,6 @@ export const Route = createFileRoute("/_authenticated/comercial/equipa")({
 
 const fallbackPhoto = (name: string | null) => FEATURED_TEAM.find(p => name?.toLocaleLowerCase().includes(p.match))?.photo ?? null;
 const roleLabel = teamRoleLabel;
-const isCommercial = (roles: TeamRole[]) => roles.includes("sdr") || roles.includes("closer") || roles.includes("gestor") || roles.includes("socio");
 
 function fileToBase64(file: File) {
   return new Promise<string>((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1] ?? ""); fr.onerror = rej; fr.readAsDataURL(file); });
@@ -62,7 +61,7 @@ function CommercialTeam() {
       </header>
       <div className="commercial-stagger grid gap-6 sm:grid-cols-2">{data.map(m => { const photo = m.photo ?? fallbackPhoto(m.name); return <article key={m.id} className="commercial-person overflow-hidden rounded-lg border border-border bg-card">
         <div className="commercial-person-photo flex items-center justify-center overflow-hidden bg-muted">{photo ? <img src={photo} alt={m.name || "Membro da equipa"} className="h-full w-full object-cover" /> : <span className="text-6xl font-semibold text-muted-foreground">{(m.name || "M").slice(0, 1)}</span>}</div>
-        <div className="flex items-center justify-between gap-3 p-6"><div><p className="mb-2 text-xs font-medium text-commercial-accent">{roleLabel(m.roles)}</p><h2 className="text-lg font-semibold">{m.name || "Membro MM"}</h2>{isAdmin && <p className="text-xs text-muted-foreground">{m.email}</p>}{isAdmin && isCommercial(m.roles) && <button type="button" onClick={() => setCommissionFor(m)} className="mt-2 flex items-center gap-1 text-left text-xs text-commercial-accent hover:underline"><Wallet className="h-3.5 w-3.5" />{commissions.data ? describeRule(commissions.data.rules[m.id] ?? null) : "Comissão…"}</button>}</div>
+        <div className="flex items-center justify-between gap-3 p-6"><div><p className="mb-2 text-xs font-medium text-commercial-accent">{roleLabel(m.roles)}</p><h2 className="text-lg font-semibold">{m.name || "Membro MM"}</h2>{isAdmin && <p className="text-xs text-muted-foreground">{m.email}</p>}{isAdmin && <button type="button" onClick={() => setCommissionFor(m)} className="mt-2 flex items-center gap-1 text-left text-xs text-commercial-accent hover:underline"><Wallet className="h-3.5 w-3.5" />{commissions.data ? describeRule(commissions.data.rules[m.id] ?? null) : "Comissão…"}</button>}</div>
           {isAdmin && <div className="flex gap-1"><Button size="icon" variant="ghost" aria-label="Editar" onClick={() => setEditing(m)}><Pencil /></Button><Button size="icon" variant="ghost" aria-label="Remover" onClick={() => remove(m)}><Trash2 /></Button></div>}
         </div></article>; })}</div>
     </div>

@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { recurringPeople } from "@/lib/commercial/crm.functions";
+import { setSubscriptionSeller } from "@/lib/commercial/commercial-sales.functions";
+import { StaffAvatar } from "@/components/commercial/staff-avatar";
 
 // Mesmas cores da página Vendas: azul a decorrer, verde tudo pago, vermelho em atraso.
 const STATUS: Record<string, { label: string; cls: string }> = {
@@ -170,6 +172,15 @@ export function MmpaySubscriptions({ canManage = false, heading = true, readOnly
     onError: (e: Error) => toast.error(e.message),
   });
   const ordinal = (k: number) => `${k}.ª`;
+  // Quem vendeu a assinatura aberta: fica com a venda no Comercial e com a comissão das prestações.
+  const [sellerPick, setSellerPick] = useState<string | null>(null);
+  const openWho = openId ? people.data?.owners[openId] : undefined;
+  const pickedSeller = sellerPick ?? openWho?.closerId ?? "";
+  const saveSeller = useMutation({
+    mutationFn: () => setSubscriptionSeller({ data: { subscriptionId: openId!, sellerId: pickedSeller || null } }),
+    onSuccess: () => { toast.success("Responsável guardado."); setSellerPick(null); refresh(); },
+    onError: (e: Error) => toast.error(e.message),
+  });
   const remove = useMutation({
     mutationFn: () => deleteMmpaySubscription({ data: { id: openId! } }),
     onSuccess: () => { toast.success("Assinatura apagada."); setOpenId(null); refresh(); },
@@ -216,7 +227,7 @@ export function MmpaySubscriptions({ canManage = false, heading = true, readOnly
                 {["Cliente", "Produto", "Plano", "Pagas"].map((h) => <th key={h} className={TH}>{h}</th>)}
                 <th className={cn(TH, "text-right")}>Recebido</th><th className={cn(TH, "text-right")}>Falta</th>
                 <th className={TH}>Próxima cobrança</th><th className={TH}>Estado</th>
-                {canManage && <><th className={TH}>Closer · SDR</th><th className={TH}><span className="sr-only">Marcar prestação paga</span></th></>}
+                {canManage && <><th className={TH}>Responsável</th><th className={TH}><span className="sr-only">Marcar prestação paga</span></th></>}
               </tr>
             </thead>
             <tbody>
@@ -237,11 +248,13 @@ export function MmpaySubscriptions({ canManage = false, heading = true, readOnly
                   <td className="px-4 py-3.5">{s.next_charge_at && live ? <><p className="tabular-nums">{date(s.next_charge_at)}</p><p className={cn("text-xs", late ? "font-semibold text-destructive" : "text-muted-foreground")}>{s.status === "past_due" ? `venceu ${dueInLabel(s.next_charge_at)}` : dueInLabel(s.next_charge_at)}</p></> : <span className="text-muted-foreground">—</span>}</td>
                   <td className="px-4 py-3.5"><span className={cn("inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium", STATUS[s.status]?.cls)}>{STATUS[s.status]?.label ?? s.status}</span></td>
                   {canManage && (() => {
-                    const who = people.data?.[s.id];
+                    const who = people.data?.owners[s.id];
                     const canMark = live && (!s.total_cycles || s.charges_count < s.total_cycles);
                     const nextN = s.charges_count + 1;
                     return <>
-                      <td className="max-w-[190px] px-4 py-3.5 text-xs">{!people.data ? <span className="text-muted-foreground">…</span> : !who?.commercial ? <span className="text-muted-foreground">Fora do Comercial</span> : <><p className="truncate">{who.closer ?? <span className="text-muted-foreground">Sem closer</span>}</p><p className="truncate text-muted-foreground">SDR: {who.sdr ?? "—"}</p></>}</td>
+                      <td className="max-w-[210px] px-4 py-3.5">{!people.data ? <span className="text-muted-foreground">…</span> : !who?.commercial ? <span className="text-xs text-muted-foreground">Sem responsável</span> : <>
+                        {who.closer ? <span className="flex min-w-0 items-center gap-2"><StaffAvatar id={who.closerId ?? undefined} name={who.closer} size={22} /><span className="truncate">{who.closer}</span></span> : <span className="text-muted-foreground">Sem responsável</span>}
+                        {who.sdr ? <span className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"><StaffAvatar id={who.sdrId ?? undefined} name={who.sdr} size={16} /><span className="truncate">SDR {who.sdr}</span></span> : null}</>}</td>
                       <td className="px-4 py-3.5 text-right">{canMark ? <Button size="sm" variant="outline" className="h-8 whitespace-nowrap text-xs" disabled={markPaid.isPending} onClick={(e) => {
                         e.stopPropagation();
                         if (window.confirm(`${s.customer_name ?? s.customer_email} pagou a ${ordinal(nextN)} prestação (${formatMoney(s.total_cycles && nextN === s.total_cycles && s.left_cents ? s.left_cents : s.amount_cents, s.currency)})?${s.manual ? "" : " Fica marcada como paga e o cartão não é cobrado por ela."}`)) markPaid.mutate(s.id);
@@ -257,7 +270,7 @@ export function MmpaySubscriptions({ canManage = false, heading = true, readOnly
       )}
       {canManage && all.length > 0 && <p className="max-w-4xl text-xs leading-relaxed text-muted-foreground">"Pagou a 2.ª" marca a prestação seguinte como paga e atualiza tudo: o recebido, o que falta e a comissão do closer e do SDR dessa venda, no mês em que a marcares. As cobradas pelo MMpay no cartão atualizam sozinhas. Carrega numa assinatura para ver as cobranças, corrigir o valor, cancelar ou apagar.</p>}
 
-      <Dialog open={Boolean(open)} onOpenChange={(o) => !o && setOpenId(null)}>
+      <Dialog open={Boolean(open)} onOpenChange={(o) => { if (!o) { setOpenId(null); setSellerPick(null); } }}>
         <DialogContent className="max-w-2xl">
           <DialogHeader><DialogTitle>{open?.product_title}</DialogTitle></DialogHeader>
           {open ? (
@@ -265,6 +278,14 @@ export function MmpaySubscriptions({ canManage = false, heading = true, readOnly
               <div className="grid grid-cols-2 gap-3 text-muted-foreground">
                 <p>Cliente: <span className="text-foreground">{open.customer_name ?? "—"} · {open.customer_email}{open.customer_phone ? ` · ${open.customer_phone}` : ""}</span></p>
                 <p>Início: <span className="text-foreground">{date(open.started_at)}</span></p>
+                {canManage && openWho ? <div className="col-span-2 space-y-1.5 rounded-lg bg-muted/60 px-3 py-2.5">
+                  <p className="text-xs font-semibold text-foreground">Responsável pela venda</p>
+                  {openWho.editable ? <div className="flex flex-wrap gap-2">
+                    <select aria-label="Responsável pela venda" value={pickedSeller} onChange={(e) => setSellerPick(e.target.value)} className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-2 text-sm text-foreground"><option value="">Sem responsável</option>{(people.data?.staff ?? []).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+                    <Button size="sm" disabled={saveSeller.isPending || (pickedSeller === (openWho.closerId ?? "") && openWho.commercial)} onClick={() => saveSeller.mutate()}>{saveSeller.isPending ? "A guardar…" : "Guardar"}</Button>
+                  </div> : <p className="text-xs">{openWho.byLead ? `${openWho.closer ?? "Sem responsável"}: a venda foi fechada num lead do Kanban, por isso o responsável é quem fechou o lead.` : "Assinatura adicionada à mão, sem pagamento MMpay a que ligar um responsável."}</p>}
+                  <p className="text-xs">Com responsável, a venda conta no Comercial em nome dessa pessoa e as prestações dão-lhe comissão.</p>
+                </div> : null}
                 {open.manual ? <p className="col-span-2 rounded-lg bg-muted/60 px-3 py-2 text-xs">Adicionada à mão · sem cartão guardado. O MMpay não cobra esta assinatura: marca cada prestação como paga quando o cliente pagar.</p> : null}
                 <p>Última cobrança: <span className="text-foreground">{date(open.last_charge_at)}</span></p>
                 <p>{open.manual && open.status === "past_due" ? "Vencia a" : "Próxima"}: <span className="text-foreground">{date(open.next_charge_at)}</span></p>

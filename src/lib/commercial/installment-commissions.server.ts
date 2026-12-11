@@ -6,7 +6,8 @@ import { normalizeEmail } from "./commercial-scope-rules";
 import { subscriptionOwners, type InstallmentCharge } from "./installment-commission-rules";
 
 type SubRef = { id: string; viva_initial_order_code: string | null; customer_email: string | null };
-export type SubscriptionOwners = { commercial: boolean; closerId: string | null; sdrId: string | null };
+/** `byLead`: a venda foi fechada num lead (o responsável é quem fechou); `hasPayment`: há um primeiro pagamento MMpay a que ligar o responsável. */
+export type SubscriptionOwners = { commercial: boolean; closerId: string | null; sdrId: string | null; byLead: boolean; hasPayment: boolean };
 
 async function byChunks<T>(values: string[], fetch: (chunk: string[]) => PromiseLike<{ data: unknown[] | null; error: unknown }>): Promise<T[]> {
   const out: T[] = [];
@@ -46,8 +47,9 @@ export async function resolveSubscriptionOwners(subs: SubRef[]): Promise<Map<str
     const code = codeOf(s);
     const payment = code ? paymentByCode.get(code) ?? null : null;
     // Assinatura MMpay cujo primeiro pagamento não se encontra: não se adivinha de quem é.
-    if (code && !payment) { out.set(s.id, { commercial: false, closerId: null, sdrId: null }); continue; }
-    out.set(s.id, subscriptionOwners({ payment, closedLead: payment ? closedByPayment.get(payment.id) ?? null : null, emailLead: emailLeads.get(normalizeEmail(s.customer_email)) ?? null }));
+    if (code && !payment) { out.set(s.id, { commercial: false, closerId: null, sdrId: null, byLead: false, hasPayment: false }); continue; }
+    const closedLead = payment ? closedByPayment.get(payment.id) ?? null : null;
+    out.set(s.id, { ...subscriptionOwners({ payment, closedLead, emailLead: emailLeads.get(normalizeEmail(s.customer_email)) ?? null }), byLead: Boolean(closedLead), hasPayment: Boolean(payment) });
   }
   return out;
 }
