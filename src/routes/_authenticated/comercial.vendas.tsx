@@ -1,4 +1,4 @@
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowUpRight, Receipt, TrendingUp, Wallet } from "lucide-react";
@@ -7,9 +7,8 @@ import { formatMoney } from "@/lib/commercial/commission-rules";
 import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
 import { Button } from "@/components/ui/button";
 import { SalesSkeleton } from "@/components/ui/page-skeleton";
-import { CommercialSalesList, COMMERCIAL_SALES_RULE } from "@/components/commercial/commercial-sales-dialog";
+import { RegisterSaleButton, SalesBoard, SalesSignals } from "@/components/commercial/sales-board";
 import { TransactionsView } from "@/components/commercial/transactions-view";
-import { dayWindow, monthlyWindow, previousMonthWindow } from "@/lib/commercial/goal-rules";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/comercial/vendas")({
@@ -27,22 +26,11 @@ export const Route = createFileRoute("/_authenticated/comercial/vendas")({
   pendingComponent: SalesSkeleton,
 });
 
-type Tab = "vendas" | "transacoes" | "minhas";
-const TABS: [Tab, string][] = [["vendas", "Vendas"], ["transacoes", "Transações"], ["minhas", "As minhas vendas"]];
-type SalesPeriod = "month" | "lastMonth" | "90" | "year";
-const SALES_PERIODS: [SalesPeriod, string][] = [["month", "Este mês"], ["lastMonth", "Mês passado"], ["90", "Últimos 90 dias"], ["year", "Este ano"]];
+type Tab = "geral" | "registo" | "sinais" | "transacoes" | "minhas";
+// As três primeiras abas são as do CRM de referência; Transações e As minhas vendas são do MM Club.
+const TABS: [Tab, string][] = [["geral", "Visão geral"], ["registo", "Registo de vendas"], ["sinais", "Sinais"], ["transacoes", "Transações"], ["minhas", "As minhas vendas"]];
 
-function salesRange(p: SalesPeriod): { fromIso: string; toIso: string } {
-  const now = new Date();
-  if (p === "month") { const w = monthlyWindow(now); return { fromIso: w.startIso, toIso: w.endIso }; }
-  if (p === "lastMonth") { const w = previousMonthWindow(now); return { fromIso: w.startIso, toIso: w.endIso }; }
-  const toIso = dayWindow(now).endIso;
-  if (p === "90") return { fromIso: dayWindow(new Date(now.getTime() - 89 * 864e5)).startIso, toIso };
-  const year = Number(now.toLocaleDateString("sv-SE", { timeZone: "Europe/Lisbon" }).slice(0, 4));
-  return { fromIso: monthlyWindow(new Date(Date.UTC(year, 0, 15))).startIso, toIso };
-}
-
-const chip = (on: boolean) => cn("whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-colors", on ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground");
+const chip = (on: boolean) => cn("whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors", on ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground");
 
 /** Super admin: todas as vendas do Comercial, as transações e as suas próprias vendas. A equipa vê só as suas. */
 function Sales() {
@@ -51,25 +39,21 @@ function Sales() {
 }
 
 function AdminSales() {
-  const [tab, setTab] = useState<Tab>("vendas");
-  const [period, setPeriod] = useState<SalesPeriod>("month");
-  const range = useMemo(() => salesRange(period), [period]);
+  const [tab, setTab] = useState<Tab>("geral");
   const loading = <p className="py-10 text-center text-sm text-muted-foreground">A carregar…</p>;
   return <div className="commercial-enter space-y-5">
-    <section className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Vendas</h1>
-      <div role="tablist" aria-label="Vendas" className="flex w-fit items-center gap-0.5 rounded-xl border border-border bg-card p-1">
-        {TABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={chip(tab === k)}>{l}</button>)}
+    <section className="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Vendas</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Só as vendas do Comercial: leads fechados no Kanban e pagamentos que marcaste como do Comercial. Lives e links diretos ficam de fora.</p>
       </div>
+      <RegisterSaleButton />
     </section>
-    {tab === "vendas" && <section className="crm-card p-4 sm:p-5" aria-label="Vendas do Comercial">
-      <CommercialSalesList range={range} intro={<div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-        <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">{COMMERCIAL_SALES_RULE}</p>
-        <div role="tablist" aria-label="Período" className="flex w-fit shrink-0 items-center gap-0.5 rounded-xl border border-border bg-background p-1">
-          {SALES_PERIODS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={period === k} onClick={() => setPeriod(k)} className={chip(period === k)}>{l}</button>)}
-        </div>
-      </div>} />
-    </section>}
+    <div role="tablist" aria-label="Vendas" className="flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-border bg-card p-1">
+      {TABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={chip(tab === k)}>{l}</button>)}
+    </div>
+    {(tab === "geral" || tab === "registo") && <SalesBoard tab={tab} />}
+    {tab === "sinais" && <SalesSignals />}
     {tab === "transacoes" && <Suspense fallback={loading}><TransactionsView embedded /></Suspense>}
     {tab === "minhas" && <Suspense fallback={loading}><MySales embedded /></Suspense>}
   </div>;

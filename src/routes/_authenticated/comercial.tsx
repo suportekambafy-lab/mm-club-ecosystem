@@ -13,7 +13,7 @@ import { StaffAvatar } from "@/components/commercial/staff-avatar";
 import { CommercialAppSetup } from "@/components/commercial/commercial-app-setup";
 import mmIconGold from "@/assets/mm-icon-gold.png";
 import { useNavyChrome } from "@/components/landing/navy-chrome";
-import { LogOut, Users, UserPlus, LayoutGrid, PanelLeftClose, PanelLeftOpen, Receipt, Store, BarChart3, ShoppingCart, Kanban, CalendarDays, CreditCard, GraduationCap, Repeat, Trophy, BookOpen, Landmark, Settings2 } from "lucide-react";
+import { LogOut, Users, UsersRound, UserPlus, LayoutGrid, PanelLeftClose, PanelLeftOpen, Receipt, Store, BarChart3, ShoppingCart, CalendarDays, CreditCard, GraduationCap, Repeat, Trophy, BookOpen, Landmark, Settings2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CommercialShellSkeleton } from "@/components/ui/page-skeleton";
@@ -58,7 +58,7 @@ function CommercialLayout() {
     { title: "OPERAÇÃO", items: [
       { to: "/comercial", label: "Início", icon: LayoutGrid },
       ...(isAdmin ? [{ to: "/comercial/desempenho", label: "Visão geral", icon: BarChart3 }] : []),
-      { to: "/comercial/aplicacoes", label: "Leads", icon: Kanban },
+      { to: "/comercial/aplicacoes", label: "Leads", icon: Users },
       { to: "/comercial/agenda", label: "Agenda", icon: CalendarDays },
       ...(isAdmin ? [] : [{ to: "/comercial/servicos", label: "Serviços", icon: Store }]),
       { to: "/comercial/vendas", label: "Vendas", icon: Receipt },
@@ -66,7 +66,7 @@ function CommercialLayout() {
       ...(isAdmin ? [{ to: "/comercial/alunos", label: "Alunos", icon: GraduationCap }, { to: "/comercial/recorrentes", label: "Recorrentes", icon: Repeat }] : []),
     ] },
     { title: "EQUIPA", items: [
-      ...(isAdmin ? [{ to: "/comercial/equipa", label: "Equipa", icon: Users }, { to: "/comercial/metas", label: "Metas e recordes", icon: Trophy }] : []),
+      ...(isAdmin ? [{ to: "/comercial/equipa", label: "Equipa", icon: UsersRound }, { to: "/comercial/metas", label: "Metas e recordes", icon: Trophy }] : []),
       { to: "/comercial/materiais", label: "Materiais", icon: BookOpen },
     ] },
     ...(isAdmin ? [
