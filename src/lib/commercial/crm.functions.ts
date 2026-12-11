@@ -24,7 +24,8 @@ const missingTable = (error: { code?: string; message?: string } | null) => Bool
 export const listStudents = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertSuper(context);
+    const { assertSalesReader } = await import("./super-admin");
+    await assertSalesReader(context);
     const db = await adminDb();
     const { loadSales } = await import("./commercial-sales.server");
     const rows = (await loadSales("2020-01-01T00:00:00.000Z", new Date(Date.now() + 86_400_000).toISOString())).filter(r => isCommercial(r.origin));
@@ -61,8 +62,12 @@ export const financeOverview = createServerFn({ method: "GET" })
     const { loadSales } = await import("./commercial-sales.server");
     const windows = Array.from({ length: 12 }, (_, m) => monthlyWindow(new Date(Date.UTC(year, m, 15))));
     const from = windows[0].startIso, to = windows[11].endIso;
-    const [rows, leads, costs] = await Promise.all([
+    const { loadInstallmentCharges, loadCommissionRules } = await import("./installment-commissions.server");
+    const { installmentCommissions } = await import("./installment-commission-rules");
+    const [rows, installments, commissionRules, leads, costs] = await Promise.all([
       loadSales(from, to),
+      loadInstallmentCharges(from, to),
+      loadCommissionRules(),
       db.from("leads").select("sale_closed_at, sale_closed_by, call_scheduled_by, sale_commission_cents, sale_commission_currency, sdr_commission_cents, sdr_commission_currency")
         .eq("status", "fechou").gte("sale_closed_at", from).lt("sale_closed_at", to).limit(5000),
       db.from("commercial_fixed_costs").select("id, name, amount_cents").order("created_at"),
@@ -90,6 +95,8 @@ export const financeOverview = createServerFn({ method: "GET" })
       add(m, l.sale_closed_by, l.sale_commission_cents, l.sale_commission_currency);
       add(m, l.call_scheduled_by, l.sdr_commission_cents, l.sdr_commission_currency);
     }
+    // Prestações pagas depois da primeira: comissão do closer e do SDR no mês em que entraram.
+    for (const c of installmentCommissions(installments, commissionRules.rules, commissionRules.eurBrlRate)) add(monthOf(c.at), c.personId, c.cents, c.currency);
     const ids = [...people.keys()];
     const { data: profiles } = ids.length ? await db.from("profiles").select("id, display_name").in("id", ids) : { data: [] };
     return {
@@ -222,4 +229,20 @@ export const goalsAndRecords = createServerFn({ method: "GET" })
       sdrs: sdrs.map(r => ({ id: r.who, name: name(r.who)!, calls: r.calls, sales: r.sales, cents: r.cents })),
       records: Object.fromEntries(Object.entries(records).map(([group, list]) => [group, list.map(r => ({ title: r.title, kind: r.kind as "money" | "count", detail: ("detail" in r ? r.detail : null) ?? null, best: r.best ? { ...r.best, name: name(r.best.who) } : null }))])) as Record<"company" | "closers" | "sdrs", { title: string; kind: "money" | "count"; detail: string | null; best: { who: string | null; name: string | null; period: string; value: number; count: number } | null }[]>,
     };
+  });
+
+/** Recorrentes: de quem é cada assinatura (closer e SDR), para se ver para onde vai a comissão das prestações. */
+export const recurringPeople = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertSuper(context);
+    const db = await adminDb();
+    const { data: subs, error } = await db.from("mmpay_subscriptions").select("id, viva_initial_order_code, customer_email").order("created_at", { ascending: false }).limit(300);
+    if (error) throw new Error("Não foi possível consultar as assinaturas.");
+    const { resolveSubscriptionOwners } = await import("./installment-commissions.server");
+    const owners = await resolveSubscriptionOwners((subs ?? []) as { id: string; viva_initial_order_code: string | null; customer_email: string | null }[]);
+    const ids = [...new Set([...owners.values()].flatMap(o => [o.closerId, o.sdrId]).filter((v): v is string => Boolean(v)))];
+    const { data: profiles } = ids.length ? await db.from("profiles").select("id, display_name").in("id", ids) : { data: [] };
+    const name = (id: string | null) => (id ? ((profiles ?? []) as { id: string; display_name: string | null }[]).find(p => p.id === id)?.display_name ?? "Membro" : null);
+    return Object.fromEntries([...owners].map(([id, o]) => [id, { commercial: o.commercial, closerId: o.closerId, closer: name(o.closerId), sdrId: o.sdrId, sdr: name(o.sdrId) }]));
   });

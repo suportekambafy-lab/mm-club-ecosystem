@@ -1,4 +1,5 @@
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useState } from "react";
+import { useAccess, type SessionAccess } from "@/lib/commercial/use-access";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowUpRight, Receipt, TrendingUp, Wallet } from "lucide-react";
@@ -7,9 +8,8 @@ import { formatMoney } from "@/lib/commercial/commission-rules";
 import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
 import { Button } from "@/components/ui/button";
 import { SalesSkeleton } from "@/components/ui/page-skeleton";
-import { CommercialSalesList, COMMERCIAL_SALES_RULE } from "@/components/commercial/commercial-sales-dialog";
+import { RegisterSaleButton, SalesBoard, SalesSignals } from "@/components/commercial/sales-board";
 import { TransactionsView } from "@/components/commercial/transactions-view";
-import { dayWindow, monthlyWindow, previousMonthWindow } from "@/lib/commercial/goal-rules";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/comercial/vendas")({
@@ -27,49 +27,51 @@ export const Route = createFileRoute("/_authenticated/comercial/vendas")({
   pendingComponent: SalesSkeleton,
 });
 
-type Tab = "vendas" | "transacoes" | "minhas";
-const TABS: [Tab, string][] = [["vendas", "Vendas"], ["transacoes", "Transações"], ["minhas", "As minhas vendas"]];
-type SalesPeriod = "month" | "lastMonth" | "90" | "year";
-const SALES_PERIODS: [SalesPeriod, string][] = [["month", "Este mês"], ["lastMonth", "Mês passado"], ["90", "Últimos 90 dias"], ["year", "Este ano"]];
+type Tab = "geral" | "registo" | "sinais" | "transacoes" | "minhas";
+// As três primeiras abas são as do CRM de referência; Transações e As minhas vendas são do MM Club.
+const TABS: [Tab, string][] = [["geral", "Visão geral"], ["registo", "Registo de vendas"], ["sinais", "Sinais"], ["transacoes", "Transações"], ["minhas", "As minhas vendas"]];
 
-function salesRange(p: SalesPeriod): { fromIso: string; toIso: string } {
-  const now = new Date();
-  if (p === "month") { const w = monthlyWindow(now); return { fromIso: w.startIso, toIso: w.endIso }; }
-  if (p === "lastMonth") { const w = previousMonthWindow(now); return { fromIso: w.startIso, toIso: w.endIso }; }
-  const toIso = dayWindow(now).endIso;
-  if (p === "90") return { fromIso: dayWindow(new Date(now.getTime() - 89 * 864e5)).startIso, toIso };
-  const year = Number(now.toLocaleDateString("sv-SE", { timeZone: "Europe/Lisbon" }).slice(0, 4));
-  return { fromIso: monthlyWindow(new Date(Date.UTC(year, 0, 15))).startIso, toIso };
-}
-
-const chip = (on: boolean) => cn("whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-colors", on ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground");
+const chip = (on: boolean) => cn("whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors", on ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground");
 
 /** Super admin: todas as vendas do Comercial, as transações e as suas próprias vendas. A equipa vê só as suas. */
 function Sales() {
-  const { isAdmin } = Route.useRouteContext() as { isAdmin?: boolean };
-  return isAdmin ? <AdminSales /> : <MySales />;
+  const access = useAccess(Route.useRouteContext() as SessionAccess);
+  if (access.full) return <AdminSales />;
+  // Suporte: as vendas do Comercial só para ler; se também for SDR ou closer, junta as suas.
+  if (access.support) return <SupportSales withOwn={access.team} />;
+  return <MySales />;
+}
+
+function SupportSales({ withOwn }: { withOwn: boolean }) {
+  const [tab, setTab] = useState<Tab>("geral");
+  const tabs = TABS.filter(([k]) => k === "geral" || k === "registo" || k === "sinais" || (withOwn && k === "minhas"));
+  return <div className="commercial-enter space-y-5">
+    <section><h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Vendas</h1><p className="mt-1 text-sm text-muted-foreground">As vendas do Comercial, para consulta: quem comprou, o que pagou e o que falta receber.</p></section>
+    <div role="tablist" aria-label="Vendas" className="flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-border bg-card p-1">
+      {tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={chip(tab === k)}>{l}</button>)}
+    </div>
+    {(tab === "geral" || tab === "registo") && <SalesBoard tab={tab} readOnly />}
+    {tab === "sinais" && <SalesSignals readOnly />}
+    {tab === "minhas" && <Suspense fallback={<p className="py-10 text-center text-sm text-muted-foreground">A carregar…</p>}><MySales embedded /></Suspense>}
+  </div>;
 }
 
 function AdminSales() {
-  const [tab, setTab] = useState<Tab>("vendas");
-  const [period, setPeriod] = useState<SalesPeriod>("month");
-  const range = useMemo(() => salesRange(period), [period]);
+  const [tab, setTab] = useState<Tab>("geral");
   const loading = <p className="py-10 text-center text-sm text-muted-foreground">A carregar…</p>;
   return <div className="commercial-enter space-y-5">
-    <section className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Vendas</h1>
-      <div role="tablist" aria-label="Vendas" className="flex w-fit items-center gap-0.5 rounded-xl border border-border bg-card p-1">
-        {TABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={chip(tab === k)}>{l}</button>)}
+    <section className="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Vendas</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Só as vendas do Comercial: leads fechados no Kanban e pagamentos que marcaste como do Comercial. Lives e links diretos ficam de fora.</p>
       </div>
+      <RegisterSaleButton />
     </section>
-    {tab === "vendas" && <section className="crm-card p-4 sm:p-5" aria-label="Vendas do Comercial">
-      <CommercialSalesList range={range} intro={<div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-        <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">{COMMERCIAL_SALES_RULE}</p>
-        <div role="tablist" aria-label="Período" className="flex w-fit shrink-0 items-center gap-0.5 rounded-xl border border-border bg-background p-1">
-          {SALES_PERIODS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={period === k} onClick={() => setPeriod(k)} className={chip(period === k)}>{l}</button>)}
-        </div>
-      </div>} />
-    </section>}
+    <div role="tablist" aria-label="Vendas" className="flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-border bg-card p-1">
+      {TABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={chip(tab === k)}>{l}</button>)}
+    </div>
+    {(tab === "geral" || tab === "registo") && <SalesBoard tab={tab} />}
+    {tab === "sinais" && <SalesSignals />}
     {tab === "transacoes" && <Suspense fallback={loading}><TransactionsView embedded /></Suspense>}
     {tab === "minhas" && <Suspense fallback={loading}><MySales embedded /></Suspense>}
   </div>;
@@ -93,7 +95,7 @@ function MySales({ embedded }: { embedded?: boolean }) {
     <section>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Vendas fechadas</h2><span className="text-sm text-muted-foreground">{totals.count} vendas</span></div>
       {totals.undefinedCommissionCount > 0 && <p className="mb-4 text-sm text-muted-foreground">{totals.undefinedCommissionCount} vendas com comissão por definir.</p>}
-      {sales.length ? <div className="overflow-x-auto border-y border-border"><table className="w-full text-left text-sm"><thead><tr className="border-b border-border"><th className="px-4 py-3">Cliente</th><th className="hidden px-4 py-3 sm:table-cell">Data do fecho</th><th className="px-4 py-3 text-right">Venda · EUR</th><th className="hidden px-4 py-3 sm:table-cell">Papel</th><th className="px-4 py-3 text-right">Comissão</th></tr></thead><tbody>{sales.map(sale => <tr key={`${sale.id}-${sale.role}`} className="border-b border-border last:border-b-0"><td className="max-w-52 break-words px-4 py-4 font-medium">{sale.nome || "Sem nome"}</td><td className="hidden whitespace-nowrap px-4 py-4 text-muted-foreground sm:table-cell">{sale.sale_closed_at ? new Date(sale.sale_closed_at).toLocaleString("pt-PT", { timeZone: "Europe/Lisbon", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—"}</td><td className="whitespace-nowrap px-4 py-4 text-right tabular-nums">{sale.sale_amount_cents === null ? "—" : formatSaleAmount(sale.sale_amount_cents)}</td><td className="hidden px-4 py-4 text-muted-foreground sm:table-cell">{sale.role === "sdr" ? "SDR" : "Closer"}</td><td className="px-4 py-4 text-right font-medium tabular-nums text-commercial-accent">{sale.commission_cents === null || !sale.commission_currency ? "Por definir" : formatMoney(sale.commission_cents, sale.commission_currency)}</td></tr>)}</tbody></table></div> : <div className="border-y border-border py-16 text-center"><Receipt className="mx-auto mb-4 h-8 w-8 text-muted-foreground" /><p className="font-medium">Ainda não tens vendas fechadas.</p></div>}
+      {sales.length ? <div className="overflow-x-auto border-y border-border"><table className="w-full text-left text-sm"><thead><tr className="border-b border-border"><th className="px-4 py-3">Cliente</th><th className="hidden px-4 py-3 sm:table-cell">Data do fecho</th><th className="px-4 py-3 text-right">Venda · EUR</th><th className="hidden px-4 py-3 sm:table-cell">Papel</th><th className="px-4 py-3 text-right">Comissão</th></tr></thead><tbody>{sales.map(sale => <tr key={`${sale.id}-${sale.role}`} className="border-b border-border last:border-b-0"><td className="max-w-52 break-words px-4 py-4 font-medium">{sale.nome || "Sem nome"}{sale.installment ? <span className="ml-1.5 whitespace-nowrap text-xs font-normal text-muted-foreground">· prestação {sale.installment}</span> : null}</td><td className="hidden whitespace-nowrap px-4 py-4 text-muted-foreground sm:table-cell">{sale.sale_closed_at ? new Date(sale.sale_closed_at).toLocaleString("pt-PT", { timeZone: "Europe/Lisbon", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—"}</td><td className="whitespace-nowrap px-4 py-4 text-right tabular-nums">{sale.sale_amount_cents === null ? "—" : formatSaleAmount(sale.sale_amount_cents)}</td><td className="hidden px-4 py-4 text-muted-foreground sm:table-cell">{sale.role === "sdr" ? "SDR" : "Closer"}</td><td className="px-4 py-4 text-right font-medium tabular-nums text-commercial-accent">{sale.commission_cents === null || !sale.commission_currency ? "Por definir" : formatMoney(sale.commission_cents, sale.commission_currency)}</td></tr>)}</tbody></table></div> : <div className="border-y border-border py-16 text-center"><Receipt className="mx-auto mb-4 h-8 w-8 text-muted-foreground" /><p className="font-medium">Ainda não tens vendas fechadas.</p></div>}
     </section>
   </div>;
 }

@@ -1,4 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useAccess, type SessionAccess } from "@/lib/commercial/use-access";
+import { Tiles } from "@/components/commercial/sales-board";
+import { daysToRange, periodDays } from "@/lib/commercial/sales-view-rules";
+import { callTotals } from "@/lib/commercial/performance-rules";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { commercialApplicationsOptions, dailyTeamGoalsOptions, monthlyGoalOptions, mySalesOptions } from "@/lib/commercial/queries";
 import { CommercialSalesDialog } from "@/components/commercial/commercial-sales-dialog";
@@ -39,8 +43,39 @@ const PERIODS: [Period, string][] = [["today", "Hoje"], ["week", "Esta semana"],
 const lisbonDay = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Lisbon" });
 
 function HomeByRole() {
-  const { isAdmin, displayName, userId } = Route.useRouteContext() as { isAdmin?: boolean; displayName?: string | null; userId: string };
-  return isAdmin ? <CommercialHome /> : <TeamHome displayName={displayName} userId={userId} />;
+  const session = Route.useRouteContext() as SessionAccess & { displayName?: string | null; userId: string };
+  const access = useAccess(session);
+  if (access.full) return <CommercialHome />;
+  // Suporte sem cargo comercial: um painel só de consulta. Quem também é SDR ou closer fica com o painel da equipa.
+  if (access.support && !access.team) return <SupportHome displayName={session.displayName} />;
+  return <TeamHome displayName={session.displayName} userId={session.userId} />;
+}
+
+/** Início do suporte: as vendas do Comercial deste mês e os atalhos para o que pode consultar. */
+function SupportHome({ displayName }: { displayName?: string | null }) {
+  const range = useMemo(() => { const d = periodDays("month"); return daysToRange(d.from, d.to)!; }, []);
+  const q = useQuery({ queryKey: ["commercial-sales-list", range.fromIso, range.toIso], queryFn: () => listCommercialSales({ data: range }), refetchInterval: 120_000 });
+  const sales = (q.data?.sales ?? []).filter(s => s.counts);
+  const gross = sales.reduce((t, s) => t + s.grossCents, 0);
+  const received = sales.reduce((t, s) => t + Math.min(s.cents, s.grossCents), 0);
+  const v = (text: string) => (q.isError ? "Erro" : q.data ? text : "…");
+  return <div className="commercial-enter space-y-6">
+    <section><p className="text-sm text-muted-foreground">Olá{displayName ? `, ${displayName.split(" ")[0]}` : ""}</p><h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Início</h1><p className="mt-1 text-sm text-muted-foreground">As vendas do Comercial deste mês. Em Vendas, Alunos e Recorrentes consultas quem comprou e o que falta pagar.</p></section>
+    <Tiles items={[
+      ["Faturamento bruto", v(formatSaleAmount(gross)), "vendas do Comercial neste mês"],
+      ["Já recebido", v(formatSaleAmount(received)), "destas vendas"],
+      ["Por receber", v(formatSaleAmount(gross - received)), "prestações por pagar"],
+      ["Vendas", v(String(sales.length)), "neste mês"],
+    ]} />
+    <section className="overflow-hidden rounded-2xl border border-border bg-card">
+      <h2 className="border-b border-border px-5 py-3 text-sm font-semibold">Últimas vendas</h2>
+      <ul className="divide-y divide-border">
+        {sales.slice(0, 8).map(s => <li key={`${s.kind}:${s.id}`} className="flex items-center justify-between gap-3 px-5 py-3 text-sm"><span className="min-w-0"><span className="block truncate font-medium">{s.buyer || s.email || "Cliente"}</span><span className="block truncate text-xs text-muted-foreground">{[new Date(s.at).toLocaleDateString("pt-PT", { day: "2-digit", month: "2-digit", timeZone: "Europe/Lisbon" }), s.product].filter(Boolean).join(" · ")}</span></span><span className="shrink-0 font-semibold tabular-nums">{formatSaleAmount(s.grossCents)}</span></li>)}
+        {!sales.length && <li className="px-5 py-8 text-center text-sm text-muted-foreground">{q.isError ? "Não foi possível carregar as vendas." : q.isLoading ? "A carregar…" : "Ainda sem vendas neste mês."}</li>}
+      </ul>
+    </section>
+    <div className="flex flex-wrap gap-2">{[["/comercial/vendas", "Vendas"], ["/comercial/alunos", "Alunos"], ["/comercial/recorrentes", "Recorrentes"]].map(([to, l]) => <Button key={to} asChild variant="outline"><Link to={to}>{l}</Link></Button>)}</div>
+  </div>;
 }
 
 function CommercialHome() {
@@ -67,8 +102,10 @@ function CommercialHome() {
   const callsBooked = allLeads.filter(l => inRange(l.call_booked_at as string | null)).length;
   // Resultado das calls pela data da call.
   const callsAt = allLeads.filter(l => inRange(l.call_scheduled_at as string | null));
-  const held = callsAt.filter(l => l.call_outcome === "realizada").length;
-  const missed = callsAt.filter(l => l.call_outcome === "faltou").length;
+  // Mesma regra dos Números da equipa: um lead que fechou venda conta como call realizada.
+  const calls = callTotals(callsAt as never);
+  const held = calls.held;
+  const missed = calls.noShow;
   const workDays = range ? workingDays(range) : 0;
   const r = revenue.data;
   const v = split.data;
@@ -80,10 +117,10 @@ function CommercialHome() {
     { label: "Cash collect (líquido)", value: money(v?.cashCents), hint: v && v.totalCents ? `O que já entrou no caixa · ${pct(v.cashCents, v.totalCents)} do bruto` : "O que já entrou no caixa", tone: "solid" },
     { label: "Vendas fechadas", value: v ? String(v.sales) : split.isError ? "Erro" : "…", hint: "Só vendas do Comercial" },
     { label: "Ticket médio", value: v ? (v.sales ? formatSaleAmount(Math.round(v.totalCents / v.sales)) : "—") : split.isError ? "Erro" : "…", hint: "Faturamento ÷ vendas" },
-    { label: "Calls marcadas", value: String(callsBooked), hint: "Pela data da marcação" },
+    { label: "Calls marcadas", value: String(calls.calls), hint: `Pela data da call · ${calls.pending} sem resultado · ${calls.upcoming} por acontecer` },
     { label: "Calls realizadas", value: String(held), hint: "O lead apareceu" },
     { label: "Realizadas por dia", value: workDays ? (held / workDays).toLocaleString("pt-PT", { maximumFractionDigits: 1 }) : "—", hint: `Média em ${workDays} ${workDays === 1 ? "dia" : "dias"} (seg. a sáb.)` },
-    { label: "Taxa de marcação", value: pct(callsBooked, contacted), hint: `Calls marcadas ÷ ${contacted} leads contactados` },
+    { label: "Taxa de marcação", value: pct(callsBooked, contacted), hint: `${callsBooked} calls marcadas no período ÷ ${contacted} leads contactados` },
     { label: "Comparecimento", value: pct(held, held + missed), hint: "Realizadas ÷ (realizadas + faltas)" },
     { label: "No-show", value: pct(missed, held + missed), hint: `${missed} ${missed === 1 ? "falta" : "faltas"}` },
     { label: "Conversão", value: v ? pct(v.sales, held) : "…", hint: "Vendas ÷ calls realizadas" },
@@ -236,21 +273,9 @@ function periodLabel(p: Period, from: string, to: string) {
   return (PERIODS.find(([k]) => k === p)?.[1] ?? "").toLowerCase();
 }
 
+/** Mesmos dias da página Vendas: semana de segunda a domingo e mês inteiro, para as calls e as vendas baterem entre páginas. */
 function periodRange(p: Period, from: string, to: string): { fromIso: string; toIso: string } | null {
-  const now = new Date(); const day = (d: Date) => dayWindow(d);
-  const at = (ymd: string) => new Date(`${ymd}T12:00:00Z`);
-  if (p === "today") { const w = day(now); return { fromIso: w.startIso, toIso: w.endIso }; }
-  const today = lisbonDay(now); const [y, m] = today.split("-").map(Number);
-  const ymd = (yy: number, mm: number, dd: number) => new Date(Date.UTC(yy, mm - 1, dd, 12)).toISOString().slice(0, 10);
-  const span = (a: string, b: string) => ({ fromIso: day(at(a)).startIso, toIso: day(at(b)).endIso });
-  if (p === "lastMonth") return span(ymd(y, m - 1, 1), ymd(y, m, 0));
-  if (p === "week" || p === "lastWeek") {
-    // Semana de segunda a domingo.
-    const monday = at(today).getTime() - ((at(today).getUTCDay() + 6) % 7) * 864e5;
-    const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-    return p === "week" ? span(iso(monday), today) : span(iso(monday - 7 * 864e5), iso(monday - 864e5));
-  }
-  if (p === "month") { const first = `${lisbonDay(now).slice(0, 8)}01`; return { fromIso: day(at(first)).startIso, toIso: day(now).endIso }; }
-  if (p === "custom") { if (!from || !to || from > to) return null; return { fromIso: day(at(from)).startIso, toIso: day(at(to)).endIso }; }
-  return { fromIso: day(new Date(now.getTime() - (Number(p) - 1) * 864e5)).startIso, toIso: day(now).endIso };
+  if (p === "custom") return daysToRange(from, to);
+  const days = periodDays(p);
+  return daysToRange(days.from, days.to);
 }

@@ -11,8 +11,9 @@ export const listCommercialSales = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ fromIso: z.string().datetime(), toIso: z.string().datetime() }).parse(d))
   .handler(async ({ context, data }) => {
-    const { assertCommercialSuperAdmin } = await import("./super-admin");
-    await assertCommercialSuperAdmin(context);
+    // Leitura: acesso total ou suporte. Alterar vendas (setSaleCommercial) continua a pedir acesso total.
+    const { assertSalesReader } = await import("./super-admin");
+    await assertSalesReader(context);
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const { loadSales } = await import("./commercial-sales.server");
     const [rows, roles] = await Promise.all([
@@ -20,12 +21,12 @@ export const listCommercialSales = createServerFn({ method: "GET" })
       db.from("user_roles").select("user_id, role").in("role", ["sdr", "closer"]),
     ]);
     const staffIds = [...new Set(((roles.data ?? []) as { user_id: string }[]).map(r => r.user_id))];
-    const ids = [...new Set([...staffIds, ...rows.flatMap(r => [r.sellerId, r.contactedBy]).filter((v): v is string => Boolean(v))])];
+    const ids = [...new Set([...staffIds, ...rows.flatMap(r => [r.sellerId, r.contactedBy, r.sdrId ?? null]).filter((v): v is string => Boolean(v))])];
     const { data: profiles } = ids.length ? await db.from("profiles").select("id, display_name").in("id", ids) : { data: [] as { id: string; display_name: string | null }[] };
     const nameOf = (id: string | null) => (id ? (profiles ?? []).find(p => p.id === id)?.display_name ?? "Membro" : null);
     return {
       totals: totalsByOrigin(rows),
-      sales: rows.map(r => ({ ...r, counts: isCommercial(r.origin), seller: nameOf(r.sellerId), contacted: nameOf(r.contactedBy) })).sort((a, b) => b.at.localeCompare(a.at)),
+      sales: rows.map(r => ({ ...r, counts: isCommercial(r.origin), seller: nameOf(r.sellerId), sdr: nameOf(r.sdrId ?? null), contacted: nameOf(r.contactedBy) })).sort((a, b) => b.at.localeCompare(a.at)),
       staff: staffIds.map(id => ({ id, name: nameOf(id) ?? "Membro" })).sort((a, b) => a.name.localeCompare(b.name, "pt")),
     };
   });

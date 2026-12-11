@@ -15,11 +15,14 @@ export type OwnSale = {
   role: "closer" | "sdr";
   commission_cents: number | null;
   commission_currency: string | null;
+  /** Número da prestação, quando a linha é uma prestação paga depois da primeira (não é uma venda nova). */
+  installment?: number;
 };
 
 export function summarizeSales(sales: OwnSale[]) {
   return {
-    count: sales.length,
+    // As prestações somam ao faturamento e à comissão, mas não contam como vendas novas.
+    count: sales.filter(s => !s.installment).length,
     revenueEurCents: sales.reduce((t, s) => t + (s.sale_amount_cents ?? 0), 0),
     commissionByCurrency: totalsByCurrency(sales.map(s => ({ cents: s.commission_cents, currency: s.commission_currency }))),
     undefinedCommissionCount: sales.filter(s => s.commission_cents === null).length,

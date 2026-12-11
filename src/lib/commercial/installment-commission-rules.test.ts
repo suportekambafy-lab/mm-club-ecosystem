@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { installmentCommissions, subscriptionOwners, type InstallmentCharge } from "./installment-commission-rules";
+import type { CommissionRule } from "./commission-rules";
+
+const pct = (bp: number, currency: "EUR" | "BRL" = "EUR"): CommissionRule => ({ kind: "percent", percentBp: bp, fixedCents: null, currency });
+const charge = (over: Partial<InstallmentCharge> = {}): InstallmentCharge => ({ id: "c2", subscriptionId: "s1", at: "2027-01-07T10:00:00.000Z", cents: 35000, cycle: 2, buyer: "Cliente", product: "Loja pronta", closerId: "closer", sdrId: "sdr", ...over });
+
+describe("comissão das prestações", () => {
+  it("a segunda prestação dá comissão ao closer e ao SDR, cada um com a sua regra", () => {
+    const out = installmentCommissions([charge()], { closer: pct(700), sdr: pct(500) }, 6);
+    expect(out.map(c => [c.role, c.personId, c.cents, c.currency])).toEqual([["closer", "closer", 2450, "EUR"], ["sdr", "sdr", 1750, "EUR"]]);
+    expect(out[0]).toMatchObject({ at: "2027-01-07T10:00:00.000Z", cycle: 2, chargeCents: 35000 });
+  });
+  it("a primeira prestação não entra: fica no lead fechado", () => {
+    expect(installmentCommissions([charge({ cycle: 1 })], { closer: pct(700), sdr: pct(500) }, 6)).toEqual([]);
+  });
+  it("comissão em reais usa o câmbio", () => {
+    expect(installmentCommissions([charge({ sdrId: null })], { closer: pct(1000, "BRL") }, 6)[0]).toMatchObject({ cents: 21000, currency: "BRL" });
+  });
+  it("comissão fixa por venda não se repete nas prestações", () => {
+    const fixed: CommissionRule = { kind: "fixed", percentBp: null, fixedCents: 15000, currency: "BRL" };
+    expect(installmentCommissions([charge({ sdrId: null })], { closer: fixed }, 6)).toEqual([]);
+  });
+  it("sem comissão definida fica por definir, sem valor", () => {
+    expect(installmentCommissions([charge({ sdrId: null })], {}, 6)[0]).toMatchObject({ personId: "closer", cents: null, currency: null });
+  });
+  it("closer e SDR iguais contam uma vez, como closer", () => {
+    const out = installmentCommissions([charge({ sdrId: "closer" })], { closer: pct(700) }, 6);
+    expect(out).toHaveLength(1);
+    expect(out[0].role).toBe("closer");
+  });
+  it("sem closer nem SDR não há comissão", () => {
+    expect(installmentCommissions([charge({ closerId: null, sdrId: null })], { closer: pct(700) }, 6)).toEqual([]);
+  });
+});
+
+describe("de quem é a assinatura", () => {
+  const lead = (over = {}) => ({ status: "fechou", sale_closed_by: "closer", call_scheduled_by: "sdr", ...over });
+  it("lead fechado ligado ao pagamento manda", () => {
+    expect(subscriptionOwners({ payment: { sale_channel: "direta", seller_id: "outro" }, closedLead: lead(), emailLead: null })).toEqual({ commercial: true, closerId: "closer", sdrId: "sdr" });
+  });
+  it("venda marcada no pagamento: closer do pagamento e SDR do lead com o mesmo email", () => {
+    expect(subscriptionOwners({ payment: { sale_channel: "closer", seller_id: "vend" }, closedLead: null, emailLead: lead({ status: "call_marcada", sale_closed_by: null }) })).toEqual({ commercial: true, closerId: "vend", sdrId: "sdr" });
+    expect(subscriptionOwners({ payment: { sale_channel: "closer", seller_id: null }, closedLead: null, emailLead: null })).toEqual({ commercial: true, closerId: null, sdrId: null });
+  });
+  it("venda direta (lives) não dá comissão", () => {
+    expect(subscriptionOwners({ payment: { sale_channel: "direta", seller_id: null }, closedLead: null, emailLead: lead() })).toEqual({ commercial: false, closerId: null, sdrId: null });
+  });
+  it("assinatura adicionada à mão: só com lead fechado do mesmo cliente", () => {
+    expect(subscriptionOwners({ payment: null, closedLead: null, emailLead: lead() })).toEqual({ commercial: true, closerId: "closer", sdrId: "sdr" });
+    expect(subscriptionOwners({ payment: null, closedLead: null, emailLead: lead({ status: "em_contato" }) })).toEqual({ commercial: false, closerId: null, sdrId: null });
+    expect(subscriptionOwners({ payment: null, closedLead: null, emailLead: null }).commercial).toBe(false);
+  });
+});

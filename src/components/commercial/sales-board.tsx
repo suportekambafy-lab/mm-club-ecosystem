@@ -1,0 +1,344 @@
+import { useMemo, useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { CalendarDays, Plus, Search } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { StaffAvatar } from "@/components/commercial/staff-avatar";
+import { listCommercialSales, setSaleCommercial } from "@/lib/commercial/commercial-sales.functions";
+import { ORIGIN_LABEL } from "@/lib/commercial/commercial-scope-rules";
+import {
+  PAY_KIND_LABEL, SALES_PERIODS, SALE_STATE_LABEL, daysToRange, monthChoices, payKind, payLabel, periodDays, saleMonth, saleState, summarizeSales,
+  type PayKind, type SalesPeriod, type SaleState,
+} from "@/lib/commercial/sales-view-rules";
+import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
+import { cn } from "@/lib/utils";
+
+type SalesData = Awaited<ReturnType<typeof listCommercialSales>>;
+type Sale = SalesData["sales"][number];
+export type SalesBoardTab = "geral" | "registo" | "sinais";
+
+const SALES_KEYS = ["commercial-sales-list", "commercial-monthly-goal", "commercial-revenue-daily", "commercial-revenue-range", "commercial-sales-by-channel", "commercial-students", "commercial-finance", "commercial-goals-records"];
+const chip = (on: boolean) => cn("whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors", on ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground");
+const FIELD = "h-10 rounded-xl border border-border bg-card px-3 text-sm outline-none focus:border-primary";
+const TH = "px-4 py-3 text-left text-xs font-medium text-muted-foreground";
+const day = (iso: string) => new Date(iso).toLocaleDateString("pt-PT", { day: "2-digit", month: "2-digit", timeZone: "Europe/Lisbon" });
+const dayYear = (iso: string) => new Date(iso).toLocaleDateString("pt-PT", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Europe/Lisbon" });
+const fullWhen = (iso: string) => new Date(iso).toLocaleString("pt-PT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Lisbon" });
+
+const STATE_CLS: Record<SaleState, string> = {
+  pago: "bg-[oklch(0.95_0.05_160)] text-[oklch(0.4_0.11_160)]",
+  parcial: "bg-[oklch(0.95_0.04_250)] text-[oklch(0.45_0.16_255)]",
+  atraso: "bg-destructive/10 text-destructive",
+};
+const KIND_CLS: Record<PayKind, string> = {
+  avista: "bg-[oklch(0.95_0.05_160)] text-[oklch(0.4_0.11_160)]",
+  recorrente: "bg-[oklch(0.95_0.04_250)] text-[oklch(0.45_0.16_255)]",
+  manual: "bg-muted text-muted-foreground",
+};
+const KIND_DOT: Record<PayKind, string> = { avista: "bg-[oklch(0.62_0.14_160)]", recorrente: "bg-[oklch(0.58_0.17_255)]", manual: "bg-muted-foreground/60" };
+
+function Pill({ className, children }: { className: string; children: ReactNode }) {
+  return <span className={cn("inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium", className)}>{children}</span>;
+}
+function Person({ id, name, empty }: { id: string | null | undefined; name: string | null | undefined; empty: string }) {
+  if (!name) return <span className="text-muted-foreground">{empty}</span>;
+  return <span className="flex min-w-0 items-center gap-2"><StaffAvatar id={id ?? undefined} name={name} size={22} /><span className="truncate">{name}</span></span>;
+}
+
+/** Período como no CRM de referência: atalhos, escolher um mês e datas de/a. */
+function usePeriod() {
+  const [period, setPeriod] = useState<SalesPeriod>("month");
+  const [days, setDays] = useState(() => periodDays("month"));
+  const months = useMemo(() => monthChoices(), []);
+  const pick = (p: SalesPeriod) => { setPeriod(p); if (p !== "custom") setDays(periodDays(p)); };
+  const range = useMemo(() => daysToRange(days.from, days.to), [days]);
+  const monthKey = months.find(m => m.from === days.from && m.to === days.to)?.key ?? "";
+  const control = <div className="flex flex-wrap items-center gap-2">
+    <div role="tablist" aria-label="Período" className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-border bg-card p-1">
+      {SALES_PERIODS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={period === k} onClick={() => pick(k)} className={chip(period === k)}>{l}</button>)}
+    </div>
+    <select aria-label="Escolher mês" value={monthKey} onChange={e => { const m = months.find(x => x.key === e.target.value); if (m) { setPeriod("custom"); setDays({ from: m.from, to: m.to }); } }} className={cn(FIELD, "min-w-[150px]")}>
+      <option value="">Escolher mês…</option>
+      {months.map(m => <option key={m.key} value={m.key}>{m.label}</option>)}
+    </select>
+    <label className="flex items-center gap-2 text-sm text-muted-foreground"><CalendarDays className="h-4 w-4" />De
+      <input type="date" value={days.from} max={days.to || undefined} onChange={e => { setPeriod("custom"); setDays(d => ({ ...d, from: e.target.value })); }} className={FIELD} /></label>
+    <label className="flex items-center gap-2 text-sm text-muted-foreground">a
+      <input type="date" value={days.to} min={days.from || undefined} onChange={e => { setPeriod("custom"); setDays(d => ({ ...d, to: e.target.value })); }} className={FIELD} /></label>
+  </div>;
+  return { range, control };
+}
+
+function useFilters(rows: Sale[]) {
+  const [q, setQ] = useState("");
+  const [closer, setCloser] = useState("");
+  const [sdr, setSdr] = useState("");
+  const [product, setProduct] = useState("");
+  const [state, setState] = useState<"" | SaleState>("");
+  const people = (pick: (s: Sale) => [string | null | undefined, string | null | undefined]) => {
+    const m = new Map<string, string>();
+    for (const s of rows) { const [id, name] = pick(s); if (id && name) m.set(id, name); }
+    return [...m].sort((a, b) => a[1].localeCompare(b[1], "pt"));
+  };
+  const closers = people(s => [s.sellerId, s.seller]);
+  const sdrs = people(s => [s.sdrId, s.sdr]);
+  const products = [...new Set(rows.map(s => s.product).filter((v): v is string => Boolean(v)))].sort((a, b) => a.localeCompare(b, "pt"));
+  const needle = q.trim().toLocaleLowerCase();
+  const filtered = rows.filter(s =>
+    (!needle || `${s.buyer ?? ""} ${s.email ?? ""}`.toLocaleLowerCase().includes(needle))
+    && (!closer || (closer === "none" ? !s.sellerId : s.sellerId === closer))
+    && (!sdr || (sdr === "none" ? !s.sdrId : s.sdrId === sdr))
+    && (!product || s.product === product)
+    && (!state || saleState(s) === state));
+  const bar = <div className="flex flex-wrap items-center gap-2">
+    <label className="relative min-w-[220px] flex-1 sm:max-w-[290px]"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      <input value={q} onChange={e => setQ(e.target.value)} placeholder="Procurar pelo nome do cliente" className={cn(FIELD, "w-full pl-9")} /></label>
+    <select aria-label="Closer" value={closer} onChange={e => setCloser(e.target.value)} className={FIELD}><option value="">Todos os closers</option>{closers.map(([id, n]) => <option key={id} value={id}>{n}</option>)}<option value="none">Sem closer</option></select>
+    <select aria-label="SDR" value={sdr} onChange={e => setSdr(e.target.value)} className={FIELD}><option value="">Todos os SDRs</option>{sdrs.map(([id, n]) => <option key={id} value={id}>{n}</option>)}<option value="none">Sem SDR</option></select>
+    <select aria-label="Produto" value={product} onChange={e => setProduct(e.target.value)} className={cn(FIELD, "max-w-[220px]")}><option value="">Todos os produtos</option>{products.map(p => <option key={p} value={p}>{p}</option>)}</select>
+    <select aria-label="Estado" value={state} onChange={e => setState(e.target.value as "" | SaleState)} className={FIELD}><option value="">Todos os estados</option>{(Object.keys(SALE_STATE_LABEL) as SaleState[]).map(k => <option key={k} value={k}>{SALE_STATE_LABEL[k]}</option>)}</select>
+  </div>;
+  return { filtered, bar };
+}
+
+/** Quadro de números do topo (um cartão com quatro células), partilhado por Vendas e Recorrentes. */
+export function Tiles({ items }: { items: [string, string, string][] }) {
+  return <section aria-label="Resumo" className="grid grid-cols-2 overflow-hidden rounded-2xl border border-border bg-card lg:grid-cols-4">
+    {items.map(([label, value, sub], i) => <div key={label} className={cn("min-w-0 p-5", i % 2 === 1 && "border-l border-border", i >= 2 && "border-t border-border lg:border-t-0", i === 2 && "lg:border-l")}>
+      <p className="truncate text-[13px] text-muted-foreground">{label}</p>
+      <p className="mt-1.5 truncate text-[26px] font-bold leading-tight tabular-nums">{value}</p>
+      <p className="mt-1.5 min-h-4 truncate text-xs text-muted-foreground">{sub}</p>
+    </div>)}
+  </section>;
+}
+
+function Empty({ loading, error, text }: { loading: boolean; error: boolean; text: string }) {
+  return <p className="py-12 text-center text-sm text-muted-foreground">{error ? "Não foi possível carregar as vendas." : loading ? "A carregar…" : text}</p>;
+}
+
+/** Visão geral e Registo de vendas: o mesmo período e os mesmos filtros, duas formas de ler. */
+export function SalesBoard({ tab, readOnly = false }: { tab: "geral" | "registo"; readOnly?: boolean }) {
+  const { range, control } = usePeriod();
+  const listFn = useServerFn(listCommercialSales);
+  const q = useQuery({ queryKey: ["commercial-sales-list", range?.fromIso, range?.toIso], queryFn: () => listFn({ data: range! }), enabled: Boolean(range), refetchInterval: 60_000 });
+  const commercial = useMemo(() => (q.data?.sales ?? []).filter(s => s.counts), [q.data]);
+  const { filtered, bar } = useFilters(commercial);
+  const [open, setOpen] = useState<Sale | null>(null);
+  const t = summarizeSales(filtered);
+  const outside = q.data?.totals;
+  const tiles: [string, string, string][] = [
+    ["Faturamento bruto", q.data ? formatSaleAmount(t.grossCents) : "…", "valor contratado"],
+    ["Recebido destas vendas", q.data ? formatSaleAmount(t.receivedCents) : "…", "o que já entrou"],
+    ["Por receber", q.data ? formatSaleAmount(t.pendingCents) : "…", t.partial ? `${t.partial} ${t.partial === 1 ? "venda com prestações" : "vendas com prestações"} por pagar` : ""],
+    ["Vendas", q.data ? String(t.count) : "…", q.data ? `${t.avista} à vista · ${t.recorrente} ${t.recorrente === 1 ? "recorrente" : "recorrentes"}${t.manual ? ` · ${t.manual} à mão` : ""} · lives e links diretos fora` : ""],
+  ];
+  const groups = useMemo(() => {
+    const m = new Map<string, { label: string; rows: Sale[] }>();
+    for (const s of filtered) { const { key, label } = saleMonth(s.at); const g = m.get(key) ?? { label, rows: [] }; g.rows.push(s); m.set(key, g); }
+    return [...m].sort((a, b) => b[0].localeCompare(a[0])).map(([, g]) => g);
+  }, [filtered]);
+
+  return <div className="space-y-4">
+    {control}
+    {tab === "geral" && <Tiles items={tiles} />}
+    {tab === "registo" && <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
+      {(["avista", "recorrente", "manual"] as PayKind[]).map(k => <span key={k} className="flex items-center gap-1.5"><span className={cn("h-2 w-2 rounded-full", KIND_DOT[k])} />{PAY_KIND_LABEL[k]} <b className="font-semibold text-foreground">{t[k]}</b></span>)}
+      <span>Verde: pago à vista · Azul: recorrente · Cinzento: fechada no Kanban sem pagamento MMpay</span>
+    </div>}
+    {bar}
+    {!range && <Empty loading={false} error={false} text="Escolhe as datas." />}
+    {range && tab === "geral" && <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+      <table className="w-full min-w-[920px] text-sm">
+        <thead className="bg-muted/40"><tr>{["Lead", "Produto", "Closer", "Pagamento", "Data", "Estado"].map(h => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Recebido</th><th className={cn(TH, "text-right")}>Valor</th></tr></thead>
+        <tbody>
+          {filtered.map(s => { const st = saleState(s); const kind = payKind(s); return <tr key={`${s.kind}:${s.id}`} onClick={() => setOpen(s)} className="cursor-pointer border-t border-border hover:bg-muted/40">
+            <td className="max-w-[240px] px-4 py-3.5"><p className="truncate font-semibold">{s.buyer || s.email || "Cliente"}</p></td>
+            <td className="max-w-[180px] truncate px-4 py-3.5 text-muted-foreground">{s.product ?? "—"}</td>
+            <td className="max-w-[200px] px-4 py-3.5"><Person id={s.sellerId} name={s.seller} empty="Sem closer" /></td>
+            <td className="px-4 py-3.5"><Pill className={KIND_CLS[kind]}>{payLabel(s)}</Pill></td>
+            <td className="px-4 py-3.5 tabular-nums text-muted-foreground" title={fullWhen(s.at)}>{day(s.at)}</td>
+            <td className="px-4 py-3.5"><Pill className={STATE_CLS[st]}>{SALE_STATE_LABEL[st]}</Pill></td>
+            <td className="px-4 py-3.5 text-right tabular-nums">{formatSaleAmount(Math.min(s.cents, s.grossCents))}</td>
+            <td className="px-4 py-3.5 text-right font-bold tabular-nums">{formatSaleAmount(s.grossCents)}</td>
+          </tr>; })}
+        </tbody>
+      </table>
+      {!filtered.length && <Empty loading={q.isLoading} error={q.isError} text={commercial.length ? "Nenhuma venda com estes filtros." : "Ainda sem vendas do Comercial neste período."} />}
+    </div>}
+    {range && tab === "registo" && <>
+      {groups.map(g => { const gt = summarizeSales(g.rows); return <section key={g.label} className="overflow-x-auto rounded-2xl border border-border bg-card">
+        <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-border bg-muted/40 px-4 py-3 text-xs text-muted-foreground">
+          <h3 className="text-[13px] font-bold tracking-wide text-foreground">{g.label}</h3>
+          <span>{gt.count} {gt.count === 1 ? "venda" : "vendas"}</span><span>valor <b className="text-foreground">{formatSaleAmount(gt.grossCents)}</b></span><span>pago <b className="text-foreground">{formatSaleAmount(gt.receivedCents)}</b></span>
+          {gt.pendingCents > 0 && <span>por receber {formatSaleAmount(gt.pendingCents)}</span>}
+        </header>
+        <table className="w-full min-w-[1060px] text-sm">
+          <thead><tr>{["Data", "Lead", "E-mail", "Produto", "Closer", "SDR", "Pagamento"].map(h => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Pago</th><th className={cn(TH, "text-right")}>Valor</th></tr></thead>
+          <tbody>
+            {g.rows.map(s => { const kind = payKind(s); return <tr key={`${s.kind}:${s.id}`} onClick={() => setOpen(s)} className="cursor-pointer border-t border-border hover:bg-muted/40">
+              <td className="px-4 py-3 tabular-nums text-muted-foreground" title={fullWhen(s.at)}>{day(s.at)}</td>
+              <td className="max-w-[220px] px-4 py-3"><Pill className={cn(KIND_CLS[kind], "max-w-full truncate align-middle font-semibold")}>{s.buyer || "Cliente"}</Pill></td>
+              <td className="max-w-[200px] truncate px-4 py-3 text-muted-foreground">{s.email ?? "—"}</td>
+              <td className="max-w-[160px] truncate px-4 py-3">{s.product ?? "—"}</td>
+              <td className="max-w-[170px] px-4 py-3"><Person id={s.sellerId} name={s.seller} empty="Sem closer" /></td>
+              <td className="max-w-[170px] px-4 py-3"><Person id={s.sdrId} name={s.sdr} empty="—" /></td>
+              <td className="whitespace-nowrap px-4 py-3">{payLabel(s)}</td>
+              <td className="px-4 py-3 text-right tabular-nums">{formatSaleAmount(Math.min(s.cents, s.grossCents))}</td>
+              <td className="px-4 py-3 text-right font-bold tabular-nums">{formatSaleAmount(s.grossCents)}</td>
+            </tr>; })}
+          </tbody>
+        </table>
+      </section>; })}
+      {!groups.length && <div className="rounded-2xl border border-border bg-card"><Empty loading={q.isLoading} error={q.isError} text={commercial.length ? "Nenhuma venda com estes filtros." : "Ainda sem vendas do Comercial neste período."} /></div>}
+    </>}
+    {tab === "geral" && outside && outside.outsideCount > 0 && <p className="text-xs text-muted-foreground">Fora do Comercial neste período: {outside.outsideCount} {outside.outsideCount === 1 ? "venda" : "vendas"}, {formatSaleAmount(outside.outsideCents)} (lives, links diretos, suporte e prestações soltas).{readOnly ? "" : ' Se alguma for do Comercial, usa "Registar venda".'}</p>}
+    <SaleDetail readOnly={readOnly} sale={open} staff={q.data?.staff ?? []} onClose={() => setOpen(null)} />
+  </div>;
+}
+
+/** Sinais: vendas com uma parte paga e o resto por receber, de qualquer mês do último ano. */
+export function SalesSignals({ readOnly = false }: { readOnly?: boolean } = {}) {
+  const range = useMemo(() => { const months = monthChoices(new Date(), 12); return daysToRange(months[months.length - 1].from, months[0].to); }, []);
+  const listFn = useServerFn(listCommercialSales);
+  const q = useQuery({ queryKey: ["commercial-sales-list", range?.fromIso, range?.toIso], queryFn: () => listFn({ data: range! }), enabled: Boolean(range), refetchInterval: 120_000 });
+  const pending = useMemo(() => (q.data?.sales ?? []).filter(s => s.counts && s.cents < s.grossCents), [q.data]);
+  const { filtered, bar } = useFilters(pending);
+  const [open, setOpen] = useState<Sale | null>(null);
+  const received = filtered.reduce((t, s) => t + s.cents, 0);
+  const left = filtered.reduce((t, s) => t + (s.grossCents - s.cents), 0);
+  const late = filtered.filter(s => saleState(s) === "atraso").length;
+  return <div className="space-y-4">
+    <p className="max-w-3xl text-sm text-muted-foreground">Quem já pagou uma parte e ainda tem valor por receber, nos últimos 12 meses. A venda conta inteira no mês em que foi fechada; aqui acompanhas o que falta entrar.{readOnly ? "" : " Para marcar uma prestação como paga, vai a Recorrentes."}</p>
+    <Tiles items={[
+      ["Em aberto", q.data ? String(filtered.length) : "…", "vendas com valor por receber"],
+      ["Já recebido", q.data ? formatSaleAmount(received) : "…", "destas vendas"],
+      ["Falta receber", q.data ? formatSaleAmount(left) : "…", ""],
+      ["Em atraso", q.data ? String(late) : "…", late ? "cobrança falhada: fazer follow-up" : "nenhuma cobrança falhada"],
+    ]} />
+    {bar}
+    <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+      <table className="w-full min-w-[1020px] text-sm">
+        <thead className="bg-muted/40"><tr>{["Venda em", "Cliente", "Produto", "Closer", "SDR"].map(h => <th key={h} className={TH}>{h}</th>)}{["Recebido", "Total", "Falta"].map(h => <th key={h} className={cn(TH, "text-right")}>{h}</th>)}<th className={TH}>Próxima prestação</th><th className={TH}>Estado</th></tr></thead>
+        <tbody>
+          {filtered.map(s => { const st = saleState(s); return <tr key={`${s.kind}:${s.id}`} onClick={() => setOpen(s)} className="cursor-pointer border-t border-border hover:bg-muted/40">
+            <td className="px-4 py-3.5 tabular-nums text-muted-foreground" title={fullWhen(s.at)}>{dayYear(s.at)}</td>
+            <td className="max-w-[220px] truncate px-4 py-3.5 font-semibold">{s.buyer || s.email || "Cliente"}</td>
+            <td className="max-w-[170px] truncate px-4 py-3.5 text-muted-foreground">{s.product ?? "—"}</td>
+            <td className="max-w-[170px] px-4 py-3.5"><Person id={s.sellerId} name={s.seller} empty="Sem closer" /></td>
+            <td className="max-w-[170px] px-4 py-3.5"><Person id={s.sdrId} name={s.sdr} empty="—" /></td>
+            <td className="px-4 py-3.5 text-right tabular-nums">{formatSaleAmount(s.cents)}</td>
+            <td className="px-4 py-3.5 text-right tabular-nums">{formatSaleAmount(s.grossCents)}</td>
+            <td className="px-4 py-3.5 text-right font-bold tabular-nums">{formatSaleAmount(s.grossCents - s.cents)}</td>
+            <td className="px-4 py-3.5 tabular-nums">{s.plan?.nextAt ? dayYear(s.plan.nextAt) : "—"}{s.plan ? <span className="ml-1.5 text-xs text-muted-foreground">{s.plan.paid}/{s.plan.cycles ?? "…"} pagas</span> : null}</td>
+            <td className="px-4 py-3.5"><Pill className={STATE_CLS[st]}>{SALE_STATE_LABEL[st]}</Pill></td>
+          </tr>; })}
+        </tbody>
+      </table>
+      {!filtered.length && <Empty loading={q.isLoading} error={q.isError} text={pending.length ? "Nenhuma venda com estes filtros." : "Não há vendas com valor por receber."} />}
+    </div>
+    <SaleDetail readOnly={readOnly} sale={open} staff={q.data?.staff ?? []} onClose={() => setOpen(null)} />
+  </div>;
+}
+
+function useSaleChange(done?: () => void) {
+  const qc = useQueryClient();
+  const setFn = useServerFn(setSaleCommercial);
+  const [busy, setBusy] = useState<string | null>(null);
+  async function change(paymentId: string, commercial: boolean, sellerId: string | null, message: string) {
+    setBusy(paymentId);
+    try {
+      await setFn({ data: { paymentId, commercial, sellerId } });
+      await Promise.all(SALES_KEYS.map(k => qc.invalidateQueries({ queryKey: [k] })));
+      toast.success(message); done?.();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível guardar."); }
+    finally { setBusy(null); }
+  }
+  return { busy, change };
+}
+
+/** Ficha de uma venda: tudo o que se sabe dela e, no que foi marcado no pagamento, quem vendeu. */
+function SaleDetail({ sale, staff, onClose, readOnly = false }: { sale: Sale | null; staff: SalesData["staff"]; onClose: () => void; readOnly?: boolean }) {
+  const { busy, change } = useSaleChange(onClose);
+  const [seller, setSeller] = useState<string | null>(null);
+  const editable = Boolean(!readOnly && sale && sale.kind === "mmpay" && sale.origin === "closer" && !sale.byLead);
+  const chosen = seller ?? sale?.sellerId ?? "";
+  const lines: [string, ReactNode][] = sale ? [
+    ["Cliente", <>{sale.buyer || "—"}{sale.email ? <span className="block text-xs text-muted-foreground">{sale.email}</span> : null}</>],
+    ["Produto", sale.product ?? "—"],
+    ["Data em que conta", fullWhen(sale.at)],
+    ["Pagamento", payLabel(sale)],
+    ["Estado", SALE_STATE_LABEL[saleState(sale)]],
+    ["Valor contratado", formatSaleAmount(sale.grossCents)],
+    ["Já recebido", formatSaleAmount(Math.min(sale.cents, sale.grossCents))],
+    ...(sale.cents < sale.grossCents ? [["Por receber", <>{formatSaleAmount(sale.grossCents - sale.cents)}{sale.plan?.nextAt ? ` · próxima a ${dayYear(sale.plan.nextAt)}` : ""}</>] as [string, ReactNode]] : []),
+    ["Closer", sale.seller ?? "Sem closer"],
+    ["SDR", sale.sdr ?? "—"],
+    ["Como entrou", sale.byLead ? "Lead fechado no Kanban" : `${ORIGIN_LABEL[sale.origin]} · marcada no pagamento`],
+  ] : [];
+  return <Dialog open={Boolean(sale)} onOpenChange={o => { if (!o) { setSeller(null); onClose(); } }}>
+    <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+      <DialogHeader><DialogTitle>{sale?.buyer || sale?.email || "Venda"}</DialogTitle><DialogDescription>{sale?.product ?? "Venda do Comercial"}</DialogDescription></DialogHeader>
+      {sale && <div className="space-y-4 text-sm">
+        <dl className="divide-y divide-border rounded-xl border border-border">
+          {lines.map(([k, v]) => <div key={k} className="flex items-start justify-between gap-4 px-3.5 py-2.5"><dt className="shrink-0 text-muted-foreground">{k}</dt><dd className="min-w-0 text-right font-medium">{v}</dd></div>)}
+        </dl>
+        {editable ? <div className="space-y-2">
+          <p className="text-xs text-muted-foreground">Esta venda foi marcada no pagamento. Podes dizer quem a fechou.</p>
+          <div className="flex flex-wrap gap-2">
+            <select aria-label="Closer" value={chosen} onChange={e => setSeller(e.target.value)} className={cn(FIELD, "min-w-0 flex-1")}><option value="">Sem closer</option>{staff.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+            <Button disabled={busy === sale.id || chosen === (sale.sellerId ?? "")} onClick={() => change(sale.id, true, chosen || null, "Closer guardado.")}>Guardar closer</Button>
+          </div>
+        </div> : sale.byLead && !readOnly ? <p className="text-xs text-muted-foreground">O closer é quem fechou o lead no Kanban e o SDR é quem marcou a call. Para corrigir, abre o lead.</p> : null}
+        {sale.leadId && !readOnly && <Button asChild variant="outline" className="w-full"><Link to="/comercial/aplicacoes" search={{ lead: sale.leadId }}>Abrir lead</Link></Button>}
+      </div>}
+    </DialogContent>
+  </Dialog>;
+}
+
+/**
+ * "Registar venda": as duas formas de uma venda entrar no Comercial.
+ * Pagamento MMpay que ficou de fora → Contar (com o closer). Venda fechada numa call → fechar o lead no Kanban.
+ */
+export function RegisterSaleButton() {
+  const [open, setOpen] = useState(false);
+  const { range, control } = usePeriod();
+  const listFn = useServerFn(listCommercialSales);
+  const q = useQuery({ queryKey: ["commercial-sales-list", range?.fromIso, range?.toIso], queryFn: () => listFn({ data: range! }), enabled: open && Boolean(range) });
+  const { busy, change } = useSaleChange();
+  const [seller, setSeller] = useState<Record<string, string>>({});
+  const [needle, setNeedle] = useState("");
+  const n = needle.trim().toLocaleLowerCase();
+  const rows = (q.data?.sales ?? []).filter(s => !s.counts && s.kind === "mmpay" && (s.origin === "direta" || s.origin === "suporte") && (!n || `${s.buyer ?? ""} ${s.email ?? ""}`.toLocaleLowerCase().includes(n)));
+  return <>
+    <Button variant="outline" onClick={() => setOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Registar venda</Button>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="flex max-h-[90vh] w-[calc(100vw-1.5rem)] max-w-3xl flex-col gap-4">
+        <DialogHeader><DialogTitle>Registar venda</DialogTitle><DialogDescription>Uma venda entra no Comercial de duas formas: o cliente pagou pelo MMpay e marcas aqui quem vendeu, ou o closer fecha o lead no Kanban.</DialogDescription></DialogHeader>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/60 px-3.5 py-3 text-sm">
+          <p className="min-w-0 flex-1"><b>Foi fechada numa call ou paga por fora?</b> <span className="text-muted-foreground">Abre o lead no Kanban e usa "Fechar venda": fica com o valor, o closer e o SDR.</span></p>
+          <Button asChild size="sm"><Link to="/comercial/aplicacoes">Abrir Kanban</Link></Button>
+        </div>
+        <div className="min-h-0 space-y-3 overflow-y-auto">
+          <p className="text-sm font-semibold">O cliente pagou pelo MMpay e não está nas vendas do Comercial</p>
+          {control}
+          <label className="relative block"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><input value={needle} onChange={e => setNeedle(e.target.value)} placeholder="Procurar pelo nome ou email" className={cn(FIELD, "w-full pl-9")} /></label>
+          <ul className="divide-y divide-border rounded-xl border border-border">
+            {rows.map(s => <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-2.5 text-sm">
+              <span className="w-[42px] shrink-0 text-xs tabular-nums text-muted-foreground" title={fullWhen(s.at)}>{day(s.at)}</span>
+              <span className="min-w-0 flex-1 basis-40"><span className="block truncate font-medium">{s.buyer || s.email || "Cliente"}</span><span className="block truncate text-xs text-muted-foreground">{[s.product, payLabel(s), s.contacted ? `contactado por ${s.contacted}` : ""].filter(Boolean).join(" · ")}</span></span>
+              <span className="w-24 shrink-0 text-right font-semibold tabular-nums">{formatSaleAmount(s.cents)}</span>
+              <span className="flex w-full items-center gap-2 sm:w-[250px]">
+                <select aria-label="Closer" value={seller[s.id] ?? ""} onChange={e => setSeller(v => ({ ...v, [s.id]: e.target.value }))} className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-2 text-xs"><option value="">Sem closer</option>{(q.data?.staff ?? []).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+                <Button size="sm" disabled={busy === s.id} onClick={() => change(s.id, true, seller[s.id] || null, "Venda passou a contar no Comercial.")}>Contar</Button>
+              </span>
+            </li>)}
+            {!rows.length && <li><Empty loading={q.isLoading} error={q.isError} text={range ? "Nenhum pagamento de fora neste período." : "Escolhe as datas."} /></li>}
+          </ul>
+        </div>
+      </DialogContent>
+    </Dialog>
+  </>;
+}

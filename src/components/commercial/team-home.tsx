@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { MyDayClose } from "@/components/commercial/day-close";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowRight, ArrowUpRight, Kanban } from "lucide-react";
 import { commercialApplicationsOptions, mySalesOptions } from "@/lib/commercial/queries";
@@ -52,6 +53,7 @@ export function TeamHome({ displayName, userId }: { displayName?: string | null;
   const firstName = String(displayName ?? "").split(" ")[0];
 
   return <div className="commercial-enter space-y-5">
+    <MyDayClose userId={userId} />
     <section>
       <h1 className="text-xl font-semibold sm:text-2xl">{greeting}{firstName ? `, ${firstName}` : ""}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{tasks.length ? `Tens ${tasks.length} ${tasks.length === 1 ? "tarefa" : "tarefas"} em destaque.` : "Está tudo em dia."}</p>

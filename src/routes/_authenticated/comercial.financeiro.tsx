@@ -54,7 +54,7 @@ function Finance() {
     ["Faturamento bruto", formatSaleAmount(m.grossCents), `${m.sales} ${m.sales === 1 ? "venda" : "vendas"}`],
     ["Cash collect", formatSaleAmount(m.cashCents), "O que já entrou destas vendas"],
     ["A receber", formatSaleAmount(m.grossCents - m.cashCents), "Prestações por cobrar"],
-    ["Comissões", money(m.commissions), "Gravadas nos leads fechados"],
+    ["Comissões", money(m.commissions), "Leads fechados e prestações pagas"],
     ["Custos fixos", formatSaleAmount(fixed), d?.fixedCostsReady ? "Por mês" : "Por ativar"],
     ["Resultado (EUR)", formatSaleAmount(m.cashCents - eurCommission - fixed), Object.keys(otherCommission).length ? `Sem contar ${money(otherCommission)} de comissões` : "Cash collect − comissões − custos fixos"],
   ] : [];

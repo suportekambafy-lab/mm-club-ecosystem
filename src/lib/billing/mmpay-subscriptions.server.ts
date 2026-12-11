@@ -9,7 +9,11 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   afterFailedCharge,
   afterPaidCharge,
+  cycleDueDate,
   installmentAmounts,
+  isManualSubscription,
+  manualSubscriptionPlan,
+  MANUAL_SUBSCRIPTION_PREFIX,
   type BillingInterval,
 } from "@/lib/mmpay/subscription-rules";
 import type { MmpayLinkRow } from "./mmpay.server";
@@ -83,6 +87,7 @@ type SubRow = {
   failed_attempts: number;
   next_charge_at: string | null;
   viva_initial_transaction_id: string | null;
+  started_at?: string | null;
 };
 
 async function chargeOne(sub: SubRow, overrideCents?: number, manual = false): Promise<"paid" | "failed" | "skipped"> {
@@ -189,11 +194,30 @@ export async function runDueSubscriptionCharges(limit = 20) {
 export async function listSubscriptions() {
   const { data, error } = await supabaseAdmin
     .from("mmpay_subscriptions")
-    .select("id,product_title,customer_email,customer_name,customer_phone,amount_cents,currency,billing_interval,billing_interval_count,total_cycles,total_amount_cents,charges_count,status,started_at,next_charge_at,last_charge_at,completed_at,cancelled_at,cancel_reason")
+    .select("id,product_title,customer_email,customer_name,customer_phone,amount_cents,currency,billing_interval,billing_interval_count,total_cycles,total_amount_cents,charges_count,status,started_at,next_charge_at,last_charge_at,completed_at,cancelled_at,cancel_reason,viva_initial_order_code")
     .order("created_at", { ascending: false })
     .limit(300);
   if (error) throw new Error(error.message);
-  return data ?? [];
+  // O que já entrou de cada assinatura: a soma das cobranças pagas (inclui valores manuais e marcadas à mão).
+  const paidBySub = new Map<string, number>();
+  const ids = (data ?? []).map(s => s.id);
+  for (let i = 0; i < ids.length; i += 150) {
+    const { data: paid, error: paidErr } = await supabaseAdmin.from("mmpay_subscription_charges").select("subscription_id, amount_cents").eq("status", "paid").in("subscription_id", ids.slice(i, i + 150)).limit(5000);
+    if (paidErr) throw new Error(paidErr.message);
+    for (const c of paid ?? []) paidBySub.set(c.subscription_id, (paidBySub.get(c.subscription_id) ?? 0) + c.amount_cents);
+  }
+  return (data ?? []).map(({ viva_initial_order_code, ...s }) => {
+    const manual = isManualSubscription(viva_initial_order_code);
+    const paid_cents = paidBySub.get(s.id) ?? 0;
+    // Só se sabe o que falta nos planos com fim definido e ainda em curso.
+    const total_cents = s.total_cycles ? s.total_amount_cents ?? s.amount_cents * s.total_cycles : null;
+    const left_cents = total_cents != null && (s.status === "active" || s.status === "past_due") ? Math.max(0, total_cents - paid_cents) : total_cents != null ? 0 : null;
+    // Adicionada à mão e em atraso: não há cobrança automática marcada, mostra-se a data em que a prestação vencia.
+    const overdueSince = manual && s.status === "past_due" && !s.next_charge_at && s.started_at
+      ? cycleDueDate(new Date(s.started_at), s.billing_interval as BillingInterval, s.billing_interval_count, s.charges_count + 1).toISOString()
+      : null;
+    return { ...s, manual, paid_cents, total_cents, left_cents, next_charge_at: s.next_charge_at ?? overdueSince };
+  });
 }
 
 export async function listSubscriptionCharges(subscriptionId: string) {
@@ -223,6 +247,10 @@ export async function chargeSubscriptionNow(id: string, overrideCents?: number) 
   if (error) throw new Error(error.message);
   const sub = data?.[0] as SubRow | undefined;
   if (!sub) throw new Error("Esta assinatura não está ativa ou já está a ser cobrada. Tenta daqui a uns minutos.");
+  if (!sub.viva_initial_transaction_id) {
+    await supabaseAdmin.from("mmpay_subscriptions").update({ locked_until: null } as never).eq("id", id);
+    throw new Error("Esta assinatura foi adicionada à mão e não tem cartão guardado. Quando o cliente pagar, usa \"Marcar prestação como paga\".");
+  }
   if (sub.total_cycles && sub.charges_count >= sub.total_cycles) {
     await supabaseAdmin.from("mmpay_subscriptions").update({ locked_until: null } as never).eq("id", id);
     throw new Error("Todas as prestações já foram cobradas.");
@@ -258,7 +286,7 @@ export async function markNextChargePaid(id: string, overrideCents?: number) {
     .eq("id", id)
     .in("status", ["active", "past_due"])
     .or(`locked_until.is.null,locked_until.lt.${now.toISOString()}`)
-    .select("id,product_title,amount_cents,billing_interval,billing_interval_count,total_cycles,total_amount_cents,installment_schedule_cents,charges_count,status,failed_attempts,next_charge_at,viva_initial_transaction_id");
+    .select("id,product_title,amount_cents,billing_interval,billing_interval_count,total_cycles,total_amount_cents,installment_schedule_cents,charges_count,status,failed_attempts,next_charge_at,viva_initial_transaction_id,started_at");
   if (error) throw new Error(error.message);
   const sub = data?.[0] as SubRow | undefined;
   if (!sub) throw new Error("Esta assinatura não está ativa ou está a ser cobrada neste momento. Tenta daqui a uns minutos.");
@@ -290,17 +318,23 @@ export async function markNextChargePaid(id: string, overrideCents?: number) {
     totalCycles: sub.total_cycles,
     interval: sub.billing_interval as BillingInterval,
     intervalCount: sub.billing_interval_count,
-    anchor: sub.next_charge_at ? new Date(sub.next_charge_at) : now,
+    // Sem cartão (adicionada à mão) e já vencida não há data marcada: a seguinte conta-se a partir do início.
+    anchor: sub.next_charge_at ? new Date(sub.next_charge_at)
+      : !sub.viva_initial_transaction_id && sub.started_at ? cycleDueDate(new Date(sub.started_at), sub.billing_interval as BillingInterval, sub.billing_interval_count, cycle)
+      : now,
   });
+  // Sem cartão, uma data já passada não é cobrança automática: fica "em atraso" até ser marcada como paga.
+  const stillOverdue = next.status === "active" && !sub.viva_initial_transaction_id && next.nextChargeAt != null && next.nextChargeAt.getTime() <= now.getTime();
+  const status = stillOverdue ? "past_due" : next.status;
   await release({
     charges_count: cycle,
     failed_attempts: 0,
-    status: next.status,
+    status,
     last_charge_at: now.toISOString(),
-    next_charge_at: next.nextChargeAt?.toISOString() ?? null,
+    next_charge_at: stillOverdue ? null : next.nextChargeAt?.toISOString() ?? null,
     completed_at: next.status === "completed" ? now.toISOString() : null,
   });
-  return { cycle, amountCents: cycleCents, status: next.status };
+  return { cycle, amountCents: cycleCents, status };
 }
 
 /**
@@ -318,4 +352,60 @@ export async function deleteSubscription(id: string) {
   const { error: subErr } = await supabaseAdmin.from("mmpay_subscriptions").delete().eq("id", id).in("status", ["completed", "cancelled"]);
   if (subErr) throw new Error("Não foi possível apagar a assinatura.");
   return sub;
+}
+
+/**
+ * Adiciona à mão uma assinatura que não nasceu de um pagamento MMpay (planos antigos, pagos por fora).
+ * Não tem cartão guardado, por isso o MMpay nunca a cobra: cada prestação é marcada como paga à mão.
+ * As prestações já pagas ficam no histórico, cada uma datada no dia em que vencia.
+ */
+export async function createManualSubscription(input: {
+  name: string;
+  email: string;
+  phone: string | null;
+  productTitle: string;
+  amountCents: number;
+  interval: BillingInterval;
+  totalCycles: number | null;
+  paidCycles: number;
+  startedAt: Date;
+}) {
+  const now = new Date();
+  const plan = manualSubscriptionPlan({ startedAt: input.startedAt, interval: input.interval, intervalCount: 1, totalCycles: input.totalCycles, paidCycles: input.paidCycles, amountCents: input.amountCents, now });
+  const { data: sub, error } = await supabaseAdmin
+    .from("mmpay_subscriptions")
+    .insert({
+      link_id: null,
+      product_title: input.productTitle,
+      customer_email: input.email,
+      customer_name: input.name,
+      customer_phone: input.phone,
+      amount_cents: input.amountCents,
+      billing_interval: input.interval,
+      billing_interval_count: 1,
+      total_cycles: input.totalCycles,
+      total_amount_cents: plan.totalAmountCents,
+      charges_count: plan.paidDates.length,
+      status: plan.status,
+      started_at: input.startedAt.toISOString(),
+      last_charge_at: plan.lastChargeAt?.toISOString() ?? null,
+      next_charge_at: plan.nextChargeAt?.toISOString() ?? null,
+      completed_at: plan.status === "completed" ? (plan.lastChargeAt ?? now).toISOString() : null,
+      viva_initial_order_code: `${MANUAL_SUBSCRIPTION_PREFIX}${crypto.randomUUID()}`,
+      viva_initial_transaction_id: null,
+    } as never)
+    .select("id")
+    .single();
+  if (error || !sub) throw new Error("Não foi possível guardar a assinatura.");
+  if (plan.paidDates.length) {
+    const { error: chargesErr } = await supabaseAdmin.from("mmpay_subscription_charges").insert(
+      plan.paidDates.map((paidAt, i) => ({ subscription_id: sub.id, cycle_number: i + 1, attempt: 1, amount_cents: input.amountCents, status: "paid", created_at: paidAt.toISOString(), finished_at: paidAt.toISOString() })) as never,
+    );
+    if (chargesErr) {
+      // Sem histórico a assinatura ficava a dizer "pagas" sem prova: desfaz e avisa.
+      await supabaseAdmin.from("mmpay_subscriptions").delete().eq("id", sub.id);
+      throw new Error("Não foi possível guardar as prestações pagas. Nada foi criado.");
+    }
+  }
+  return { id: sub.id as string, status: plan.status, paidCycles: plan.paidDates.length, nextDueAt: plan.nextDueAt?.toISOString() ?? null };
 }

@@ -71,7 +71,7 @@ export function CommercialSalesList({ range, enabled = true, intro, className }:
         </span>
         <span className="w-28 shrink-0 text-right font-semibold tabular-nums">{formatSaleAmount(s.counts ? s.grossCents : s.cents)}{s.counts && s.cents < s.grossCents && <span className="block text-[11px] font-normal text-muted-foreground">entrou {formatSaleAmount(s.cents)}</span>}</span>
         <span className="flex w-full shrink-0 items-center justify-end gap-2 sm:w-[250px]">
-          {s.kind === "mmpay" && s.origin === "closer" && !s.byLead && <Button size="sm" variant="outline" className="h-8 text-xs" disabled={busy === s.id} onClick={() => change(s.id, false)}>Tirar do Comercial</Button>}
+          
           {s.kind === "mmpay" && (s.origin === "direta" || s.origin === "suporte") && <>
             <select aria-label="Quem vendeu" value={seller[s.id] ?? ""} onChange={e => setSeller(v => ({ ...v, [s.id]: e.target.value }))} className="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-xs">
               <option value="">Sem vendedor</option>

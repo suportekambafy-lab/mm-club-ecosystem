@@ -8,12 +8,13 @@ async function assertAccess(ctx: Ctx) {
   if (error || data !== true) throw new Error("Sem permissão.");
 }
 async function assertAdmin(ctx: Ctx) {
-  const { assertCommercialSuperAdmin } = await import("./super-admin");
-  await assertCommercialSuperAdmin(ctx, "Só o super admin pode gerir a equipa.");
+  const { assertCommercialFounder } = await import("./super-admin");
+  await assertCommercialFounder(ctx, "Só o fundador pode gerir a equipa.");
 }
 
-export type TeamRole = "sdr" | "closer" | "atendente";
-const ROLES = z.array(z.enum(["sdr", "closer", "atendente"])).min(1, "Escolhe pelo menos um cargo.")
+import { TEAM_ROLES, commercialBaseRole, hasFullAccessTitle, isManagerOnly, shownTeamRoles, type TeamRole } from "./team-roles";
+export type { TeamRole };
+const ROLES = z.array(z.enum(TEAM_ROLES)).min(1, "Escolhe pelo menos um cargo.")
   .refine(r => !(r.includes("sdr") && r.includes("closer")), "Escolhe SDR ou Closer, não os dois.");
 /** source_id é uuid: um valor fixo identifica as concessões da equipa. */
 const TEAM_ACCESS_SOURCE_ID = "6c3a1f00-0000-4000-8000-7e4a00000001";
@@ -43,11 +44,27 @@ async function grantTeamAccess(db: any, userIds: string[]): Promise<number> {
   return new Set([...rows.map(r => r.user_id), ...(existing ?? []).filter((g: { revoked_at: string | null }) => g.revoked_at).map((g: { user_id: string }) => g.user_id)]).size;
 }
 
-/** SDR/Closer vão para user_roles (um dos dois); Atendente é uma linha em support_agents. */
+type ManagerMeta = { commercial_manager?: unknown; commercial_manager_solo?: unknown; commercial_partner?: unknown };
+const managerOf = (meta: unknown) => ({ is: (meta as ManagerMeta | null)?.commercial_manager === true, solo: (meta as ManagerMeta | null)?.commercial_manager_solo === true, partner: (meta as ManagerMeta | null)?.commercial_partner === true });
+
+/**
+ * "Gestor comercial" é um título guardado na própria conta (app_metadata, que só o servidor escreve).
+ * Não muda permissões: o acesso vem do papel SDR/Closer. Só escreve quando o valor muda.
+ */
+async function setManagerTitle(db: any, userId: string, manager: boolean, solo: boolean, partner = false) {
+  const { data, error } = await db.auth.admin.getUserById(userId);
+  if (error || !data?.user) throw new Error("Não foi possível ler a conta.");
+  const current = managerOf(data.user.app_metadata);
+  if (current.is === manager && current.solo === (manager && solo) && current.partner === (manager && partner)) return;
+  const { error: failed } = await db.auth.admin.updateUserById(userId, { app_metadata: { ...(data.user.app_metadata ?? {}), commercial_manager: manager, commercial_manager_solo: manager && solo, commercial_partner: manager && partner } });
+  if (failed) throw new Error("Não foi possível guardar o cargo de gestor comercial.");
+}
+
+/** SDR/Closer vão para user_roles (um dos dois); Atendente é uma linha em support_agents; Gestor comercial é um título na conta. */
 async function applyRoles(ctx: Ctx, db: any, userId: string, roles: TeamRole[]) {
-  const commercial = roles.includes("sdr") ? "sdr" : roles.includes("closer") ? "closer" : "none";
-  const { error } = await ctx.supabase.rpc("set_commercial_role", { _user_id: userId, _role: commercial });
+  const { error } = await ctx.supabase.rpc("set_commercial_role", { _user_id: userId, _role: commercialBaseRole(roles) });
   if (error) throw new Error("Não foi possível alterar o cargo.");
+  await setManagerTitle(db, userId, hasFullAccessTitle(roles), isManagerOnly(roles), roles.includes("socio"));
   await setSupportAgent(db, userId, roles.includes("atendente"), ctx.userId);
   // Toda a equipa tem também acesso de aluno ao MM Club.
   await grantTeamAccess(db, [userId]);
@@ -99,8 +116,8 @@ async function setSupportAgent(db: any, userId: string, active: boolean, by: str
 }
 
 export const listCommercialTeam = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
-  // A lista da equipa (com emails) é só para o super admin.
-  await assertAdmin(context as Ctx);
+  // A lista da equipa (com emails) é para quem tem acesso total; alterar a equipa é só do fundador.
+  { const { assertCommercialSuperAdmin } = await import("./super-admin"); await assertCommercialSuperAdmin(context as Ctx, "Sem permissão para ver a equipa."); }
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const { data: roles, error } = await db.from("user_roles").select("user_id, role").in("role", ["sdr", "closer"]);
   if (error) throw new Error("Não foi possível carregar a equipa.");
@@ -119,7 +136,7 @@ export const listCommercialTeam = createServerFn({ method: "GET" }).middleware([
       photo = data?.signedUrl ?? null;
     }
     const { data: u } = await db.auth.admin.getUserById(id);
-    out.push({ id, name: p?.display_name ?? null, photo, email: u?.user?.email ?? null, roles: roleOf.get(id)! });
+    out.push({ id, name: p?.display_name ?? null, photo, email: u?.user?.email ?? null, roles: shownTeamRoles(roleOf.get(id)!, managerOf(u?.user?.app_metadata)) });
   }
   return out.sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""));
 });
@@ -208,6 +225,7 @@ export const removeCommercialTeamMember = createServerFn({ method: "POST" }).mid
     if (error) throw new Error("Não foi possível remover.");
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     await setSupportAgent(db, data.userId, false, context.userId);
+    await setManagerTitle(db, data.userId, false, false);
     // Bloqueia o login (a conta e o histórico de vendas mantêm-se) e termina sessões ativas.
     const { error: banErr } = await db.auth.admin.updateUserById(data.userId, { ban_duration: "876000h" });
     if (banErr) throw new Error("Saiu da equipa, mas não foi possível bloquear o login.");

@@ -30,9 +30,9 @@ async function requireCommercial(context: MmpayCtx) {
  * para enviar, cria os seus e só altera ou apaga os que criou. As vendas dos links dos outros não lhe chegam.
  */
 async function mmpayAccess(context: MmpayCtx): Promise<{ superAdmin: boolean }> {
-  const { isSuperAdminClaims } = await import("@/lib/commercial/super-admin");
+  const { hasFullAccessClaims } = await import("@/lib/commercial/super-admin");
   const { data: allowed } = await context.supabase.rpc("has_commercial_access", { _user_id: context.userId });
-  if (allowed === true && isSuperAdminClaims(context.claims)) return { superAdmin: true };
+  if (allowed === true && hasFullAccessClaims(context.claims)) return { superAdmin: true };
   const { data: closer } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "closer" });
   if (allowed !== true || closer !== true) throw new Error("Sem permissão para gerir links de pagamento.");
   return { superAdmin: false };
@@ -228,7 +228,7 @@ export const resolveVivaReturn = createServerFn({ method: "POST" })
 export const listMmpaySubscriptions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await requireCommercial(context);
+    { const { assertSalesReader } = await import("@/lib/commercial/super-admin"); await assertSalesReader(context); }
     const { listSubscriptions } = await import("@/lib/billing/mmpay-subscriptions.server");
     return listSubscriptions();
   });
@@ -237,7 +237,7 @@ export const listMmpaySubscriptionCharges = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ context, data }) => {
-    await requireCommercial(context);
+    { const { assertSalesReader } = await import("@/lib/commercial/super-admin"); await assertSalesReader(context); }
     const { listSubscriptionCharges } = await import("@/lib/billing/mmpay-subscriptions.server");
     return listSubscriptionCharges(data.id);
   });
@@ -308,6 +308,48 @@ export const deleteMmpaySubscription = createServerFn({ method: "POST" })
       before: { status: sub.status, product_title: sub.product_title, charges_count: sub.charges_count },
     } as never);
     return { ok: true };
+  });
+
+/** Só o super admin: adiciona à mão uma assinatura antiga ou paga por fora (sem cartão guardado). */
+export const createManualMmpaySubscription = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({
+      name: z.string().trim().min(2).max(120),
+      email: z.string().trim().toLowerCase().email().max(200),
+      phone: z.string().trim().max(30).nullable(),
+      productTitle: z.string().trim().min(2).max(120),
+      amountCents: z.number().int().min(100).max(10_000_000),
+      interval: z.enum(["week", "month", "year"]),
+      totalCycles: z.number().int().min(1).max(600).nullable(),
+      paidCycles: z.number().int().min(0).max(600),
+      startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    }).strict()
+      .refine(v => v.totalCycles == null || v.paidCycles <= v.totalCycles, "As prestações pagas não podem ser mais do que o total.")
+      .parse(input),
+  )
+  .handler(async ({ context, data }) => {
+    const { assertCommercialSuperAdmin } = await import("@/lib/commercial/super-admin");
+    await assertCommercialSuperAdmin(context, "Só o super admin pode adicionar assinaturas à mão.");
+    // Meio-dia UTC: o dia fica o mesmo em Lisboa, no inverno e no verão.
+    const startedAt = new Date(`${data.startDate}T12:00:00.000Z`);
+    const now = Date.now();
+    if (Number.isNaN(startedAt.getTime()) || startedAt.toISOString().slice(0, 10) !== data.startDate) throw new Error("Data da primeira prestação inválida.");
+    if (startedAt.getTime() < Date.UTC(2020, 0, 1) || startedAt.getTime() > now + 366 * 864e5) throw new Error("A data da primeira prestação tem de estar entre 2020 e daqui a um ano.");
+    const { createManualSubscription } = await import("@/lib/billing/mmpay-subscriptions.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const result = await createManualSubscription({
+      name: data.name, email: data.email, phone: data.phone || null, productTitle: data.productTitle,
+      amountCents: data.amountCents, interval: data.interval, totalCycles: data.totalCycles, paidCycles: data.paidCycles, startedAt,
+    });
+    await supabaseAdmin.from("admin_action_log").insert({
+      actor_id: context.userId,
+      action: "mmpay.create_manual_subscription",
+      entity_type: "mmpay_subscription",
+      entity_id: result.id,
+      after: { product_title: data.productTitle, amount_cents: data.amountCents, interval: data.interval, total_cycles: data.totalCycles, paid_cycles: result.paidCycles, start_date: data.startDate, status: result.status },
+    } as never);
+    return { ok: true, ...result };
   });
 
 export const cancelMmpaySubscription = createServerFn({ method: "POST" })

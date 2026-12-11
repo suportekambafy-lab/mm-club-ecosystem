@@ -76,8 +76,8 @@ export const dailyTeamGoals = createServerFn({ method: "GET" })
     const count = (rows: any[] | null, key: string, id: string) => (rows ?? []).filter(r => r[key] === id).length;
     const sdrs = roleRows.filter(r => r.role === "sdr").map(r => ({ id: r.user_id, name: name(r.user_id), done: count(calls.data, "call_scheduled_by", r.user_id) }));
     const closers = roleRows.filter(r => r.role === "closer").map(r => ({ id: r.user_id, name: name(r.user_id), done: count(closes.data, "sale_closed_by", r.user_id) }));
-    const { isSuperAdminClaims } = await import("./super-admin");
-    if (isSuperAdminClaims(context.claims)) return { goals, sdrs, closers };
+    const { hasFullAccessClaims } = await import("./super-admin");
+    if (hasFullAccessClaims(context.claims)) return { goals, sdrs, closers };
     // Equipa: só a própria linha e sem a meta de faturação da empresa.
     const mine = <T extends { id: string }>(rows: T[]) => rows.filter(r => r.id === context.userId);
     return { goals: { ...goals, revenueGoalCents: 0 }, sdrs: mine(sdrs), closers: mine(closers) };

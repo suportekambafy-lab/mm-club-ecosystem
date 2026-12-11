@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import { accessTitle, blockedForSupport, canSee, viewFlags, type AccessFlags, type NavKey } from "./access-rules";
+
+const none: AccessFlags = { full: false, team: false, sdr: false, closer: false, support: false };
+const ALL: NavKey[] = ["inicio", "visao", "leads", "agenda", "servicos", "vendas", "pagamentos", "alunos", "recorrentes", "equipa", "metas", "materiais", "financeiro", "configuracoes", "candidaturas", "recuperacao"];
+const menu = (f: AccessFlags) => ALL.filter(k => canSee(k, f));
+
+describe("quem vê o quê no Comercial", () => {
+  it("acesso total vê tudo menos Serviços (que é da equipa)", () => {
+    expect(menu({ ...none, full: true, team: true, closer: true })).toEqual(ALL.filter(k => k !== "servicos"));
+  });
+  it("SDR só vê o seu trabalho", () => {
+    expect(menu({ ...none, team: true, sdr: true })).toEqual(["inicio", "leads", "agenda", "servicos", "vendas", "materiais"]);
+  });
+  it("closer vê o mesmo e os Pagamentos", () => {
+    expect(menu({ ...none, team: true, closer: true })).toEqual(["inicio", "leads", "agenda", "servicos", "vendas", "pagamentos", "materiais"]);
+  });
+  it("suporte vê Início, Vendas, Alunos e Recorrentes", () => {
+    expect(menu({ ...none, support: true })).toEqual(["inicio", "vendas", "alunos", "recorrentes"]);
+  });
+  it("SDR que também é suporte vê a soma", () => {
+    expect(menu({ ...none, team: true, sdr: true, support: true })).toEqual(["inicio", "leads", "agenda", "servicos", "vendas", "alunos", "recorrentes", "materiais"]);
+  });
+  it("suporte sem cargo comercial não abre mais nada pelo endereço", () => {
+    const f = { ...none, support: true };
+    expect(blockedForSupport("/comercial/aplicacoes", f)).toBe(true);
+    expect(blockedForSupport("/comercial/financeiro", f)).toBe(true);
+    expect(blockedForSupport("/comercial/vendas", f)).toBe(false);
+    expect(blockedForSupport("/comercial/", f)).toBe(false);
+    expect(blockedForSupport("/comercial/aplicacoes", { ...f, team: true, sdr: true })).toBe(false);
+  });
+  it("ver como só funciona para quem tem acesso total", () => {
+    const full = { ...none, full: true, team: true };
+    expect(menu(viewFlags(full, "sdr"))).toEqual(["inicio", "leads", "agenda", "servicos", "vendas", "materiais"]);
+    expect(menu(viewFlags(full, "support"))).toEqual(["inicio", "vendas", "alunos", "recorrentes"]);
+    expect(viewFlags(full, "real")).toBe(full);
+    const sdr = { ...none, team: true, sdr: true };
+    expect(viewFlags(sdr, "closer")).toBe(sdr);
+  });
+  it("título por baixo do nome", () => {
+    const t = { founder: false, partner: false, manager: false, closer: false, sdr: false, support: false };
+    expect(accessTitle({ ...t, founder: true, manager: true })).toBe("Sócio fundador");
+    expect(accessTitle({ ...t, manager: true, partner: true })).toBe("Sócio");
+    expect(accessTitle({ ...t, manager: true, closer: true })).toBe("Gestor comercial");
+    expect(accessTitle({ ...t, sdr: true, support: true })).toBe("SDR · Suporte");
+    expect(accessTitle({ ...t, support: true })).toBe("Suporte");
+  });
+});
