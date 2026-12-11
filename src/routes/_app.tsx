@@ -815,10 +815,12 @@ function AppLayout() {
         </main>
       </div>
 
-      {/* MM Suporte — apenas no Início e no Centro de Ajuda */}
-      {(pathname === "/dashboard" || pathname === "/ajuda" || pathname.startsWith("/ajuda/")) && (
-        <SupportWidget userName={displayName} />
-      )}
+      {/* MM Suporte — em toda a área dos alunos, menos nos ecrãs de ecrã inteiro
+          (aulas, salas e páginas das lives, Shorts e o chat da IA). */}
+      {!/^\/academia\/[^/]+\/[^/]+/.test(pathname) &&
+        !/^\/lives\/[^/]+/.test(pathname) &&
+        pathname !== "/shorts" &&
+        !pathname.startsWith("/jade") && <SupportWidget userName={displayName} />}
 
       {/* Mobile Bottom Tab Bar */}
       <MobileTabBar

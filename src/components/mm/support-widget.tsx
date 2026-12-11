@@ -1,16 +1,25 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import {
   AlertCircle,
+  ArrowLeft,
   ArrowUp,
+  ArrowUpRight,
+  BookOpen,
   Check,
+  CheckCircle2,
   ChevronRight,
-  Headset,
+  LayoutGrid,
   Loader2,
+  LogIn,
+  MessageCircle,
   RotateCcw,
-  Search,
   Send,
   X,
 } from "lucide-react";
+import type { Session } from "@supabase/supabase-js";
+import { supabase } from "@/integrations/supabase/client";
+import { sendSupportContact } from "@/lib/support-contact.functions";
+import mmIconGold from "@/assets/mm-icon-gold.png";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import ReactMarkdown from "react-markdown";
@@ -74,18 +83,63 @@ function metaOf(m: UIMessage): SupportMeta {
   return (m.metadata ?? {}) as SupportMeta;
 }
 
-export function SupportWidget({ userName }: { userName?: string }) {
+/** Cores da nova identidade (azul-marinho + dourado), iguais dentro e fora da área dos alunos. */
+const BRAND_NAVY = "#072135";
+const BRAND_GOLD = "#B9915B";
+
+/** Painel claro usado nas páginas públicas (as mesmas cores da página inicial). */
+const PUBLIC_TOKENS = {
+  "--background": "oklch(1 0 0)",
+  "--foreground": "oklch(0.24 0.05 245)",
+  "--surface-1": "oklch(0.97 0.006 80)",
+  "--surface-2": "oklch(0.94 0.008 80)",
+  "--muted-foreground": "oklch(0.47 0.03 245)",
+  "--primary": "oklch(0.68 0.08 72)",
+  "--primary-foreground": "oklch(0.24 0.05 245)",
+  "--border": "oklch(0.24 0.05 245 / 12%)",
+  "--hairline": "oklch(0.68 0.08 72 / 40%)",
+} as React.CSSProperties;
+
+/** Sessão do Supabase no browser (nas páginas públicas a pessoa pode já ter conta). */
+function useSignedIn(enabled: boolean): { signedIn: boolean; name: string } {
+  const [state, setState] = useState({ signedIn: false, name: "" });
+  useEffect(() => {
+    if (!enabled) return;
+    let alive = true;
+    const read = (session: Session | null) => {
+      if (!alive) return;
+      const meta = (session?.user?.user_metadata ?? {}) as Record<string, unknown>;
+      const name = String(meta.full_name ?? meta.name ?? "").trim();
+      setState({ signedIn: !!session, name });
+    };
+    void supabase.auth.getSession().then(({ data }) => read(data.session));
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => read(session));
+    return () => {
+      alive = false;
+      data.subscription.unsubscribe();
+    };
+  }, [enabled]);
+  return state;
+}
+
+export function SupportWidget({
+  userName,
+  variant = "member",
+}: {
+  userName?: string;
+  /** "member": dentro da área dos alunos. "public": página inicial e páginas públicas. */
+  variant?: "member" | "public";
+}) {
+  const isPublic = variant === "public";
+  const session = useSignedIn(isPublic);
+  // Nas páginas públicas, quem já tem sessão usa o mesmo chat dos alunos.
+  const canChat = !isPublic || session.signedIn;
+  const name = userName ?? (isPublic ? session.name : "");
+
   const [open, setOpen] = useState(false);
   const quizActive = useSyncExternalStore(subscribe, getQuizModalOpen);
-  const [view, setView] = useState<"home" | "chat">("home");
-  const [query, setQuery] = useState("");
-  const firstName = (userName ?? "").trim().split(" ")[0];
-
-  const topics = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return SUPPORT_TOPICS;
-    return SUPPORT_TOPICS.filter((t) => t.title.toLowerCase().includes(q));
-  }, [query]);
+  const [view, setView] = useState<"home" | "chat" | "message">("home");
+  const firstName = (name ?? "").trim().split(" ")[0];
 
   const [pending, setPending] = useState<string | null>(null);
 
@@ -93,7 +147,7 @@ export function SupportWidget({ userName }: { userName?: string }) {
   const history = useQuery({
     queryKey: SUPPORT_STATE_KEY,
     queryFn: () => stateFn(),
-    enabled: open,
+    enabled: open && canChat,
     staleTime: 0,
     // Com o chat aberto, procura respostas novas da equipa a cada 4 segundos.
     refetchInterval: open && view === "chat" ? 4000 : false,
@@ -112,6 +166,10 @@ export function SupportWidget({ userName }: { userName?: string }) {
     : null;
 
   function openChat(prompt?: string) {
+    if (!canChat) {
+      setView("message");
+      return;
+    }
     setPending(prompt ?? null);
     setView("chat");
   }
@@ -121,117 +179,179 @@ export function SupportWidget({ userName }: { userName?: string }) {
   useEffect(() => {
     const onOpen = () => {
       setOpen(true);
-      setView("chat");
+      setView(canChat ? "chat" : "message");
     };
     window.addEventListener("mm-support:open", onOpen);
     return () => window.removeEventListener("mm-support:open", onOpen);
-  }, []);
+  }, [canChat]);
+
+  const teamOnline = history.data?.teamOnline ?? false;
+  const shortcuts: { title: string; sub: string; icon: typeof BookOpen; href: string }[] = canChat
+    ? [
+        {
+          title: "Centro de Ajuda",
+          sub: "Passo a passo de todas as funções",
+          icon: BookOpen,
+          href: "/ajuda",
+        },
+      ]
+    : [
+        {
+          title: "Conhecer os programas",
+          sub: "E-commerce, COD, Infoprodutos e IA",
+          icon: LayoutGrid,
+          href: "/#programas",
+        },
+        {
+          title: "Já és aluno? Entrar",
+          sub: "Entra na tua conta para falar no chat",
+          icon: LogIn,
+          href: "/auth",
+        },
+      ];
 
   return (
     <>
       {open && (
-        <div className="fixed inset-x-0 top-0 bottom-0 z-[70] flex justify-end bg-black/40 backdrop-blur-[2px] sm:inset-y-4 sm:left-auto sm:right-4 sm:bg-transparent sm:backdrop-blur-none lg:inset-y-5 lg:right-5">
-          <div className="flex h-full w-full flex-col overflow-hidden rounded-none border-0 bg-background shadow-2xl sm:w-[min(440px,calc(100vw-2rem))] sm:rounded-2xl sm:border sm:border-border lg:w-[460px]">
+        <div
+          style={isPublic ? PUBLIC_TOKENS : undefined}
+          className="fixed inset-0 z-[70] flex justify-end bg-black/40 backdrop-blur-[2px] sm:inset-auto sm:right-5 sm:bottom-[5.5rem] sm:bg-transparent sm:backdrop-blur-none"
+        >
+          <div className={cn(
+              "flex h-full w-full flex-col overflow-hidden bg-background text-foreground shadow-2xl sm:w-[400px] sm:rounded-3xl sm:border sm:border-border",
+              view === "home"
+                ? "sm:h-auto sm:max-h-[min(680px,calc(100dvh-7.5rem))]"
+                : "sm:h-[min(640px,calc(100dvh-7.5rem))]",
+            )}>
             {view === "home" ? (
               <div className="flex min-h-0 flex-1 flex-col">
-                <div className="relative z-10 shrink-0 bg-foreground px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-4 text-background sm:rounded-t-2xl sm:px-6 sm:pt-5 sm:pb-5">
+                <div
+                  className="relative shrink-0 px-6 pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-6 text-white sm:pt-6"
+                  style={{ background: BRAND_NAVY }}
+                >
                   <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                        <Headset className="h-5 w-5" />
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-xs font-medium uppercase tracking-widest opacity-70">
-                        MM Suporte
-                        <VerifiedBadge size={12} className="opacity-100" />
-                      </span>
-                    </div>
+                    <span
+                      className="inline-flex h-12 w-12 items-center justify-center rounded-full ring-1"
+                      style={{ background: "rgba(255,255,255,0.06)", borderColor: BRAND_GOLD, boxShadow: `inset 0 0 0 1px ${BRAND_GOLD}55` }}
+                    >
+                      <img src={mmIconGold} alt="MM Club" className="h-7 w-7 object-contain" />
+                    </span>
                     <button
                       onClick={() => setOpen(false)}
-                      aria-label="Fechar suporte"
-                      className="rounded-full p-1 opacity-70 transition hover:opacity-100"
+                      aria-label="Fechar"
+                      className="rounded-full p-1.5 text-white/70 transition hover:bg-white/10 hover:text-white"
                     >
                       <X className="h-5 w-5" />
                     </button>
                   </div>
-                  <p className="mt-4 font-display text-xl opacity-60 sm:mt-5 sm:text-2xl">
-                    Olá{firstName ? ` ${firstName}` : ""} 👋
+                  <h2 className="mt-5 font-display text-[26px] leading-tight">
+                    Olá{firstName ? `, ${firstName}` : ""}! 👋
+                  </h2>
+                  <p className="mt-2 text-[15px] leading-relaxed text-white/75">
+                    {canChat
+                      ? "Estamos aqui para ajudar. Escreve-nos e respondemos por aqui, no chat."
+                      : "Tens dúvidas sobre o MM Club? Deixa a tua mensagem e respondemos para o teu email."}
                   </p>
-                  <h2 className="font-display text-xl sm:text-2xl">Como podemos ajudar?</h2>
                 </div>
 
-                <div className="relative z-0 min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-3 sm:px-4 sm:py-4">
-                  {savedMessages.length > 0 && (
+                <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-surface-1 px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+                  {canChat && savedMessages.length > 0 && (
                     <button
                       onClick={() => openChat()}
-                      className="flex w-full items-center gap-3 rounded-2xl border border-primary/40 bg-primary/10 p-4 text-left transition hover:bg-primary/15"
+                      className="flex w-full items-center gap-3 rounded-2xl border border-[color:var(--hairline)] bg-background p-4 text-left shadow-sm transition hover:shadow-md"
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block font-display text-base text-foreground">
+                        <span className="block text-[15px] font-semibold text-foreground">
                           Continuar conversa
                         </span>
-                        <span className="line-clamp-2 text-xs text-muted-foreground">
-                          {lastSaved}
-                        </span>
+                        <span className="line-clamp-2 text-xs text-muted-foreground">{lastSaved}</span>
                       </span>
-                      <ChevronRight className="h-5 w-5 shrink-0 text-primary" />
+                      <ChevronRight className="h-5 w-5 shrink-0" style={{ color: BRAND_GOLD }} />
                     </button>
                   )}
 
-                  <button
-                    onClick={() => openChat(query.trim() || undefined)}
-                    className="flex w-full items-center gap-3 rounded-2xl border border-border bg-surface-1 p-4 text-left shadow-sm transition hover:border-[color:var(--hairline)]"
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-display text-base text-foreground">
-                        Converse connosco
-                      </span>
-                      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        {history.data?.teamOnline ? (
-                          <>
-                            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                            Equipa online agora
-                          </>
-                        ) : (
-                          "Resposta imediata da IA do MM Club"
-                        )}
-                      </span>
-                    </span>
-                    <span className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                      <Send className="h-4 w-4" />
-                    </span>
-                  </button>
+                  {shortcuts.map((s) => {
+                    const Icon = s.icon;
+                    return (
+                      <a
+                        key={s.title}
+                        href={s.href}
+                        onClick={() => setOpen(false)}
+                        className="flex items-center gap-4 rounded-2xl border border-border bg-background p-4 shadow-sm transition hover:shadow-md"
+                      >
+                        <span
+                          className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl"
+                          style={{ background: `${BRAND_GOLD}1f`, color: BRAND_GOLD }}
+                        >
+                          <Icon className="h-5 w-5" strokeWidth={1.8} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[15px] font-semibold text-foreground">{s.title}</span>
+                          <span className="block text-[13px] text-muted-foreground">{s.sub}</span>
+                        </span>
+                        <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      </a>
+                    );
+                  })}
 
-                  <div className="rounded-2xl border border-border bg-surface-1 p-3 shadow-sm">
-                    <div className="flex items-center gap-2 rounded-xl bg-surface-2 px-3 py-2">
-                      <input
-                        value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                        placeholder="Procure ajuda"
-                        className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
-                      />
-                      <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  {canChat && (
+                    <div className="rounded-2xl border border-border bg-background p-2 shadow-sm">
+                      <p className="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                        Perguntas frequentes
+                      </p>
+                      <ul>
+                        {SUPPORT_TOPICS.slice(0, 3).map((t) => (
+                          <li key={t.id}>
+                            <button
+                              onClick={() => openChat(t.prompt)}
+                              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] text-foreground transition hover:bg-surface-1"
+                            >
+                              <span className="flex-1">{t.title}</span>
+                              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
-                    <ul className="mt-1 divide-y divide-border">
-                      {topics.map((t) => (
-                        <li key={t.id}>
-                          <button
-                            onClick={() => openChat(t.prompt)}
-                            className="flex w-full items-center gap-3 px-1 py-3 text-left transition hover:text-primary"
-                          >
-                            <span className="flex-1 text-sm text-foreground">{t.title}</span>
-                            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                          </button>
-                        </li>
-                      ))}
-                      {topics.length === 0 && (
-                        <li className="px-1 py-3 text-sm text-muted-foreground">
-                          Nada encontrado. Fala connosco abaixo.
-                        </li>
-                      )}
-                    </ul>
+                  )}
+
+                  <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
+                    <div className="flex items-start gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[15px] font-semibold text-foreground">Estamos conectados</p>
+                        <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                          {canChat && teamOnline ? (
+                            <>
+                              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                              Equipa online agora
+                            </>
+                          ) : canChat ? (
+                            "A IA do MM Club responde já e a equipa continua por aqui"
+                          ) : (
+                            "Normalmente respondemos em algumas horas"
+                          )}
+                        </p>
+                      </div>
+                      <span
+                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                        style={{ background: BRAND_NAVY }}
+                      >
+                        <img src={mmIconGold} alt="" className="h-5 w-5 object-contain" />
+                      </span>
+                    </div>
+                    <button
+                      onClick={() => openChat()}
+                      className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-[15px] font-semibold text-white transition hover:opacity-90"
+                      style={{ background: BRAND_NAVY }}
+                    >
+                      <MessageCircle className="h-4 w-4" style={{ color: BRAND_GOLD }} />
+                      {canChat ? "Iniciar conversa" : "Enviar mensagem"}
+                    </button>
                   </div>
                 </div>
               </div>
+            ) : view === "message" ? (
+              <GuestMessage onBack={() => setView("home")} onClose={() => setOpen(false)} />
             ) : (
               <SupportChat
                 savedMessages={savedMessages}
@@ -246,18 +366,163 @@ export function SupportWidget({ userName }: { userName?: string }) {
         </div>
       )}
 
-      <button
-        onClick={() => setOpen((v) => !v)}
+      <div
         className={cn(
-          "fixed right-3 bottom-20 z-[70] inline-flex items-center gap-2 rounded-full bg-foreground px-5 py-3 text-sm font-medium text-background shadow-2xl transition hover:opacity-90 sm:right-5 sm:bottom-5 [@media(display-mode:standalone)]:bottom-[calc(env(safe-area-inset-bottom)+5.25rem)]",
-          open && "pointer-events-none opacity-0",
+          "fixed right-3 z-[70] flex items-center gap-2.5 transition-opacity sm:right-5 sm:bottom-5",
+          isPublic
+            ? "bottom-[calc(5.75rem+env(safe-area-inset-bottom))]"
+            : "bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-5",
           quizActive && "pointer-events-none opacity-0",
+          open && "max-sm:pointer-events-none max-sm:opacity-0",
         )}
       >
-        {open ? <X className="h-4 w-4" /> : <Headset className="h-4 w-4" />}
-        Suporte
-      </button>
+        {!open && (
+          <button
+            onClick={() => setOpen(true)}
+            className="rounded-full border border-black/5 bg-white px-4 py-2.5 text-[13px] font-medium shadow-[0_8px_30px_rgba(7,33,53,0.18)] transition hover:-translate-y-0.5 sm:text-sm"
+            style={{ color: BRAND_NAVY }}
+          >
+            Olá, como posso ajudar?
+          </button>
+        )}
+        <button
+          onClick={() => setOpen((v) => !v)}
+          aria-label={open ? "Fechar ajuda" : "Abrir ajuda"}
+          className="inline-flex h-14 w-14 items-center justify-center rounded-full shadow-[0_10px_30px_rgba(7,33,53,0.35)] ring-2 transition hover:scale-105"
+          style={{ background: BRAND_NAVY, color: BRAND_GOLD, ["--tw-ring-color" as string]: `${BRAND_GOLD}66` }}
+        >
+          {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" strokeWidth={2} />}
+        </button>
+      </div>
     </>
+  );
+}
+
+/** Visitantes sem conta: a mensagem segue por email para a equipa (geral@mmclub.pt). */
+function GuestMessage({ onBack, onClose }: { onBack: () => void; onClose: () => void }) {
+  const send = useServerFn(sendSupportContact);
+  const startedAt = useRef(Date.now());
+  const [form, setForm] = useState({ name: "", email: "", message: "", website: "" });
+  const [state, setState] = useState<"idle" | "sending" | "sent" | "error" | "limit">("idle");
+
+  const valid =
+    form.name.trim().length >= 2 &&
+    /^\S+@\S+\.\S+$/.test(form.email.trim()) &&
+    form.message.trim().length >= 10;
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!valid || state === "sending") return;
+    setState("sending");
+    try {
+      const res = await send({
+        data: {
+          name: form.name.trim(),
+          email: form.email.trim(),
+          phone: "",
+          topic: "Outro assunto",
+          message: form.message.trim(),
+          website: form.website,
+          startedAt: startedAt.current,
+        },
+      });
+      setState(res.ok ? "sent" : res.error === "limit" ? "limit" : "error");
+    } catch {
+      setState("error");
+    }
+  }
+
+  const field =
+    "w-full rounded-xl border border-border bg-background px-3.5 py-3 text-[15px] text-foreground outline-none transition placeholder:text-muted-foreground focus:border-[color:var(--hairline)] focus:ring-2 focus:ring-[color:var(--hairline)]";
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <header
+        className="flex items-center gap-3 px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-3 text-white sm:pt-3"
+        style={{ background: BRAND_NAVY }}
+      >
+        <button onClick={onBack} aria-label="Voltar" className="rounded-full p-1 text-white/70 hover:text-white">
+          <ArrowLeft className="h-5 w-5" />
+        </button>
+        <p className="flex-1 text-center font-display text-sm">Fala connosco</p>
+        <button onClick={onClose} aria-label="Fechar" className="rounded-full p-1 text-white/70 hover:text-white">
+          <X className="h-5 w-5" />
+        </button>
+      </header>
+
+      {state === "sent" ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center">
+          <CheckCircle2 className="h-12 w-12" style={{ color: BRAND_GOLD }} />
+          <p className="font-display text-xl text-foreground">Mensagem enviada!</p>
+          <p className="text-sm text-muted-foreground">
+            Obrigado, {form.name.trim().split(" ")[0]}. Vamos responder para {form.email.trim()}.
+          </p>
+          <button
+            onClick={onClose}
+            className="mt-2 rounded-xl px-6 py-2.5 text-sm font-semibold text-white"
+            style={{ background: BRAND_NAVY }}
+          >
+            Fechar
+          </button>
+        </div>
+      ) : (
+        <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-surface-1 p-4">
+          <p className="text-sm text-muted-foreground">
+            Deixa a tua mensagem. A nossa equipa responde para o teu email.
+          </p>
+          <input
+            className={field}
+            placeholder="O teu nome"
+            autoComplete="name"
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+          />
+          <input
+            className={field}
+            type="email"
+            placeholder="O teu email"
+            autoComplete="email"
+            value={form.email}
+            onChange={(e) => setForm({ ...form, email: e.target.value })}
+          />
+          <textarea
+            className={cn(field, "min-h-32 resize-none")}
+            placeholder="Como podemos ajudar?"
+            value={form.message}
+            onChange={(e) => setForm({ ...form, message: e.target.value })}
+          />
+          {/* Campo escondido contra spam (as pessoas não o veem). */}
+          <input
+            tabIndex={-1}
+            autoComplete="off"
+            aria-hidden
+            className="hidden"
+            value={form.website}
+            onChange={(e) => setForm({ ...form, website: e.target.value })}
+          />
+          {(state === "error" || state === "limit") && (
+            <p className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              {state === "limit"
+                ? "Recebemos muitas mensagens agora. Tenta daqui a pouco."
+                : "Não foi possível enviar. Tenta novamente."}
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={!valid || state === "sending"}
+            className="mt-auto flex items-center justify-center gap-2 rounded-xl py-3 text-[15px] font-semibold text-white transition disabled:opacity-40"
+            style={{ background: BRAND_NAVY }}
+          >
+            {state === "sending" ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Send className="h-4 w-4" style={{ color: BRAND_GOLD }} />
+            )}
+            Enviar mensagem
+          </button>
+        </form>
+      )}
+    </div>
   );
 }
 
@@ -383,7 +648,10 @@ function SupportChat({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex items-center gap-3 border-b border-border bg-foreground px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-3 text-background">
+      <header
+        className="flex items-center gap-3 px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-3 text-white sm:pt-3"
+        style={{ background: BRAND_NAVY }}
+      >
         <button
           onClick={onBack}
           className="text-xs opacity-70 transition hover:opacity-100"
