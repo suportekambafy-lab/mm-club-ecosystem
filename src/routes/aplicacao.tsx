@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useNavyChrome } from "@/components/landing/mobile-tab-bar";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, ArrowRight, Check, Loader2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Loader2, X } from "lucide-react";
+import { VideoTestimonialsGrid } from "@/components/landing/video-testimonials";
 import { MMIcon, MMLogo } from "@/components/mm/logo";
 import { Accent, NAVY } from "@/components/landing/programs-landing";
 import { cn } from "@/lib/utils";
@@ -235,23 +236,91 @@ function AplicacaoPage() {
 }
 
 function Intro({ onStart }: { onStart: () => void }) {
+  const cta = (
+    <button
+      type="button"
+      onClick={onStart}
+      className="inline-flex w-full items-center justify-center gap-2 rounded-[6px] bg-primary px-6 py-4 text-[15px] font-semibold text-primary-foreground shadow-[0_12px_30px_-12px] shadow-primary/60 transition hover:bg-gold-soft sm:w-fit"
+    >
+      Começar a minha aplicação <ArrowRight className="h-4 w-4" />
+    </button>
+  );
   return (
     <div className="flex flex-1 flex-col">
       <p className="border-l-2 border-primary pl-3 font-display text-2xl">Olá,</p>
-      <h1 className="mt-6 font-display text-3xl leading-tight sm:text-4xl">
-        Candidata-te ao <Accent>MM Club.</Accent>
+      <h1 className="mt-6 font-display text-[32px] leading-[1.08] tracking-tight sm:text-[44px]">
+        O MM Club não é para toda a gente. <Accent>Vê se é para ti.</Accent>
       </h1>
       <p className="mt-4 max-w-lg text-base leading-relaxed text-muted-foreground">
-        Precisamos de algumas informações para percebermos qual é o programa mais adequado para ti. São 13 perguntas
-        rápidas (cerca de 2 minutos) e a nossa equipa fala contigo no WhatsApp.
+        Responde a 13 perguntas rápidas (cerca de 2 minutos). Analisamos cada aplicação e, se fizer sentido, a nossa
+        equipa fala contigo no WhatsApp para te indicar o programa certo.
       </p>
-      <button
-        type="button"
-        onClick={onStart}
-        className="mt-8 inline-flex w-fit items-center gap-2 rounded-[6px] bg-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground transition hover:bg-gold-soft"
-      >
-        Começar <ArrowRight className="h-4 w-4" />
-      </button>
+      <div className="mt-7">{cta}</div>
+      <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+        <Check className="h-3.5 w-3.5 text-primary" /> Candidatar-te é grátis e não te compromete a nada.
+      </p>
+
+      {/* Depoimentos */}
+      <section className="mt-12">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-primary">Depoimentos</p>
+        <h2 className="mt-2 font-display text-2xl leading-tight sm:text-3xl">
+          Ouve quem <Accent>já está dentro.</Accent>
+        </h2>
+        <div className="mt-5">
+          <VideoTestimonialsGrid />
+        </div>
+        <p className="mt-3 text-xs text-muted-foreground">Os resultados dependem do trabalho de cada um.</p>
+      </section>
+
+      {/* Para quem é */}
+      <section className="mt-12 grid gap-4 sm:grid-cols-2">
+        <div className="rounded-2xl border border-primary/30 bg-primary/[0.06] p-5">
+          <p className="font-display text-lg">É para ti se…</p>
+          <ul className="mt-3 space-y-2.5 text-sm leading-snug text-foreground/90">
+            {[
+              "Queres construir um negócio online a sério, com a tua marca.",
+              "Consegues dedicar pelo menos 1 hora por dia a aplicar o que aprendes.",
+              "Estás disposto a investir no teu negócio: formação e anúncios.",
+              "Queres acompanhamento e uma comunidade, não fazer tudo sozinho.",
+            ].map((t) => (
+              <li key={t} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{t}</li>
+            ))}
+          </ul>
+        </div>
+        <div className="rounded-2xl border border-border bg-background/40 p-5">
+          <p className="font-display text-lg">Não é para ti se…</p>
+          <ul className="mt-3 space-y-2.5 text-sm leading-snug text-muted-foreground">
+            {[
+              "Procuras dinheiro rápido sem trabalho.",
+              "Não tens tempo nem vontade de pôr em prática.",
+              "Não podes investir nada no teu negócio neste momento.",
+              "Tens menos de 18 anos.",
+            ].map((t) => (
+              <li key={t} className="flex gap-2"><X className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/70" />{t}</li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* Como funciona */}
+      <section className="mt-12">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-primary">Como funciona</p>
+        <ol className="mt-4 grid gap-3 sm:grid-cols-3">
+          {[
+            ["Respondes", "13 perguntas sobre o teu momento e os teus objetivos."],
+            ["Analisamos", "A equipa lê a tua aplicação e vê qual programa faz sentido."],
+            ["Falamos contigo", "No WhatsApp, para tirar dúvidas e explicar as condições."],
+          ].map(([t, d], i) => (
+            <li key={t} className="rounded-2xl border border-border bg-background/40 p-4">
+              <span className="font-display text-2xl text-primary">0{i + 1}</span>
+              <p className="mt-2 font-semibold">{t}</p>
+              <p className="mt-1 text-sm leading-snug text-muted-foreground">{d}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <div className="mt-10">{cta}</div>
       <p className="mt-6 text-xs text-muted-foreground">
         Ao continuar aceitas os nossos{" "}
         <a href="/termos" className="underline underline-offset-2 hover:text-foreground">Termos do Contrato</a> e a{" "}
