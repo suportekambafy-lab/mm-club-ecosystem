@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StaffAvatar } from "@/components/commercial/staff-avatar";
 import { duplicateIds, type DupLead } from "@/lib/aplicacao/duplicate-rules";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Download, Loader2, MessageCircle, Phone, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Loader2, MessageCircle, Phone, X } from "lucide-react";
 import { toast } from "sonner";
 import { setCallOutcome } from "@/lib/aplicacao/aplicacao.functions";
 import { cn } from "@/lib/utils";
@@ -530,6 +530,22 @@ function Kanban({ leads, dupIds, names, proposals, payments, onOpen, onMoved }: 
   const outcomeFn = useServerFn(setCallOutcome);
   const [over, setOver] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  // O quadro tem mais colunas do que cabem no ecrã: setas, sombra na borda e uma coluna cortada mostram-no.
+  const scroller = useRef<HTMLDivElement>(null);
+  const pan = useRef<{ x: number; left: number } | null>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+  const measure = useCallback(() => {
+    const el = scroller.current; if (!el) return;
+    const next = { left: el.scrollLeft > 8, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 8 };
+    setEdges(prev => prev.left === next.left && prev.right === next.right ? prev : next);
+  }, []);
+  useEffect(() => {
+    measure();
+    const el = scroller.current; if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure); ro.observe(el);
+    return () => ro.disconnect();
+  }, [measure, leads.length]);
+  const slide = (dir: 1 | -1) => { const el = scroller.current; if (el) el.scrollBy({ left: dir * Math.max(260, el.clientWidth * 0.7), behavior: "smooth" }); };
   const now = Date.now();
   const stageOf = (l: Lead) => boardStage(l as PipelineLead, proposals[l.id], payments[l.id]);
   async function drop(stage: BoardStage, id: string) {
@@ -556,13 +572,25 @@ function Kanban({ leads, dupIds, names, proposals, payments, onOpen, onMoved }: 
   const byStage = new Map<BoardStage, Lead[]>(BOARD_STAGES.map(s => [s, []]));
   for (const l of leads) { const st = stageOf(l); if (st) byStage.get(st)!.push(l); }
   const maxCount = Math.max(1, ...[...byStage.values()].map(v => v.length));
-  return <div className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-3 sm:-mx-5 sm:scroll-px-5 sm:px-5 md:mx-0 md:snap-none md:px-0">
+  return <div>
+    <div className="mb-2 flex items-center justify-end gap-2 text-xs text-muted-foreground">
+      <span>{BOARD_STAGES.length} colunas · {edges.right ? "há mais à direita, arrasta para o lado" : edges.left ? "estás no fim do quadro" : "todas à vista"}</span>
+      <button type="button" aria-label="Colunas anteriores" disabled={!edges.left} onClick={() => slide(-1)} className="grid h-8 w-8 place-items-center rounded-full bg-card ring-1 ring-border transition hover:text-foreground hover:ring-primary disabled:opacity-40 disabled:hover:ring-border"><ChevronLeft className="h-4 w-4" /></button>
+      <button type="button" aria-label="Colunas seguintes" disabled={!edges.right} onClick={() => slide(1)} className={cn("grid h-8 w-8 place-items-center rounded-full ring-1 transition disabled:opacity-40", edges.right ? "bg-primary text-primary-foreground ring-primary hover:opacity-90" : "bg-card ring-border")}><ChevronRight className="h-4 w-4" /></button>
+    </div>
+    <div className="relative">
+    <div ref={scroller} onScroll={measure}
+      onMouseDown={e => { if ((e.target as HTMLElement).closest("button")) return; e.preventDefault(); pan.current = { x: e.clientX, left: e.currentTarget.scrollLeft }; }}
+      onMouseMove={e => { if (pan.current) e.currentTarget.scrollLeft = pan.current.left - (e.clientX - pan.current.x); }}
+      onMouseUp={() => { pan.current = null; }} onMouseLeave={() => { pan.current = null; }}
+      onDragOver={e => { const el = e.currentTarget; const r = el.getBoundingClientRect(); if (e.clientX > r.right - 90) el.scrollLeft += 22; else if (e.clientX < r.left + 90) el.scrollLeft -= 22; }}
+      className="-mx-4 flex cursor-grab snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-3 [scrollbar-color:var(--color-border)_transparent] [scrollbar-width:thin] active:cursor-grabbing sm:-mx-5 sm:scroll-px-5 sm:px-5 md:mx-0 md:snap-none md:px-0">
     {BOARD_STAGES.map(stage => {
       const items = byStage.get(stage)!;
       const total = items.reduce((t, l) => t + (dealValueCents(l as PipelineLead, proposals[l.id]) ?? 0), 0);
       const late = items.filter(l => nextAction(l as PipelineLead, proposals[l.id], now).late).length;
       return <section key={stage} aria-label={BOARD_LABEL[stage]} onDragOver={e => { e.preventDefault(); setOver(stage); }} onDragLeave={() => setOver(o => o === stage ? null : o)} onDrop={e => { e.preventDefault(); void drop(stage, e.dataTransfer.getData("text/plain")); }}
-        className={cn("flex w-[80vw] max-w-[300px] shrink-0 snap-start flex-col rounded-2xl sm:w-[264px] bg-muted/60 p-2.5 ring-1 ring-transparent transition-colors", over === stage && "ring-primary")}>
+        className={cn("flex w-[80vw] max-w-[300px] shrink-0 cursor-default snap-start flex-col rounded-2xl bg-muted/60 p-2.5 ring-1 ring-transparent transition-colors sm:w-[264px] md:max-w-none md:w-[calc((100%-1.5rem)/2.4)] lg:w-[calc((100%-2.25rem)/3.4)] xl:w-[calc((100%-3rem)/4.4)] 2xl:w-[calc((100%-3.75rem)/5.4)]", over === stage && "ring-primary")}>
         <div className="px-1.5 pb-2 pt-1">
           <div className="flex items-center gap-2"><span className={cn("h-2 w-2 rounded-full", STAGE_DOT[stage])} /><h3 className="text-[13px] font-semibold">{BOARD_LABEL[stage]}</h3><span className="ml-auto rounded-full bg-card px-2 py-0.5 text-[11px] font-semibold tabular-nums">{items.length}</span></div>
           <p className="mt-1 text-xs text-muted-foreground">{total > 0 ? formatSaleAmount(total) : "—"}{late > 0 && stage !== "venda" && stage !== "perdido" && <span className="ml-2 font-medium text-destructive">{late} {late === 1 ? "atrasado" : "atrasados"}</span>}</p>
@@ -600,6 +628,10 @@ function Kanban({ leads, dupIds, names, proposals, payments, onOpen, onMoved }: 
         </div>
       </section>;
     })}
+    </div>
+    {edges.left && <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 hidden w-10 bg-gradient-to-r from-background to-transparent md:block" />}
+    {edges.right && <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 hidden w-16 bg-gradient-to-l from-background to-transparent md:block" />}
+    </div>
   </div>;
 }
 
