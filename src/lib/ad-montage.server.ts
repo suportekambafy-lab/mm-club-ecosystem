@@ -1,0 +1,537 @@
+// Montagem do "Anúncio que vende" do MM Studio (pedido do victor, 11/12/2026).
+// Copia a estrutura dos anúncios validados que ele enviou (ICON Amsterdam):
+//  - vários planos curtos do mesmo produto, com cortes rápidos;
+//  - texto da oferta posto por cima na edição (a IA escreve mal), nunca gerado;
+//  - fecho de 2,5 s com logótipo, oferta e botão;
+//  - saída em 9:16 (Stories/Reels) e 4:5 (Feed).
+// Só usa ffmpeg (ffmpeg-static): não gasta créditos de IA. Server-only.
+import { spawn } from "node:child_process";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { MONTSERRAT_EXTRABOLD_B64, MONTSERRAT_MEDIUM_B64 } from "./ad-montage-fonts";
+
+export type AdStyle =
+  /** Painel branco à esquerda com foto, nome, preço antigo riscado e preço novo. */
+  | "price_panel"
+  /** Faixa da promoção em cima + selo redondo com o preço em baixo. */
+  | "banner_badge"
+  /** Cortes muito rápidos, sem texto (lookbook). */
+  | "lookbook"
+  /** Cortes médios sem texto, para levar voz e legendas por cima. */
+  | "voice"
+  /** Um só plano, sem cortes. */
+  | "single";
+
+export type AdFormat = "9:16" | "4:5";
+
+export type AdMontageInput = {
+  /** Planos (MP4), de preferência 3 a 5, do mesmo produto. */
+  clips: Uint8Array[];
+  style: AdStyle;
+  formats?: AdFormat[];
+  /** Duração total com o fecho (s). Por defeito 14. */
+  totalSeconds?: number;
+  brandName: string;
+  /** Logótipo (PNG/JPG). Sem ele, o nome da marca é escrito. */
+  logo?: Uint8Array | null;
+  /** Foto do produto para o painel (PNG/JPG). */
+  productImage?: Uint8Array | null;
+  productName?: string;
+  /** Ex.: "140 €". */
+  oldPrice?: string;
+  /** Ex.: "69 €". */
+  newPrice?: string;
+  /** Pequena etiqueta por cima do preço, ex.: "BLACK FRIDAY" ou "PACK 2". */
+  priceTag?: string;
+  /** Linha grande da oferta, ex.: "BLACK FRIDAY". */
+  offerTitle?: string;
+  /** Segunda linha, ex.: "ATÉ 75% DE DESCONTO". */
+  offerLine?: string;
+  /** Linha pequena do fecho, ex.: "STOCK LIMITADO". */
+  offerSmall?: string;
+  /** Texto do botão do fecho. */
+  cta?: string;
+  /** Cor de destaque (hex). Por defeito o vermelho-escuro dos anúncios. */
+  accent?: string;
+  endTheme?: "light" | "dark";
+  /** Música (MP3/M4A). Sem ela o vídeo sai sem som, exceto no estilo "single". */
+  music?: Uint8Array | null;
+};
+
+export type AdMontageOutput = Partial<Record<AdFormat, Uint8Array>>;
+
+const END_SECONDS = 2.5;
+const FPS = 30;
+
+// ---------- utilidades ----------
+
+async function ffmpegPath(): Promise<string> {
+  try {
+    const mod = (await import("ffmpeg-static")) as unknown as { default?: string | null } | string;
+    const p = typeof mod === "string" ? mod : mod.default ?? null;
+    if (p) return p;
+  } catch {
+    /* cai no erro abaixo */
+  }
+  throw new Error("ffmpeg indisponível no servidor.");
+}
+
+function run(bin: string, args: string[], timeoutMs: number): Promise<{ code: number | null; stderr: string }> {
+  return new Promise((resolve) => {
+    const child = spawn(bin, args, { stdio: ["ignore", "ignore", "pipe"] });
+    let stderr = "";
+    child.stderr.on("data", (d: Buffer) => {
+      stderr = (stderr + d.toString()).slice(-30_000);
+    });
+    const timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
+    child.on("error", (e) => {
+      clearTimeout(timer);
+      resolve({ code: -1, stderr: String(e) });
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({ code, stderr });
+    });
+  });
+}
+
+async function probeDuration(bin: string, file: string): Promise<number> {
+  const r = await run(bin, ["-hide_banner", "-i", file], 20_000);
+  const m = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(r.stderr);
+  if (!m) return 0;
+  return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+}
+
+/** Largura de avanço (em milésimos do tamanho) da Montserrat ExtraBold: chega para riscar preços. */
+const EXTRABOLD_ADV: Record<string, number> = {
+  "0": 685, "1": 405, "2": 599, "3": 603, "4": 700, "5": 607, "6": 649, "7": 632, "8": 669, "9": 649,
+  ",": 283, ".": 283, "€": 819, $: 647, R: 740, " ": 291,
+};
+export function textWidth(text: string, size: number): number {
+  let u = 0;
+  for (const ch of text) u += EXTRABOLD_ADV[ch] ?? 640;
+  return (u / 1000) * size;
+}
+
+/** Parte um nome em linhas de no máximo `max` caracteres (por palavras). */
+export function wrapWords(text: string, max: number, maxLines = 2): string[] {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let cur = "";
+  for (const w of words) {
+    if (!cur) cur = w;
+    else if ((cur + " " + w).length <= max) cur += " " + w;
+    else {
+      lines.push(cur);
+      cur = w;
+    }
+  }
+  if (cur) lines.push(cur);
+  if (lines.length > maxLines) {
+    const kept = lines.slice(0, maxLines);
+    kept[maxLines - 1] = kept[maxLines - 1].replace(/.?$/, "…");
+    return kept;
+  }
+  return lines;
+}
+
+function hex(c: string | undefined, fallback: string): string {
+  const v = (c ?? "").trim();
+  return /^#?[0-9a-fA-F]{6}$/.test(v) ? `0x${v.replace("#", "")}` : fallback;
+}
+
+// ---------- plano de cortes ----------
+
+export type Shot = { clip: number; start: number; dur: number };
+
+/**
+ * Escolhe os planos: alterna entre os clipes e avança dentro de cada um, para nunca repetir o mesmo
+ * pedaço seguido. Lookbook: 0,35–0,6 s por plano (como os anúncios ao ritmo da música); os outros 1,2–1,8 s.
+ */
+export function planShots(style: AdStyle, clipDurations: number[], bodySeconds: number): Shot[] {
+  const usable = clipDurations.map((d) => Math.max(0, d - 0.2));
+  if (!usable.some((d) => d > 0.5)) throw new Error("Os planos são curtos demais para montar o anúncio.");
+  if (style === "single") {
+    const i = usable.findIndex((d) => d > 0.5);
+    return [{ clip: i, start: 0.1, dur: Math.min(usable[i], bodySeconds) }];
+  }
+  const pattern = style === "lookbook" ? [0.45, 0.35, 0.55, 0.4, 0.6, 0.38] : [1.6, 1.2, 1.8, 1.4];
+  const offsets = clipDurations.map(() => 0.15);
+  const shots: Shot[] = [];
+  let total = 0;
+  let k = 0;
+  let guard = 0;
+  while (total < bodySeconds - 0.05 && guard++ < 400) {
+    const clip = k % clipDurations.length;
+    k++;
+    if (usable[clip] < 0.5) continue;
+    let dur = Math.min(pattern[shots.length % pattern.length], bodySeconds - total);
+    if (dur < 0.25) {
+      // resto muito pequeno: estica o último plano
+      const last = shots[shots.length - 1];
+      if (last) last.dur += dur;
+      total += dur;
+      break;
+    }
+    dur = Math.min(dur, usable[clip] - 0.15);
+    if (offsets[clip] + dur > usable[clip]) offsets[clip] = 0.15;
+    shots.push({ clip, start: offsets[clip], dur });
+    offsets[clip] += dur + (style === "lookbook" ? 0.25 : 0.4);
+    total += dur;
+  }
+  return shots;
+}
+
+// ---------- desenho ----------
+
+type Ctx = {
+  W: number;
+  H: number;
+  fontBold: string;
+  fontMedium: string;
+  dir: string;
+  files: number;
+};
+
+async function textFile(ctx: Ctx, text: string): Promise<string> {
+  const p = join(ctx.dir, `t${ctx.files++}.txt`);
+  await writeFile(p, text, "utf8");
+  return p;
+}
+
+type DT = {
+  text: string;
+  size: number;
+  color: string;
+  /** Centro horizontal (px) ou x à esquerda se `left`. */
+  x: number;
+  left?: boolean;
+  /** Linha de base (px). */
+  baseline: number;
+  bold?: boolean;
+  box?: string;
+  boxPad?: number;
+  fadeIn?: boolean;
+};
+
+async function drawText(ctx: Ctx, d: DT): Promise<string> {
+  const f = await textFile(ctx, d.text);
+  const x = d.left ? `${Math.round(d.x)}` : `${Math.round(d.x)}-text_w/2`;
+  const parts = [
+    `drawtext=fontfile=${d.bold === false ? ctx.fontMedium : ctx.fontBold}`,
+    `textfile=${f}`,
+    "expansion=none",
+    `fontsize=${Math.round(d.size)}`,
+    `fontcolor=${d.color}`,
+    `x=${x}`,
+    `y=${Math.round(d.baseline)}-ascent`,
+  ];
+  if (d.box) parts.push("box=1", `boxcolor=${d.box}`, `boxborderw=${Math.round(d.boxPad ?? 8)}`);
+  if (d.fadeIn) parts.push("alpha='min(1,t/0.45)'");
+  return parts.join(":");
+}
+
+/** Preço antigo riscado + preço novo, centrados em `cx`. */
+async function drawPrices(
+  ctx: Ctx,
+  cx: number,
+  baseline: number,
+  oldPrice: string | undefined,
+  newPrice: string,
+  sizeNew: number,
+  accent: string,
+  oldColor: string,
+): Promise<string[]> {
+  const sizeOld = sizeNew * 0.5;
+  const gap = sizeNew * 0.16;
+  const wNew = textWidth(newPrice, sizeNew);
+  const wOld = oldPrice ? textWidth(oldPrice, sizeOld) : 0;
+  const total = wNew + (oldPrice ? gap + wOld : 0);
+  const x0 = cx - total / 2;
+  const out: string[] = [];
+  if (oldPrice) {
+    out.push(await drawText(ctx, { text: oldPrice, size: sizeOld, color: oldColor, x: x0, left: true, baseline }));
+    const lineH = Math.max(2, Math.round(sizeOld * 0.09));
+    out.push(
+      `drawbox=x=${Math.round(x0 - 2)}:y=${Math.round(baseline - sizeOld * 0.36)}:w=${Math.round(wOld + 4)}:h=${lineH}:color=${oldColor}:t=fill`,
+    );
+  }
+  out.push(
+    await drawText(ctx, { text: newPrice, size: sizeNew, color: accent, x: x0 + (oldPrice ? wOld + gap : 0), left: true, baseline }),
+  );
+  return out;
+}
+
+// ---------- uma versão (um formato) ----------
+
+async function renderFormat(
+  bin: string,
+  ctx: Ctx,
+  input: AdMontageInput,
+  clipFiles: string[],
+  clipDurations: number[],
+  extra: { product?: string; logo?: string; music?: string; noClipAudio?: boolean },
+  out: string,
+): Promise<void> {
+  const { W, H } = ctx;
+  const u = H / 1280; // escala vertical
+  const accent = hex(input.accent, "0x8B1A1E");
+  const total = Math.max(6, Math.min(30, input.totalSeconds ?? 14));
+  const bodySeconds = total - END_SECONDS;
+  const shots = planShots(input.style, clipDurations, bodySeconds);
+  const bodyDur = shots.reduce((a, s) => a + s.dur, 0);
+  const fullDur = bodyDur + END_SECONDS;
+
+  const panel = input.style === "price_panel";
+  const panelW = panel ? Math.round(W * 0.36) : 0;
+  const VW = W - panelW;
+  const VH = H;
+
+  const args: string[] = ["-hide_banner", "-loglevel", "error", "-y"];
+  clipFiles.forEach((f) => args.push("-i", f));
+  let idx = clipFiles.length;
+  let productIdx = -1;
+  let logoIdx = -1;
+  let audioIdx = -1;
+  if (panel && extra.product) {
+    args.push("-loop", "1", "-framerate", String(FPS), "-t", bodyDur.toFixed(3), "-i", extra.product);
+    productIdx = idx++;
+  }
+  if (extra.logo) {
+    args.push("-loop", "1", "-framerate", String(FPS), "-t", fullDur.toFixed(3), "-i", extra.logo);
+    logoIdx = idx++;
+  }
+  if (extra.music) {
+    args.push("-stream_loop", "-1", "-i", extra.music);
+    audioIdx = idx++;
+  }
+
+  const g: string[] = [];
+  // 1) planos
+  shots.forEach((s, i) => {
+    g.push(
+      `[${s.clip}:v]trim=start=${s.start.toFixed(3)}:duration=${s.dur.toFixed(3)},setpts=PTS-STARTPTS,` +
+        `scale=${VW}:${VH}:force_original_aspect_ratio=increase,crop=${VW}:${VH},setsar=1,fps=${FPS},format=yuv420p[s${i}]`,
+    );
+  });
+  g.push(`${shots.map((_, i) => `[s${i}]`).join("")}concat=n=${shots.length}:v=1:a=0[cut]`);
+
+  // 2) camada da oferta
+  const filters: string[] = [];
+  if (panel) {
+    g.push(`color=c=0xFAFAF8:s=${W}x${H}:r=${FPS}:d=${bodyDur.toFixed(3)},format=yuv420p[pbg]`);
+    g.push(`[pbg][cut]overlay=x=${panelW}:y=0:shortest=1[pv]`);
+    let base = "pv";
+    const cx = panelW / 2;
+    // O painel tem sempre a mesma largura: no 4:5 o texto não encolhe tanto como a altura.
+    const pu = Math.max(u, 0.85);
+    // marca no topo do painel
+    if (logoIdx >= 0) {
+      const lw = Math.round(panelW * 0.62);
+      g.push(`[${logoIdx}:v]scale=${lw}:-1,format=rgba[plogo]`);
+      g.push(`[${base}][plogo]overlay=x=${Math.round(cx - lw / 2)}:y=${Math.round(H * 0.19)}-h:shortest=1[pv2]`);
+      base = "pv2";
+    } else {
+      const name = input.brandName.toUpperCase();
+      const size = Math.min(32 * pu, (panelW * 0.8) / Math.max(1, textWidth(name, 1)));
+      filters.push(await drawText(ctx, { text: name, size, color: "0x111111", x: cx, baseline: H * 0.19 }));
+    }
+    // foto do produto
+    if (productIdx >= 0) {
+      const pw = Math.round(panelW * 0.92);
+      const ph = Math.round(H * 0.27);
+      g.push(`[${productIdx}:v]scale=${pw}:${ph}:force_original_aspect_ratio=decrease,format=rgba[pimg]`);
+      g.push(`[${base}][pimg]overlay=x=${Math.round(cx)}-w/2:y=${Math.round(H * 0.37)}-h/2:shortest=1[pv3]`);
+      base = "pv3";
+    }
+    let y = H * 0.565;
+    if (input.productName) {
+      const lines = wrapWords(input.productName, 15, 2);
+      for (const line of lines) {
+        filters.push(await drawText(ctx, { text: line, size: 23 * pu, color: "0x111111", x: cx, baseline: y }));
+        y += 28 * pu;
+      }
+    }
+    if (input.priceTag) {
+      filters.push(
+        await drawText(ctx, {
+          text: input.priceTag.toUpperCase(), size: 18 * pu, color: "white", x: cx, baseline: Math.max(y + 22 * pu, H * 0.665),
+          box: accent, boxPad: 7 * pu,
+        }),
+      );
+    }
+    if (input.newPrice) {
+      filters.push(...(await drawPrices(ctx, cx, Math.max(y + 90 * pu, H * 0.76), input.oldPrice, input.newPrice, 54 * pu, accent, "0x8A8A8A")));
+    }
+    g.push(`[${base}]${filters.length ? filters.join(",") : "null"}[body]`);
+  } else if (input.style === "banner_badge") {
+    // faixa no topo
+    const bandY = Math.round(H * 0.075);
+    const bandH = Math.round(H * 0.115);
+    filters.push(`drawbox=x=0:y=${bandY}:w=${W}:h=${bandH}:color=${accent}:t=fill`);
+    const l1 = (input.offerTitle ?? "").toUpperCase();
+    const l2 = (input.offerLine ?? "").toUpperCase();
+    if (l1 && l2) {
+      filters.push(await drawText(ctx, { text: l1, size: 34 * u, color: "white", x: W / 2, baseline: bandY + bandH * 0.45 }));
+      filters.push(await drawText(ctx, { text: l2, size: 34 * u, color: "white", x: W / 2, baseline: bandY + bandH * 0.82 }));
+    } else if (l1 || l2) {
+      filters.push(await drawText(ctx, { text: l1 || l2, size: 40 * u, color: "white", x: W / 2, baseline: bandY + bandH * 0.66 }));
+    }
+    g.push(`[cut]${filters.join(",")}[band]`);
+    let base = "band";
+    // selo redondo com o preço
+    if (input.newPrice) {
+      const D = Math.round(Math.min(W * 0.36, H * 0.21));
+      const r = D / 2;
+      const ring = Math.max(3, Math.round(D * 0.025));
+      g.push(
+        `color=c=white:s=${D}x${D}:r=${FPS}:d=${bodyDur.toFixed(3)},format=rgba,` +
+          `geq=r='if(lt(hypot(X-${r},Y-${r}),${r - ring * 2}),255,if(lt(hypot(X-${r},Y-${r}),${r - ring}),${parseInt(accent.slice(2, 4), 16)},255))':` +
+          `g='if(lt(hypot(X-${r},Y-${r}),${r - ring * 2}),255,if(lt(hypot(X-${r},Y-${r}),${r - ring}),${parseInt(accent.slice(4, 6), 16)},255))':` +
+          `b='if(lt(hypot(X-${r},Y-${r}),${r - ring * 2}),255,if(lt(hypot(X-${r},Y-${r}),${r - ring}),${parseInt(accent.slice(6, 8), 16)},255))':` +
+          `a='if(lt(hypot(X-${r},Y-${r}),${r}),255,0)'[badge]`,
+      );
+      const bx = Math.round(W * 0.04);
+      const by = Math.round(H * 0.96 - D);
+      g.push(`[${base}][badge]overlay=x=${bx}:y=${by}:shortest=1[bb]`);
+      base = "bb";
+      const bcx = bx + r;
+      const bf: string[] = [];
+      const s = D / 260; // tamanhos pensados para um selo de 260 px
+      if (input.priceTag) bf.push(await drawText(ctx, { text: input.priceTag.toUpperCase(), size: 22 * s, color: accent, x: bcx, baseline: by + D * 0.33 }));
+      if (input.oldPrice) {
+        const so = 28 * s;
+        bf.push(await drawText(ctx, { text: input.oldPrice, size: so, color: accent, x: bcx, baseline: by + D * 0.52 }));
+        const wo = textWidth(input.oldPrice, so);
+        bf.push(
+          `drawbox=x=${Math.round(bcx - wo / 2 - 2)}:y=${Math.round(by + D * 0.52 - so * 0.36)}:w=${Math.round(wo + 4)}:h=${Math.max(2, Math.round(so * 0.09))}:color=${accent}:t=fill`,
+        );
+      }
+      bf.push(await drawText(ctx, { text: input.newPrice, size: 64 * s, color: accent, x: bcx, baseline: by + D * 0.80 }));
+      g.push(`[${base}]${bf.join(",")}[body]`);
+    } else {
+      g.push(`[${base}]null[body]`);
+    }
+  } else {
+    g.push(`[cut]null[body]`);
+  }
+
+  // 3) fecho
+  const dark = input.endTheme === "dark";
+  const fg = dark ? "white" : "0x111111";
+  g.push(`color=c=${dark ? "0x0B0B0B" : "white"}:s=${W}x${H}:r=${FPS}:d=${END_SECONDS},format=yuv420p[ebg]`);
+  let endBase = "ebg";
+  const ef: string[] = [];
+  let y = H * 0.44;
+  if (logoIdx >= 0) {
+    const lw = Math.round(W * 0.42);
+    g.push(
+      `[${logoIdx}:v]trim=duration=${END_SECONDS},setpts=PTS-STARTPTS,scale=${lw}:-1,format=rgba,fade=t=in:st=0:d=0.45:alpha=1[elogo]`,
+    );
+    g.push(`[${endBase}][elogo]overlay=x=(W-w)/2:y=${Math.round(H * 0.42)}-h:shortest=1[e1]`);
+    endBase = "e1";
+  } else {
+    ef.push(await drawText(ctx, { text: input.brandName.toUpperCase(), size: 64 * u, color: fg, x: W / 2, baseline: H * 0.42, fadeIn: true }));
+  }
+  if (input.offerTitle) {
+    y = H * 0.50;
+    ef.push(await drawText(ctx, { text: input.offerTitle.toUpperCase(), size: 34 * u, color: fg, x: W / 2, baseline: y, fadeIn: true }));
+  }
+  if (input.offerLine) {
+    y = H * 0.545;
+    ef.push(
+      await drawText(ctx, {
+        text: input.offerLine.toUpperCase(), size: 34 * u, color: dark ? "white" : "0x111111", x: W / 2, baseline: y, fadeIn: true,
+        box: dark ? accent : undefined, boxPad: 8 * u,
+      }),
+    );
+  }
+  if (input.offerSmall) {
+    ef.push(await drawText(ctx, { text: input.offerSmall.toUpperCase().split("").join(" "), size: 17 * u, color: fg, x: W / 2, baseline: H * 0.585, bold: false, fadeIn: true }));
+  }
+  const cta = (input.cta ?? "Comprar agora").toUpperCase();
+  const bw = Math.round(W * 0.34);
+  const bh = Math.round(H * 0.042);
+  const btnY = Math.round(H * 0.62);
+  ef.push(`drawbox=x=${Math.round((W - bw) / 2)}:y=${btnY}:w=${bw}:h=${bh}:color=${dark ? accent : "0x111111"}:t=fill:enable='gte(t,0.3)'`);
+  ef.push(await drawText(ctx, { text: cta, size: 17 * u, color: "white", x: W / 2, baseline: btnY + bh * 0.66, fadeIn: true }));
+  g.push(`[${endBase}]${ef.join(",")}[end]`);
+
+  // 4) juntar e som
+  g.push(`[body][end]concat=n=2:v=1:a=0,format=yuv420p[v]`);
+  let audioMap: string;
+  if (audioIdx >= 0) {
+    g.push(`[${audioIdx}:a]atrim=0:${fullDur.toFixed(3)},asetpts=PTS-STARTPTS,afade=t=out:st=${(fullDur - 0.8).toFixed(3)}:d=0.8[a]`);
+    audioMap = "[a]";
+  } else if (input.style === "single" && !extra.noClipAudio) {
+    const s = shots[0];
+    g.push(
+      `[${s.clip}:a]atrim=start=${s.start.toFixed(3)}:duration=${s.dur.toFixed(3)},asetpts=PTS-STARTPTS,` +
+        `apad=whole_dur=${fullDur.toFixed(3)},afade=t=out:st=${(s.dur - 0.5).toFixed(3)}:d=0.5[a]`,
+    );
+    audioMap = "[a]";
+  } else {
+    g.push(`anullsrc=r=44100:cl=stereo,atrim=0:${fullDur.toFixed(3)}[a]`);
+    audioMap = "[a]";
+  }
+
+  args.push(
+    "-filter_complex", g.join(";"),
+    "-map", "[v]", "-map", audioMap,
+    "-t", fullDur.toFixed(3),
+    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", String(FPS), "-pix_fmt", "yuv420p",
+    "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out,
+  );
+  const res = await run(bin, args, 240_000);
+  if (res.code !== 0 && input.style === "single" && !extra.noClipAudio && audioIdx < 0 && /matches no streams|Stream specifier|0:a/i.test(res.stderr)) {
+    // o clipe não tem som: repete uma vez, em silêncio
+    return renderFormat(bin, ctx, input, clipFiles, clipDurations, { ...extra, noClipAudio: true }, out);
+  }
+  if (res.code !== 0) throw new Error(`Montagem falhou: ${res.stderr.slice(-600)}`);
+}
+
+/** Monta o anúncio a partir dos planos já gerados. Devolve um MP4 por formato pedido. */
+export async function buildAdMontage(input: AdMontageInput): Promise<AdMontageOutput> {
+  if (!input.clips.length) throw new Error("Faltam os planos do anúncio.");
+  const bin = await ffmpegPath();
+  const dir = await mkdtemp(join(tmpdir(), "ad-"));
+  try {
+    const fontBold = join(dir, "mb.ttf");
+    const fontMedium = join(dir, "mm.ttf");
+    await writeFile(fontBold, Buffer.from(MONTSERRAT_EXTRABOLD_B64, "base64"));
+    await writeFile(fontMedium, Buffer.from(MONTSERRAT_MEDIUM_B64, "base64"));
+    const clipFiles: string[] = [];
+    const clipDurations: number[] = [];
+    for (let i = 0; i < input.clips.length; i++) {
+      const f = join(dir, `c${i}.mp4`);
+      await writeFile(f, input.clips[i]);
+      clipFiles.push(f);
+      clipDurations.push(await probeDuration(bin, f));
+    }
+    const extra: { product?: string; logo?: string; music?: string } = {};
+    if (input.productImage) {
+      extra.product = join(dir, "product.img");
+      await writeFile(extra.product, input.productImage);
+    }
+    if (input.logo) {
+      extra.logo = join(dir, "logo.img");
+      await writeFile(extra.logo, input.logo);
+    }
+    if (input.music) {
+      extra.music = join(dir, "music.audio");
+      await writeFile(extra.music, input.music);
+    }
+    const formats = input.formats?.length ? input.formats : (["9:16", "4:5"] as AdFormat[]);
+    const result: AdMontageOutput = {};
+    for (const fmt of formats) {
+      const ctx: Ctx = { W: 720, H: fmt === "9:16" ? 1280 : 900, fontBold, fontMedium, dir, files: 0 };
+      const out = join(dir, `out-${fmt === "9:16" ? "v" : "f"}.mp4`);
+      await renderFormat(bin, ctx, input, clipFiles, clipDurations, extra, out);
+      result[fmt] = new Uint8Array(await readFile(out));
+    }
+    return result;
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
+}
