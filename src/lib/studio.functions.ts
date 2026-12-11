@@ -2000,7 +2000,7 @@ export const listAvatars = createServerFn({ method: "GET" })
   });
 
 /** Carrega o avatar (retrato + descrição) para usar como referência numa foto ou vídeo. */
-async function loadAvatarRef(
+export async function loadAvatarRef(
   supabase: unknown,
   userId: string,
   avatarId: string,

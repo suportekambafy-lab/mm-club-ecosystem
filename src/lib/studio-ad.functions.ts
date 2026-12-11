@@ -17,14 +17,30 @@ function assertAdUnlocked(claims: unknown) {
   if (!email || !AD_UNLOCKED_EMAILS.includes(email)) throw new Error("Esta ferramenta ainda não está disponível.");
 }
 
-/** Mesma coreografia para todas as cores: é isto que permite cortar entre elas no mesmo gesto. */
-export const AD_CHOREOGRAPHY_PROMPT =
-  "Vertical fashion ad clip filmed on an iPhone held on a gimbal at chest height, natural daylight, real skin and real fabric texture. " +
-  "Use the attached photo as the first frame: same person, same outfit and colour, same place. ONE continuous take, the camera stays locked in the same position the whole time, no cuts, no zoom. " +
-  "Choreography with exact timing: 0-2s the person walks two slow relaxed steps straight toward the camera and stops. 2-4s folds the arms across the chest and looks briefly at the camera with a subtle smile. " +
-  "4-6s unfolds the arms and puts the right hand in the trouser pocket, shifting the weight to one leg. 6-8s does a slow quarter turn to the left to show the side of the garment, then holds still. " +
-  "PHYSICAL REALISM: slow, simple, physically correct movements; hands and fingers never pass through clothing or the body; the garment keeps exactly the same colour, shape and state in every frame (nobody zips, unzips, buttons or ties anything). " +
-  "No text, no captions, no logos, no speech; only soft ambient room sound.";
+/**
+ * Mesma coreografia para todas as cores: é isto que permite cortar entre elas no mesmo gesto.
+ * framing: "no_face" = do queixo para baixo (como os anúncios validados; esconde as falhas de rosto da IA),
+ * "face" = com o rosto do avatar, com regras de realismo de pele e expressão, "keep" = como na foto.
+ */
+export function adChoreographyPrompt(framing: "no_face" | "face" | "keep" = "keep") {
+  const frame =
+    framing === "no_face"
+      ? "FRAMING: from just under the chin down to mid-thigh for the whole clip; the face is NEVER in frame, not even when walking. "
+      : framing === "face"
+        ? "FRAMING: chest-up to mid-thigh, the face stays small in frame. FACE REALISM: keep exactly the face of the photo (same features, skin tone, hair); natural skin texture with pores, no smoothing, no plastic look, natural eye blinks, calm neutral expression, no exaggerated smile, no talking, no lip movement. "
+        : "FRAMING: keep exactly the framing of the photo. If a face is visible, keep it identical, natural skin texture, calm neutral expression, no talking. ";
+  const look = framing === "no_face" ? "relaxes the shoulders" : "glances briefly at the camera with a calm expression";
+  return (
+    "Vertical fashion ad clip filmed on an iPhone held on a gimbal at chest height, natural daylight, real skin and real fabric texture. " +
+    "Use the attached photo as the first frame: same person, same outfit and colour, same place. ONE continuous take, the camera stays locked in the same position the whole time, no cuts, no zoom. " +
+    frame +
+    `Choreography with exact timing: 0-2s the person walks two slow relaxed steps straight toward the camera and stops. 2-4s folds the arms across the chest and ${look}. ` +
+    "4-6s unfolds the arms and puts the right hand in the trouser pocket, shifting the weight to one leg. 6-8s does a slow quarter turn to the left to show the side of the garment, then holds still. " +
+    "PHYSICAL REALISM: slow, simple, physically correct movements; hands and fingers never pass through clothing or the body; the garment keeps exactly the same colour, shape and state in every frame (nobody zips, unzips, buttons or ties anything). " +
+    "No text, no captions, no logos, no speech; only soft ambient room sound."
+  );
+}
+export const AD_CHOREOGRAPHY_PROMPT = adChoreographyPrompt("keep");
 
 export const AD_DETAIL_PROMPT =
   "Vertical macro close-up filmed on an iPhone, natural daylight. A hand slowly runs its fingers over the fabric of the garment from the attached photo, then gently lifts the hem a little to show the texture. " +
@@ -40,12 +56,22 @@ function modelShotPrompt(colorName: string) {
   );
 }
 
+/** Foto de modelo com o avatar do membro: a mesma pessoa do retrato, com a peça da loja. */
+function modelShotAvatarPrompt(colorName: string) {
+  return (
+    "Vertical fashion ad photo shot on an iPhone in a bright minimal studio with soft natural daylight and a plain light-grey wall. " +
+    "The person from the SECOND reference photo (exactly the same face, hair, skin tone and body), framed from the chest up to mid-thigh, standing relaxed and facing the camera, calm neutral expression, " +
+    `wearing EXACTLY the garment from the FIRST reference photo in the colour "${colorName}": same colour, cut, fabric, collar, buttons, logo and every detail. ` +
+    "Plain neutral trousers. Natural skin texture with pores, no retouching, no plastic look. No text, no logos added, no props."
+  );
+}
+
 /** Fotos das outras cores: a mesma pessoa, pose e cenário da primeira foto; só muda a peça. */
 function nextColorPrompt(colorName: string) {
   return (
-    "Two reference photos. Recreate the FIRST photo exactly (same model from the neck down, same pose, same framing, same studio, same light, same trousers), " +
+    "Two reference photos. Recreate the FIRST photo exactly (same model, same face if visible, same pose, same framing, same studio, same light, same trousers), " +
     `changing only the garment to EXACTLY the garment of the SECOND photo in the colour "${colorName}": same colour, cut, fabric and details. ` +
-    "Vertical iPhone look, real fabric texture, no text, no face."
+    "Vertical iPhone look, real fabric texture, no text. If the first photo shows no face, show no face."
   );
 }
 
@@ -61,14 +87,24 @@ type AdMeta = {
   color_names?: string[];
   options: AdOptions;
   feed_url?: string;
+  /** Planos brutos do Gemini guardados, para refazer a edição noutro estilo sem pagar outra vez. */
+  clip_paths?: string[];
+  detail_included?: boolean;
+  remix_of?: string;
   vertical_path?: string;
   feed_path?: string;
   error?: string;
 };
 
 const optionsSchema = z.object({
-  style: z.enum(["price_panel", "banner_badge", "lookbook"]),
+  /** dynamic/dynamic_fast = só a troca de cor e o fecho, sem texto por cima (lookbook = dynamic, nome antigo). */
+  style: z.enum(["price_panel", "banner_badge", "lookbook", "dynamic", "dynamic_fast"]),
   brandName: z.string().trim().min(1).max(40),
+  /** Logo da loja: foto enviada pelo membro (caminho na pasta dele) ou link importado da loja. */
+  logoPath: z.string().min(3).max(300).optional(),
+  logoUrl: z.string().url().max(2000).optional(),
+  /** Avatar do membro para mostrar a roupa (com rosto). Sem avatar: do pescoço para baixo. */
+  avatarId: z.string().uuid().optional(),
   productName: z.string().trim().max(60).optional(),
   oldPrice: z.string().trim().max(14).optional(),
   newPrice: z.string().trim().max(14).optional(),
@@ -115,7 +151,7 @@ async function uploadImage(db: StorageDb, path: string, img: { bytes: Uint8Array
 }
 
 /** Descarrega uma foto pública da loja (só http(s) públicos, até 10 MB, JPEG/PNG/WebP). */
-async function downloadShopImage(url: string): Promise<{ bytes: Uint8Array; mime: string }> {
+async function downloadShopImage(url: string, minBytes = 4_000): Promise<{ bytes: Uint8Array; mime: string }> {
   const { normalizeProductUrl } = await import("./product-lab-mine.server");
   const { get } = await import("./product-scrape.server");
   const safe = normalizeProductUrl(url);
@@ -124,7 +160,7 @@ async function downloadShopImage(url: string): Promise<{ bytes: Uint8Array; mime
   const mime = res?.headers.get("content-type")?.split(";")[0].trim() ?? "";
   if (!res || !/^image\/(jpeg|png|webp)$/.test(mime)) throw new Error("Não consegui abrir uma das fotos da loja.");
   const bytes = new Uint8Array(await res.arrayBuffer());
-  if (bytes.byteLength < 4_000 || bytes.byteLength > 10_000_000) throw new Error("Uma das fotos da loja é demasiado pequena ou grande.");
+  if (bytes.byteLength < minBytes || bytes.byteLength > 10_000_000) throw new Error("Uma das fotos da loja é demasiado pequena ou grande.");
   return { bytes, mime };
 }
 
@@ -172,9 +208,14 @@ export const startAdCreative = createServerFn({ method: "POST" })
       if (data.modelShots === false) {
         photos = shop;
       } else {
-        const { callImageModel } = await import("./studio.functions");
+        const { callImageModel, loadAvatarRef } = await import("./studio.functions");
         const toImg = (b64: string) => ({ bytes: Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), mime: "image/png" });
-        const first = toImg(await callImageModel(modelShotPrompt(data.linkColors[0].name), "1024x1536", [shop[0]]));
+        const avatar = data.options.avatarId ? await loadAvatarRef(supabase, userId, data.options.avatarId) : null;
+        const first = toImg(
+          avatar
+            ? await callImageModel(modelShotAvatarPrompt(data.linkColors[0].name), "1024x1536", [shop[0], avatar.ref])
+            : await callImageModel(modelShotPrompt(data.linkColors[0].name), "1024x1536", [shop[0]]),
+        );
         const rest = await Promise.all(
           data.linkColors.slice(1).map(async (c, i) => toImg(await callImageModel(nextColorPrompt(c.name), "1024x1536", [first, shop[i + 1]]))),
         );
@@ -193,10 +234,12 @@ export const startAdCreative = createServerFn({ method: "POST" })
       photos = await Promise.all(photoPaths.map((p) => downloadOwn(db, p)));
     }
     const { startVideoJob } = await import("./studio-video.server");
+    // Fotos criadas por nós: sem avatar ficam do pescoço para baixo; com avatar têm rosto.
+    const framing: "no_face" | "face" | "keep" = data.linkColors && data.modelShots !== false ? (data.options.avatarId ? "face" : "no_face") : "keep";
 
     const jobs: AdJob[] = [];
     const colorIds = await Promise.all(
-      photos.map((ref) => startVideoJob({ prompt: AD_CHOREOGRAPHY_PROMPT, aspect: "9:16", seconds: COLOR_SECONDS, ref })),
+      photos.map((ref) => startVideoJob({ prompt: adChoreographyPrompt(framing), aspect: "9:16", seconds: COLOR_SECONDS, ref })),
     );
     colorIds.forEach((id, index) => jobs.push({ kind: "color", index, id, status: "pending" }));
     const detailId = await startVideoJob({ prompt: AD_DETAIL_PROMPT, aspect: "9:16", seconds: DETAIL_SECONDS, ref: photos[0] });
@@ -258,6 +301,7 @@ export const pollAdCreative = createServerFn({ method: "POST" })
       verticalUrl: meta.status === "ready" ? (row.url as string) : null,
       feedUrl: meta.feed_url ?? null,
       error: meta.error ?? null,
+      canRemix: Boolean(meta.clip_paths?.length),
     });
     if (meta.status !== "pending") return summary();
 
@@ -289,35 +333,135 @@ export const pollAdCreative = createServerFn({ method: "POST" })
       for (const j of colorsOk.sort((a, b) => a.index - b.index)) clips.push((await downloadVideoBytes(j.id)).bytes);
       const detail = meta.jobs.find((j) => j.kind === "detail" && j.status === "completed");
       if (detail) clips.push((await downloadVideoBytes(detail.id)).bytes);
-      const productImage = (await downloadOwn(db, meta.product_photo_path ?? meta.photo_paths[0])).bytes;
-      const { buildAdMontage } = await import("./ad-montage.server");
-      const o = meta.options;
-      const out = await buildAdMontage({
-        clips,
-        colorSwap: { detailLast: Boolean(detail) },
-        style: o.style,
-        formats: ["9:16", "4:5"],
-        brandName: o.brandName,
-        productImage,
-        productName: o.productName,
-        oldPrice: o.oldPrice,
-        newPrice: o.newPrice,
-        priceTag: o.priceTag,
-        offerTitle: o.offerTitle,
-        offerLine: o.offerLine,
-        offerSmall: o.offerSmall,
-        cta: o.cta,
-        endTheme: o.endTheme,
-      });
-      const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      const vPath = `${userId}/videos/anuncio-${stamp}-9x16.mp4`;
-      const fPath = `${userId}/videos/anuncio-${stamp}-4x5.mp4`;
-      const vUrl = await uploadOwn(db, vPath, out["9:16"]!);
-      const fUrl = await uploadOwn(db, fPath, out["4:5"]!);
-      row.url = vUrl;
-      await save({ status: "ready", feed_url: fUrl, vertical_path: vPath, feed_path: fPath }, vUrl);
+      // Guardar os planos brutos: trocar de edição depois não volta a pagar o Gemini.
+      const clipPaths: string[] = [];
+      for (const [i, c] of clips.entries()) {
+        const path = `${userId}/ad-clips/${row.id}-${i}.mp4`;
+        const up = await db.storage.from(BUCKET).upload(path, c, { contentType: "video/mp4", upsert: true });
+        if (!up.error) clipPaths.push(path);
+      }
+      if (clipPaths.length === clips.length) Object.assign(meta, { clip_paths: clipPaths, detail_included: Boolean(detail) });
+      const out = await renderAd(db, userId, clips, Boolean(detail), meta.product_photo_path ?? meta.photo_paths[0], meta.options);
+      row.url = out.verticalUrl;
+      await save({ status: "ready", feed_url: out.feedUrl, vertical_path: out.verticalPath, feed_path: out.feedPath }, out.verticalUrl);
     } catch (e) {
       await save({ status: "failed", error: `A montagem falhou: ${e instanceof Error ? e.message : String(e)}` });
     }
     return summary();
+  });
+
+async function renderAd(db: StorageDb, userId: string, clips: Uint8Array[], detail: boolean, productPhotoPath: string, o: AdOptions) {
+  const productImage = (await downloadOwn(db, productPhotoPath)).bytes;
+  let logo: Uint8Array | null = null;
+  try {
+    if (o.logoPath && o.logoPath.startsWith(`${userId}/`) && !o.logoPath.includes("..")) logo = (await downloadOwn(db, o.logoPath)).bytes;
+    else if (o.logoUrl) logo = (await downloadShopImage(o.logoUrl, 200)).bytes;
+  } catch {
+    logo = null; // sem logo, a montagem escreve o nome da loja
+  }
+  const dynamic = o.style === "dynamic" || o.style === "dynamic_fast" || o.style === "lookbook";
+  const { buildAdMontage } = await import("./ad-montage.server");
+  const out = await buildAdMontage({
+    clips,
+    colorSwap: { detailLast: detail, step: o.style === "dynamic_fast" ? 0.28 : 0.45 },
+    style: dynamic ? "lookbook" : o.style === "banner_badge" ? "banner_badge" : "price_panel",
+    formats: ["9:16", "4:5"],
+    brandName: o.brandName,
+    logo,
+    productImage,
+    productName: o.productName,
+    oldPrice: o.oldPrice,
+    newPrice: o.newPrice,
+    priceTag: o.priceTag,
+    offerTitle: o.offerTitle,
+    offerLine: o.offerLine,
+    offerSmall: o.offerSmall,
+    cta: o.cta,
+    endTheme: o.endTheme,
+  });
+  const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const verticalPath = `${userId}/videos/anuncio-${stamp}-9x16.mp4`;
+  const feedPath = `${userId}/videos/anuncio-${stamp}-4x5.mp4`;
+  const verticalUrl = await uploadOwn(db, verticalPath, out["9:16"]!);
+  const feedUrl = await uploadOwn(db, feedPath, out["4:5"]!);
+  return { verticalUrl, feedUrl, verticalPath, feedPath };
+}
+
+/** Refaz a edição de um anúncio já filmado noutro estilo/texto, com os mesmos planos (sem custo de IA). */
+export const remixAdCreative = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => z.object({ assetId: z.string().uuid(), options: optionsSchema }).parse(v))
+  .handler(async ({ data, context }) => {
+    assertAdUnlocked(context.claims);
+    const { supabase, userId } = context;
+    const { data: row, error } = await supabase
+      .from("mm_studio_assets")
+      .select("id, metadata")
+      .eq("id", data.assetId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    const meta = row?.metadata as unknown as AdMeta | undefined;
+    if (!row || !meta?.clip_paths?.length) throw new Error("Este anúncio não tem os planos guardados. Gera um novo.");
+    const db = supabase as unknown as StorageDb;
+    const clips: Uint8Array[] = [];
+    for (const p of meta.clip_paths) clips.push((await downloadOwn(db, p)).bytes);
+    const out = await renderAd(db, userId, clips, Boolean(meta.detail_included), meta.product_photo_path ?? meta.photo_paths[0], data.options);
+    const next: AdMeta = {
+      ...meta,
+      status: "ready",
+      options: data.options,
+      remix_of: row.id as string,
+      feed_url: out.feedUrl,
+      vertical_path: out.verticalPath,
+      feed_path: out.feedPath,
+      error: undefined,
+    };
+    const { data: ins, error: insErr } = await supabase
+      .from("mm_studio_assets")
+      .insert({
+        user_id: userId,
+        kind: "video",
+        url: out.verticalUrl,
+        format: "ad_creative",
+        style: data.options.style,
+        product_id: null,
+        credits_used: 0,
+        metadata: next as never,
+      })
+      .select("id")
+      .single();
+    if (insErr) throw new Error(insErr.message);
+    return { assetId: ins.id as string, status: "ready", done: 0, total: 0, verticalUrl: out.verticalUrl, feedUrl: out.feedUrl, error: null, canRemix: true };
+  });
+
+export type AdHistoryItem = { id: string; verticalUrl: string; feedUrl: string | null; style: string; createdAt: string; canRemix: boolean; productName: string | null };
+
+/** Os últimos anúncios prontos do membro. */
+export const listAdCreatives = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<AdHistoryItem[]> => {
+    assertAdUnlocked(context.claims);
+    const { supabase, userId } = context;
+    const { data, error } = await supabase
+      .from("mm_studio_assets")
+      .select("id, url, style, created_at, metadata")
+      .eq("user_id", userId)
+      .eq("format", "ad_creative")
+      .order("created_at", { ascending: false })
+      .limit(24);
+    if (error) throw new Error(error.message);
+    return (data ?? [])
+      .map((r) => ({ r, m: r.metadata as unknown as AdMeta }))
+      .filter(({ r, m }) => m?.status === "ready" && typeof r.url === "string" && !r.url.startsWith("pending://"))
+      .slice(0, 12)
+      .map(({ r, m }) => ({
+        id: r.id as string,
+        verticalUrl: r.url as string,
+        feedUrl: m.feed_url ?? null,
+        style: (r.style as string) ?? m.options.style,
+        createdAt: r.created_at as string,
+        canRemix: Boolean(m.clip_paths?.length),
+        productName: m.options.productName ?? null,
+      }));
   });

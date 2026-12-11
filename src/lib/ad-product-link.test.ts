@@ -66,3 +66,16 @@ describe("readAdProductLink", () => {
     ]);
   });
 });
+
+describe("storeOf", () => {
+  it("lê o nome da loja e o logo do cabeçalho (ignora SVG)", async () => {
+    const { storeOf } = await import("./ad-product-link.server");
+    const html = `<meta property="og:site_name" content="Loja Bonita">
+      <img src="/logo.svg" class="header__logo">
+      <img src="//loja.pt/cdn/shop/files/logo-preto.png?v=1&width=400" alt="Loja Bonita" class="header__heading-logo">`;
+    expect(storeOf(html, new URL("https://loja.pt/products/x"))).toEqual({
+      storeName: "Loja Bonita",
+      logo: "https://loja.pt/cdn/shop/files/logo-preto.png?v=1&width=400",
+    });
+  });
+});

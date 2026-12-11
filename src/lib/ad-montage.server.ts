@@ -63,7 +63,7 @@ export type AdMontageInput = {
    * Troca de cor no mesmo gesto: os clipes são a mesma coreografia em cores diferentes
    * (e, se `detailLast`, o último é um grande plano da textura). O estilo só decide o texto por cima.
    */
-  colorSwap?: { detailLast?: boolean };
+  colorSwap?: { detailLast?: boolean; /** Segundos entre cortes (0,45 normal; 0,28 rápido). */ step?: number };
 };
 
 export type AdMontageOutput = Partial<Record<AdFormat, Uint8Array>>;
@@ -324,8 +324,8 @@ async function renderFormat(
     ? input.shots
     : input.colorSwap
       ? input.colorSwap.detailLast && clipDurations.length > 1
-        ? planColorSwap(clipDurations.slice(0, -1), { index: clipDurations.length - 1, duration: clipDurations[clipDurations.length - 1] })
-        : planColorSwap(clipDurations)
+        ? planColorSwap(clipDurations.slice(0, -1), { index: clipDurations.length - 1, duration: clipDurations[clipDurations.length - 1] }, input.colorSwap.step)
+        : planColorSwap(clipDurations, null, input.colorSwap.step)
       : planShots(input.style, clipDurations, bodySeconds);
   const bodyDur = shots.reduce((a, s) => a + s.dur, 0);
   const fullDur = bodyDur + END_SECONDS;

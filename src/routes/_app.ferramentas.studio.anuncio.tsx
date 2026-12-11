@@ -1,36 +1,45 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, Download, Link2, Loader2, Lock, Upload, X } from "lucide-react";
+import { Check, Download, ImagePlus, Link2, Loader2, Lock, RefreshCw, Sparkles, Store, Upload, X } from "lucide-react";
 import { useStudio } from "@/lib/studio-context";
-import { startAdCreative, pollAdCreative, readAdLink } from "@/lib/studio-ad.functions";
+import { startAdCreative, pollAdCreative, readAdLink, remixAdCreative, listAdCreatives, type AdHistoryItem } from "@/lib/studio-ad.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { uploadMedia } from "@/lib/media-upload";
 import { directDownloadUrl } from "@/lib/download-url";
 import { cn } from "@/lib/utils";
+import { StudioWizard } from "@/components/mm/studio/studio-wizard";
+import { ProgressTile, useEstimatedProgress } from "@/components/mm/studio/studio-progress";
+import { AvatarStep } from "@/components/mm/studio/avatar-picker";
+import { AdPreview, AD_EXAMPLE_PHOTOS, type AdStyleId } from "@/components/mm/studio/ad-preview";
 
 // "Anúncio que vende" (teste, 11/12/2026): página sem atalho no menu, só para a conta do victor.
 export const Route = createFileRoute("/_app/ferramentas/studio/anuncio")({
   component: AdPage,
 });
 
-type Style = "price_panel" | "banner_badge" | "lookbook";
-const STYLES: { id: Style; label: string; hint: string }[] = [
-  { id: "price_panel", label: "Painel de preço", hint: "Foto, nome e preço riscado à esquerda" },
-  { id: "banner_badge", label: "Faixa + selo", hint: "Promoção em cima, selo com o preço em baixo" },
-  { id: "lookbook", label: "Sem texto", hint: "Só os cortes e o fecho" },
+const STYLES: { id: AdStyleId; label: string; hint: string; badge?: string }[] = [
+  { id: "dynamic", label: "Só dinâmico", hint: "Troca de cor no mesmo gesto, sem texto por cima. Fecho com a marca.", badge: "Sem texto" },
+  { id: "dynamic_fast", label: "Dinâmico rápido", hint: "Cortes ainda mais rápidos, ao ritmo de música. Sem texto.", badge: "Sem texto" },
+  { id: "price_panel", label: "Painel de preço", hint: "Logo, foto, nome e preço riscado à esquerda. O mais usado." },
+  { id: "banner_badge", label: "Faixa + selo", hint: "Promoção em cima e selo redondo com o preço." },
 ];
+const hasText = (s: AdStyleId) => s === "price_panel" || s === "banner_badge";
 
-/** Reduz a foto para no máximo 1080 px (JPEG) antes de enviar. */
-async function shrink(file: File): Promise<File> {
+type AdState = { status: string; done: number; total: number; verticalUrl: string | null; feedUrl: string | null; error: string | null; canRemix?: boolean };
+type Color = { name: string; image: string };
+
+/** Reduz a imagem (JPEG para fotos, PNG para logos, para manter o fundo transparente). */
+async function shrink(file: File, max: number, png = false): Promise<File> {
   const bmp = await createImageBitmap(file);
-  const scale = Math.min(1, 1080 / Math.max(bmp.width, bmp.height));
+  const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(bmp.width * scale);
   canvas.height = Math.round(bmp.height * scale);
   canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-  const blob = await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("Foto inválida"))), "image/jpeg", 0.9));
-  return new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
+  const type = png ? "image/png" : "image/jpeg";
+  const blob = await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("Imagem inválida"))), type, 0.9));
+  return new File([blob], file.name.replace(/\.\w+$/, "") + (png ? ".png" : ".jpg"), { type });
 }
 
 function AdPage() {
@@ -49,34 +58,44 @@ function AdPage() {
   return <AdTool />;
 }
 
-function Field(props: { label: string; value: string; onChange: (v: string) => void; placeholder?: string }) {
+function Field(props: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; className?: string }) {
   return (
-    <label className="flex flex-col gap-1 text-xs font-semibold text-muted-foreground">
+    <label className={cn("flex flex-col gap-1.5 text-xs font-semibold text-muted-foreground", props.className)}>
       {props.label}
       <input
         value={props.value}
         placeholder={props.placeholder}
         onChange={(e) => props.onChange(e.target.value)}
-        className="rounded-xl bg-surface-2 px-3 py-2 text-sm font-normal text-foreground ring-1 ring-border outline-none focus:ring-primary/60"
+        className="rounded-xl bg-surface-2 px-3.5 py-2.5 text-sm font-normal text-foreground ring-1 ring-border outline-none transition focus:ring-primary/60"
       />
     </label>
   );
 }
 
 function AdTool() {
+  const { brand } = useStudio();
   const start = useServerFn(startAdCreative);
   const poll = useServerFn(pollAdCreative);
   const readLink = useServerFn(readAdLink);
+  const remix = useServerFn(remixAdCreative);
+  const listAds = useServerFn(listAdCreatives);
+
   const [mode, setMode] = useState<"link" | "photos">("link");
   const [url, setUrl] = useState("");
   const [reading, setReading] = useState(false);
-  const [found, setFound] = useState<{ name: string; source: string; colors: { name: string; image: string }[] } | null>(null);
+  const [found, setFound] = useState<{ name: string; source: string; colors: Color[] } | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [modelShots, setModelShots] = useState(true);
   const [photos, setPhotos] = useState<{ file: File; preview: string }[]>([]);
-  const [style, setStyle] = useState<Style>("price_panel");
+  const [style, setStyle] = useState<AdStyleId>("dynamic");
+  const [avatarId, setAvatarId] = useState<string | null>(null);
+  const [logo, setLogo] = useState<{ preview: string; url?: string; path?: string } | null>(() => {
+    const u = (brand as { logo_url?: string } | null)?.logo_url;
+    return u ? { preview: u, url: u } : null;
+  });
+  const [logoBusy, setLogoBusy] = useState(false);
   const [f, setF] = useState({
-    brandName: "",
+    brandName: String((brand as { brand_name?: string } | null)?.brand_name ?? ""),
     productName: "",
     oldPrice: "",
     newPrice: "",
@@ -88,12 +107,21 @@ function AdTool() {
   });
   const [busy, setBusy] = useState(false);
   const [assetId, setAssetId] = useState<string | null>(null);
-  const [state, setState] = useState<{ status: string; done: number; total: number; verticalUrl: string | null; feedUrl: string | null; error: string | null } | null>(null);
+  const [state, setState] = useState<AdState | null>(null);
+  const [remixing, setRemixing] = useState<AdStyleId | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [history, setHistory] = useState<AdHistoryItem[]>([]);
   const set = (k: keyof typeof f) => (v: string) => setF((p) => ({ ...p, [k]: v }));
 
+  const loadHistory = useCallback(() => {
+    listAds()
+      .then(setHistory)
+      .catch(() => undefined);
+  }, [listAds]);
+  useEffect(loadHistory, [loadHistory]);
+
   useEffect(() => {
-    if (!assetId) return;
+    if (!assetId || state?.status !== "pending") return;
     let stop = false;
     const tick = async () => {
       try {
@@ -101,26 +129,39 @@ function AdTool() {
         if (stop) return;
         setState(s);
         if (s.status === "pending") setTimeout(tick, 8000);
+        else loadHistory();
       } catch (e) {
         if (!stop) setTimeout(tick, 12000);
         console.warn(e);
       }
     };
-    void tick();
+    const first = setTimeout(tick, 4000);
     return () => {
       stop = true;
+      clearTimeout(first);
     };
-  }, [assetId, poll]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [assetId, state?.status === "pending", poll, loadHistory]);
 
-  const addFiles = (list: FileList | null) => {
-    if (!list) return;
-    const next = [...photos];
-    for (const file of Array.from(list)) {
-      if (next.length >= 4) break;
-      if (!file.type.startsWith("image/")) continue;
-      next.push({ file, preview: URL.createObjectURL(file) });
-    }
-    setPhotos(next);
+  const chosenColors = useMemo(() => (found?.colors ?? []).filter((c) => picked.includes(c.image)), [found, picked]);
+  const previewPhotos = mode === "link" ? chosenColors.map((c) => c.image) : photos.map((p) => p.preview);
+  const shownPhotos = previewPhotos.length >= 2 ? previewPhotos : AD_EXAMPLE_PHOTOS;
+  const colorCount = mode === "link" ? chosenColors.length : photos.length;
+  const estimate = (colorCount || 3) * 0.56 + 0.28 + (mode === "link" && modelShots ? (colorCount || 3) * 0.25 : 0);
+  const pending = state?.status === "pending" || busy;
+  const pct = useEstimatedProgress(Boolean(assetId) && pending, mode === "link" && modelShots ? 330 : 240);
+
+  const previewText = {
+    brandName: f.brandName,
+    logo: logo?.preview ?? null,
+    productName: f.productName,
+    oldPrice: f.oldPrice,
+    newPrice: f.newPrice,
+    priceTag: f.priceTag,
+    offerTitle: f.offerTitle,
+    offerLine: f.offerLine,
+    offerSmall: f.offerSmall,
+    cta: f.cta,
   };
 
   const fetchLink = async () => {
@@ -129,18 +170,18 @@ function AdTool() {
     setReading(true);
     try {
       const r = await readLink({ data: { url: url.trim() } });
-      // Sem cores na loja: cada foto conta como uma cor (escolhes tu quais).
       const colors = r.colors.length >= 2 ? r.colors : r.images.map((image, i) => ({ name: `Foto ${i + 1}`, image }));
-      if (colors.length < 2) throw new Error("Não encontrei fotos suficientes neste link. Junta as fotos à mão.");
+      if (colors.length < 2) throw new Error("Não encontrei fotos suficientes neste link. Usa \"As minhas fotos\".");
       setFound({ name: r.name, source: r.source, colors });
       setPicked(colors.slice(0, 3).map((c) => c.image));
       setF((p) => ({
         ...p,
-        productName: p.productName || r.name.slice(0, 60),
-        newPrice: p.newPrice || (r.price ?? ""),
-        oldPrice: p.oldPrice || (r.oldPrice ?? ""),
-        brandName: p.brandName || (r.brand ?? "").slice(0, 40),
+        productName: r.name.slice(0, 60),
+        newPrice: r.price ?? p.newPrice,
+        oldPrice: r.oldPrice ?? p.oldPrice,
+        brandName: (r.storeName || r.brand || p.brandName || "").slice(0, 40),
       }));
+      if (r.logo) setLogo({ preview: r.logo, url: r.logo });
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     } finally {
@@ -151,259 +192,488 @@ function AdTool() {
   const togglePick = (image: string) =>
     setPicked((p) => (p.includes(image) ? p.filter((x) => x !== image) : p.length >= 4 ? p : [...p, image]));
 
-  const submit = async () => {
-    setErr(null);
-    if (mode === "link") {
-      const chosen = (found?.colors ?? []).filter((c) => picked.includes(c.image));
-      if (chosen.length < 2) return setErr("Escolhe pelo menos 2 cores.");
-      if (!f.brandName.trim()) return setErr("Escreve o nome da marca.");
-      setBusy(true);
-      try {
-        const clean = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim() || undefined])) as Record<string, string | undefined>;
-        const res = await start({
-          data: { linkColors: chosen.map((c) => ({ name: c.name.slice(0, 40), image: c.image })), modelShots, options: { style, ...clean, brandName: f.brandName.trim() } },
-        });
-        setState({ status: "pending", done: 0, total: chosen.length + 1, verticalUrl: null, feedUrl: null, error: null });
-        setAssetId(res.assetId);
-      } catch (e) {
-        setErr(e instanceof Error ? e.message : String(e));
-      } finally {
-        setBusy(false);
-      }
-      return;
+  const addFiles = (list: FileList | null) => {
+    if (!list) return;
+    const next = [...photos];
+    for (const file of Array.from(list)) {
+      if (next.length >= 4) break;
+      if (file.type.startsWith("image/")) next.push({ file, preview: URL.createObjectURL(file) });
     }
-    if (photos.length < 2) return setErr("Escolhe pelo menos 2 fotos (uma por cor).");
-    if (!f.brandName.trim()) return setErr("Escreve o nome da marca.");
-    setBusy(true);
+    setPhotos(next);
+  };
+
+  const uploadLogo = async (file: File | undefined) => {
+    if (!file || !file.type.startsWith("image/")) return;
+    setLogoBusy(true);
     try {
       const { data: u } = await supabase.auth.getUser();
-      const paths: string[] = [];
-      for (const p of photos) {
-        const small = await shrink(p.file);
-        const { path } = await uploadMedia("studio-media", small, `${u.user?.id ?? "anon"}/ad-photos`, "media");
-        paths.push(path);
+      const small = await shrink(file, 800, true);
+      const { path } = await uploadMedia("studio-media", small, `${u.user?.id ?? "anon"}/ad-logos`, "media");
+      setLogo({ preview: URL.createObjectURL(small), path });
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLogoBusy(false);
+    }
+  };
+
+  const options = (s: AdStyleId = style) => {
+    const clean = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim() || undefined])) as Record<string, string | undefined>;
+    return {
+      ...clean,
+      style: s,
+      brandName: f.brandName.trim(),
+      logoPath: logo?.path,
+      logoUrl: logo?.path ? undefined : logo?.url,
+      avatarId: mode === "link" && modelShots && avatarId ? avatarId : undefined,
+    };
+  };
+
+  const submit = async () => {
+    setErr(null);
+    if (!f.brandName.trim()) return setErr("Escreve o nome da loja.");
+    setBusy(true);
+    try {
+      let res: { assetId: string };
+      if (mode === "link") {
+        if (chosenColors.length < 2) throw new Error("Escolhe pelo menos 2 cores.");
+        setAssetId("starting");
+        res = await start({ data: { linkColors: chosenColors.map((c) => ({ name: c.name.slice(0, 40), image: c.image })), modelShots, options: options() } });
+      } else {
+        if (photos.length < 2) throw new Error("Junta pelo menos 2 fotos (uma por cor).");
+        setAssetId("starting");
+        const { data: u } = await supabase.auth.getUser();
+        const paths: string[] = [];
+        for (const p of photos) {
+          const small = await shrink(p.file, 1080);
+          paths.push((await uploadMedia("studio-media", small, `${u.user?.id ?? "anon"}/ad-photos`, "media")).path);
+        }
+        res = await start({ data: { photoPaths: paths, options: options() } });
       }
-      const clean = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim() || undefined])) as Record<string, string | undefined>;
-      const res = await start({ data: { photoPaths: paths, options: { style, ...clean, brandName: f.brandName.trim() } } });
-      setState({ status: "pending", done: 0, total: photos.length + 1, verticalUrl: null, feedUrl: null, error: null });
+      setState({ status: "pending", done: 0, total: colorCount + 1, verticalUrl: null, feedUrl: null, error: null });
       setAssetId(res.assetId);
     } catch (e) {
+      setAssetId(null);
       setErr(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
   };
 
-  return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6 pb-16">
-      <div>
-        <h1 className="text-2xl font-bold">Anúncio que vende</h1>
-        <p className="text-sm text-muted-foreground">
-          Cola o link do produto (ou junta uma foto por cor). O Studio filma o mesmo gesto em cada cor e corta entre elas, como nos anúncios validados. Teste: só tu vês esta página.
-        </p>
+  const doRemix = async (s: AdStyleId, fromId = assetId) => {
+    if (!fromId) return;
+    setErr(null);
+    setRemixing(s);
+    try {
+      const r = await remix({ data: { assetId: fromId, options: options(s) } });
+      setStyle(s);
+      setAssetId(r.assetId);
+      setState(r);
+      loadHistory();
+      if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setRemixing(null);
+    }
+  };
+
+  const productStep = (
+    <div className="mx-auto max-w-3xl">
+      <div className="mx-auto mb-5 flex w-fit gap-1 rounded-full bg-surface-1 p-1 ring-1 ring-border">
+        {(
+          [
+            { id: "link", label: "Link do produto", icon: Link2 },
+            { id: "photos", label: "As minhas fotos", icon: Upload },
+          ] as const
+        ).map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            onClick={() => setMode(m.id)}
+            className={cn(
+              "inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition",
+              mode === m.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <m.icon className="h-4 w-4" /> {m.label}
+          </button>
+        ))}
       </div>
+
+      {mode === "link" ? (
+        <div className="flex flex-col gap-5">
+          <div className="flex gap-2 rounded-[22px] bg-surface-1 p-2 ring-1 ring-border focus-within:ring-primary/60">
+            <input
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && void fetchLink()}
+              placeholder="Cola aqui o link da página do produto"
+              className="min-w-0 flex-1 bg-transparent px-3 text-[15px] outline-none"
+            />
+            <button
+              type="button"
+              onClick={fetchLink}
+              disabled={reading}
+              className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+            >
+              {reading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+              Importar
+            </button>
+          </div>
+          {!found && !reading && (
+            <p className="text-center text-xs text-muted-foreground">
+              Vamos buscar o nome, o preço, o preço riscado, as cores, o nome da loja e o logo. Funciona com lojas Shopify e a maioria das lojas de roupa.
+            </p>
+          )}
+          {found && (
+            <div className="rounded-[22px] bg-surface-1 p-4 ring-1 ring-border">
+              <div className="flex items-center gap-3">
+                {logo?.preview ? (
+                  <img src={logo.preview} alt="" referrerPolicy="no-referrer" className="h-10 w-16 rounded-lg bg-white object-contain p-1" />
+                ) : (
+                  <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-surface-2">
+                    <Store className="h-4 w-4 text-muted-foreground" />
+                  </span>
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-semibold">{found.name}</div>
+                  <div className="truncate text-xs text-muted-foreground">
+                    {f.brandName || found.source}
+                    {f.newPrice ? ` · ${f.newPrice}` : ""}
+                    {f.oldPrice ? ` (antes ${f.oldPrice})` : ""}
+                  </div>
+                </div>
+                <span className="rounded-full bg-primary/15 px-3 py-1 text-xs font-semibold text-primary">{picked.length} de 4 cores</span>
+              </div>
+              <div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-5">
+                {found.colors.map((c) => {
+                  const on = picked.includes(c.image);
+                  return (
+                    <button
+                      key={c.image}
+                      type="button"
+                      onClick={() => togglePick(c.image)}
+                      className={cn("group relative overflow-hidden rounded-2xl text-left ring-2 transition", on ? "ring-primary" : "ring-transparent opacity-60 hover:opacity-100")}
+                    >
+                      <img src={c.image} alt={c.name} referrerPolicy="no-referrer" className="aspect-[3/4] w-full bg-white object-cover" />
+                      <div className="truncate bg-surface-2 px-2.5 py-1.5 text-xs font-semibold">{c.name}</div>
+                      {on && (
+                        <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow">
+                          <Check className="h-3.5 w-3.5" />
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl bg-surface-2 p-3 ring-1 ring-border">
+                <input type="checkbox" checked={modelShots} onChange={(e) => setModelShots(e.target.checked)} className="mt-1 accent-[oklch(0.82_0.13_82)]" />
+                <span className="text-xs leading-relaxed text-muted-foreground">
+                  <span className="block text-sm font-semibold text-foreground">Mesma pessoa em todas as cores (recomendado)</span>
+                  As fotos das lojas mudam de pose entre cores. Criamos primeiro uma foto de cada cor com a mesma pessoa e o mesmo cenário, para o corte entre cores ficar perfeito.
+                </span>
+              </label>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="rounded-[22px] bg-surface-1 p-4 ring-1 ring-border">
+          <p className="mb-3 text-xs text-muted-foreground">Uma foto por cor, com a mesma pessoa, a mesma pose e o mesmo cenário.</p>
+          <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+            {photos.map((p, i) => (
+              <div key={p.preview} className="relative overflow-hidden rounded-2xl ring-1 ring-border">
+                <img src={p.preview} alt="" className="aspect-[3/4] w-full object-cover" />
+                <button
+                  type="button"
+                  onClick={() => setPhotos(photos.filter((_, j) => j !== i))}
+                  className="absolute right-2 top-2 rounded-full bg-black/60 p-1 text-white"
+                  aria-label="Tirar foto"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+            {photos.length < 4 && (
+              <label className="flex aspect-[3/4] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl bg-surface-2 text-xs font-semibold text-muted-foreground ring-1 ring-dashed ring-border transition hover:ring-primary/60">
+                <ImagePlus className="h-6 w-6" />
+                Juntar foto
+                <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => addFiles(e.target.files)} />
+              </label>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  const personStep = (
+    <div>
+      <AvatarStep
+        value={avatarId}
+        onChange={setAvatarId}
+        showActions={false}
+        noneTitle="Sem rosto"
+        noneLabel="Do pescoço para baixo"
+      />
+      <p className="mx-auto mt-5 max-w-xl text-center text-xs text-muted-foreground">
+        "Sem rosto" é como nos anúncios validados e fica mais real. Com um avatar, a mesma pessoa aparece em todas as cores, com o rosto pequeno no plano.
+      </p>
+    </div>
+  );
+
+  const editStep = (
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+      {STYLES.map((s) => (
+        <button
+          key={s.id}
+          type="button"
+          onClick={() => setStyle(s.id)}
+          className={cn(
+            "group relative flex flex-col rounded-[20px] bg-surface-1 p-2 text-left ring-1 transition",
+            style === s.id ? "ring-2 ring-primary" : "ring-border hover:ring-primary/40",
+          )}
+        >
+          <AdPreview photos={shownPhotos} style={s.id} text={previewText} className="rounded-[14px]" />
+          {style === s.id && (
+            <span className="absolute right-4 top-4 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow">
+              <Check className="h-3.5 w-3.5" />
+            </span>
+          )}
+          {s.badge && (
+            <span className="absolute left-4 top-4 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">{s.badge}</span>
+          )}
+          <span className="mt-3 px-1.5 text-[15px] font-semibold">{s.label}</span>
+          <span className="mt-0.5 px-1.5 pb-1.5 text-xs leading-snug text-muted-foreground">{s.hint}</span>
+        </button>
+      ))}
+    </div>
+  );
+
+  const offerStep = (
+    <div className="grid gap-6 md:grid-cols-[1fr_260px]">
+      <div className="flex flex-col gap-4">
+        <div className="rounded-[22px] bg-surface-1 p-4 ring-1 ring-border">
+          <h3 className="mb-3 text-sm font-semibold">A tua loja</h3>
+          <div className="flex items-center gap-4">
+            <label className="relative flex h-20 w-28 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-2xl bg-white ring-1 ring-border">
+              {logoBusy ? (
+                <Loader2 className="h-5 w-5 animate-spin text-neutral-500" />
+              ) : logo?.preview ? (
+                <img src={logo.preview} alt="Logo" referrerPolicy="no-referrer" className="h-full w-full object-contain p-2" />
+              ) : (
+                <span className="flex flex-col items-center gap-1 text-[11px] font-semibold text-neutral-500">
+                  <ImagePlus className="h-5 w-5" /> Logo
+                </span>
+              )}
+              <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => uploadLogo(e.target.files?.[0])} />
+            </label>
+            <div className="flex flex-1 flex-col gap-2">
+              <Field label="Nome da loja" value={f.brandName} onChange={set("brandName")} placeholder="Ex.: MM Club" />
+              <div className="flex gap-3 text-xs">
+                <label className="cursor-pointer font-semibold text-primary">
+                  {logo ? "Trocar logo" : "Enviar logo"}
+                  <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => uploadLogo(e.target.files?.[0])} />
+                </label>
+                {logo && (
+                  <button type="button" onClick={() => setLogo(null)} className="font-semibold text-muted-foreground">
+                    Tirar logo
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+          <p className="mt-3 text-[11px] text-muted-foreground">Sem logo, escrevemos o nome da loja. Um PNG com fundo transparente fica melhor.</p>
+        </div>
+
+        {hasText(style) && (
+          <div className="grid gap-3 rounded-[22px] bg-surface-1 p-4 ring-1 ring-border sm:grid-cols-2">
+            <h3 className="text-sm font-semibold sm:col-span-2">Produto e preço</h3>
+            <Field label="Nome do produto" value={f.productName} onChange={set("productName")} className="sm:col-span-2" />
+            <Field label="Preço antigo (riscado)" value={f.oldPrice} onChange={set("oldPrice")} placeholder="Ex.: 69 €" />
+            <Field label="Preço novo" value={f.newPrice} onChange={set("newPrice")} placeholder="Ex.: 39 €" />
+            {style === "price_panel" ? (
+              <Field label="Etiqueta do preço" value={f.priceTag} onChange={set("priceTag")} className="sm:col-span-2" />
+            ) : (
+              <>
+                <Field label="Faixa (linha 1)" value={f.offerTitle} onChange={set("offerTitle")} />
+                <Field label="Faixa (linha 2)" value={f.offerLine} onChange={set("offerLine")} />
+              </>
+            )}
+          </div>
+        )}
+
+        <div className="grid gap-3 rounded-[22px] bg-surface-1 p-4 ring-1 ring-border sm:grid-cols-2">
+          <h3 className="text-sm font-semibold sm:col-span-2">Fecho do anúncio</h3>
+          {style === "price_panel" && <Field label="Oferta" value={f.offerTitle} onChange={set("offerTitle")} />}
+          <Field label="Linha da oferta" value={f.offerLine} onChange={set("offerLine")} />
+          <Field label="Linha pequena" value={f.offerSmall} onChange={set("offerSmall")} />
+          <Field label="Botão" value={f.cta} onChange={set("cta")} />
+        </div>
+      </div>
+      <div className="md:sticky md:top-24 md:self-start">
+        <p className="mb-2 text-center text-xs font-semibold text-muted-foreground">Pré-visualização</p>
+        <AdPreview photos={shownPhotos} style={style} text={previewText} className="mx-auto max-w-[260px] rounded-[22px] ring-1 ring-border" />
+        <p className="mt-2 text-center text-[11px] text-muted-foreground">O vídeo final tem a pessoa em movimento e sai em 9:16 e 4:5.</p>
+      </div>
+    </div>
+  );
+
+  const finish = (
+    <button
+      type="button"
+      disabled={busy || colorCount < 2}
+      onClick={submit}
+      className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-7 py-3 text-sm font-semibold text-primary-foreground shadow-[0_12px_40px_-14px_oklch(0.82_0.13_82/0.7)] transition hover:brightness-110 disabled:opacity-50"
+    >
+      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+      Gerar anúncio · ~{estimate.toFixed(1).replace(".", ",")} $
+    </button>
+  );
+
+  const working = Boolean(assetId) && (pending || state?.status === "pending");
+
+  return (
+    <div className="flex flex-col gap-10 pb-16">
+      <header className="mx-auto max-w-3xl text-center">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-primary">
+          <Sparkles className="h-3 w-3" /> Anúncio que vende · Teste
+        </span>
+        <h1 className="mt-3 font-display text-[34px] leading-[1.05] tracking-tight md:text-[52px]">Anúncios de roupa que vendem</h1>
+        <p className="mx-auto mt-3 max-w-xl text-sm text-muted-foreground md:text-[15px]">
+          A mesma pessoa, o mesmo gesto, a cor muda a cada corte. Feito como os anúncios validados, em 9:16 e 4:5.
+        </p>
+      </header>
 
       {!assetId && (
         <>
-          <div className="flex gap-2">
-            {(
-              [
-                { id: "link", label: "Link do produto" },
-                { id: "photos", label: "As minhas fotos" },
-              ] as const
-            ).map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setMode(m.id)}
-                className={cn(
-                  "rounded-full px-4 py-2 text-sm font-semibold ring-1",
-                  mode === m.id ? "bg-primary text-primary-foreground ring-primary" : "bg-surface-2 ring-border",
-                )}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
-
-          {mode === "link" && (
-            <section className="flex flex-col gap-3 rounded-[20px] bg-surface-1 p-4 ring-1 ring-border">
-              <h2 className="text-sm font-bold">1. Link da página do produto</h2>
-              <div className="flex gap-2">
-                <input
-                  value={url}
-                  onChange={(e) => setUrl(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && void fetchLink()}
-                  placeholder="https://aloja.com/products/camisola"
-                  className="min-w-0 flex-1 rounded-xl bg-surface-2 px-3 py-2 text-sm ring-1 ring-border outline-none focus:ring-primary/60"
-                />
-                <button
-                  type="button"
-                  onClick={fetchLink}
-                  disabled={reading}
-                  className="flex items-center gap-2 rounded-xl bg-surface-2 px-4 py-2 text-sm font-semibold ring-1 ring-border disabled:opacity-60"
-                >
-                  {reading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Link2 className="h-4 w-4" />}
-                  Buscar
-                </button>
-              </div>
-              {found && (
-                <>
-                  <p className="text-xs text-muted-foreground">
-                    {found.name} · {found.source}. Escolhe 2 a 4 cores ({picked.length} escolhidas).
-                  </p>
-                  <div className="flex flex-wrap gap-3">
-                    {found.colors.map((c) => {
-                      const on = picked.includes(c.image);
-                      return (
-                        <button
-                          key={c.image}
-                          type="button"
-                          onClick={() => togglePick(c.image)}
-                          className={cn("relative w-24 overflow-hidden rounded-xl text-left ring-2 transition", on ? "ring-primary" : "ring-transparent opacity-70")}
-                        >
-                          <img src={c.image} alt={c.name} referrerPolicy="no-referrer" className="h-32 w-24 bg-white object-cover" />
-                          <div className="truncate bg-surface-2 px-2 py-1 text-[11px] font-semibold">{c.name}</div>
-                          {on && (
-                            <span className="absolute right-1 top-1 rounded-full bg-primary p-0.5 text-primary-foreground">
-                              <Check className="h-3 w-3" />
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <label className="flex items-start gap-2 text-xs text-muted-foreground">
-                    <input type="checkbox" checked={modelShots} onChange={(e) => setModelShots(e.target.checked)} className="mt-0.5" />
-                    <span>
-                      Criar primeiro uma foto com a mesma pessoa e o mesmo cenário em cada cor (recomendado: as fotos das lojas costumam ser diferentes entre cores, e o
-                      corte entre cores só fica bem com a mesma pose).
-                    </span>
-                  </label>
-                </>
-              )}
-            </section>
-          )}
-
-          {mode === "photos" && (
-          <section className="flex flex-col gap-3 rounded-[20px] bg-surface-1 p-4 ring-1 ring-border">
-            <h2 className="text-sm font-bold">1. Fotos (2 a 4, uma por cor)</h2>
-            <div className="flex flex-wrap gap-3">
-              {photos.map((p, i) => (
-                <div key={p.preview} className="relative h-40 w-24 overflow-hidden rounded-xl ring-1 ring-border">
-                  <img src={p.preview} alt="" className="h-full w-full object-cover" />
-                  <button
-                    type="button"
-                    onClick={() => setPhotos(photos.filter((_, j) => j !== i))}
-                    className="absolute right-1 top-1 rounded-full bg-black/60 p-1 text-white"
-                    aria-label="Tirar foto"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </div>
-              ))}
-              {photos.length < 4 && (
-                <label className="flex h-40 w-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl bg-surface-2 text-xs text-muted-foreground ring-1 ring-dashed ring-border hover:ring-primary/60">
-                  <Upload className="h-5 w-5" />
-                  Juntar
-                  <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => addFiles(e.target.files)} />
-                </label>
-              )}
-            </div>
-          </section>
-          )}
-
-          <section className="flex flex-col gap-3 rounded-[20px] bg-surface-1 p-4 ring-1 ring-border">
-            <h2 className="text-sm font-bold">2. Estilo do texto</h2>
-            <div className="grid gap-2 sm:grid-cols-3">
-              {STYLES.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => setStyle(s.id)}
-                  className={cn(
-                    "rounded-xl px-3 py-2 text-left ring-1 transition",
-                    style === s.id ? "bg-primary/10 ring-primary" : "bg-surface-2 ring-border hover:ring-primary/50",
-                  )}
-                >
-                  <div className="text-sm font-semibold">{s.label}</div>
-                  <div className="text-xs text-muted-foreground">{s.hint}</div>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <section className="grid gap-3 rounded-[20px] bg-surface-1 p-4 ring-1 ring-border sm:grid-cols-2">
-            <h2 className="text-sm font-bold sm:col-span-2">3. Texto da oferta</h2>
-            <Field label="Marca" value={f.brandName} onChange={set("brandName")} placeholder="Ex.: MM Club" />
-            <Field label="Nome do produto" value={f.productName} onChange={set("productName")} placeholder="Ex.: Camisola de malha" />
-            <Field label="Preço antigo" value={f.oldPrice} onChange={set("oldPrice")} placeholder="Ex.: 69 €" />
-            <Field label="Preço novo" value={f.newPrice} onChange={set("newPrice")} placeholder="Ex.: 39 €" />
-            <Field label="Etiqueta do preço" value={f.priceTag} onChange={set("priceTag")} />
-            <Field label="Oferta (linha 1)" value={f.offerTitle} onChange={set("offerTitle")} />
-            <Field label="Oferta (linha 2)" value={f.offerLine} onChange={set("offerLine")} />
-            <Field label="Linha pequena do fecho" value={f.offerSmall} onChange={set("offerSmall")} />
-            <Field label="Botão" value={f.cta} onChange={set("cta")} />
-          </section>
-
-          {err && <p className="text-sm text-destructive">{err}</p>}
-          {busy && mode === "link" && modelShots && (
-            <p className="text-xs text-muted-foreground">A criar a foto de cada cor com a mesma pessoa (1 a 2 minutos). Não feches a página.</p>
-          )}
-          <button
-            type="button"
-            disabled={busy}
-            onClick={submit}
-            className="flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-bold text-primary-foreground disabled:opacity-60"
-          >
-            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-            Gerar anúncio ({(mode === "link" ? picked.length : photos.length) || 2} cores + detalhe)
-          </button>
+          <StudioWizard
+            steps={[
+              { label: "Produto", title: "Qual é o produto?", hint: "Cola o link da loja ou junta uma foto por cor.", content: productStep, ready: colorCount >= 2 },
+              ...(mode === "link" && modelShots
+                ? [{ label: "Pessoa", title: "Quem veste a roupa?", hint: "Escolhe um dos teus avatares ou fica sem rosto.", content: personStep }]
+                : []),
+              { label: "Edição", title: "Escolhe a edição", hint: "Exemplos com as tuas cores. Todos cortam entre as cores no mesmo gesto.", content: editStep },
+              { label: "Loja e oferta", title: "Loja e oferta", hint: hasText(style) ? "O que aparece por cima do vídeo e no fecho." : "Este estilo não leva texto por cima: só o fecho com a tua marca.", content: offerStep },
+            ]}
+            finish={finish}
+          />
+          {err && <p className="text-center text-sm text-destructive">{err}</p>}
         </>
       )}
 
-      {assetId && state && (
-        <section className="flex flex-col gap-4 rounded-[20px] bg-surface-1 p-4 ring-1 ring-border">
-          {state.status === "pending" && (
-            <div className="flex items-center gap-3 text-sm">
-              <Loader2 className="h-5 w-5 animate-spin text-primary" />
-              A preparar as fotos e a filmar as cores: {state.done} de {state.total} planos prontos. Demora uns minutos; podes deixar esta página aberta.
+      {assetId && (
+        <section className="mx-auto w-full max-w-4xl">
+          {working && (
+            <div className="mx-auto max-w-sm">
+              <div className="relative aspect-[9/16] overflow-hidden rounded-[24px] ring-1 ring-border">
+                <AdPreview photos={shownPhotos} style={style} text={previewText} className="opacity-40 blur-[2px]" />
+                <ProgressTile pct={pct} className="absolute inset-0 rounded-[24px]" />
+              </div>
+              <p className="mt-4 text-center text-sm text-muted-foreground">
+                {state && state.done > 0
+                  ? `A filmar as cores: ${state.done} de ${state.total} planos prontos.`
+                  : mode === "link" && modelShots
+                    ? "A criar a foto de cada cor com a mesma pessoa, depois filmamos."
+                    : "A filmar as cores."}{" "}
+                Demora 3 a 6 minutos; podes deixar esta página aberta.
+              </p>
             </div>
           )}
-          {state.status === "failed" && <p className="text-sm text-destructive">{state.error}</p>}
-          {state.status === "ready" && (
-            <div className="grid gap-4 sm:grid-cols-2">
-              {[
-                { label: "Stories / Reels (9:16)", url: state.verticalUrl },
-                { label: "Feed (4:5)", url: state.feedUrl },
-              ].map((v) =>
-                v.url ? (
-                  <div key={v.label} className="flex flex-col gap-2">
-                    <div className="text-xs font-semibold text-muted-foreground">{v.label}</div>
-                    <video src={v.url} controls playsInline className="w-full rounded-xl bg-black" />
-                    <a
-                      href={directDownloadUrl(v.url, `anuncio-${v.label.includes("9:16") ? "9x16" : "4x5"}.mp4`)}
-                      className="flex items-center justify-center gap-2 rounded-full bg-surface-2 px-4 py-2 text-sm font-semibold ring-1 ring-border"
-                    >
-                      <Download className="h-4 w-4" /> Descarregar
-                    </a>
+          {!working && state?.status === "failed" && (
+            <div className="mx-auto max-w-md rounded-[22px] bg-surface-1 p-5 text-center ring-1 ring-border">
+              <p className="text-sm text-destructive">{state.error}</p>
+            </div>
+          )}
+          {!working && state?.status === "ready" && (
+            <div className="flex flex-col gap-8">
+              <div className="grid gap-6 sm:grid-cols-2">
+                {[
+                  { label: "Stories e Reels · 9:16", url: state.verticalUrl, file: "anuncio-9x16.mp4" },
+                  { label: "Feed · 4:5", url: state.feedUrl, file: "anuncio-4x5.mp4" },
+                ].map((v) =>
+                  v.url ? (
+                    <div key={v.label} className="flex flex-col gap-3">
+                      <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{v.label}</div>
+                      <video src={v.url} controls playsInline autoPlay muted loop className="w-full rounded-[20px] bg-black ring-1 ring-border" />
+                      <a
+                        href={directDownloadUrl(v.url, v.file)}
+                        className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground"
+                      >
+                        <Download className="h-4 w-4" /> Descarregar
+                      </a>
+                    </div>
+                  ) : null,
+                )}
+              </div>
+              {state.canRemix && (
+                <div className="rounded-[22px] bg-surface-1 p-4 ring-1 ring-border">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold">
+                    <RefreshCw className="h-4 w-4 text-primary" /> Experimentar outra edição (grátis, com as mesmas filmagens)
+                  </h3>
+                  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {STYLES.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        disabled={Boolean(remixing)}
+                        onClick={() => doRemix(s.id)}
+                        className={cn(
+                          "inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold ring-1 transition disabled:opacity-60",
+                          style === s.id ? "bg-primary/15 ring-primary" : "bg-surface-2 ring-border hover:ring-primary/50",
+                        )}
+                      >
+                        {remixing === s.id && <Loader2 className="h-4 w-4 animate-spin" />}
+                        {s.label}
+                      </button>
+                    ))}
                   </div>
-                ) : null,
+                  <p className="mt-2 text-[11px] text-muted-foreground">Leva uns 20 segundos. Para mudar o texto, volta ao passo "Loja e oferta" e carrega aqui outra vez.</p>
+                </div>
               )}
             </div>
           )}
-          {state.status !== "pending" && (
-            <button
-              type="button"
-              onClick={() => {
-                setAssetId(null);
-                setState(null);
-              }}
-              className="self-start rounded-full bg-surface-2 px-4 py-2 text-sm font-semibold ring-1 ring-border"
-            >
-              Fazer outro
-            </button>
+          {err && <p className="mt-4 text-center text-sm text-destructive">{err}</p>}
+          {!working && (
+            <div className="mt-6 flex justify-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setAssetId(null);
+                  setState(null);
+                }}
+                className="rounded-full bg-surface-2 px-5 py-2.5 text-sm font-semibold ring-1 ring-border"
+              >
+                {state?.status === "ready" ? "Mudar texto ou fazer outro" : "Voltar"}
+              </button>
+            </div>
           )}
+        </section>
+      )}
+
+      {history.length > 0 && (
+        <section className="mx-auto w-full max-w-5xl">
+          <h2 className="mb-3 text-sm font-semibold">Os teus anúncios</h2>
+          <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
+            {history.map((h) => (
+              <button
+                key={h.id}
+                type="button"
+                onClick={() => {
+                  setAssetId(h.id);
+                  setState({ status: "ready", done: 0, total: 0, verticalUrl: h.verticalUrl, feedUrl: h.feedUrl, error: null, canRemix: h.canRemix });
+                  if (STYLES.some((s) => s.id === h.style)) setStyle(h.style as AdStyleId);
+                  if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                className="group overflow-hidden rounded-2xl bg-black text-left ring-1 ring-border hover:ring-primary/50"
+              >
+                <video src={`${h.verticalUrl}#t=1`} muted playsInline preload="metadata" className="aspect-[9/16] w-full object-cover" />
+                <div className="truncate bg-surface-1 px-2 py-1.5 text-[11px] font-semibold">
+                  {STYLES.find((s) => s.id === h.style)?.label ?? (h.style === "lookbook" ? "Só dinâmico" : "Anúncio")}
+                </div>
+              </button>
+            ))}
+          </div>
         </section>
       )}
     </div>

@@ -9,6 +9,10 @@ export type AdProductLink = {
   price: string | null;
   oldPrice: string | null;
   brand: string | null;
+  /** Nome da loja (og:site_name ou Organization). */
+  storeName: string | null;
+  /** Logo da loja (PNG/JPEG/WebP; SVG fica de fora porque a montagem não o lê). */
+  logo: string | null;
   colors: AdColor[];
   /** Outras fotos do produto, para escolher à mão quando a loja não diz as cores. */
   images: string[];
@@ -50,7 +54,7 @@ const norm = (s: string) =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
-async function fromShopify(u: URL, currency: string | undefined): Promise<Omit<AdProductLink, "source"> | null> {
+async function fromShopify(u: URL, currency: string | undefined): Promise<Omit<AdProductLink, "source" | "storeName" | "logo"> | null> {
   const m = u.pathname.match(/\/products\/[^/?#]+/);
   if (!m) return null;
   const res = await get(`${u.origin}${m[0]}.js`, "application/json");
@@ -137,11 +141,62 @@ function currencyOf(html: string): string | undefined {
   );
 }
 
+function attr(tag: string, name: string): string | null {
+  return tag.match(new RegExp(`\\s${name}\\s*=\\s*["']([^"']+)["']`, "i"))?.[1] ?? null;
+}
+
+const RASTER = /\.(png|jpe?g|webp)(\?|$)/i;
+
+/** Nome e logo da loja: JSON-LD Organization, og:site_name e a imagem "logo" do cabeçalho. */
+export function storeOf(html: string, base: URL): { storeName: string | null; logo: string | null } {
+  let storeName: string | null = null;
+  let logo: string | null = null;
+  for (const m of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      const visit = (n: unknown): void => {
+        if (!n || typeof n !== "object") return;
+        if (Array.isArray(n)) return n.forEach(visit);
+        const o = n as Record<string, unknown>;
+        const t = o["@type"];
+        if (t === "Organization" || t === "OnlineStore" || t === "Store" || (Array.isArray(t) && t.includes("Organization"))) {
+          if (!storeName && typeof o.name === "string") storeName = o.name.trim();
+          const l = typeof o.logo === "string" ? o.logo : o.logo && typeof o.logo === "object" ? (o.logo as Record<string, unknown>).url : null;
+          if (!logo && typeof l === "string") {
+            const abs = absolute(l, base);
+            if (abs && RASTER.test(abs)) logo = abs;
+          }
+        }
+        visit(o["@graph"]);
+        visit(o.publisher);
+        visit(o.brand);
+      };
+      visit(JSON.parse(m[1].trim()));
+    } catch {
+      /* ignorar */
+    }
+  }
+  storeName ??= html.match(/<meta[^>]+property=["']og:site_name["'][^>]+content=["']([^"']+)["']/i)?.[1]?.trim() ?? null;
+  if (!logo) {
+    for (const tag of html.match(/<img\b[^>]*>/gi) ?? []) {
+      const hint = `${attr(tag, "class") ?? ""} ${attr(tag, "alt") ?? ""} ${attr(tag, "id") ?? ""}`;
+      const src = attr(tag, "src") ?? attr(tag, "data-src") ?? attr(tag, "srcset")?.split(/[\s,]+/)[0] ?? null;
+      if (!src || !/logo/i.test(`${hint} ${src}`)) continue;
+      const abs = absolute(src, base);
+      if (abs && RASTER.test(abs)) {
+        logo = abs;
+        break;
+      }
+    }
+  }
+  return { storeName: storeName ? plain(storeName, 40) ?? null : null, logo };
+}
+
 export async function readAdProductLink(u: URL): Promise<AdProductLink> {
   const page = await get(u.toString(), "text/html,application/xhtml+xml");
   const html = page ? (await page.text()).slice(0, 2_000_000) : "";
   const currency = currencyOf(html) ?? "EUR";
   const source = u.hostname.replace(/^www\./, "");
+  const store = html ? storeOf(html, u) : { storeName: null, logo: null };
 
   const shop = await fromShopify(u, currency);
   if (shop) {
@@ -149,7 +204,7 @@ export async function readAdProductLink(u: URL): Promise<AdProductLink> {
       const ld = colorsFromJsonLd(html, u);
       if (ld.length > shop.colors.length) shop.colors = ld;
     }
-    return { ...shop, name: plain(shop.name, 120) ?? shop.name, source };
+    return { ...shop, ...store, name: plain(shop.name, 120) ?? shop.name, source };
   }
 
   const found = await scrapeProduct(u);
@@ -159,6 +214,7 @@ export async function readAdProductLink(u: URL): Promise<AdProductLink> {
     price: formatPrice(found.price, found.currency ?? currency),
     oldPrice: null,
     brand: null,
+    ...store,
     colors: html ? colorsFromJsonLd(html, u) : [],
     images: found.images.slice(0, 12),
     source,
