@@ -13,7 +13,7 @@ import { PageSkeleton } from "@/components/ui/page-skeleton";
 export const Route = createFileRoute("/_authenticated/comercial/financeiro")({
   // Só o super admin vê a faturação; o servidor também recusa.
   beforeLoad: ({ context }) => { if (!(context as { isAdmin?: boolean }).isAdmin) throw redirect({ to: "/comercial" }); },
-  head: () => ({ meta: [{ title: "Financeiro — Comercial MM Club" }, { name: "description", content: "Faturamento, cash collect, comissões e custos fixos do Comercial." }, { name: "robots", content: "noindex,nofollow" }] }),
+  head: () => ({ meta: [{ title: "Comercial MM Club" }, { name: "description", content: "Faturamento, cash collect, comissões e custos fixos do Comercial." }, { name: "robots", content: "noindex,nofollow" }] }),
   component: Finance,
   pendingComponent: PageSkeleton,
 });

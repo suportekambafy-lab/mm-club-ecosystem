@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/comercial/agenda")({
   loader: ({ context }) => { void context.queryClient.prefetchQuery(commercialApplicationsOptions); },
-  head: () => ({ meta: [{ title: "Agenda — Comercial MM Club" }, { name: "description", content: "Calls marcadas da equipa comercial, por dia." }, { name: "robots", content: "noindex,nofollow" }] }),
+  head: () => ({ meta: [{ title: "Comercial MM Club" }, { name: "description", content: "Calls marcadas da equipa comercial, por dia." }, { name: "robots", content: "noindex,nofollow" }] }),
   component: () => <Suspense fallback={<PageSkeleton />}><Agenda /></Suspense>,
   pendingComponent: PageSkeleton,
 });

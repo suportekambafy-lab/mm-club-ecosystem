@@ -11,7 +11,7 @@ import { PageSkeleton } from "@/components/ui/page-skeleton";
 
 export const Route = createFileRoute("/_authenticated/comercial/metas")({
   beforeLoad: ({ context }) => { if (!(context as { isAdmin?: boolean }).isAdmin) throw redirect({ to: "/comercial" }); },
-  head: () => ({ meta: [{ title: "Metas — Comercial MM Club" }, { name: "description", content: "Definir metas mensais e diárias da equipa comercial." }, { property: "og:title", content: "Metas — Comercial MM Club" }, { property: "og:description", content: "Metas de faturamento, calls e fechos." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex,nofollow" }] }),
+  head: () => ({ meta: [{ title: "Comercial MM Club" }, { name: "description", content: "Definir metas mensais e diárias da equipa comercial." }, { property: "og:title", content: "Comercial MM Club" }, { property: "og:description", content: "Metas de faturamento, calls e fechos." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex,nofollow" }] }),
   component: GoalsPage,
   pendingComponent: PageSkeleton,
 });

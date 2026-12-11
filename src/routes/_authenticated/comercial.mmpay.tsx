@@ -8,9 +8,9 @@ export const Route = createFileRoute("/_authenticated/comercial/mmpay")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "MMpay — Comercial MM Club" },
+      { title: "Comercial MM Club" },
       { name: "description", content: "Cria links de pagamento com a identidade MM Club e partilha com os clientes." },
-      { property: "og:title", content: "MMpay — Comercial MM Club" },
+      { property: "og:title", content: "Comercial MM Club" },
       { property: "og:description", content: "Links de pagamento MM Club." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

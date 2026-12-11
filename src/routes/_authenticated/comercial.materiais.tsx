@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 
 export const Route = createFileRoute("/_authenticated/comercial/materiais")({
-  head: () => ({ meta: [{ title: "Materiais — Comercial MM Club" }, { name: "description", content: "Biblioteca e provas sociais da equipa comercial." }, { name: "robots", content: "noindex,nofollow" }] }),
+  head: () => ({ meta: [{ title: "Comercial MM Club" }, { name: "description", content: "Biblioteca e provas sociais da equipa comercial." }, { name: "robots", content: "noindex,nofollow" }] }),
   component: Materials,
   pendingComponent: PageSkeleton,
 });

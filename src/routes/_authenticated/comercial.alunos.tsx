@@ -9,7 +9,7 @@ import { PageSkeleton } from "@/components/ui/page-skeleton";
 
 export const Route = createFileRoute("/_authenticated/comercial/alunos")({
   beforeLoad: ({ context }) => { if (!(context as { isAdmin?: boolean }).isAdmin) throw redirect({ to: "/comercial" }); },
-  head: () => ({ meta: [{ title: "Alunos — Comercial MM Club" }, { name: "description", content: "Quem comprou pelo Comercial: o que contratou e o que já pagou." }, { name: "robots", content: "noindex,nofollow" }] }),
+  head: () => ({ meta: [{ title: "Comercial MM Club" }, { name: "description", content: "Quem comprou pelo Comercial: o que contratou e o que já pagou." }, { name: "robots", content: "noindex,nofollow" }] }),
   component: Students,
   pendingComponent: PageSkeleton,
 });

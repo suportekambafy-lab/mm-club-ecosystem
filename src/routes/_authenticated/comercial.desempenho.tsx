@@ -12,7 +12,7 @@ import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
 
 export const Route = createFileRoute("/_authenticated/comercial/desempenho")({
   beforeLoad: ({ context }) => { if (!(context as { isAdmin?: boolean }).isAdmin) throw redirect({ to: "/comercial" }); },
-  head: () => ({ meta: [{ title: "Desempenho — Comercial MM Club" }, { name: "robots", content: "noindex,nofollow" }] }),
+  head: () => ({ meta: [{ title: "Comercial MM Club" }, { name: "robots", content: "noindex,nofollow" }] }),
   component: Performance,
 });
 

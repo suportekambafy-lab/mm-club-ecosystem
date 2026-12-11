@@ -15,9 +15,9 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/comercial/vendas")({
   loader: ({ context }) => { void context.queryClient.prefetchQuery(mySalesOptions); },
   head: () => ({ meta: [
-    { title: "Vendas — Comercial MM Club" },
+    { title: "Comercial MM Club" },
     { name: "description", content: "Vendas do Comercial, transações e comissões pessoais." },
-    { property: "og:title", content: "Vendas — Comercial MM Club" },
+    { property: "og:title", content: "Comercial MM Club" },
     { property: "og:description", content: "Resultados e comissões das tuas vendas no MM Club." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },

@@ -21,7 +21,7 @@ export const Route = createFileRoute("/_authenticated/comercial/candidaturas")({
   },
   head: () => ({
     meta: [
-      { title: "Candidaturas a Closer — Comercial MM Club" },
+      { title: "Comercial MM Club" },
       { name: "robots", content: "noindex,nofollow" },
     ],
   }),

@@ -5,7 +5,7 @@ import { PageSkeleton } from "@/components/ui/page-skeleton";
 
 export const Route = createFileRoute("/_authenticated/comercial/configuracoes")({
   beforeLoad: ({ context }) => { if (!(context as { isAdmin?: boolean }).isAdmin) throw redirect({ to: "/comercial" }); },
-  head: () => ({ meta: [{ title: "Configurações — Comercial MM Club" }, { name: "description", content: "Produtos, equipa, metas e ferramentas do Comercial." }, { name: "robots", content: "noindex,nofollow" }] }),
+  head: () => ({ meta: [{ title: "Comercial MM Club" }, { name: "description", content: "Produtos, equipa, metas e ferramentas do Comercial." }, { name: "robots", content: "noindex,nofollow" }] }),
   component: Settings,
   pendingComponent: PageSkeleton,
 });

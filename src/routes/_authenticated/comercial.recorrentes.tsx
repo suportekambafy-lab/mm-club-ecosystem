@@ -7,7 +7,7 @@ import { PageSkeleton } from "@/components/ui/page-skeleton";
 
 export const Route = createFileRoute("/_authenticated/comercial/recorrentes")({
   beforeLoad: ({ context }) => { if (!(context as { isAdmin?: boolean }).isAdmin) throw redirect({ to: "/comercial" }); },
-  head: () => ({ meta: [{ title: "Recorrentes — Comercial MM Club" }, { name: "description", content: "Planos parcelados e recorrentes: o que falta receber e as próximas cobranças." }, { name: "robots", content: "noindex,nofollow" }] }),
+  head: () => ({ meta: [{ title: "Comercial MM Club" }, { name: "description", content: "Planos parcelados e recorrentes: o que falta receber e as próximas cobranças." }, { name: "robots", content: "noindex,nofollow" }] }),
   component: Recurring,
   pendingComponent: PageSkeleton,
 });

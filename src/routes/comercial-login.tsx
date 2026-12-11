@@ -14,9 +14,9 @@ import { useNavyChrome } from "@/components/landing/navy-chrome";
 export const Route = createFileRoute("/comercial-login")({
   validateSearch: (search: Record<string, unknown>) => ({ redirect: commercialDestination(search.redirect) }),
   head: () => ({ meta: [
-    { title: "Entrar — Equipa Comercial MM Club" },
+    { title: "Comercial MM Club" },
     { name: "description", content: "Entrada reservada à equipa comercial MM Club." },
-    { property: "og:title", content: "Entrar — Equipa Comercial MM Club" },
+    { property: "og:title", content: "Comercial MM Club" },
     { property: "og:description", content: "Acesso da equipa comercial às aplicações, vendas e membros MM Club." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },

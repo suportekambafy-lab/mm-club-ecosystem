@@ -23,8 +23,8 @@ export const Route = createFileRoute("/_authenticated/comercial/utilizadores")({
   loader: ({ context }) => { void context.queryClient.prefetchQuery(commercialMembersOptions); },
   pendingComponent: PageSkeleton,
   head: () => ({ meta: [
-    { title:"Utilizadores — Comercial MM Club" }, {name:"description",content:"Utilizadores e acessos manuais da equipa comercial MM Club."},
-    {property:"og:title",content:"Utilizadores — Comercial MM Club"},{property:"og:description",content:"Utilizadores e acessos da equipa SDR e closer."},
+    { title:"Comercial MM Club" }, {name:"description",content:"Utilizadores e acessos manuais da equipa comercial MM Club."},
+    {property:"og:title",content:"Comercial MM Club"},{property:"og:description",content:"Utilizadores e acessos da equipa SDR e closer."},
     {property:"og:type",content:"website"},{name:"twitter:card",content:"summary"},{name:"robots",content:"noindex,nofollow"},
   ] }), component: () => <Suspense fallback={<PageSkeleton />}><CommercialMembers /></Suspense>,
 });

@@ -28,7 +28,7 @@ export const Route = createFileRoute("/_authenticated/comercial/")({
     if ((context as { isAdmin?: boolean }).isAdmin) void context.queryClient.prefetchQuery(monthlyGoalOptions);
     else void context.queryClient.prefetchQuery(mySalesOptions);
   },
-  head: () => ({ meta: [{ title: "Painel — Comercial MM Club" }, { name: "description", content: "Painel da equipa comercial MM Club: faturamento, funil, tarefas e ranking." }, { property: "og:title", content: "Painel — Comercial MM Club" }, { property: "og:description", content: "Faturamento, funil, tarefas e equipa comercial num só lugar." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex,nofollow" }] }),
+  head: () => ({ meta: [{ title: "Comercial MM Club" }, { name: "description", content: "Painel da equipa comercial MM Club: faturamento, funil, tarefas e ranking." }, { property: "og:title", content: "Comercial MM Club" }, { property: "og:description", content: "Faturamento, funil, tarefas e equipa comercial num só lugar." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex,nofollow" }] }),
   // Mostra o esqueleto logo e carrega os dados por trás, em vez de prender a página anterior.
   component: () => <Suspense fallback={<HomeSkeleton />}><HomeByRole /></Suspense>,
   pendingComponent: HomeSkeleton,
