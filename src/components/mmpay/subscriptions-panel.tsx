@@ -157,7 +157,7 @@ export function MmpaySubscriptions({ canManage = false, heading = true, readOnly
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ["mmpay-subs"] });
     void qc.invalidateQueries({ queryKey: ["mmpay-sub-charges", openId] });
-    for (const k of ["commercial-sales-list", "commercial-monthly-goal", "commercial-revenue-range", "commercial-students", "commercial-finance", "commercial-my-sales", "commercial-recurring-people", "commercial-goals-records"]) void qc.invalidateQueries({ queryKey: [k] });
+    for (const k of ["commercial-sales-list", "commercial-monthly-goal", "commercial-revenue-range", "commercial-students", "commercial-finance", "commercial-my-sales", "commercial-recurring-people", "commercial-goals-records", "commercial-recurring-cashflow"]) void qc.invalidateQueries({ queryKey: [k] });
   };
   // Prestação paga fora do MMpay (transferência, dinheiro): fica registada como paga, sem cobrar o cartão.
   const markPaid = useMutation({

@@ -255,3 +255,49 @@ export const recurringPeople = createServerFn({ method: "GET" })
       staff: staffIds.map(id => ({ id, name: name(id) ?? "Membro" })).sort((x, y) => x.name.localeCompare(y.name, "pt")),
     };
   });
+
+/**
+ * Vendas: caixa dos recorrentes do Comercial num período — o que entrou de prestações (das vendas do período
+ * e das de meses anteriores) e o que ainda é suposto entrar. Leitura: acesso total ou suporte.
+ */
+export const recurringCashflowReport = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ fromIso: z.string().datetime(), toIso: z.string().datetime() }).parse(d))
+  .handler(async ({ context, data }) => {
+    const { assertSalesReader } = await import("./super-admin");
+    await assertSalesReader(context);
+    const db = await adminDb();
+    const { data: subs, error } = await db.from("mmpay_subscriptions")
+      .select("id, viva_initial_order_code, customer_email, customer_name, product_title, started_at, status, next_charge_at, amount_cents, total_cycles, charges_count")
+      .lt("started_at", data.toIso).order("created_at", { ascending: false }).limit(1000);
+    if (error) throw new Error("Não foi possível consultar os recorrentes.");
+    const { resolveSubscriptionOwners } = await import("./installment-commissions.server");
+    const owners = await resolveSubscriptionOwners((subs ?? []) as { id: string; viva_initial_order_code: string | null; customer_email: string | null }[]);
+    // Só as assinaturas do Comercial (com responsável, lead fechado ou marcadas como do Comercial).
+    const commercial = ((subs ?? []) as any[]).filter(s => owners.get(s.id)?.commercial);
+    const ids = commercial.map(s => s.id as string);
+    const charges: { subscription_id: string; finished_at: string; amount_cents: number; cycle_number: number }[] = [];
+    for (let i = 0; i < ids.length; i += 150) {
+      const { data: rows, error: failed } = await db.from("mmpay_subscription_charges").select("subscription_id, finished_at, amount_cents, cycle_number")
+        .eq("status", "paid").gt("cycle_number", 1).gte("finished_at", data.fromIso).lt("finished_at", data.toIso).in("subscription_id", ids.slice(i, i + 150)).limit(5000);
+      if (failed) throw new Error("Não foi possível consultar as prestações.");
+      charges.push(...(rows ?? []));
+    }
+    const { recurringCashflow } = await import("./cashflow-rules");
+    const flow = recurringCashflow(
+      commercial.map(s => ({ id: s.id, startedAt: s.started_at, status: s.status, nextChargeAt: s.next_charge_at, amountCents: s.amount_cents, totalCycles: s.total_cycles, chargesCount: s.charges_count })),
+      charges.map(c => ({ subscriptionId: c.subscription_id, at: c.finished_at, cents: c.amount_cents, cycle: c.cycle_number })),
+      data.fromIso, data.toIso,
+    );
+    const people = [...new Set(flow.items.map(i => owners.get(i.subscriptionId)?.closerId).filter((v): v is string => Boolean(v)))];
+    const { data: profiles } = people.length ? await db.from("profiles").select("id, display_name").in("id", people) : { data: [] };
+    const subById = new Map(commercial.map(s => [s.id as string, s]));
+    return {
+      ...flow,
+      items: flow.items.map(i => {
+        const s = subById.get(i.subscriptionId); const sellerId = owners.get(i.subscriptionId)?.closerId ?? null;
+        return { ...i, buyer: (s?.customer_name ?? s?.customer_email ?? null) as string | null, product: (s?.product_title ?? null) as string | null, cycles: (s?.total_cycles ?? null) as number | null, sellerId, seller: sellerId ? ((profiles ?? []) as { id: string; display_name: string | null }[]).find(p => p.id === sellerId)?.display_name ?? "Membro" : null };
+      }),
+    };
+  });
+
