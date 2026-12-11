@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { listCommissions, saveCommission, saveEurBrlRate } from "@/lib/commercial/commission.functions";
 import { describeRule, parsePercent, type CommissionRule } from "@/lib/commercial/commission-rules";
+import { teamRoleLabel } from "@/lib/commercial/team-roles";
 import { listCommercialTeam, addCommercialTeamMember, updateCommercialTeamMember, removeCommercialTeamMember, syncTeamAccess, type TeamRole } from "@/lib/commercial/team.functions";
 
 const teamOptions = queryOptions({ queryKey: ["commercial-team"], queryFn: () => listCommercialTeam() });
@@ -27,8 +28,8 @@ export const Route = createFileRoute("/_authenticated/comercial/equipa")({
 });
 
 const fallbackPhoto = (name: string | null) => FEATURED_TEAM.find(p => name?.toLocaleLowerCase().includes(p.match))?.photo ?? null;
-const roleLabel = (roles: TeamRole[]) => roles.map(r => r === "sdr" ? "SDR" : r === "atendente" ? "Atendente" : "Closer").join(" · ");
-const isCommercial = (roles: TeamRole[]) => roles.includes("sdr") || roles.includes("closer");
+const roleLabel = teamRoleLabel;
+const isCommercial = (roles: TeamRole[]) => roles.includes("sdr") || roles.includes("closer") || roles.includes("gestor");
 
 function fileToBase64(file: File) {
   return new Promise<string>((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1] ?? ""); fr.onerror = rej; fr.readAsDataURL(file); });
@@ -54,7 +55,7 @@ function CommercialTeam() {
   return <div className="commercial-enter">
     <div className="mb-10 flex items-center justify-between border-b border-border pb-4 text-xs text-muted-foreground"><span>Comercial / Equipa</span><span>MM Club</span></div>
     <div className="commercial-team-layout">
-      <header className="commercial-team-intro"><p className="mb-5 text-xs font-medium text-commercial-accent">EQUIPA COMERCIAL</p><h1 className="commercial-page-heading">A nossa equipa</h1><p className="mt-5 max-w-xs text-sm leading-7 text-muted-foreground">SDR, closers e atendentes do MM Club.</p><div className="mt-8 h-px w-12 bg-commercial-accent" />
+      <header className="commercial-team-intro"><p className="mb-5 text-xs font-medium text-commercial-accent">EQUIPA COMERCIAL</p><h1 className="commercial-page-heading">A nossa equipa</h1><p className="mt-5 max-w-xs text-sm leading-7 text-muted-foreground">Gestor comercial, SDR, closers e atendentes do MM Club.</p><div className="mt-8 h-px w-12 bg-commercial-accent" />
         {isAdmin && <Button className="mt-8" onClick={() => setAdding(true)}><Plus /> Adicionar colaborador</Button>}
         {isAdmin && commissions.data && <RateEditor rate={commissions.data.eurBrlRate} onDone={() => qc.invalidateQueries({ queryKey: ["commercial-commissions"] })} />}
       </header>
@@ -70,9 +71,10 @@ function CommercialTeam() {
   </div>;
 }
 
-/** SDR e Closer excluem-se; Atendente junta-se a qualquer um. */
+/** SDR e Closer excluem-se; Gestor comercial e Atendente juntam-se a qualquer um. */
 function RolePicker({ value, onChange }: { value: TeamRole[]; onChange: (v: TeamRole[]) => void }) {
   const opts: { id: TeamRole; label: string; hint: string }[] = [
+    { id: "gestor", label: "Gestor comercial", hint: "Gere a equipa comercial. Entra no Comercial como closer, ou como SDR se o escolheres também." },
     { id: "sdr", label: "SDR", hint: "Comercial: marca as calls dos leads." },
     { id: "closer", label: "Closer", hint: "Comercial: fecha as vendas." },
     { id: "atendente", label: "Atendente (suporte)", hint: "Portal de atendimento e app MM Atendimento." },

@@ -33,6 +33,9 @@ function CommercialLayout() {
   const { isAdmin, isCloser, userId, displayName } = Route.useRouteContext() as { isAdmin: boolean; isCloser?: boolean; userId?: string; displayName?: string | null };
   const [collapsed, setCollapsed] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  // "Gestor comercial" é um título guardado na conta; só muda o que se lê por baixo do nome.
+  const [isManager, setIsManager] = useState(false);
+  useEffect(() => { void supabase.auth.getSession().then(({ data }) => setIsManager(data.session?.user.app_metadata?.commercial_manager === true)).catch(() => null); }, []);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: s => s.location.pathname });
@@ -90,7 +93,7 @@ function CommercialLayout() {
         <Button variant="ghost" className="hidden w-full justify-start text-muted-foreground md:inline-flex" title={collapsed ? "Expandir menu" : "Recolher menu"} onClick={() => setCollapsed(!collapsed)}>{collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}<span className="commercial-nav-label">Recolher</span></Button>
         <div className="flex items-center gap-2.5 px-2 py-2">
           <StaffAvatar id={userId} name={displayName} size={34} />
-          <div className="commercial-nav-label min-w-0 flex-1"><p className="truncate text-sm font-semibold">{displayName || "A minha conta"}</p><p className="truncate text-xs text-muted-foreground">{isAdmin ? "Sócio fundador" : isCloser ? "Closer" : "Equipa comercial"}</p></div>
+          <div className="commercial-nav-label min-w-0 flex-1"><p className="truncate text-sm font-semibold">{displayName || "A minha conta"}</p><p className="truncate text-xs text-muted-foreground">{isAdmin ? "Sócio fundador" : isManager ? "Gestor comercial" : isCloser ? "Closer" : "Equipa comercial"}</p></div>
           <Button variant="ghost" size="icon" className="commercial-nav-label h-8 w-8 shrink-0 text-muted-foreground" title="Sair da conta" aria-label="Sair da conta" disabled={signingOut} onClick={handleSignOut}><LogOut className="h-4 w-4" /></Button>
         </div>
       </div>
