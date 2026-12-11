@@ -19,6 +19,7 @@ import {
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { sendSupportContact } from "@/lib/support-contact.functions";
+import { getSupportTeamOnline } from "@/lib/support-team.functions";
 import mmIconGold from "@/assets/mm-icon-gold.png";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
@@ -185,7 +186,16 @@ export function SupportWidget({
     return () => window.removeEventListener("mm-support:open", onOpen);
   }, [canChat]);
 
-  const teamOnline = history.data?.teamOnline ?? false;
+  const teamFn = useServerFn(getSupportTeamOnline);
+  const team = useQuery({
+    queryKey: ["support", "team-online"],
+    queryFn: () => teamFn(),
+    enabled: open,
+    staleTime: 30_000,
+    refetchInterval: open ? 60_000 : false,
+  });
+  const onlineTeam = team.data?.online ?? [];
+  const teamOnline = onlineTeam.length > 0 || (history.data?.teamOnline ?? false);
   const shortcuts: { title: string; sub: string; icon: typeof BookOpen; href: string }[] = canChat
     ? [
         {
@@ -320,10 +330,12 @@ export function SupportWidget({
                       <div className="min-w-0 flex-1">
                         <p className="text-[15px] font-semibold text-foreground">Estamos conectados</p>
                         <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-muted-foreground">
-                          {canChat && teamOnline ? (
+                          {teamOnline ? (
                             <>
-                              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                              Equipa online agora
+                              <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+                              {onlineTeam.length > 0
+                                ? `${joinNames(onlineTeam.map((m) => m.name))} ${onlineTeam.length === 1 ? "está" : "estão"} online agora`
+                                : "Equipa online agora"}
                             </>
                           ) : canChat ? (
                             "A IA do MM Club responde já e a equipa continua por aqui"
@@ -332,12 +344,31 @@ export function SupportWidget({
                           )}
                         </p>
                       </div>
-                      <span
-                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
-                        style={{ background: BRAND_NAVY }}
-                      >
-                        <img src={mmIconGold} alt="" className="h-5 w-5 object-contain" />
-                      </span>
+                      {onlineTeam.length > 0 ? (
+                        <span className="flex shrink-0 -space-x-3">
+                          {onlineTeam.slice(0, 3).map((m) => (
+                            <span
+                              key={m.id}
+                              className="inline-flex h-11 w-11 items-center justify-center overflow-hidden rounded-full text-sm font-semibold text-white ring-2 ring-background"
+                              style={{ background: BRAND_NAVY }}
+                              title={m.name}
+                            >
+                              {m.avatarUrl ? (
+                                <img src={m.avatarUrl} alt={m.name} className="h-full w-full object-cover" />
+                              ) : (
+                                m.name.slice(0, 1).toUpperCase()
+                              )}
+                            </span>
+                          ))}
+                        </span>
+                      ) : (
+                        <span
+                          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                          style={{ background: BRAND_NAVY }}
+                        >
+                          <img src={mmIconGold} alt="" className="h-5 w-5 object-contain" />
+                        </span>
+                      )}
                     </div>
                     <button
                       onClick={() => openChat()}
@@ -396,6 +427,12 @@ export function SupportWidget({
       </div>
     </>
   );
+}
+
+function joinNames(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  if (names.length === 2) return `${names[0]} e ${names[1]}`;
+  return `${names.slice(0, 2).join(", ")} e mais ${names.length - 2}`;
 }
 
 /** Visitantes sem conta: a mensagem segue por email para a equipa (geral@mmclub.pt). */
