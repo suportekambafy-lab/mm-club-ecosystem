@@ -54,7 +54,7 @@ export function DayCloseTeam() {
 }
 
 /** Cartão "Fechar o meu dia" no Início de cada SDR e closer. */
-export function MyDayClose() {
+export function MyDayClose({ userId }: { userId: string }) {
   const day = today();
   const qc = useQueryClient();
   const fn = useServerFn(dayCloseStatus);
@@ -65,7 +65,8 @@ export function MyDayClose() {
     onSuccess: () => { toast.success("Dia fechado. Bom descanso."); void qc.invalidateQueries({ queryKey: ["commercial-day-close"] }); },
     onError: (e: Error) => toast.error(e.message),
   });
-  const rows = q.data?.rows ?? [];
+  // Só as minhas linhas: quem tem acesso total recebe a equipa toda do servidor.
+  const rows = (q.data?.rows ?? []).filter(r => r.id === userId);
   if (!rows.length) return null;
   const confirmed = rows.find(r => r.confirmedAt)?.confirmedAt ?? null;
   const blocked = rows.map(r => canCloseDay(r.role, r.calls)).find(c => !c.ok) ?? null;
