@@ -9,7 +9,7 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -18,6 +18,26 @@ import { Toaster } from "../components/ui/sonner";
 import { installZoomLock } from "../lib/zoom-lock";
 import { META_ALL_PIXEL_IDS, META_PIXEL_SCRIPT, trackMetaPageView } from "../lib/meta/pixel";
 import { pushAppForPath, type PushApp } from "../lib/push-apps";
+
+// Chat de ajuda nas páginas públicas (carregado só depois da página abrir).
+const PublicSupportWidget = lazy(() =>
+  import("../components/mm/support-widget").then((m) => ({
+    default: () => <m.SupportWidget variant="public" />,
+  })),
+);
+
+/** Páginas públicas com o botão "Olá, como posso ajudar?" (a área dos alunos tem o seu). */
+function showPublicSupport(pathname: string): boolean {
+  const p = pathname.replace(/\/+$/, "") || "/";
+  return (
+    p === "/" ||
+    p === "/programas" ||
+    p.startsWith("/programas/") ||
+    p === "/termos" ||
+    p === "/privacidade" ||
+    p === "/reembolsos"
+  );
+}
 
 // Lançamento público concluído — sem hosts em modo "em breve".
 const COMING_SOON_HOSTS = new Set<string>([]);
@@ -280,6 +300,8 @@ function RootComponent() {
   }, []);
 
   useEffect(() => installZoomLock(), []);
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
 
   // Convite MM Partners (?ref=CODIGO) — guardado até o membro criar conta.
   useEffect(() => {
@@ -297,6 +319,11 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {showComingSoon ? <ComingSoon /> : <Outlet />}
+      {hydrated && !showComingSoon && showPublicSupport(pathname) && (
+        <Suspense fallback={null}>
+          <PublicSupportWidget />
+        </Suspense>
+      )}
       <Toaster position="top-center" richColors />
     </QueryClientProvider>
   );
