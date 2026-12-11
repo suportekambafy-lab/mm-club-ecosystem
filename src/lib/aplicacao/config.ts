@@ -1,3 +1,4 @@
+import { COUNTRIES, countryFlag, findCountry } from "@/lib/mmpay/countries";
 // Configuração editável da página /aplicacao: cortes da classificação e links.
 // Muda aqui os valores sem mexer no resto do código.
 
@@ -114,13 +115,26 @@ export const PAISES_TEL = [
   { code: "US", flag: "🇺🇸", dial: "1", min: 10, max: 10 },
 ];
 
+const MAIS_USADOS = ["PT", "BR", "AO", "MZ", "CV", "ES", "FR", "CH", "LU", "GB", "DE", "US"];
+
+/** Todos os países com indicativo, os mais usados primeiro. */
+export const PAISES_TEL_TODOS: { code: string; name: string; dial: string; flag: string }[] = (() => {
+  const all = COUNTRIES.map((c) => ({ ...c, flag: countryFlag(c.code) }));
+  const top = MAIS_USADOS.map((code) => all.find((c) => c.code === code)!).filter(Boolean);
+  return [...top, ...all.filter((c) => !MAIS_USADOS.includes(c.code))];
+})();
+
 export function validarTelefone(code: string, digits: string): string | null {
-  const p = PAISES_TEL.find((x) => x.code === code);
-  if (!p) return "Escolhe o país.";
+  const c = findCountry(code);
+  if (!c) return "Escolhe o país.";
   const d = digits.replace(/\D/g, "");
-  if (d.length < p.min || d.length > p.max) {
-    const n = p.min === p.max ? `${p.min}` : `${p.min} ou ${p.max}`;
-    return `O número deve ter ${n} dígitos depois do +${p.dial}.`;
+  const p = PAISES_TEL.find((x) => x.code === code);
+  const min = p?.min ?? 6;
+  const max = p?.max ?? 13;
+  if (d.length < min || d.length > max) {
+    if (!p) return "Confirma o número: parece curto ou longo demais.";
+    const n = min === max ? `${min}` : `${min} ou ${max}`;
+    return `O número deve ter ${n} dígitos depois do +${c.dial}.`;
   }
   return null;
 }

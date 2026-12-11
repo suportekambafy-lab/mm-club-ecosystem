@@ -2,14 +2,14 @@ import { useEffect, useState } from "react";
 import { useNavyChrome } from "@/components/landing/mobile-tab-bar";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, ArrowRight, Check, Loader2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Loader2, X } from "lucide-react";
 import { VideoTestimonialsGrid } from "@/components/landing/video-testimonials";
 import { MMIcon, MMLogo } from "@/components/mm/logo";
 import { Accent, NAVY } from "@/components/landing/programs-landing";
 import { cn } from "@/lib/utils";
 import mmWatermark from "@/assets/mm-watermark.png";
 import {
-  APLICACAO_LINKS, OPCOES, PAISES_TEL, classificar, validarTelefone,
+  APLICACAO_LINKS, OPCOES, PAISES_TEL_TODOS, classificar, validarTelefone,
 } from "@/lib/aplicacao/config";
 import { META_ALL_PIXEL_IDS, trackMeta } from "@/lib/meta/pixel";
 import { saveLead } from "@/lib/aplicacao/aplicacao.functions";
@@ -154,9 +154,10 @@ function AplicacaoPage() {
     if (q.kind === "phone") {
       const e = validarTelefone(phoneCountry, v);
       if (e) return setErr(e);
-      const p = PAISES_TEL.find((x) => x.code === phoneCountry);
+      const p = PAISES_TEL_TODOS.find((x) => x.code === phoneCountry);
       if (!p) return setErr("Escolhe o país.");
-      return advance({ ...ans, whatsapp: `+${p.dial}${v.replace(/\D/g, "")}`, whatsapp_local: v });
+      const digits = phoneCountry === "IT" ? v.replace(/\D/g, "") : v.replace(/\D/g, "").replace(/^0+/, "");
+      return advance({ ...ans, whatsapp: `+${p.dial}${digits}`, whatsapp_local: v });
     }
     advance({ ...ans, [q.key]: q.kind === "insta" ? v.replace(/^@/, "") : v });
   }
@@ -365,9 +366,16 @@ function TextQ({ q, initial, onSubmit, busy, country, setCountry }: {
           <textarea autoFocus rows={5} maxLength={2000} value={v} onChange={(e) => setV(e.target.value)} placeholder={q.placeholder} className={field} />
         ) : q.kind === "phone" ? (
           <div className="flex gap-2">
-            <select aria-label="País" value={country} onChange={(e) => setCountry(e.target.value)} className="rounded-[6px] border border-white/40 bg-white/[0.03] px-3 text-base text-foreground outline-none focus:border-primary [&>option]:text-black">
-              {PAISES_TEL.map((p) => <option key={p.code} value={p.code}>{p.flag} +{p.dial}</option>)}
-            </select>
+            <label className="relative flex shrink-0 items-center gap-1.5 rounded-[6px] border border-white/40 bg-white/[0.03] px-3 text-base text-foreground focus-within:border-primary">
+              <span aria-hidden>{PAISES_TEL_TODOS.find((p) => p.code === country)?.flag}</span>
+              <span aria-hidden className="tabular-nums">+{PAISES_TEL_TODOS.find((p) => p.code === country)?.dial}</span>
+              <ChevronDown aria-hidden className="h-3.5 w-3.5 text-muted-foreground" />
+              <select aria-label="País do teu WhatsApp" value={country} onChange={(e) => setCountry(e.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0 [&>option]:text-black">
+                {PAISES_TEL_TODOS.map((p) => (
+                  <option key={p.code} value={p.code}>{p.flag} {p.name} (+{p.dial})</option>
+                ))}
+              </select>
+            </label>
             <input autoFocus inputMode="tel" autoComplete="tel-national" value={v} onChange={(e) => setV(e.target.value)} placeholder="912 345 678" className={field} />
           </div>
         ) : q.kind === "insta" ? (
