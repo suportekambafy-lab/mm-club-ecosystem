@@ -44,6 +44,65 @@ export function pipelineStage(lead: PipelineLead): PipelineStage | null {
   return (PIPELINE_STAGES as readonly string[]).includes(lead.status) ? (lead.status as PipelineStage) : null;
 }
 
+/**
+ * Colunas do Kanban no formato do CRM de referência (pedido do Victor, 11/12/2026):
+ * Novo lead | Em contacto | Call marcada | Call realizada | Venda concluída | No-show | Sinal | Follow-up | Perdido.
+ * O estado gravado do lead continua a ser um dos cinco de PIPELINE_STAGES; as colunas a mais saem do que
+ * já existe: o resultado da call, um pagamento MMpay do cliente antes do fecho e um link de pagamento enviado.
+ */
+export const BOARD_STAGES = ["novo", "em_contato", "call_marcada", "call_realizada", "venda", "no_show", "sinal", "follow_up", "perdido"] as const;
+export type BoardStage = (typeof BOARD_STAGES)[number];
+
+export const BOARD_LABEL: Record<BoardStage, string> = {
+  novo: "Novo lead",
+  em_contato: "Em contacto",
+  call_marcada: "Call marcada",
+  call_realizada: "Call realizada",
+  venda: "Venda concluída",
+  no_show: "No-show",
+  sinal: "Sinal",
+  follow_up: "Follow-up",
+  perdido: "Perdido",
+};
+
+/** Pagamento MMpay já feito por um lead que ainda não foi fechado. */
+export type LeadPayment = { amountCents: number; paidAt: string };
+
+/** Coluna do Kanban onde o lead aparece. */
+export function boardStage(lead: PipelineLead, proposal?: LeadProposal | null, payment?: LeadPayment | null): BoardStage | null {
+  const stage = pipelineStage(lead);
+  if (!stage) return null;
+  if (stage === "fechou") return "venda";
+  if (stage === "perdido") return "perdido";
+  // Já pagou alguma coisa e o lead ainda não foi fechado.
+  if (payment) return "sinal";
+  if (stage === "call_marcada" && lead.call_outcome === "faltou") return "no_show";
+  const held = stage === "call_marcada" && lead.call_outcome === "realizada";
+  // Link de pagamento enviado e ainda por pagar, depois do contacto ou da call.
+  if (proposal && !lead.sale_payment_id && (held || stage === "em_contato")) return "follow_up";
+  if (held) return "call_realizada";
+  return stage;
+}
+
+/** Há quanto tempo: "agora", "30 min", "4 h", "2 dias", "mais de 30 d". */
+export function timeAgo(iso: string, now = Date.now()): string {
+  const ms = Math.max(0, now - Date.parse(iso));
+  const min = Math.floor(ms / 60_000);
+  if (min < 1) return "agora";
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `${h} h`;
+  const d = Math.floor(h / 24);
+  if (d > 30) return "mais de 30 d";
+  return d === 1 ? "1 dia" : `${d} dias`;
+}
+
+/** Dia e hora em Lisboa: "11/12, 08:30". */
+export function dayAndTime(iso: string): string {
+  const at = new Date(iso);
+  return `${LISBON_DATE.format(at)}, ${LISBON_TIME.format(at)}`;
+}
+
 /** Última atividade conhecida do lead. */
 export function lastActivityAt(lead: PipelineLead): string {
   return [lead.last_contact_at, lead.updated_at, lead.created_at].filter((v): v is string => Boolean(v)).sort().at(-1) ?? lead.created_at;
@@ -70,6 +129,8 @@ export function nextAction(lead: PipelineLead, proposal: LeadProposal | null | u
   if (stage === "perdido") return { label: "Lead perdido", late: false };
   const callAhead = stage === "call_marcada" && lead.call_scheduled_at && Date.parse(lead.call_scheduled_at) > now;
   if (proposal && !lead.sale_payment_id && !callAhead) return idle >= 2 ? { label: `Link sem pagamento há ${idle} dias`, late: true } : { label: "Link enviado · aguarda pagamento", late: false };
+  if (stage === "call_marcada" && lead.call_outcome === "faltou") return { label: "Faltou à call · remarcar", late: true };
+  if (stage === "call_marcada" && lead.call_outcome === "realizada") return idle >= 2 ? { label: `Call feita há ${idle} dias · dar seguimento`, late: true } : { label: "Call feita · fechar venda ou enviar link", late: false };
   if (stage === "call_marcada" && lead.call_scheduled_at) {
     const at = new Date(lead.call_scheduled_at);
     if (at.getTime() < now && !lead.call_outcome) return { label: "Registar resultado da call", late: true };

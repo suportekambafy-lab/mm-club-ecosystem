@@ -21,7 +21,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { csvCell } from "@/lib/security/input-boundaries";
 import { LeadPaymentLinks } from "@/components/commercial/lead-payment-links";
 import { listLeadPaymentProducts } from "@/lib/commercial/lead-payment.functions";
-import { PIPELINE_STAGES, SAVED_VIEWS, STAGE_LABEL, dealValueCents, idleDays, initials, leadSource, matchesView, nextAction, pipelineStage, type LeadProposal, type PipelineLead, type PipelineStage, type SavedView } from "@/lib/commercial/pipeline-rules";
+import { BOARD_LABEL, BOARD_STAGES, boardStage, dayAndTime, lastActivityAt, timeAgo, type BoardStage, type LeadPayment, PIPELINE_STAGES, SAVED_VIEWS, STAGE_LABEL, dealValueCents, idleDays, initials, leadSource, matchesView, nextAction, pipelineStage, type LeadProposal, type PipelineLead, type PipelineStage, type SavedView } from "@/lib/commercial/pipeline-rules";
 import { LeadTimeline } from "@/components/commercial/lead-timeline";
 
 const STATUS: Record<string, string> = {
@@ -53,6 +53,7 @@ export function AplicacoesPage({ commercial = false }: { commercial?: boolean })
 
   const leads: Lead[] = (data?.leads as Lead[]) ?? [];
   const proposals: Record<string, LeadProposal> = ((data as { proposals?: Record<string, LeadProposal> } | undefined)?.proposals) ?? {};
+  const payments: Record<string, LeadPayment> = ((data as { payments?: Record<string, LeadPayment> } | undefined)?.payments) ?? {};
   const closerIds = [...new Set(leads.flatMap(l => [l.status === "fechou" && l.sale_closed_by && l.sale_closed_by !== l.responsavel_id ? String(l.sale_closed_by) : null, l.status === "call_marcada" && l.call_scheduled_by && l.call_scheduled_by !== l.responsavel_id ? String(l.call_scheduled_by) : null]).filter((v): v is string => Boolean(v)))].sort();
   const { data: actorNames = {} } = useQuery({
     queryKey: ["application-closer-names", closerIds],
@@ -187,6 +188,8 @@ export function AplicacoesPage({ commercial = false }: { commercial?: boolean })
 
       </>}
 
+      {commercial && <TeamNumbers leads={leads} followUps={leads.filter(l => boardStage(l as PipelineLead, proposals[l.id], payments[l.id]) === "follow_up").length} />}
+
       <div className="space-y-3">
       <div role="group" aria-label="Vistas guardadas" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
         {SAVED_VIEWS.map(([k, label]) => { const n = leads.filter(l => l.status !== "incompleto" && matchesView(k, l as PipelineLead, data?.me ?? "", proposals[l.id])).length; return <button key={k} type="button" onClick={() => setSavedView(k)} aria-pressed={savedView === k} className={cn("h-8 shrink-0 whitespace-nowrap rounded-full px-3 text-xs ring-1 transition", savedView === k ? "bg-primary font-semibold text-primary-foreground ring-primary" : "bg-surface-1 text-muted-foreground ring-border hover:text-foreground")}>{label}<span className="ml-1.5 tabular-nums opacity-70">{n}</span></button>; })}
@@ -202,7 +205,7 @@ export function AplicacoesPage({ commercial = false }: { commercial?: boolean })
       </div>
       </div>
 
-      {view === "kanban" ? <Kanban leads={filtered} dupIds={dupIds} names={actorNames} proposals={proposals} onOpen={(l, action) => { setOpenAction(action ?? null); setOpen(l); }} onMoved={() => { refresh(); qc.invalidateQueries({queryKey:["commercial-home-applications"]}); }} /> :
+      {view === "kanban" ? <Kanban leads={filtered} dupIds={dupIds} names={actorNames} proposals={proposals} payments={payments} onOpen={(l, action) => { setOpenAction(action ?? null); setOpen(l); }} onMoved={() => { refresh(); qc.invalidateQueries({queryKey:["commercial-home-applications"]}); }} /> :
       <div className="overflow-x-auto rounded-xl ring-1 ring-border">
         <table className="w-full text-sm">
           <thead className="bg-surface-1 text-left text-xs text-muted-foreground">
@@ -473,45 +476,109 @@ function DupBadge({ n }: { n: number }) {
   return <span className="ml-2 inline-block rounded bg-destructive/15 px-1.5 py-0.5 text-[10px] font-semibold text-destructive">Duplicado · inscreveu-se {n}x</span>;
 }
 
-const STAGE_DOT: Record<PipelineStage, string> = { novo: "bg-muted-foreground/60", em_contato: "bg-[oklch(0.7_0.13_75)]", call_marcada: "bg-[oklch(0.6_0.16_300)]", fechou: "bg-primary", perdido: "bg-destructive/70" };
+const STAGE_DOT: Record<BoardStage, string> = {
+  novo: "bg-muted-foreground/60", em_contato: "bg-[oklch(0.7_0.13_75)]", call_marcada: "bg-[oklch(0.6_0.16_300)]", call_realizada: "bg-[oklch(0.6_0.12_230)]",
+  venda: "bg-primary", no_show: "bg-[oklch(0.62_0.17_45)]", sinal: "bg-[oklch(0.6_0.13_160)]", follow_up: "bg-[oklch(0.65_0.12_200)]", perdido: "bg-destructive/70",
+};
 
-function Kanban({ leads, dupIds, names, proposals, onOpen, onMoved }: { leads: Lead[]; dupIds: Set<string>; names: Record<string, string>; proposals: Record<string, LeadProposal>; onOpen: (l: Lead, action?: "fechou" | "perdido" | "call_marcada") => void; onMoved: () => void }) {
+type Span = "hoje" | "semana" | "mes";
+const SPANS: [Span, string][] = [["hoje", "Hoje"], ["semana", "Semana"], ["mes", "Mês"]];
+
+/** Números da equipa no topo do Kanban (Hoje / Semana / Mês), contados a partir dos próprios leads. */
+function TeamNumbers({ leads, followUps }: { leads: Lead[]; followUps: number }) {
+  const [span, setSpan] = useState<Span>("hoje");
+  const today = dayKey(new Date());
+  const noon = new Date(`${today}T12:00:00Z`);
+  const monday = new Date(noon.getTime() - ((noon.getUTCDay() + 6) % 7) * 86_400_000).toISOString().slice(0, 10);
+  const inSpan = (iso?: string | null) => {
+    if (!iso) return false;
+    const k = dayKey(new Date(iso));
+    return span === "hoje" ? k === today : span === "semana" ? k >= monday && k <= today : k.slice(0, 7) === today.slice(0, 7);
+  };
+  const real = leads.filter(l => l.status !== "incompleto");
+  const contacted = real.filter(l => inSpan(l.last_contact_at));
+  const held = real.filter(l => l.call_outcome === "realizada" && inSpan(l.call_outcome_at));
+  const missed = real.filter(l => l.call_outcome === "faltou" && inSpan(l.call_outcome_at));
+  const sold = real.filter(l => l.status === "fechou" && inSpan(l.sale_closed_at));
+  const tiles: [string, string, string][] = [
+    ["Leads que entraram", String(real.filter(l => inSpan(l.created_at)).length), ""],
+    ["Contactados", String(contacted.length), `${contacted.filter(l => l.contact_outcome === "atendeu").length} atenderam`],
+    ["Calls marcadas", String(real.filter(l => inSpan(l.call_booked_at)).length), ""],
+    ["Calls realizadas", String(held.length), `${missed.length} no-show`],
+    ["Follow-ups em aberto", String(followUps), "agora no Kanban"],
+    ["Vendas", String(sold.length), formatSaleAmount(sold.reduce((t, l) => t + (l.sale_amount_cents ?? 0), 0))],
+  ];
+  return <section aria-label="Números da equipa" className="rounded-2xl bg-card p-4 ring-1 ring-border">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <p className="text-sm font-semibold">Números da equipa <span className="ml-1.5 text-xs font-normal text-muted-foreground">Contam pelo Kanban e atualizam quando arrastas um cartão.</span></p>
+      <div role="tablist" aria-label="Período" className="flex items-center gap-0.5 rounded-lg bg-surface-1 p-0.5 ring-1 ring-border">
+        {SPANS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={span === k} onClick={() => setSpan(k)} className={cn("rounded-md px-3 py-1 text-xs font-medium", span === k ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground")}>{l}</button>)}
+      </div>
+    </div>
+    <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+      {tiles.map(([label, value, sub]) => <div key={label} className="rounded-xl bg-muted/50 px-3 py-2.5">
+        <dt className="truncate text-[11px] text-muted-foreground">{label}</dt>
+        <dd className="mt-0.5 text-xl font-bold tabular-nums">{value}</dd>
+        <dd className="h-4 truncate text-[11px] text-muted-foreground">{sub}</dd>
+      </div>)}
+    </dl>
+  </section>;
+}
+
+function Kanban({ leads, dupIds, names, proposals, payments, onOpen, onMoved }: { leads: Lead[]; dupIds: Set<string>; names: Record<string, string>; proposals: Record<string, LeadProposal>; payments: Record<string, LeadPayment>; onOpen: (l: Lead, action?: "fechou" | "perdido" | "call_marcada") => void; onMoved: () => void }) {
   const upd = useServerFn(updateLead);
+  const outcomeFn = useServerFn(setCallOutcome);
   const [over, setOver] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const now = Date.now();
-  async function drop(stage: PipelineStage, id: string) {
+  const stageOf = (l: Lead) => boardStage(l as PipelineLead, proposals[l.id], payments[l.id]);
+  async function drop(stage: BoardStage, id: string) {
     setOver(null);
     const lead = leads.find(l => l.id === id);
-    if (!lead || pipelineStage(lead as PipelineLead) === stage) return;
-    // Call, fecho e perda precisam de dados: abrem a ficha do lead.
-    if (stage === "call_marcada" || stage === "fechou" || stage === "perdido") {
-      // Abre logo a janela certa (valor da venda, motivo ou data da call) em vez de só a ficha.
-      onOpen(lead, stage);
-      return;
-    }
+    if (!lead || stageOf(lead) === stage) return;
+    // Call, venda e perda precisam de dados: abrem logo a janela certa (data da call, valor ou motivo).
+    if (stage === "call_marcada") return onOpen(lead, "call_marcada");
+    if (stage === "venda") return onOpen(lead, "fechou");
+    if (stage === "perdido") return onOpen(lead, "perdido");
+    // Estas duas colunas enchem-se sozinhas: quando o cliente paga, ou quando lhe é enviado um link.
+    if (stage === "sinal") { toast.info("O lead passa para Sinal sozinho quando o cliente paga no MMpay."); return; }
+    if (stage === "follow_up") { toast.info("Envia o link de pagamento a partir do lead: ele passa para Follow-up sozinho."); onOpen(lead); return; }
+    if ((stage === "call_realizada" || stage === "no_show") && !lead.call_booked_at) { toast.error("Este lead ainda não teve call marcada."); return; }
     setBusy(id);
-    try { await upd({ data: { id, status: stage } }); toast.success(`Movido para ${STAGE_LABEL[stage]}`); onMoved(); }
+    try {
+      if (stage === "call_realizada" || stage === "no_show") await outcomeFn({ data: { id, outcome: stage === "no_show" ? "faltou" : "realizada" } });
+      else await upd({ data: { id, status: stage } });
+      toast.success(`Movido para ${BOARD_LABEL[stage]}`); onMoved();
+    }
     catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível mover."); }
     finally { setBusy(null); }
   }
-  const byStage = new Map<PipelineStage, Lead[]>(PIPELINE_STAGES.map(s => [s, []]));
-  for (const l of leads) { const st = pipelineStage(l as PipelineLead); if (st) byStage.get(st)!.push(l); }
+  const byStage = new Map<BoardStage, Lead[]>(BOARD_STAGES.map(s => [s, []]));
+  for (const l of leads) { const st = stageOf(l); if (st) byStage.get(st)!.push(l); }
   const maxCount = Math.max(1, ...[...byStage.values()].map(v => v.length));
   return <div className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-3 sm:-mx-5 sm:scroll-px-5 sm:px-5 md:mx-0 md:snap-none md:px-0">
-    {PIPELINE_STAGES.map(stage => {
+    {BOARD_STAGES.map(stage => {
       const items = byStage.get(stage)!;
       const total = items.reduce((t, l) => t + (dealValueCents(l as PipelineLead, proposals[l.id]) ?? 0), 0);
       const late = items.filter(l => nextAction(l as PipelineLead, proposals[l.id], now).late).length;
-      return <section key={stage} aria-label={STAGE_LABEL[stage]} onDragOver={e => { e.preventDefault(); setOver(stage); }} onDragLeave={() => setOver(o => o === stage ? null : o)} onDrop={e => { e.preventDefault(); void drop(stage, e.dataTransfer.getData("text/plain")); }}
+      return <section key={stage} aria-label={BOARD_LABEL[stage]} onDragOver={e => { e.preventDefault(); setOver(stage); }} onDragLeave={() => setOver(o => o === stage ? null : o)} onDrop={e => { e.preventDefault(); void drop(stage, e.dataTransfer.getData("text/plain")); }}
         className={cn("flex w-[80vw] max-w-[300px] shrink-0 snap-start flex-col rounded-2xl sm:w-[264px] bg-muted/60 p-2.5 ring-1 ring-transparent transition-colors", over === stage && "ring-primary")}>
         <div className="px-1.5 pb-2 pt-1">
-          <div className="flex items-center gap-2"><span className={cn("h-2 w-2 rounded-full", STAGE_DOT[stage])} /><h3 className="text-[13px] font-semibold">{STAGE_LABEL[stage]}</h3><span className="ml-auto rounded-full bg-card px-2 py-0.5 text-[11px] font-semibold tabular-nums">{items.length}</span></div>
-          <p className="mt-1 text-xs text-muted-foreground">{total > 0 ? formatSaleAmount(total) : "—"}{late > 0 && <span className="ml-2 font-medium text-destructive">{late} {late === 1 ? "atrasado" : "atrasados"}</span>}</p>
+          <div className="flex items-center gap-2"><span className={cn("h-2 w-2 rounded-full", STAGE_DOT[stage])} /><h3 className="text-[13px] font-semibold">{BOARD_LABEL[stage]}</h3><span className="ml-auto rounded-full bg-card px-2 py-0.5 text-[11px] font-semibold tabular-nums">{items.length}</span></div>
+          <p className="mt-1 text-xs text-muted-foreground">{total > 0 ? formatSaleAmount(total) : "—"}{late > 0 && stage !== "venda" && stage !== "perdido" && <span className="ml-2 font-medium text-destructive">{late} {late === 1 ? "atrasado" : "atrasados"}</span>}</p>
           <div className="mt-2 h-[3px] overflow-hidden rounded-full bg-border"><div className={cn("h-full", STAGE_DOT[stage])} style={{ width: `${(items.length / maxCount) * 100}%` }} /></div>
         </div>
         <div className="flex max-h-[68vh] min-h-24 flex-col gap-2 overflow-y-auto px-0.5 pb-1">
-          {items.map(l => { const p = proposals[l.id]; const act = nextAction(l as PipelineLead, p, now); const value = dealValueCents(l as PipelineLead, p); const idle = idleDays(l as PipelineLead, now); return <button key={l.id} draggable onDragStart={e => e.dataTransfer.setData("text/plain", l.id)} onClick={() => onOpen(l)}
+          {items.map(l => {
+            const p = proposals[l.id]; const pay = payments[l.id];
+            const act = stage === "sinal" && pay ? { label: `Pagou ${formatSaleAmount(pay.amountCents)} a ${dayAndTime(pay.paidAt).slice(0, 5)} · fechar venda`, late: false } : nextAction(l as PipelineLead, p, now);
+            const value = stage === "sinal" && pay ? pay.amountCents : dealValueCents(l as PipelineLead, p);
+            const idle = idleDays(l as PipelineLead, now);
+            // Canto do cartão, como no CRM de referência: a data da call, ou há quanto tempo.
+            const callAt = (stage === "call_marcada" && l.call_scheduled_at) ? String(l.call_scheduled_at) : null;
+            const callLate = callAt ? Date.parse(callAt) < now : false;
+            const last = lastActivityAt(l as PipelineLead);
+            return <button key={l.id} draggable onDragStart={e => e.dataTransfer.setData("text/plain", l.id)} onClick={() => onOpen(l)}
             className={cn("cursor-grab rounded-xl bg-card p-3 text-left shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-border transition hover:ring-primary active:cursor-grabbing", busy === l.id && "opacity-50")}>
             <div className="flex items-center gap-2">
               <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/10 text-[11px] font-semibold text-primary">{initials(l.nome)}</span>
@@ -519,12 +586,16 @@ function Kanban({ leads, dupIds, names, proposals, onOpen, onMoved }: { leads: L
               {l.classificacao && <span className={cn("rounded px-1.5 py-0.5 text-[10px] font-bold", CLS_STYLE[l.classificacao])}>{l.classificacao}</span>}
             </div>
             <div className="mt-2 flex items-center justify-between gap-2 text-xs"><span className="truncate text-muted-foreground">{leadSource(l as PipelineLead)}</span>{value != null && <span className="shrink-0 font-semibold tabular-nums">{formatSaleAmount(value)}</span>}</div>
+            <p className="mt-1 text-[11px] text-muted-foreground">Entrou a {dayAndTime(l.created_at)} · <span className={cn(stage === "novo" && now - Date.parse(l.created_at) > 86_400_000 && "font-semibold text-destructive")}>há {timeAgo(l.created_at, now)}</span></p>
             {((l as any).submission_count ?? 1) > 1 && <p className="mt-1"><DupBadge n={(l as any).submission_count} /></p>}
             <p className={cn("mt-2 rounded-md px-2 py-1 text-[11.5px]", act.late ? "bg-destructive/10 font-medium text-destructive" : "bg-muted/70 text-muted-foreground")}>{act.label}</p>
-            <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-muted-foreground"><span className="flex min-w-0 items-center gap-1.5">{l.responsavel_id && <StaffAvatar id={String(l.responsavel_id)} name={l.responsavel} size={18} />}<span className="truncate">{l.responsavel ?? "Sem responsável"}</span></span>{stage !== "fechou" && stage !== "perdido" && <span className={cn("tabular-nums", idle >= 3 && "font-semibold text-destructive")} title="Dias sem atividade">{idle === 0 ? "hoje" : `${idle} d`}</span>}</div>
+            <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-muted-foreground"><span className="flex min-w-0 items-center gap-1.5">{l.responsavel_id && <StaffAvatar id={String(l.responsavel_id)} name={l.responsavel} size={18} />}<span className="truncate">{l.responsavel ?? "livre"}</span></span>
+              {callAt ? <span className={cn("shrink-0 tabular-nums", callLate && "font-semibold text-destructive")} title="Data da call">{dayAndTime(callAt)}</span>
+                : stage !== "venda" && stage !== "perdido" && stage !== "novo" && <span className={cn("shrink-0 tabular-nums", idle >= 3 && "font-semibold text-destructive")} title={`Última atividade: ${dayAndTime(last)}`}>há {timeAgo(last, now)}</span>}
+            </div>
             <Attribution lead={l} names={names} />
           </button>; })}
-          {!items.length && <p className="px-1 py-6 text-center text-xs text-muted-foreground">Arrasta leads para aqui</p>}
+          {!items.length && <p className="px-1 py-6 text-center text-xs text-muted-foreground">{stage === "sinal" ? "Enche-se quando um cliente paga" : stage === "follow_up" ? "Enche-se quando envias um link" : "Arrasta leads para aqui"}</p>}
         </div>
       </section>;
     })}

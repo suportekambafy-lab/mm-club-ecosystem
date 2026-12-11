@@ -129,7 +129,20 @@ export const listLeads = createServerFn({ method: "GET" })
       if (!visibleIds.has(r.lead_id) || proposals[r.lead_id]) continue;
       proposals[r.lead_id] = { amountCents: r.mmpay_links?.total_amount_cents ?? r.mmpay_links?.custom_amount_cents ?? null, title: r.mmpay_links?.title ?? "Link MMpay", createdAt: r.created_at };
     }
-    return { leads: visibleLeads, agendamentos: (ag ?? []).filter(a => !closerOnly || visibleIds.has(a.lead_id)), settings: cfg, me: context.userId, myRoles, closers, proposals };
+    // Pagamentos MMpay de leads ainda abertos (pelo email): alimenta a coluna "Sinal" do Kanban.
+    const openLeads = visibleLeads.filter(l => l.status !== "fechou" && l.status !== "perdido" && l.status !== "incompleto" && l.email);
+    const payments: Record<string, { amountCents: number; paidAt: string }> = {};
+    if (openLeads.length) {
+      const { data: paidRows } = await db.from("mmpay_payments").select("id, email, amount_cents, paid_at").eq("status", "paid").gte("paid_at", since).order("paid_at", { ascending: false }).limit(3000);
+      const usedByLead = new Set((leads ?? []).map(l => (l as { sale_payment_id?: string | null }).sale_payment_id).filter(Boolean));
+      const byEmail = new Map<string, { amountCents: number; paidAt: string }>();
+      for (const p of (paidRows ?? []) as { id: string; email: string | null; amount_cents: number; paid_at: string }[]) {
+        const e = normEmail(p.email);
+        if (e && !usedByLead.has(p.id) && !byEmail.has(e)) byEmail.set(e, { amountCents: p.amount_cents, paidAt: p.paid_at });
+      }
+      for (const l of openLeads) { const hit = byEmail.get(normEmail(l.email)); if (hit) payments[l.id] = hit; }
+    }
+    return { leads: visibleLeads, agendamentos: (ag ?? []).filter(a => !closerOnly || visibleIds.has(a.lead_id)), settings: cfg, me: context.userId, myRoles, closers, proposals, payments };
   });
 
 export const updateLead = createServerFn({ method: "POST" })
@@ -140,7 +153,8 @@ export const updateLead = createServerFn({ method: "POST" })
     const db = await admin();
     const { data: lead } = await db.from("leads").select("responsavel_id, status, sale_closed_by, sale_closed_at, call_scheduled_by, call_booked_at, call_outcome, sale_payment_id, sale_amount_cents").eq("id", data.id).maybeSingle();
     if (!lead) throw new Error("Lead não encontrado.");
-    const effectiveStatus = data.status ?? contactOutcomeStatusPatch(lead.status, data.contactOutcome);
+    // Quem assume um lead novo passa-o logo para "Em contacto" (pedido do victor, 11/12).
+    const effectiveStatus = data.status ?? contactOutcomeStatusPatch(lead.status, data.contactOutcome) ?? (data.assumir && lead.status === "novo" ? "em_contato" : undefined);
     const reschedulingOwnCall = data.status === "call_marcada" && lead.status === "call_marcada" && lead.call_scheduled_by === context.userId;
     if (lead.responsavel_id && lead.responsavel_id !== context.userId && !reschedulingOwnCall)
       throw new Error("Este lead já foi assumido por outra pessoa.");
