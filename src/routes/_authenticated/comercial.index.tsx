@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { daysToRange, periodDays } from "@/lib/commercial/sales-view-rules";
 import { callTotals } from "@/lib/commercial/performance-rules";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { commercialApplicationsOptions, dailyTeamGoalsOptions, monthlyGoalOptions, mySalesOptions } from "@/lib/commercial/queries";
@@ -239,21 +240,9 @@ function periodLabel(p: Period, from: string, to: string) {
   return (PERIODS.find(([k]) => k === p)?.[1] ?? "").toLowerCase();
 }
 
+/** Mesmos dias da página Vendas: semana de segunda a domingo e mês inteiro, para as calls e as vendas baterem entre páginas. */
 function periodRange(p: Period, from: string, to: string): { fromIso: string; toIso: string } | null {
-  const now = new Date(); const day = (d: Date) => dayWindow(d);
-  const at = (ymd: string) => new Date(`${ymd}T12:00:00Z`);
-  if (p === "today") { const w = day(now); return { fromIso: w.startIso, toIso: w.endIso }; }
-  const today = lisbonDay(now); const [y, m] = today.split("-").map(Number);
-  const ymd = (yy: number, mm: number, dd: number) => new Date(Date.UTC(yy, mm - 1, dd, 12)).toISOString().slice(0, 10);
-  const span = (a: string, b: string) => ({ fromIso: day(at(a)).startIso, toIso: day(at(b)).endIso });
-  if (p === "lastMonth") return span(ymd(y, m - 1, 1), ymd(y, m, 0));
-  if (p === "week" || p === "lastWeek") {
-    // Semana de segunda a domingo.
-    const monday = at(today).getTime() - ((at(today).getUTCDay() + 6) % 7) * 864e5;
-    const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-    return p === "week" ? span(iso(monday), today) : span(iso(monday - 7 * 864e5), iso(monday - 864e5));
-  }
-  if (p === "month") { const first = `${lisbonDay(now).slice(0, 8)}01`; return { fromIso: day(at(first)).startIso, toIso: day(now).endIso }; }
-  if (p === "custom") { if (!from || !to || from > to) return null; return { fromIso: day(at(from)).startIso, toIso: day(at(to)).endIso }; }
-  return { fromIso: day(new Date(now.getTime() - (Number(p) - 1) * 864e5)).startIso, toIso: day(now).endIso };
+  if (p === "custom") return daysToRange(from, to);
+  const days = periodDays(p);
+  return daysToRange(days.from, days.to);
 }
