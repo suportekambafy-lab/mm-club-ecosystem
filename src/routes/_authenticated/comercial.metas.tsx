@@ -57,13 +57,13 @@ function GoalsPage() {
       <div><h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Metas e recordes</h1><p className="mt-1 text-sm text-muted-foreground">Calculados a partir das vendas do Comercial e das calls marcadas no pipeline.</p></div>
       <div className="flex w-fit items-center gap-1 rounded-xl border border-border bg-card p-1">
         <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Mês anterior" onClick={() => shift(-1)}><ChevronLeft className="h-4 w-4" /></Button>
-        <span className="min-w-[132px] px-2 text-center text-xs font-medium capitalize">{monthLabel}</span>
+        <span className="min-w-[132px] px-2 text-center text-xs font-medium first-letter:uppercase">{monthLabel}</span>
         <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Mês seguinte" disabled={monthKey >= thisMonth} onClick={() => shift(1)}><ChevronRight className="h-4 w-4" /></Button>
       </div>
     </section>
 
     <section aria-label="Metas do mês" className="rounded-2xl border border-border bg-card p-4 sm:p-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[15px] font-semibold capitalize">Metas de {monthLabel}</h2><p className="text-sm text-muted-foreground">Faturado no mês: <span className="font-semibold text-foreground tabular-nums">{r ? formatSaleAmount(r.month.grossCents) : "…"}</span>{r ? ` · ${r.month.sales} ${r.month.sales === 1 ? "venda" : "vendas"}` : ""}</p></div>
+      <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[15px] font-semibold">Metas de {monthLabel}</h2><p className="text-sm text-muted-foreground">Faturado no mês: <span className="font-semibold text-foreground tabular-nums">{r ? formatSaleAmount(r.month.grossCents) : "…"}</span>{r ? ` · ${r.month.sales} ${r.month.sales === 1 ? "venda" : "vendas"}` : ""}</p></div>
       {!r ? loadingText : <ul className="mt-4 space-y-3">
         {tiers.map((t, i) => { const pct = Math.min(100, Math.floor((r.month.grossCents / t) * 100)); const done = r.month.grossCents >= t; return <li key={t}>
           <div className="flex items-baseline justify-between gap-3 text-sm"><span><span className="font-semibold">{i + 1}ª meta</span> <span className="tabular-nums">{formatSaleAmount(t)}</span>{i === 0 && <span className="ml-2 text-xs text-muted-foreground">base</span>}{i === inPlay && <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">em jogo</span>}{done && <span className="ml-2 rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-medium text-primary">batida</span>}</span><span className="font-semibold tabular-nums">{pct}%</span></div>
