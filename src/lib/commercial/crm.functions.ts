@@ -241,8 +241,17 @@ export const recurringPeople = createServerFn({ method: "GET" })
     if (error) throw new Error("Não foi possível consultar as assinaturas.");
     const { resolveSubscriptionOwners } = await import("./installment-commissions.server");
     const owners = await resolveSubscriptionOwners((subs ?? []) as { id: string; viva_initial_order_code: string | null; customer_email: string | null }[]);
-    const ids = [...new Set([...owners.values()].flatMap(o => [o.closerId, o.sdrId]).filter((v): v is string => Boolean(v)))];
+    const [{ data: roles }, { data: agents }] = await Promise.all([
+      db.from("user_roles").select("user_id").in("role", ["sdr", "closer"]),
+      db.from("support_agents").select("user_id").eq("active", true),
+    ]);
+    // Quem pode ser responsável por uma venda: SDR, closers e o suporte ativo (recuperação de vendas).
+    const staffIds = [...new Set([...((roles ?? []) as { user_id: string }[]), ...((agents ?? []) as { user_id: string }[])].map(r => r.user_id))];
+    const ids = [...new Set([...staffIds, ...[...owners.values()].flatMap(o => [o.closerId, o.sdrId]).filter((v): v is string => Boolean(v))])];
     const { data: profiles } = ids.length ? await db.from("profiles").select("id, display_name").in("id", ids) : { data: [] };
     const name = (id: string | null) => (id ? ((profiles ?? []) as { id: string; display_name: string | null }[]).find(p => p.id === id)?.display_name ?? "Membro" : null);
-    return Object.fromEntries([...owners].map(([id, o]) => [id, { commercial: o.commercial, closerId: o.closerId, closer: name(o.closerId), sdrId: o.sdrId, sdr: name(o.sdrId) }]));
+    return {
+      owners: Object.fromEntries([...owners].map(([id, o]) => [id, { commercial: o.commercial, closerId: o.closerId, closer: name(o.closerId), sdrId: o.sdrId, sdr: name(o.sdrId), editable: o.hasPayment && !o.byLead, byLead: o.byLead }])),
+      staff: staffIds.map(id => ({ id, name: name(id) ?? "Membro" })).sort((x, y) => x.name.localeCompare(y.name, "pt")),
+    };
   });
