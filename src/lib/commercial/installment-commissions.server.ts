@@ -1,0 +1,88 @@
+/** Comissão das prestações: leitura das cobranças pagas e de quem é cada assinatura. Só para o servidor. */
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { isManualSubscription } from "@/lib/mmpay/subscription-rules";
+import type { CommissionRule } from "./commission-rules";
+import { normalizeEmail } from "./commercial-scope-rules";
+import { subscriptionOwners, type InstallmentCharge } from "./installment-commission-rules";
+
+type SubRef = { id: string; viva_initial_order_code: string | null; customer_email: string | null };
+export type SubscriptionOwners = { commercial: boolean; closerId: string | null; sdrId: string | null };
+
+async function byChunks<T>(values: string[], fetch: (chunk: string[]) => PromiseLike<{ data: unknown[] | null; error: unknown }>): Promise<T[]> {
+  const out: T[] = [];
+  for (let i = 0; i < values.length; i += 150) {
+    const { data, error } = await fetch(values.slice(i, i + 150));
+    if (error) throw new Error("Não foi possível consultar as comissões das prestações.");
+    out.push(...((data ?? []) as T[]));
+  }
+  return out;
+}
+
+/** Closer e SDR de cada assinatura, pela venda que lhe deu origem. */
+export async function resolveSubscriptionOwners(subs: SubRef[]): Promise<Map<string, SubscriptionOwners>> {
+  const db = supabaseAdmin as any;
+  const out = new Map<string, SubscriptionOwners>();
+  if (!subs.length) return out;
+  const codeOf = (s: SubRef) => (s.viva_initial_order_code && !isManualSubscription(s.viva_initial_order_code) ? s.viva_initial_order_code : null);
+  const codes = [...new Set(subs.map(codeOf).filter((v): v is string => Boolean(v)))];
+  const payments = await byChunks<any>(codes.map(c => `vvo_${c}`), chunk => db.from("mmpay_payments").select("id, sale_channel, seller_id, stripe_session_id").in("stripe_session_id", chunk));
+  const paymentByCode = new Map<string, any>(payments.map(p => [String(p.stripe_session_id).slice(4), p]));
+  const closedLeads = await byChunks<any>(payments.map(p => p.id), chunk => db.from("leads").select("sale_payment_id, status, sale_closed_by, call_scheduled_by").eq("status", "fechou").in("sale_payment_id", chunk));
+  const closedByPayment = new Map<string, any>(closedLeads.map(l => [l.sale_payment_id, l]));
+  // Lead com o mesmo email: fechado primeiro, senão o mais recente.
+  const emails = [...new Set(subs.map(s => normalizeEmail(s.customer_email).replace(/[,()%*]/g, "")).filter(Boolean))];
+  const emailLeads = new Map<string, any>();
+  for (let i = 0; i < emails.length; i += 40) {
+    const { data, error } = await db.from("leads").select("email, status, sale_closed_by, call_scheduled_by, created_at").neq("status", "incompleto")
+      .or(emails.slice(i, i + 40).map(e => `email.ilike.${e}`).join(",")).order("created_at", { ascending: false }).limit(1000);
+    if (error) throw new Error("Não foi possível consultar as comissões das prestações.");
+    for (const l of (data ?? []) as any[]) {
+      const e = normalizeEmail(l.email);
+      const have = emailLeads.get(e);
+      if (!have || (have.status !== "fechou" && l.status === "fechou")) emailLeads.set(e, l);
+    }
+  }
+  for (const s of subs) {
+    const code = codeOf(s);
+    const payment = code ? paymentByCode.get(code) ?? null : null;
+    // Assinatura MMpay cujo primeiro pagamento não se encontra: não se adivinha de quem é.
+    if (code && !payment) { out.set(s.id, { commercial: false, closerId: null, sdrId: null }); continue; }
+    out.set(s.id, subscriptionOwners({ payment, closedLead: payment ? closedByPayment.get(payment.id) ?? null : null, emailLead: emailLeads.get(normalizeEmail(s.customer_email)) ?? null }));
+  }
+  return out;
+}
+
+/** Prestações pagas no intervalo (da segunda em diante) das assinaturas do Comercial, com o closer e o SDR. */
+export async function loadInstallmentCharges(from: string, to: string): Promise<InstallmentCharge[]> {
+  const db = supabaseAdmin as any;
+  const rows: any[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await db.from("mmpay_subscription_charges")
+      .select("id, amount_cents, finished_at, cycle_number, subscription_id, mmpay_subscriptions(id, customer_name, customer_email, product_title, viva_initial_order_code)")
+      .eq("status", "paid").gt("cycle_number", 1).gte("finished_at", from).lt("finished_at", to).order("id").range(offset, offset + 499);
+    if (error) throw new Error("Não foi possível consultar as prestações pagas.");
+    rows.push(...(data ?? []));
+    if (!data || data.length < 500) break;
+  }
+  const subs = new Map<string, SubRef>();
+  for (const r of rows) if (r.mmpay_subscriptions) subs.set(r.subscription_id, r.mmpay_subscriptions);
+  const owners = await resolveSubscriptionOwners([...subs.values()]);
+  return rows.flatMap((r): InstallmentCharge[] => {
+    const who = owners.get(r.subscription_id);
+    if (!who?.commercial) return [];
+    return [{ id: r.id, subscriptionId: r.subscription_id, at: r.finished_at, cents: r.amount_cents, cycle: r.cycle_number, buyer: r.mmpay_subscriptions?.customer_name ?? null, product: r.mmpay_subscriptions?.product_title ?? null, closerId: who.closerId, sdrId: who.sdrId }];
+  });
+}
+
+/** Regras de comissão de cada pessoa e o câmbio, como estão hoje. */
+export async function loadCommissionRules(): Promise<{ rules: Record<string, CommissionRule>; eurBrlRate: number }> {
+  const db = supabaseAdmin as any;
+  const [{ data: rows, error }, { data: settings }] = await Promise.all([
+    db.from("commercial_commissions").select("user_id, kind, percent_bp, fixed_cents, currency"),
+    db.from("commercial_settings").select("eur_brl_rate").eq("id", 1).maybeSingle(),
+  ]);
+  if (error) throw new Error("Não foi possível carregar as comissões.");
+  const rules: Record<string, CommissionRule> = {};
+  for (const r of rows ?? []) rules[r.user_id] = { kind: r.kind, percentBp: r.percent_bp, fixedCents: r.fixed_cents, currency: r.currency };
+  return { rules, eurBrlRate: Number(settings?.eur_brl_rate ?? 6) };
+}

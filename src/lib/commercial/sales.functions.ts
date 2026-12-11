@@ -27,5 +27,12 @@ export const listMySales = createServerFn({ method: "GET" })
       if (r.call_scheduled_by === context.userId) return [{ id: r.id, nome: r.nome, sale_amount_cents: r.sale_amount_cents, sale_closed_at: r.sale_closed_at, role: "sdr", commission_cents: r.sdr_commission_cents, commission_currency: r.sdr_commission_currency }];
       return [];
     });
-    return { sales, totals: summarizeSales(sales) };
+    // Prestações pagas depois da primeira, das vendas em que fui closer ou SDR (só as minhas saem do servidor).
+    const { loadInstallmentCharges, loadCommissionRules } = await import("./installment-commissions.server");
+    const { installmentCommissions } = await import("./installment-commission-rules");
+    const [charges, commission] = await Promise.all([loadInstallmentCharges("2020-01-01T00:00:00.000Z", new Date(Date.now() + 86_400_000).toISOString()), loadCommissionRules()]);
+    const mine = installmentCommissions(charges, commission.rules, commission.eurBrlRate).filter(c => c.personId === context.userId);
+    const installments: OwnSale[] = mine.map(c => ({ id: `prestacao-${c.chargeId}`, nome: c.buyer, sale_amount_cents: c.chargeCents, sale_closed_at: c.at, role: c.role, commission_cents: c.cents, commission_currency: c.currency, installment: c.cycle }));
+    const all = [...sales, ...installments].sort((a, b) => (b.sale_closed_at ?? "").localeCompare(a.sale_closed_at ?? ""));
+    return { sales: all, totals: summarizeSales(all) };
   });

@@ -8,6 +8,7 @@ import { formatMoney } from "@/lib/billing/types";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { recurringPeople } from "@/lib/commercial/crm.functions";
 
 // Mesmas cores da página Vendas: azul a decorrer, verde tudo pago, vermelho em atraso.
 const STATUS: Record<string, { label: string; cls: string }> = {
@@ -131,6 +132,8 @@ export function MmpaySubscriptions({ canManage = false, heading = true }: { canM
   });
   const [customAmount, setCustomAmount] = useState("");
   const [paidAmount, setPaidAmount] = useState("");
+  // De quem é cada assinatura: é para estas pessoas que vai a comissão de cada prestação paga.
+  const people = useQuery({ queryKey: ["commercial-recurring-people"], queryFn: () => recurringPeople(), enabled: canManage, staleTime: 60_000 });
   const chargeNow = useMutation({
     mutationFn: () => {
       const v = customAmount.trim().replace(",", ".");
@@ -152,19 +155,21 @@ export function MmpaySubscriptions({ canManage = false, heading = true }: { canM
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ["mmpay-subs"] });
     void qc.invalidateQueries({ queryKey: ["mmpay-sub-charges", openId] });
-    for (const k of ["commercial-sales-list", "commercial-monthly-goal", "commercial-revenue-range", "commercial-students", "commercial-finance"]) void qc.invalidateQueries({ queryKey: [k] });
+    for (const k of ["commercial-sales-list", "commercial-monthly-goal", "commercial-revenue-range", "commercial-students", "commercial-finance", "commercial-my-sales", "commercial-recurring-people", "commercial-goals-records"]) void qc.invalidateQueries({ queryKey: [k] });
   };
   // Prestação paga fora do MMpay (transferência, dinheiro): fica registada como paga, sem cobrar o cartão.
   const markPaid = useMutation({
-    mutationFn: () => {
-      const v = paidAmount.trim().replace(",", ".");
+    // `id` vem do botão da lista; sem ele, é a assinatura aberta, com o valor escrito na ficha.
+    mutationFn: (id?: string) => {
+      const v = id ? "" : paidAmount.trim().replace(",", ".");
       const cents = v ? Math.round(Number(v) * 100) : null;
       if (cents != null && (!Number.isFinite(cents) || cents < 100)) throw new Error("Valor inválido.");
-      return markMmpaySubscriptionChargePaid({ data: { id: openId!, amountCents: cents } });
+      return markMmpaySubscriptionChargePaid({ data: { id: id ?? openId!, amountCents: cents } });
     },
-    onSuccess: (r) => { toast.success(`Prestação ${r.cycle} marcada como paga.`); setPaidAmount(""); refresh(); },
+    onSuccess: (r) => { toast.success(r.status === "completed" ? `Prestação ${r.cycle} paga. Plano concluído.` : `Prestação ${r.cycle} marcada como paga.`); setPaidAmount(""); refresh(); },
     onError: (e: Error) => toast.error(e.message),
   });
+  const ordinal = (k: number) => `${k}.ª`;
   const remove = useMutation({
     mutationFn: () => deleteMmpaySubscription({ data: { id: openId! } }),
     onSuccess: () => { toast.success("Assinatura apagada."); setOpenId(null); refresh(); },
@@ -205,12 +210,13 @@ export function MmpaySubscriptions({ canManage = false, heading = true }: { canM
         </div>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-          <table className="w-full min-w-[980px] text-sm">
+          <table className={cn("w-full text-sm", canManage ? "min-w-[1240px]" : "min-w-[980px]")}>
             <thead className="bg-muted/40">
               <tr>
                 {["Cliente", "Produto", "Plano", "Pagas"].map((h) => <th key={h} className={TH}>{h}</th>)}
                 <th className={cn(TH, "text-right")}>Recebido</th><th className={cn(TH, "text-right")}>Falta</th>
                 <th className={TH}>Próxima cobrança</th><th className={TH}>Estado</th>
+                {canManage && <><th className={TH}>Closer · SDR</th><th className={TH}><span className="sr-only">Marcar prestação paga</span></th></>}
               </tr>
             </thead>
             <tbody>
@@ -230,6 +236,18 @@ export function MmpaySubscriptions({ canManage = false, heading = true }: { canM
                   <td className="px-4 py-3.5 text-right font-bold tabular-nums">{s.left_cents == null ? "—" : formatMoney(s.left_cents, s.currency)}</td>
                   <td className="px-4 py-3.5">{s.next_charge_at && live ? <><p className="tabular-nums">{date(s.next_charge_at)}</p><p className={cn("text-xs", late ? "font-semibold text-destructive" : "text-muted-foreground")}>{s.status === "past_due" ? `venceu ${dueInLabel(s.next_charge_at)}` : dueInLabel(s.next_charge_at)}</p></> : <span className="text-muted-foreground">—</span>}</td>
                   <td className="px-4 py-3.5"><span className={cn("inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium", STATUS[s.status]?.cls)}>{STATUS[s.status]?.label ?? s.status}</span></td>
+                  {canManage && (() => {
+                    const who = people.data?.[s.id];
+                    const canMark = live && (!s.total_cycles || s.charges_count < s.total_cycles);
+                    const nextN = s.charges_count + 1;
+                    return <>
+                      <td className="max-w-[190px] px-4 py-3.5 text-xs">{!people.data ? <span className="text-muted-foreground">…</span> : !who?.commercial ? <span className="text-muted-foreground">Fora do Comercial</span> : <><p className="truncate">{who.closer ?? <span className="text-muted-foreground">Sem closer</span>}</p><p className="truncate text-muted-foreground">SDR: {who.sdr ?? "—"}</p></>}</td>
+                      <td className="px-4 py-3.5 text-right">{canMark ? <Button size="sm" variant="outline" className="h-8 whitespace-nowrap text-xs" disabled={markPaid.isPending} onClick={(e) => {
+                        e.stopPropagation();
+                        if (window.confirm(`${s.customer_name ?? s.customer_email} pagou a ${ordinal(nextN)} prestação (${formatMoney(s.total_cycles && nextN === s.total_cycles && s.left_cents ? s.left_cents : s.amount_cents, s.currency)})?${s.manual ? "" : " Fica marcada como paga e o cartão não é cobrado por ela."}`)) markPaid.mutate(s.id);
+                      }}>Pagou a {ordinal(nextN)}</Button> : null}</td>
+                    </>;
+                  })()}
                 </tr>
               ); })}
             </tbody>
@@ -237,7 +255,7 @@ export function MmpaySubscriptions({ canManage = false, heading = true }: { canM
           {!rows.length && <p className="py-12 text-center text-sm text-muted-foreground">Nenhuma assinatura com estes filtros.</p>}
         </div>
       )}
-      {canManage && all.length > 0 && <p className="text-xs text-muted-foreground">Carrega numa assinatura para ver as cobranças, marcar uma prestação como paga, cancelar ou apagar.</p>}
+      {canManage && all.length > 0 && <p className="max-w-4xl text-xs leading-relaxed text-muted-foreground">"Pagou a 2.ª" marca a prestação seguinte como paga e atualiza tudo: o recebido, o que falta e a comissão do closer e do SDR dessa venda, no mês em que a marcares. As cobradas pelo MMpay no cartão atualizam sozinhas. Carrega numa assinatura para ver as cobranças, corrigir o valor, cancelar ou apagar.</p>}
 
       <Dialog open={Boolean(open)} onOpenChange={(o) => !o && setOpenId(null)}>
         <DialogContent className="max-w-2xl">
@@ -300,7 +318,7 @@ export function MmpaySubscriptions({ canManage = false, heading = true }: { canM
                     <input value={paidAmount} onChange={(e) => setPaidAmount(e.target.value)} inputMode="decimal" placeholder="Valor recebido em € (opcional)"
                       className="min-w-0 flex-1 rounded-xl border border-border bg-background px-4 py-2.5 outline-none focus:border-primary" />
                     <Button variant="outline" disabled={markPaid.isPending} onClick={() => {
-                      if (window.confirm(`Marcar a prestação ${open.charges_count + 1} de ${open.customer_name ?? open.customer_email} como já paga?${open.manual ? "" : " O cartão não será cobrado por esta prestação."}`)) markPaid.mutate();
+                      if (window.confirm(`Marcar a prestação ${open.charges_count + 1} de ${open.customer_name ?? open.customer_email} como já paga?${open.manual ? "" : " O cartão não será cobrado por esta prestação."}`)) markPaid.mutate(undefined);
                     }}>
                       {markPaid.isPending ? "A guardar…" : `Marcar prestação ${open.charges_count + 1} como paga`}
                     </Button>
