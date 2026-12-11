@@ -265,6 +265,61 @@ export function SupportWidget({
                 </div>
 
                 <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-surface-1 px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+                  <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
+                    <div className="flex items-start gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[15px] font-semibold text-foreground">Estamos conectados</p>
+                        <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                          {teamOnline ? (
+                            <>
+                              <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+                              {onlineTeam.length > 0
+                                ? `${joinNames(onlineTeam.map((m) => m.name))} ${onlineTeam.length === 1 ? "está" : "estão"} online agora`
+                                : "Equipa online agora"}
+                            </>
+                          ) : canChat ? (
+                            "A IA do MM Club responde já e a equipa continua por aqui"
+                          ) : (
+                            "Normalmente respondemos em algumas horas"
+                          )}
+                        </p>
+                      </div>
+                      {onlineTeam.length > 0 ? (
+                        <span className="flex shrink-0 -space-x-3">
+                          {onlineTeam.slice(0, 3).map((m) => (
+                            <span
+                              key={m.id}
+                              className="inline-flex h-11 w-11 items-center justify-center overflow-hidden rounded-full text-sm font-semibold text-white ring-2 ring-background"
+                              style={{ background: BRAND_NAVY }}
+                              title={m.name}
+                            >
+                              {m.avatarUrl ? (
+                                <img src={m.avatarUrl} alt={m.name} className="h-full w-full object-cover" />
+                              ) : (
+                                m.name.slice(0, 1).toUpperCase()
+                              )}
+                            </span>
+                          ))}
+                        </span>
+                      ) : (
+                        <span
+                          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                          style={{ background: BRAND_NAVY }}
+                        >
+                          <img src={mmIconGold} alt="" className="h-5 w-5 object-contain" />
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      onClick={() => openChat()}
+                      className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-[15px] font-semibold text-white transition hover:opacity-90"
+                      style={{ background: BRAND_NAVY }}
+                    >
+                      <MessageCircle className="h-4 w-4" style={{ color: BRAND_GOLD }} />
+                      {canChat ? "Iniciar conversa" : "Enviar mensagem"}
+                    </button>
+                  </div>
+
                   {canChat && savedMessages.length > 0 && (
                     <button
                       onClick={() => openChat()}
@@ -324,61 +379,6 @@ export function SupportWidget({
                       </ul>
                     </div>
                   )}
-
-                  <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
-                    <div className="flex items-start gap-3">
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[15px] font-semibold text-foreground">Estamos conectados</p>
-                        <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-muted-foreground">
-                          {teamOnline ? (
-                            <>
-                              <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
-                              {onlineTeam.length > 0
-                                ? `${joinNames(onlineTeam.map((m) => m.name))} ${onlineTeam.length === 1 ? "está" : "estão"} online agora`
-                                : "Equipa online agora"}
-                            </>
-                          ) : canChat ? (
-                            "A IA do MM Club responde já e a equipa continua por aqui"
-                          ) : (
-                            "Normalmente respondemos em algumas horas"
-                          )}
-                        </p>
-                      </div>
-                      {onlineTeam.length > 0 ? (
-                        <span className="flex shrink-0 -space-x-3">
-                          {onlineTeam.slice(0, 3).map((m) => (
-                            <span
-                              key={m.id}
-                              className="inline-flex h-11 w-11 items-center justify-center overflow-hidden rounded-full text-sm font-semibold text-white ring-2 ring-background"
-                              style={{ background: BRAND_NAVY }}
-                              title={m.name}
-                            >
-                              {m.avatarUrl ? (
-                                <img src={m.avatarUrl} alt={m.name} className="h-full w-full object-cover" />
-                              ) : (
-                                m.name.slice(0, 1).toUpperCase()
-                              )}
-                            </span>
-                          ))}
-                        </span>
-                      ) : (
-                        <span
-                          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
-                          style={{ background: BRAND_NAVY }}
-                        >
-                          <img src={mmIconGold} alt="" className="h-5 w-5 object-contain" />
-                        </span>
-                      )}
-                    </div>
-                    <button
-                      onClick={() => openChat()}
-                      className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-[15px] font-semibold text-white transition hover:opacity-90"
-                      style={{ background: BRAND_NAVY }}
-                    >
-                      <MessageCircle className="h-4 w-4" style={{ color: BRAND_GOLD }} />
-                      {canChat ? "Iniciar conversa" : "Enviar mensagem"}
-                    </button>
-                  </div>
                 </div>
               </div>
             ) : view === "message" ? (
