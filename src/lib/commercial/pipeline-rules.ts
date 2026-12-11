@@ -66,7 +66,8 @@ export const BOARD_LABEL: Record<BoardStage, string> = {
 };
 
 /** Pagamento MMpay já feito por um lead que ainda não foi fechado. */
-export type LeadPayment = { amountCents: number; paidAt: string };
+/** Pagamento MMpay do lead depois de entrar. `commercial`: veio de um link de closer ou foi marcado como venda do Comercial. */
+export type LeadPayment = { amountCents: number; paidAt: string; commercial?: boolean };
 
 /** Coluna do Kanban onde o lead aparece. */
 export function boardStage(lead: PipelineLead, proposal?: LeadProposal | null, payment?: LeadPayment | null): BoardStage | null {
@@ -74,8 +75,8 @@ export function boardStage(lead: PipelineLead, proposal?: LeadProposal | null, p
   if (!stage) return null;
   if (stage === "fechou") return "venda";
   if (stage === "perdido") return "perdido";
-  // Já pagou alguma coisa e o lead ainda não foi fechado.
-  if (payment) return "sinal";
+  // Já pagou ao Comercial e o lead ainda não foi fechado. Uma compra direta (lives) não mexe na coluna.
+  if (payment?.commercial) return "sinal";
   if (stage === "call_marcada" && lead.call_outcome === "faltou") return "no_show";
   const held = stage === "call_marcada" && lead.call_outcome === "realizada";
   // Link de pagamento enviado e ainda por pagar, depois do contacto ou da call.

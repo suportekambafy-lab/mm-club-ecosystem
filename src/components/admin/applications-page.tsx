@@ -541,7 +541,7 @@ function Kanban({ leads, dupIds, names, proposals, payments, onOpen, onMoved }: 
     if (stage === "venda") return onOpen(lead, "fechou");
     if (stage === "perdido") return onOpen(lead, "perdido");
     // Estas duas colunas enchem-se sozinhas: quando o cliente paga, ou quando lhe é enviado um link.
-    if (stage === "sinal") { toast.info("O lead passa para Sinal sozinho quando o cliente paga no MMpay."); return; }
+    if (stage === "sinal") { toast.info("O lead passa para Sinal sozinho quando o cliente paga pelo link do closer."); return; }
     if (stage === "follow_up") { toast.info("Envia o link de pagamento a partir do lead: ele passa para Follow-up sozinho."); onOpen(lead); return; }
     if ((stage === "call_realizada" || stage === "no_show") && !lead.call_booked_at) { toast.error("Este lead ainda não teve call marcada."); return; }
     setBusy(id);
@@ -588,6 +588,7 @@ function Kanban({ leads, dupIds, names, proposals, payments, onOpen, onMoved }: 
             <div className="mt-2 flex items-center justify-between gap-2 text-xs"><span className="truncate text-muted-foreground">{leadSource(l as PipelineLead)}</span>{value != null && <span className="shrink-0 font-semibold tabular-nums">{formatSaleAmount(value)}</span>}</div>
             <p className="mt-1 text-[11px] text-muted-foreground">Entrou a {dayAndTime(l.created_at)} · <span className={cn(stage === "novo" && now - Date.parse(l.created_at) > 86_400_000 && "font-semibold text-destructive")}>há {timeAgo(l.created_at, now)}</span></p>
             {((l as any).submission_count ?? 1) > 1 && <p className="mt-1"><DupBadge n={(l as any).submission_count} /></p>}
+            {pay && !pay.commercial && <p className="mt-1 text-[11px] font-medium text-[oklch(0.5_0.13_160)]">Comprou {formatSaleAmount(pay.amountCents)} a {dayAndTime(pay.paidAt).slice(0, 5)} · compra direta</p>}
             <p className={cn("mt-2 rounded-md px-2 py-1 text-[11.5px]", act.late ? "bg-destructive/10 font-medium text-destructive" : "bg-muted/70 text-muted-foreground")}>{act.label}</p>
             <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-muted-foreground"><span className="flex min-w-0 items-center gap-1.5">{l.responsavel_id && <StaffAvatar id={String(l.responsavel_id)} name={l.responsavel} size={18} />}<span className="truncate">{l.responsavel ?? "livre"}</span></span>
               {callAt ? <span className={cn("shrink-0 tabular-nums", callLate && "font-semibold text-destructive")} title="Data da call">{dayAndTime(callAt)}</span>
@@ -595,7 +596,7 @@ function Kanban({ leads, dupIds, names, proposals, payments, onOpen, onMoved }: 
             </div>
             <Attribution lead={l} names={names} />
           </button>; })}
-          {!items.length && <p className="px-1 py-6 text-center text-xs text-muted-foreground">{stage === "sinal" ? "Enche-se quando um cliente paga" : stage === "follow_up" ? "Enche-se quando envias um link" : "Arrasta leads para aqui"}</p>}
+          {!items.length && <p className="px-1 py-6 text-center text-xs text-muted-foreground">{stage === "sinal" ? "Enche-se quando um cliente paga pelo link do closer" : stage === "follow_up" ? "Enche-se quando envias um link" : "Arrasta leads para aqui"}</p>}
         </div>
       </section>;
     })}

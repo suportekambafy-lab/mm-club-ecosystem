@@ -129,18 +129,27 @@ export const listLeads = createServerFn({ method: "GET" })
       if (!visibleIds.has(r.lead_id) || proposals[r.lead_id]) continue;
       proposals[r.lead_id] = { amountCents: r.mmpay_links?.total_amount_cents ?? r.mmpay_links?.custom_amount_cents ?? null, title: r.mmpay_links?.title ?? "Link MMpay", createdAt: r.created_at };
     }
-    // Pagamentos MMpay de leads ainda abertos (pelo email): alimenta a coluna "Sinal" do Kanban.
+    // Pagamentos MMpay de leads ainda abertos (pelo email), feitos depois de o lead entrar.
+    // Só os do Comercial (link de closer ou marcados em "Ver vendas") põem o lead na coluna "Sinal";
+    // uma compra direta (lives, link genérico) aparece apenas como nota no cartão.
     const openLeads = visibleLeads.filter(l => l.status !== "fechou" && l.status !== "perdido" && l.status !== "incompleto" && l.email);
-    const payments: Record<string, { amountCents: number; paidAt: string }> = {};
+    const payments: Record<string, { amountCents: number; paidAt: string; commercial: boolean }> = {};
     if (openLeads.length) {
-      const { data: paidRows } = await db.from("mmpay_payments").select("id, email, amount_cents, paid_at").eq("status", "paid").gte("paid_at", since).order("paid_at", { ascending: false }).limit(3000);
+      const { data: paidRows } = await db.from("mmpay_payments").select("id, email, amount_cents, paid_at, sale_channel").eq("status", "paid").gte("paid_at", since).order("paid_at", { ascending: false }).limit(3000);
       const usedByLead = new Set((leads ?? []).map(l => (l as { sale_payment_id?: string | null }).sale_payment_id).filter(Boolean));
-      const byEmail = new Map<string, { amountCents: number; paidAt: string }>();
-      for (const p of (paidRows ?? []) as { id: string; email: string | null; amount_cents: number; paid_at: string }[]) {
+      const byEmail = new Map<string, { amountCents: number; paidAt: string; commercial: boolean }[]>();
+      for (const p of (paidRows ?? []) as { id: string; email: string | null; amount_cents: number; paid_at: string; sale_channel: string | null }[]) {
         const e = normEmail(p.email);
-        if (e && !usedByLead.has(p.id) && !byEmail.has(e)) byEmail.set(e, { amountCents: p.amount_cents, paidAt: p.paid_at });
+        if (!e || usedByLead.has(p.id)) continue;
+        const list = byEmail.get(e) ?? [];
+        list.push({ amountCents: p.amount_cents, paidAt: p.paid_at, commercial: p.sale_channel === "closer" });
+        byEmail.set(e, list);
       }
-      for (const l of openLeads) { const hit = byEmail.get(normEmail(l.email)); if (hit) payments[l.id] = hit; }
+      for (const l of openLeads) {
+        const after = (byEmail.get(normEmail(l.email)) ?? []).filter(p => p.paidAt >= String(l.created_at));
+        const hit = after.find(p => p.commercial) ?? after[0];
+        if (hit) payments[l.id] = hit;
+      }
     }
     return { leads: visibleLeads, agendamentos: (ag ?? []).filter(a => !closerOnly || visibleIds.has(a.lead_id)), settings: cfg, me: context.userId, myRoles, closers, proposals, payments };
   });

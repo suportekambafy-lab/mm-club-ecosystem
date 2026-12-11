@@ -3,7 +3,7 @@ import { boardStage, nextAction, timeAgo, type PipelineLead } from "./pipeline-r
 
 const lead = (patch: Partial<PipelineLead>): PipelineLead => ({ id: "1", status: "novo", created_at: "2026-12-11T08:00:00.000Z", ...patch });
 const link = { amountCents: 49700, title: "MM Club", createdAt: "2026-12-10T10:00:00.000Z" };
-const paid = { amountCents: 35000, paidAt: "2026-12-07T16:40:00.000Z" };
+const paid = { amountCents: 35000, paidAt: "2026-12-07T16:40:00.000Z", commercial: true };
 
 describe("pipeline board", () => {
   it("keeps the recorded stage for new, contacted and booked leads", () => {
@@ -29,6 +29,8 @@ describe("pipeline board", () => {
   it("moves an open lead that already paid to Sinal, and closed or lost leads to their own columns", () => {
     expect(boardStage(lead({ status: "call_marcada", call_outcome: "realizada" }), link, paid)).toBe("sinal");
     expect(boardStage(lead({ status: "em_contato" }), null, paid)).toBe("sinal");
+    // Compra direta (lives, link genérico): o lead fica na coluna onde estava.
+    expect(boardStage(lead({ status: "em_contato" }), null, { ...paid, commercial: false })).toBe("em_contato");
     expect(boardStage(lead({ status: "fechou" }), link, paid)).toBe("venda");
     expect(boardStage(lead({ status: "perdido" }), null, paid)).toBe("perdido");
   });
