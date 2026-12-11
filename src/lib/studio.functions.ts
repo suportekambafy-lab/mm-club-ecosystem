@@ -340,7 +340,7 @@ async function callOpenAiImage(
   });
 }
 
-async function callImageModel(
+export async function callImageModel(
   prompt: string,
   size: string,
   refs: { bytes: Uint8Array; mime: string }[] = [],

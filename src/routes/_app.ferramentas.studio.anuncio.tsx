@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Download, Loader2, Lock, Upload, X } from "lucide-react";
+import { Check, Download, Link2, Loader2, Lock, Upload, X } from "lucide-react";
 import { useStudio } from "@/lib/studio-context";
-import { startAdCreative, pollAdCreative } from "@/lib/studio-ad.functions";
+import { startAdCreative, pollAdCreative, readAdLink } from "@/lib/studio-ad.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { uploadMedia } from "@/lib/media-upload";
 import { directDownloadUrl } from "@/lib/download-url";
@@ -66,6 +66,13 @@ function Field(props: { label: string; value: string; onChange: (v: string) => v
 function AdTool() {
   const start = useServerFn(startAdCreative);
   const poll = useServerFn(pollAdCreative);
+  const readLink = useServerFn(readAdLink);
+  const [mode, setMode] = useState<"link" | "photos">("link");
+  const [url, setUrl] = useState("");
+  const [reading, setReading] = useState(false);
+  const [found, setFound] = useState<{ name: string; source: string; colors: { name: string; image: string }[] } | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [modelShots, setModelShots] = useState(true);
   const [photos, setPhotos] = useState<{ file: File; preview: string }[]>([]);
   const [style, setStyle] = useState<Style>("price_panel");
   const [f, setF] = useState({
@@ -116,8 +123,55 @@ function AdTool() {
     setPhotos(next);
   };
 
+  const fetchLink = async () => {
+    setErr(null);
+    if (!url.trim()) return setErr("Cola o link da página do produto.");
+    setReading(true);
+    try {
+      const r = await readLink({ data: { url: url.trim() } });
+      // Sem cores na loja: cada foto conta como uma cor (escolhes tu quais).
+      const colors = r.colors.length >= 2 ? r.colors : r.images.map((image, i) => ({ name: `Foto ${i + 1}`, image }));
+      if (colors.length < 2) throw new Error("Não encontrei fotos suficientes neste link. Junta as fotos à mão.");
+      setFound({ name: r.name, source: r.source, colors });
+      setPicked(colors.slice(0, 3).map((c) => c.image));
+      setF((p) => ({
+        ...p,
+        productName: p.productName || r.name.slice(0, 60),
+        newPrice: p.newPrice || (r.price ?? ""),
+        oldPrice: p.oldPrice || (r.oldPrice ?? ""),
+        brandName: p.brandName || (r.brand ?? "").slice(0, 40),
+      }));
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setReading(false);
+    }
+  };
+
+  const togglePick = (image: string) =>
+    setPicked((p) => (p.includes(image) ? p.filter((x) => x !== image) : p.length >= 4 ? p : [...p, image]));
+
   const submit = async () => {
     setErr(null);
+    if (mode === "link") {
+      const chosen = (found?.colors ?? []).filter((c) => picked.includes(c.image));
+      if (chosen.length < 2) return setErr("Escolhe pelo menos 2 cores.");
+      if (!f.brandName.trim()) return setErr("Escreve o nome da marca.");
+      setBusy(true);
+      try {
+        const clean = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim() || undefined])) as Record<string, string | undefined>;
+        const res = await start({
+          data: { linkColors: chosen.map((c) => ({ name: c.name.slice(0, 40), image: c.image })), modelShots, options: { style, ...clean, brandName: f.brandName.trim() } },
+        });
+        setState({ status: "pending", done: 0, total: chosen.length + 1, verticalUrl: null, feedUrl: null, error: null });
+        setAssetId(res.assetId);
+      } catch (e) {
+        setErr(e instanceof Error ? e.message : String(e));
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     if (photos.length < 2) return setErr("Escolhe pelo menos 2 fotos (uma por cor).");
     if (!f.brandName.trim()) return setErr("Escreve o nome da marca.");
     setBusy(true);
@@ -145,12 +199,93 @@ function AdTool() {
       <div>
         <h1 className="text-2xl font-bold">Anúncio que vende</h1>
         <p className="text-sm text-muted-foreground">
-          Uma foto por cor, com a mesma pessoa e o mesmo cenário. O Studio filma o mesmo gesto em cada cor e corta entre elas, como nos anúncios validados. Teste: só tu vês esta página.
+          Cola o link do produto (ou junta uma foto por cor). O Studio filma o mesmo gesto em cada cor e corta entre elas, como nos anúncios validados. Teste: só tu vês esta página.
         </p>
       </div>
 
       {!assetId && (
         <>
+          <div className="flex gap-2">
+            {(
+              [
+                { id: "link", label: "Link do produto" },
+                { id: "photos", label: "As minhas fotos" },
+              ] as const
+            ).map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setMode(m.id)}
+                className={cn(
+                  "rounded-full px-4 py-2 text-sm font-semibold ring-1",
+                  mode === m.id ? "bg-primary text-primary-foreground ring-primary" : "bg-surface-2 ring-border",
+                )}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+
+          {mode === "link" && (
+            <section className="flex flex-col gap-3 rounded-[20px] bg-surface-1 p-4 ring-1 ring-border">
+              <h2 className="text-sm font-bold">1. Link da página do produto</h2>
+              <div className="flex gap-2">
+                <input
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && void fetchLink()}
+                  placeholder="https://aloja.com/products/camisola"
+                  className="min-w-0 flex-1 rounded-xl bg-surface-2 px-3 py-2 text-sm ring-1 ring-border outline-none focus:ring-primary/60"
+                />
+                <button
+                  type="button"
+                  onClick={fetchLink}
+                  disabled={reading}
+                  className="flex items-center gap-2 rounded-xl bg-surface-2 px-4 py-2 text-sm font-semibold ring-1 ring-border disabled:opacity-60"
+                >
+                  {reading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Link2 className="h-4 w-4" />}
+                  Buscar
+                </button>
+              </div>
+              {found && (
+                <>
+                  <p className="text-xs text-muted-foreground">
+                    {found.name} · {found.source}. Escolhe 2 a 4 cores ({picked.length} escolhidas).
+                  </p>
+                  <div className="flex flex-wrap gap-3">
+                    {found.colors.map((c) => {
+                      const on = picked.includes(c.image);
+                      return (
+                        <button
+                          key={c.image}
+                          type="button"
+                          onClick={() => togglePick(c.image)}
+                          className={cn("relative w-24 overflow-hidden rounded-xl text-left ring-2 transition", on ? "ring-primary" : "ring-transparent opacity-70")}
+                        >
+                          <img src={c.image} alt={c.name} referrerPolicy="no-referrer" className="h-32 w-24 bg-white object-cover" />
+                          <div className="truncate bg-surface-2 px-2 py-1 text-[11px] font-semibold">{c.name}</div>
+                          {on && (
+                            <span className="absolute right-1 top-1 rounded-full bg-primary p-0.5 text-primary-foreground">
+                              <Check className="h-3 w-3" />
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <label className="flex items-start gap-2 text-xs text-muted-foreground">
+                    <input type="checkbox" checked={modelShots} onChange={(e) => setModelShots(e.target.checked)} className="mt-0.5" />
+                    <span>
+                      Criar primeiro uma foto com a mesma pessoa e o mesmo cenário em cada cor (recomendado: as fotos das lojas costumam ser diferentes entre cores, e o
+                      corte entre cores só fica bem com a mesma pose).
+                    </span>
+                  </label>
+                </>
+              )}
+            </section>
+          )}
+
+          {mode === "photos" && (
           <section className="flex flex-col gap-3 rounded-[20px] bg-surface-1 p-4 ring-1 ring-border">
             <h2 className="text-sm font-bold">1. Fotos (2 a 4, uma por cor)</h2>
             <div className="flex flex-wrap gap-3">
@@ -176,6 +311,7 @@ function AdTool() {
               )}
             </div>
           </section>
+          )}
 
           <section className="flex flex-col gap-3 rounded-[20px] bg-surface-1 p-4 ring-1 ring-border">
             <h2 className="text-sm font-bold">2. Estilo do texto</h2>
@@ -211,6 +347,9 @@ function AdTool() {
           </section>
 
           {err && <p className="text-sm text-destructive">{err}</p>}
+          {busy && mode === "link" && modelShots && (
+            <p className="text-xs text-muted-foreground">A criar a foto de cada cor com a mesma pessoa (1 a 2 minutos). Não feches a página.</p>
+          )}
           <button
             type="button"
             disabled={busy}
@@ -218,7 +357,7 @@ function AdTool() {
             className="flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-bold text-primary-foreground disabled:opacity-60"
           >
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-            Gerar anúncio ({photos.length || 2} cores + detalhe)
+            Gerar anúncio ({(mode === "link" ? picked.length : photos.length) || 2} cores + detalhe)
           </button>
         </>
       )}
@@ -228,7 +367,7 @@ function AdTool() {
           {state.status === "pending" && (
             <div className="flex items-center gap-3 text-sm">
               <Loader2 className="h-5 w-5 animate-spin text-primary" />
-              A filmar as cores: {state.done} de {state.total} planos prontos. Demora uns minutos; podes deixar esta página aberta.
+              A preparar as fotos e a filmar as cores: {state.done} de {state.total} planos prontos. Demora uns minutos; podes deixar esta página aberta.
             </div>
           )}
           {state.status === "failed" && <p className="text-sm text-destructive">{state.error}</p>}
