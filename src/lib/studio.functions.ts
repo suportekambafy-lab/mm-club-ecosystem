@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { STUDIO_COSTS, IMAGE_FORMATS, videoSegments, videoCost, personSwapCost, SWAP_VOICES, SWAP_MAX_SECONDS, SWAP_MIN_SECONDS, type ImageFormat, type ImageStyle, type PeoplePreset, type SceneMode, type ConversionHook, type VideoStyle, type VideoFormat } from "./studio-config";
-import { buildImagePrompt, buildVideoPrompt, type BrandDna, type ProductCtx } from "./studio-prompt";
+import { buildImagePrompt, buildVideoPrompt, isWearableProduct, physicalRealismRequirement, WEARABLE_ACTION, type BrandDna, type ProductCtx } from "./studio-prompt";
 import { consistencyBlock, pickContinuityStrategy, type ConsistencyLock } from "./studio-consistency";
 import { localeDirective, normalizeLegacyLocale, normalizeLegacyVoice, VOICE_GENDERS } from "./studio-languages";
 
@@ -682,7 +682,7 @@ function extendPrompt(base: string, index: number, total: number, speech = ""): 
       ? "This is the final part: close the scene naturally, with the person still in frame showing the product (no cut to a separate product shot)."
       : "Keep the action going; the video will be continued again afterwards.";
   const take = " One continuous take: no cuts, no jump to a close-up, no change of camera angle or framing.";
-  return `${position}${take} Continuity is critical: start exactly where the previous part ended, with the same person holding the same product in the same hand. The product never appears, disappears, jumps or changes between frames. No captions or on-screen text. Original brief, for context only (keep the same people, product, language and voice): ${base}.${speech}`;
+  return `${position}${take} Continuity is critical: start exactly where the previous part ended, with the same person and the product in exactly the same place and state (held in the same hand, or worn the same way). The product never appears, disappears, jumps or changes between frames. Movements stay slow and simple; hands never pass through clothing or objects, and garments are not zipped, unzipped or buttoned. No captions or on-screen text. Original brief, for context only (keep the same people, product, language and voice): ${base}.${speech}`;
 }
 
 
@@ -792,9 +792,13 @@ export const startVideoGeneration = createServerFn({ method: "POST" })
           : "The attached reference image(s) define the EXACT hero product: identical shape, colours, label, typography, packaging and proportions in every frame. Never invent a different product.",
       );
     }
+    const wearable = isWearableProduct(product);
+    if (cast && cast !== "none") hardRequirements.push(physicalRealismRequirement(wearable));
     if (avatar) {
       const { AVATAR_ACTIONS } = await import("./studio-config");
-      const action = AVATAR_ACTIONS.find((a) => a.id === (data.avatarAction ?? "hold"))?.en ?? AVATAR_ACTIONS[0].en;
+      const pickedAction = AVATAR_ACTIONS.find((a) => a.id === (data.avatarAction ?? "hold"))?.en ?? AVATAR_ACTIONS[0].en;
+      // Roupa/calçado: segurar ou "usar" levava a pessoa a mexer no fecho (e o fecho não fechava).
+      const action = wearable && data.avatarAction !== "unboxing" ? WEARABLE_ACTION : pickedAction;
       refs.splice(1);
       refs.push(avatar.ref);
       hardRequirements.push(

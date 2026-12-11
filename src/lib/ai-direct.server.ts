@@ -132,6 +132,16 @@ async function geminiVideo(original: Fetch, request: Request, path: string): Pro
     const seconds = Number(body.seconds ?? 8) || 8;
     const aspect = ASPECTS[String(body.size ?? "")] ?? "16:9";
     const extendFrom = typeof body.extend_from === "string" && /^[A-Za-z0-9_-]+$/.test(body.extend_from) ? body.extend_from : null;
+    // Formato, duração e resolução pedidos de forma explícita (antes iam só no texto, e o
+    // Gemini podia ignorar o 9:16). Resolução: 720p por defeito; GEMINI_VIDEO_RESOLUTION=1080p
+    // pede a versão ampliada pela Google (custa ~50% mais por segundo).
+    const resolution = env("GEMINI_VIDEO_RESOLUTION");
+    const responseFormat: Record<string, string> = {
+      type: "video",
+      aspect_ratio: aspect === "9:16" ? "9:16" : "16:9",
+      duration: `${Math.min(15, Math.max(3, Math.round(seconds)))}s`,
+    };
+    if (resolution && /^(360p|720p|1080p|4k)$/.test(resolution)) responseFormat.resolution = resolution;
     if (extendFrom) {
       const res = await original(`${GEMINI_BASE}/interactions`, {
         method: "POST",
@@ -140,6 +150,8 @@ async function geminiVideo(original: Fetch, request: Request, path: string): Pro
           model,
           background: true,
           previous_interaction_id: extendFrom,
+          // Continuação: duração e formato vêm do vídeo anterior; só a resolução, se escolhida.
+          ...(responseFormat.resolution ? { response_format: { type: "video", resolution: responseFormat.resolution } } : {}),
           input: `Continue this exact video seamlessly for ${seconds} more seconds, with no cut or visual reset: same people, same product, same place, same lighting, same camera style and same voice. ${String(body.prompt ?? "")}`,
         }),
       });
@@ -169,7 +181,7 @@ async function geminiVideo(original: Fetch, request: Request, path: string): Pro
     const res = await original(`${GEMINI_BASE}/interactions`, {
       method: "POST",
       headers,
-      body: JSON.stringify({ model, background: true, input }),
+      body: JSON.stringify({ model, background: true, input, response_format: responseFormat }),
     });
     const out: any = await res.json().catch(() => null);
     if (!res.ok || !out?.id) return json(res.ok ? 502 : res.status, { error: { message: out?.error?.message ?? "Gemini video request failed" } });

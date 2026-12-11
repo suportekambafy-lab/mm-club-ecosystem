@@ -225,3 +225,30 @@ export function buildVideoPrompt(input: {
   return parts.join(" ");
 
 }
+
+// ---- Realismo físico nos vídeos com pessoas ----
+// Os modelos de vídeo falham sobretudo em gestos finos das mãos (fechos, botões, atacadores):
+// a mão atravessa a roupa ou o fecho "sobe" sem fechar. Pedimos gestos simples e contactos reais.
+
+const WEARABLE_RE =
+  /\b(roupa|vestu[aá]rio|moda|casaco|casacos|camisola|camisolas|camisa|camisas|t-?shirt|sweat|sweatshirt|hoodie|moletom|blusa|blus[aã]o|jaqueta|jaquetas|cardigan|malha|pullover|su[eé]ter|vestido|saia|cal[cç]as|cal[cç][aã]o|jeans|cal[cç]ado|sapato|sapatos|t[eé]nis|sapatilhas|botas|chinelos|bon[eé]|chap[eé]u|gorro|cachecol|luvas|cinto|meias|lingerie|pijama|fato|blazer|colete|apparel|clothing|clothes|fashion|jacket|sweater|shirt|dress|skirt|pants|trousers|shoes|sneakers|boots|hat|cap|zip|zipper|fecho)\b/i;
+
+/** O produto é algo que se veste/calça (então a pessoa usa-o vestido, não o segura). */
+export function isWearableProduct(product: { name?: string | null; category?: string | null; notes?: string | null } | null | undefined): boolean {
+  if (!product) return false;
+  return WEARABLE_RE.test([product.name, product.category, product.notes].filter(Boolean).join(" "));
+}
+
+/** Ação do avatar quando o produto é roupa/calçado: vestida, sem mexer em fechos ou botões. */
+export const WEARABLE_ACTION =
+  "wears the product (already put on, exactly as in the reference) and moves naturally: a relaxed smile, a slow quarter turn to show the fit, maybe one or two calm steps; hands stay relaxed at the sides, in pockets or lightly smoothing the fabric";
+
+/** Regras de física para qualquer vídeo com pessoas ou mãos. */
+export function physicalRealismRequirement(wearable: boolean): string {
+  const base =
+    "PHYSICAL REALISM: every movement is slow, simple and physically correct. Hands and fingers never pass through clothing, the product, the body or any object; every touch has real contact and real weight. Keep hand gestures few and simple, no complex finger manipulation.";
+  const garment = wearable
+    ? " The garment keeps exactly the same state in every frame as in the reference (open stays open, closed stays closed): nobody zips, unzips, buttons, unbuttons or ties it, and the hands never grab the zipper pull or the buttons."
+    : " Do not open, close, zip, button or tie anything unless the brief explicitly asks for it.";
+  return base + garment;
+}

@@ -170,6 +170,7 @@ describe("direct AI providers", () => {
     expect(sent.model).toBe("gemini-omni-1.2-flash");
     expect(sent.background).toBe(true);
     expect(sent.input).toContain("6 second video in 9:16");
+    expect(sent.response_format).toEqual({ type: "video", aspect_ratio: "9:16", duration: "6s" });
     expect(calls[1].url).toBe("https://generativelanguage.googleapis.com/v1beta/interactions/v1_abc");
     expect(((await status.json()) as { status: string }).status).toBe("completed");
     expect(await content.text()).toBe("mp4");
@@ -195,6 +196,7 @@ describe("direct AI providers", () => {
     const sent = JSON.parse(calls[0].body);
     expect(sent.previous_interaction_id).toBe("v1_first");
     expect(sent.input).toContain("Continue this exact video seamlessly for 10 more seconds");
+    expect(sent.response_format).toBeUndefined();
     const content = await fetch("https://ai.gateway.lovable.dev/v1/videos/v1_ext/content");
     expect(await content.text()).toBe("full");
   });
