@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { campaignStats, lostReasons, personStats, toExcelCsv } from "./performance-rules";
+import { callResult, callTotals, campaignStats, lostReasons, personStats, toExcelCsv, withCommercialSales } from "./performance-rules";
 
 const lead = (o: Partial<Parameters<typeof personStats>[0][number]>) => ({ call_scheduled_by: "lysa", responsavel_id: "victor", call_outcome: null, status: "call_marcada", sale_amount_cents: null, ...o });
 
@@ -32,3 +32,31 @@ describe("performance", () => {
     expect(toExcelCsv([["a;b", "=1+1"], [1, 2]])).toBe('﻿"a;b";\'=1+1\r\n1;2');
   });
 });
+
+describe("calls com a mesma regra em todo o Comercial", () => {
+  const now = Date.parse("2026-12-11T14:00:00.000Z");
+  it("separa por acontecer de sem resultado pela hora da call", () => {
+    expect(callResult({ call_outcome: null, status: "call_marcada", call_scheduled_at: "2026-12-12T10:00:00.000Z" }, now)).toBe("upcoming");
+    expect(callResult({ call_outcome: null, status: "call_marcada", call_scheduled_at: "2026-12-10T10:00:00.000Z" }, now)).toBe("pending");
+    expect(callResult({ call_outcome: null, status: "fechou", call_scheduled_at: "2026-12-10T10:00:00.000Z" }, now)).toBe("held");
+  });
+  it("os totais somam sempre o número de calls", () => {
+    const t = callTotals([
+      { call_outcome: "realizada", status: "call_marcada", call_scheduled_at: "2026-12-09T10:00:00.000Z" },
+      { call_outcome: "faltou", status: "call_marcada", call_scheduled_at: "2026-12-09T11:00:00.000Z" },
+      { call_outcome: null, status: "call_marcada", call_scheduled_at: "2026-12-09T12:00:00.000Z" },
+      { call_outcome: null, status: "call_marcada", call_scheduled_at: "2026-12-20T12:00:00.000Z" },
+    ], now);
+    expect(t).toEqual({ calls: 4, held: 1, noShow: 1, rescheduled: 0, pending: 1, upcoming: 1 });
+    expect(t.held + t.noShow + t.rescheduled + t.pending + t.upcoming).toBe(t.calls);
+  });
+  it("vendas por pessoa vêm das vendas do Comercial, incluindo as que não têm closer", () => {
+    const stats = personStats([lead({ call_outcome: "realizada" }), lead({ call_outcome: "realizada", status: "fechou", sale_amount_cents: 35000 })], "responsavel_id", now);
+    const out = withCommercialSales(stats, [{ personId: "victor", cents: 100000 }, { personId: "aquila", cents: 60000 }, { personId: null, cents: 70000 }], true);
+    expect(out.map(s => [s.id, s.sales, s.revenueCents])).toEqual([["victor", 1, 100000], [null, 1, 70000], ["aquila", 1, 60000]]);
+    expect(out[0].closeRate).toBe(0.5);
+    expect(out.reduce((t, s) => t + s.revenueCents, 0)).toBe(230000);
+    expect(withCommercialSales(stats, [{ personId: null, cents: 70000 }], false).some(s => s.id === null)).toBe(false);
+  });
+});
+

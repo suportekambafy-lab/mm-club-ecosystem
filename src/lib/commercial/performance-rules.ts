@@ -5,6 +5,8 @@ export type BookedLead = {
   call_outcome: string | null;
   status: string;
   sale_amount_cents: number | null;
+  /** Data e hora da call. Sem ela, uma call sem resultado conta como "sem resultado". */
+  call_scheduled_at?: string | null;
 };
 export type CreatedLead = { utm_campaign: string | null; utm_source: string | null; call_booked_at: string | null; status: string; sale_amount_cents: number | null };
 
@@ -14,7 +16,10 @@ export type PersonStats = {
   held: number;
   noShow: number;
   rescheduled: number;
+  /** Sem resultado: a call já passou e ninguém registou o que aconteceu. */
   pending: number;
+  /** Por acontecer: a call ainda não chegou. */
+  upcoming: number;
   sales: number;
   revenueCents: number;
   showRate: number | null;
@@ -25,11 +30,45 @@ export type CampaignStats = { campaign: string; leads: number; calls: number; sa
 const rate = (a: number, b: number) => (b > 0 ? a / b : null);
 
 function blank(id: string | null): PersonStats {
-  return { id, calls: 0, held: 0, noShow: 0, rescheduled: 0, pending: 0, sales: 0, revenueCents: 0, showRate: null, closeRate: null };
+  return { id, calls: 0, held: 0, noShow: 0, rescheduled: 0, pending: 0, upcoming: 0, sales: 0, revenueCents: 0, showRate: null, closeRate: null };
+}
+
+export type CallResult = "held" | "noShow" | "rescheduled" | "pending" | "upcoming";
+/**
+ * O que aconteceu a uma call, com a mesma regra em todo o Comercial (Início, Números da equipa, Agenda):
+ * realizada (ou o lead fechou venda), faltou, remarcada, por acontecer (ainda não chegou a hora) ou sem resultado.
+ */
+export function callResult(l: Pick<BookedLead, "call_outcome" | "status" | "call_scheduled_at">, now = Date.now()): CallResult {
+  if (l.call_outcome === "realizada" || l.status === "fechou") return "held";
+  if (l.call_outcome === "faltou") return "noShow";
+  if (l.call_outcome === "remarcada") return "rescheduled";
+  return l.call_scheduled_at && Date.parse(l.call_scheduled_at) > now ? "upcoming" : "pending";
+}
+
+/** Totais das calls: agendadas = realizadas + faltas + remarcadas + sem resultado + por acontecer. */
+export function callTotals(leads: Pick<BookedLead, "call_outcome" | "status" | "call_scheduled_at">[], now = Date.now()) {
+  const t = { calls: leads.length, held: 0, noShow: 0, rescheduled: 0, pending: 0, upcoming: 0 };
+  for (const l of leads) t[callResult(l, now)] += 1;
+  return t;
+}
+
+/**
+ * Troca as vendas contadas pelos leads pelas vendas do Comercial (as mesmas da página Vendas),
+ * para o faturamento por pessoa bater com o resto. Quem vendeu sem ter calls no período também aparece.
+ */
+export function withCommercialSales(stats: PersonStats[], sales: { personId: string | null; cents: number }[], includeUnassigned: boolean): PersonStats[] {
+  const map = new Map<string | null, PersonStats>(stats.map(s => [s.id, { ...s, sales: 0, revenueCents: 0 }]));
+  for (const sale of sales) {
+    if (!sale.personId && !includeUnassigned) continue;
+    const s = map.get(sale.personId) ?? blank(sale.personId);
+    s.sales += 1; s.revenueCents += sale.cents;
+    map.set(sale.personId, s);
+  }
+  return [...map.values()].map(s => ({ ...s, closeRate: rate(s.sales, s.held) })).sort((a, b) => b.revenueCents - a.revenueCents || b.calls - a.calls);
 }
 
 /** Uma venda conta como call realizada mesmo sem resultado registado. */
-export function personStats(leads: BookedLead[], key: "call_scheduled_by" | "responsavel_id"): PersonStats[] {
+export function personStats(leads: BookedLead[], key: "call_scheduled_by" | "responsavel_id", now = Date.now()): PersonStats[] {
   const map = new Map<string | null, PersonStats>();
   for (const l of leads) {
     const id = l[key];
@@ -37,10 +76,7 @@ export function personStats(leads: BookedLead[], key: "call_scheduled_by" | "res
     s.calls += 1;
     const sold = l.status === "fechou";
     if (sold) { s.sales += 1; s.revenueCents += l.sale_amount_cents ?? 0; }
-    if (l.call_outcome === "realizada" || sold) s.held += 1;
-    else if (l.call_outcome === "faltou") s.noShow += 1;
-    else if (l.call_outcome === "remarcada") s.rescheduled += 1;
-    else s.pending += 1;
+    s[callResult(l, now)] += 1;
     map.set(id, s);
   }
   return [...map.values()].map(s => ({ ...s, showRate: rate(s.held, s.held + s.noShow), closeRate: rate(s.sales, s.held) })).sort((a, b) => b.revenueCents - a.revenueCents || b.calls - a.calls);

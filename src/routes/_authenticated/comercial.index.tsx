@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { callTotals } from "@/lib/commercial/performance-rules";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { commercialApplicationsOptions, dailyTeamGoalsOptions, monthlyGoalOptions, mySalesOptions } from "@/lib/commercial/queries";
 import { CommercialSalesDialog } from "@/components/commercial/commercial-sales-dialog";
@@ -67,8 +68,10 @@ function CommercialHome() {
   const callsBooked = allLeads.filter(l => inRange(l.call_booked_at as string | null)).length;
   // Resultado das calls pela data da call.
   const callsAt = allLeads.filter(l => inRange(l.call_scheduled_at as string | null));
-  const held = callsAt.filter(l => l.call_outcome === "realizada").length;
-  const missed = callsAt.filter(l => l.call_outcome === "faltou").length;
+  // Mesma regra dos Números da equipa: um lead que fechou venda conta como call realizada.
+  const calls = callTotals(callsAt as never);
+  const held = calls.held;
+  const missed = calls.noShow;
   const workDays = range ? workingDays(range) : 0;
   const r = revenue.data;
   const v = split.data;
@@ -80,10 +83,10 @@ function CommercialHome() {
     { label: "Cash collect (líquido)", value: money(v?.cashCents), hint: v && v.totalCents ? `O que já entrou no caixa · ${pct(v.cashCents, v.totalCents)} do bruto` : "O que já entrou no caixa", tone: "solid" },
     { label: "Vendas fechadas", value: v ? String(v.sales) : split.isError ? "Erro" : "…", hint: "Só vendas do Comercial" },
     { label: "Ticket médio", value: v ? (v.sales ? formatSaleAmount(Math.round(v.totalCents / v.sales)) : "—") : split.isError ? "Erro" : "…", hint: "Faturamento ÷ vendas" },
-    { label: "Calls marcadas", value: String(callsBooked), hint: "Pela data da marcação" },
+    { label: "Calls marcadas", value: String(calls.calls), hint: `Pela data da call · ${calls.pending} sem resultado · ${calls.upcoming} por acontecer` },
     { label: "Calls realizadas", value: String(held), hint: "O lead apareceu" },
     { label: "Realizadas por dia", value: workDays ? (held / workDays).toLocaleString("pt-PT", { maximumFractionDigits: 1 }) : "—", hint: `Média em ${workDays} ${workDays === 1 ? "dia" : "dias"} (seg. a sáb.)` },
-    { label: "Taxa de marcação", value: pct(callsBooked, contacted), hint: `Calls marcadas ÷ ${contacted} leads contactados` },
+    { label: "Taxa de marcação", value: pct(callsBooked, contacted), hint: `${callsBooked} calls marcadas no período ÷ ${contacted} leads contactados` },
     { label: "Comparecimento", value: pct(held, held + missed), hint: "Realizadas ÷ (realizadas + faltas)" },
     { label: "No-show", value: pct(missed, held + missed), hint: `${missed} ${missed === 1 ? "falta" : "faltas"}` },
     { label: "Conversão", value: v ? pct(v.sales, held) : "…", hint: "Vendas ÷ calls realizadas" },

@@ -37,7 +37,8 @@ const CLS_STYLE: Record<string, string> = {
 type Lead = Record<string, any>;
 const dayKey = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Lisbon" }).format(d);
 
-export function AplicacoesPage({ commercial = false }: { commercial?: boolean }) {
+/** `ownNumbers`: quem vê só os seus leads (SDR e closer) lê "Os meus números" em vez dos números da equipa toda. */
+export function AplicacoesPage({ commercial = false, ownNumbers = false }: { commercial?: boolean; ownNumbers?: boolean }) {
   const fetchFn = useServerFn(listLeads);
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({ queryKey: ["aplicacao-leads"], queryFn: () => fetchFn(), refetchInterval: 15_000 });
@@ -188,7 +189,7 @@ export function AplicacoesPage({ commercial = false }: { commercial?: boolean })
 
       </>}
 
-      {commercial && <TeamNumbers leads={leads} followUps={leads.filter(l => boardStage(l as PipelineLead, proposals[l.id], payments[l.id]) === "follow_up").length} />}
+      {commercial && <TeamNumbers own={ownNumbers} leads={leads} followUps={leads.filter(l => boardStage(l as PipelineLead, proposals[l.id], payments[l.id]) === "follow_up").length} />}
 
       <div className="space-y-3">
       <div role="group" aria-label="Vistas guardadas" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
@@ -485,7 +486,7 @@ type Span = "hoje" | "semana" | "mes";
 const SPANS: [Span, string][] = [["hoje", "Hoje"], ["semana", "Semana"], ["mes", "Mês"]];
 
 /** Números da equipa no topo do Kanban (Hoje / Semana / Mês), contados a partir dos próprios leads. */
-function TeamNumbers({ leads, followUps }: { leads: Lead[]; followUps: number }) {
+function TeamNumbers({ leads, followUps, own = false }: { leads: Lead[]; followUps: number; own?: boolean }) {
   const [span, setSpan] = useState<Span>("hoje");
   const today = dayKey(new Date());
   const noon = new Date(`${today}T12:00:00Z`);
@@ -510,7 +511,7 @@ function TeamNumbers({ leads, followUps }: { leads: Lead[]; followUps: number })
   ];
   return <section aria-label="Números da equipa" className="rounded-2xl bg-card p-4 ring-1 ring-border">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <p className="text-sm font-semibold">Números da equipa <span className="ml-1.5 text-xs font-normal text-muted-foreground">Contam pelo Kanban e atualizam quando arrastas um cartão.</span></p>
+      <p className="text-sm font-semibold">{own ? "Os meus números" : "Números da equipa"} <span className="ml-1.5 text-xs font-normal text-muted-foreground">{own ? "Só os leads que estão contigo. Atualizam quando arrastas um cartão." : "Contam pelo Kanban e atualizam quando arrastas um cartão."}</span></p>
       <div role="tablist" aria-label="Período" className="flex items-center gap-0.5 rounded-lg bg-surface-1 p-0.5 ring-1 ring-border">
         {SPANS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={span === k} onClick={() => setSpan(k)} className={cn("rounded-md px-3 py-1 text-xs font-medium", span === k ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground")}>{l}</button>)}
       </div>
