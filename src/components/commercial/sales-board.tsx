@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { StaffAvatar } from "@/components/commercial/staff-avatar";
 import { listCommercialSales, setSaleCommercial } from "@/lib/commercial/commercial-sales.functions";
+import { recurringCashflowReport } from "@/lib/commercial/crm.functions";
 import { ORIGIN_LABEL } from "@/lib/commercial/commercial-scope-rules";
 import {
   PAY_KIND_LABEL, SALES_PERIODS, SALE_STATE_LABEL, daysToRange, monthChoices, payKind, payLabel, periodDays, saleMonth, saleState, summarizeSales,
@@ -135,6 +136,18 @@ export function SalesBoard({ tab, readOnly = false }: { tab: "geral" | "registo"
     ["Por receber", q.data ? formatSaleAmount(t.pendingCents) : "…", t.partial ? `${t.partial} ${t.partial === 1 ? "venda com prestações" : "vendas com prestações"} por pagar` : ""],
     ["Vendas", q.data ? String(t.count) : "…", q.data ? `${t.avista} à vista · ${t.recorrente} ${t.recorrente === 1 ? "recorrente" : "recorrentes"}${t.manual ? ` · ${t.manual} à mão` : ""} · lives e links diretos fora` : ""],
   ];
+  // Caixa do período: o que entrou de facto nestas datas, separando as vendas do período das prestações de meses anteriores.
+  const flowFn = useServerFn(recurringCashflowReport);
+  const flow = useQuery({ queryKey: ["commercial-recurring-cashflow", range?.fromIso, range?.toIso], queryFn: () => flowFn({ data: range! }), enabled: Boolean(range) && tab === "geral", refetchInterval: 60_000 });
+  const firstCents = commercial.reduce((sum, s) => sum + (s.firstCents ?? Math.min(s.cents, s.grossCents)), 0);
+  const f = flow.data;
+  const fromPeriod = f ? firstCents + f.receivedSameCents : null;
+  const cashTiles: [string, string, string][] = [
+    ["Caixa do período", f && fromPeriod != null ? formatSaleAmount(fromPeriod + f.receivedOlderCents) : flow.isError ? "Erro" : "…", "tudo o que entrou nestas datas"],
+    ["Das vendas deste período", fromPeriod != null ? formatSaleAmount(fromPeriod) : "…", f && f.pendingSameCents > 0 ? `ainda ${formatSaleAmount(f.pendingSameCents)} previstos nestas datas` : "entradas e prestações já pagas"],
+    ["Recorrentes de meses anteriores", f ? formatSaleAmount(f.receivedOlderCents) : "…", f ? `recebido de ${formatSaleAmount(f.expectedOlderCents)} previstos` : ""],
+    ["Falta entrar dos anteriores", f ? formatSaleAmount(f.pendingOlderCents + f.overdueOlderCents) : "…", f ? (f.overdueOlderCents > 0 ? `${formatSaleAmount(f.overdueOlderCents)} em atraso` : `${f.items.filter(i => i.kind === "prevista").length} prestações por cobrar nestas datas`) : ""],
+  ];
   const groups = useMemo(() => {
     const m = new Map<string, { label: string; rows: Sale[] }>();
     for (const s of filtered) { const { key, label } = saleMonth(s.at); const g = m.get(key) ?? { label, rows: [] }; g.rows.push(s); m.set(key, g); }
@@ -144,6 +157,25 @@ export function SalesBoard({ tab, readOnly = false }: { tab: "geral" | "registo"
   return <div className="space-y-4">
     {control}
     {tab === "geral" && <Tiles items={tiles} />}
+    {tab === "geral" && range && <section aria-label="Caixa do período" className="space-y-2">
+      <p className="text-sm font-semibold">Caixa do período <span className="ml-1.5 text-xs font-normal text-muted-foreground">O que entrou nestas datas e o que ainda é suposto entrar dos recorrentes de meses anteriores. Não muda com os filtros.</span></p>
+      <Tiles items={cashTiles} />
+      {f && f.items.length > 0 && <details className="rounded-2xl border border-border bg-card">
+        <summary className="cursor-pointer px-5 py-3 text-sm font-medium">Prestações de meses anteriores nestas datas ({f.items.length})</summary>
+        <div className="overflow-x-auto border-t border-border"><table className="w-full min-w-[720px] text-sm">
+          <thead className="bg-muted/40"><tr>{["Data", "Cliente", "Produto", "Prestação", "Responsável", "Estado"].map(h => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Valor</th></tr></thead>
+          <tbody>{f.items.map(i => <tr key={`${i.subscriptionId}-${i.kind}-${i.cycle}`} className="border-t border-border">
+            <td className="px-4 py-3 tabular-nums text-muted-foreground">{i.at ? day(i.at) : "—"}</td>
+            <td className="max-w-[220px] truncate px-4 py-3 font-medium">{i.buyer ?? "Cliente"}</td>
+            <td className="max-w-[170px] truncate px-4 py-3 text-muted-foreground">{i.product ?? "—"}</td>
+            <td className="px-4 py-3 tabular-nums">{i.cycle}{i.cycles ? `/${i.cycles}` : ""}</td>
+            <td className="max-w-[180px] px-4 py-3"><Person id={i.sellerId} name={i.seller} empty="Sem responsável" /></td>
+            <td className="px-4 py-3"><Pill className={i.kind === "recebida" ? STATE_CLS.pago : i.kind === "atraso" ? STATE_CLS.atraso : STATE_CLS.parcial}>{i.kind === "recebida" ? "Recebida" : i.kind === "atraso" ? "Em atraso" : "Por cobrar"}</Pill></td>
+            <td className="px-4 py-3 text-right font-semibold tabular-nums">{formatSaleAmount(i.cents)}</td>
+          </tr>)}</tbody>
+        </table></div>
+      </details>}
+    </section>}
     {tab === "registo" && <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
       {(["avista", "recorrente", "manual"] as PayKind[]).map(k => <span key={k} className="flex items-center gap-1.5"><span className={cn("h-2 w-2 rounded-full", KIND_DOT[k])} />{PAY_KIND_LABEL[k]} <b className="font-semibold text-foreground">{t[k]}</b></span>)}
       <span>Verde: pago à vista · Azul: recorrente · Cinzento: fechada no Kanban sem pagamento MMpay</span>

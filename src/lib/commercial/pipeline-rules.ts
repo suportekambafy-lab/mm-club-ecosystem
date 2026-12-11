@@ -184,3 +184,13 @@ export function leadSource(lead: PipelineLead): string {
   const pretty: Record<string, string> = { ig: "Instagram", instagram: "Instagram", fb: "Facebook", facebook: "Facebook", yt: "YouTube", youtube: "YouTube", google: "Google", tiktok: "TikTok" };
   return `Aplicação · ${pretty[s.toLowerCase()] ?? s}`;
 }
+
+/** Dias que um lead perdido fica no Kanban. Depois sai do quadro, mas continua na Lista e nos números. */
+export const LOST_VISIBLE_DAYS = 5;
+/** Lead perdido há mais de 5 dias (pela última alteração): já não aparece na coluna Perdido do Kanban. */
+export function lostLongAgo(lead: { status?: string | null; updated_at?: string | null; created_at?: string | null }, now = Date.now()): boolean {
+  if (lead.status !== "perdido") return false;
+  const at = Date.parse(String(lead.updated_at ?? lead.created_at ?? ""));
+  return Number.isFinite(at) && now - at > LOST_VISIBLE_DAYS * 86_400_000;
+}
+

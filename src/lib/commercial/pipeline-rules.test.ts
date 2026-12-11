@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { boardStage, nextAction, timeAgo, type PipelineLead } from "./pipeline-rules";
+import * as pipelineExtra from "./pipeline-rules";
 
 const lead = (patch: Partial<PipelineLead>): PipelineLead => ({ id: "1", status: "novo", created_at: "2026-12-11T08:00:00.000Z", ...patch });
 const link = { amountCents: 49700, title: "MM Club", createdAt: "2026-12-10T10:00:00.000Z" };
@@ -51,3 +52,15 @@ describe("pipeline board", () => {
     expect(nextAction(lead({ status: "call_marcada", call_outcome: "realizada", call_scheduled_at: "2026-12-10T14:00:00.000Z", updated_at: "2026-12-11T10:00:00.000Z" }), null, now).late).toBe(false);
   });
 });
+
+describe("perdidos no Kanban", () => {
+  const now = Date.parse("2026-12-11T16:00:00.000Z");
+  it("sai do quadro ao fim de 5 dias sem alterações", () => {
+    expect(pipelineExtra.lostLongAgo({ status: "perdido", updated_at: "2026-12-05T10:00:00.000Z" }, now)).toBe(true);
+    expect(pipelineExtra.lostLongAgo({ status: "perdido", updated_at: "2026-12-08T10:00:00.000Z" }, now)).toBe(false);
+  });
+  it("só se aplica a perdidos", () => {
+    expect(pipelineExtra.lostLongAgo({ status: "em_contato", updated_at: "2026-11-01T10:00:00.000Z" }, now)).toBe(false);
+  });
+});
+

@@ -11,6 +11,8 @@ export type SaleRow = {
   cents: number;
   /** Valor contratado (faturamento bruto): o total do plano quando é parcelado, senão o valor pago. */
   grossCents: number;
+  /** O que entrou no momento da venda (primeiro pagamento, ou o valor do fecho à mão), sem prestações seguintes. */
+  firstCents?: number;
   origin: SaleOrigin;
   buyer: string | null;
   email: string | null;
@@ -138,6 +140,7 @@ export async function loadSales(from: string, to: string): Promise<SaleRow[]> {
       id: p.id, kind: "mmpay", at, origin,
       // Fora do Comercial mostra-se só o pagamento; no Comercial, o contratado e o que já entrou.
       cents: commercial ? p.amount_cents + extra.cents : p.amount_cents,
+      firstCents: p.amount_cents,
       grossCents: commercial && sub ? contractCents({ paidCents: p.amount_cents, ...sub }) : p.amount_cents,
       buyer: p.name ?? null, email: p.email ?? null, product: p.mmpay_links?.title ?? null,
       method: p.payment_method ?? null,
@@ -157,7 +160,7 @@ export async function loadSales(from: string, to: string): Promise<SaleRow[]> {
     ...leadSales.map(({ lead: l, payment: p }): SaleRow => p
       ? fromPayment(p, "closer", saleCountsAt(p.paid_at, l.sale_closed_at), l.sale_closed_by ?? p.seller_id ?? null, l.id, true, l.call_scheduled_by ?? null)
       : {
-        id: l.id, kind: "lead", at: l.sale_closed_at, cents: l.sale_amount_cents ?? 0, grossCents: l.sale_amount_cents ?? 0, origin: "manual",
+        id: l.id, kind: "lead", at: l.sale_closed_at, cents: l.sale_amount_cents ?? 0, grossCents: l.sale_amount_cents ?? 0, firstCents: l.sale_amount_cents ?? 0, origin: "manual",
         buyer: l.nome ?? null, email: l.email ?? null, product: null, method: null, plan: null, sellerId: l.sale_closed_by ?? null, sdrId: l.call_scheduled_by ?? null, contactedBy: null, leadId: l.id, byLead: true,
       }),
     ...loosePayments.map(p => fromPayment(p, paymentOrigin(p), p.paid_at, p.seller_id ?? null, p.lead_id ?? null)),

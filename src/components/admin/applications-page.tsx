@@ -23,7 +23,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { csvCell } from "@/lib/security/input-boundaries";
 import { LeadPaymentLinks } from "@/components/commercial/lead-payment-links";
 import { listLeadPaymentProducts } from "@/lib/commercial/lead-payment.functions";
-import { BOARD_LABEL, BOARD_STAGES, boardStage, dayAndTime, lastActivityAt, timeAgo, type BoardStage, type LeadPayment, PIPELINE_STAGES, SAVED_VIEWS, STAGE_LABEL, dealValueCents, idleDays, initials, leadSource, matchesView, nextAction, pipelineStage, type LeadProposal, type PipelineLead, type PipelineStage, type SavedView } from "@/lib/commercial/pipeline-rules";
+import { BOARD_LABEL, BOARD_STAGES, LOST_VISIBLE_DAYS, lostLongAgo, boardStage, dayAndTime, lastActivityAt, timeAgo, type BoardStage, type LeadPayment, PIPELINE_STAGES, SAVED_VIEWS, STAGE_LABEL, dealValueCents, idleDays, initials, leadSource, matchesView, nextAction, pipelineStage, type LeadProposal, type PipelineLead, type PipelineStage, type SavedView } from "@/lib/commercial/pipeline-rules";
 import { LeadTimeline } from "@/components/commercial/lead-timeline";
 
 const STATUS: Record<string, string> = {
@@ -613,7 +613,14 @@ function Kanban({ leads, dupIds, names, proposals, payments, onOpen, onMoved }: 
     finally { setBusy(null); }
   }
   const byStage = new Map<BoardStage, Lead[]>(BOARD_STAGES.map(s => [s, []]));
-  for (const l of leads) { const st = stageOf(l); if (st) byStage.get(st)!.push(l); }
+  // Perdidos há mais de 5 dias saem do quadro (continuam na Lista e nos números), para a coluna não encher.
+  let oldLost = 0;
+  for (const l of leads) {
+    const st = stageOf(l);
+    if (!st) continue;
+    if (st === "perdido" && lostLongAgo(l as { status?: string | null; updated_at?: string | null; created_at?: string | null }, now)) { oldLost++; continue; }
+    byStage.get(st)!.push(l);
+  }
   const maxCount = Math.max(1, ...[...byStage.values()].map(v => v.length));
   return <div>
     <div className="mb-2 flex items-center justify-end gap-2 text-xs text-muted-foreground">
@@ -667,7 +674,8 @@ function Kanban({ leads, dupIds, names, proposals, payments, onOpen, onMoved }: 
             </div>
             <Attribution lead={l} names={names} />
           </button>; })}
-          {!items.length && <p className="px-1 py-6 text-center text-xs text-muted-foreground">{stage === "sinal" ? "Enche-se quando um cliente paga pelo link do closer" : stage === "follow_up" ? "Enche-se quando envias um link" : "Arrasta leads para aqui"}</p>}
+          {stage === "perdido" && oldLost > 0 && <p className="px-1 py-3 text-center text-[11px] text-muted-foreground">Mais {oldLost} {oldLost === 1 ? "perdido" : "perdidos"} há mais de {LOST_VISIBLE_DAYS} dias. Estão na Lista, no estado Perdido.</p>}
+          {!items.length && !(stage === "perdido" && oldLost > 0) && <p className="px-1 py-6 text-center text-xs text-muted-foreground">{stage === "sinal" ? "Enche-se quando um cliente paga pelo link do closer" : stage === "follow_up" ? "Enche-se quando envias um link" : "Arrasta leads para aqui"}</p>}
         </div>
       </section>;
     })}
