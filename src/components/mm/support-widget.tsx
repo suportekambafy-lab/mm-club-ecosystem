@@ -157,14 +157,6 @@ export function SupportWidget({
     () => (history.data?.messages ?? []).map(toUiMessage),
     [history.data],
   );
-  const lastSavedRaw = (history.data?.messages ?? []).at(-1)?.content ?? null;
-  const lastSaved = lastSavedRaw
-    ? lastSavedRaw
-        .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-        .replace(/[*_`#>]/g, "")
-        .replace(/\s+/g, " ")
-        .trim()
-    : null;
 
   function openChat(prompt?: string) {
     if (!canChat) {
@@ -320,20 +312,6 @@ export function SupportWidget({
                     </button>
                   </div>
 
-                  {canChat && savedMessages.length > 0 && (
-                    <button
-                      onClick={() => openChat()}
-                      className="flex w-full items-center gap-3 rounded-2xl border border-[color:var(--hairline)] bg-background p-4 text-left shadow-sm transition hover:shadow-md"
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[15px] font-semibold text-foreground">
-                          Continuar conversa
-                        </span>
-                        <span className="line-clamp-2 text-xs text-muted-foreground">{lastSaved}</span>
-                      </span>
-                      <ChevronRight className="h-5 w-5 shrink-0" style={{ color: BRAND_GOLD }} />
-                    </button>
-                  )}
 
                   {shortcuts.map((s) => {
                     const Icon = s.icon;
