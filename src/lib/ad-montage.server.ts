@@ -57,6 +57,13 @@ export type AdMontageInput = {
   endTheme?: "light" | "dark";
   /** Música (MP3/M4A). Sem ela o vídeo sai sem som, exceto no estilo "single". */
   music?: Uint8Array | null;
+  /** Plano de cortes já decidido. Sem ele usa planShots(style). */
+  shots?: Shot[];
+  /**
+   * Troca de cor no mesmo gesto: os clipes são a mesma coreografia em cores diferentes
+   * (e, se `detailLast`, o último é um grande plano da textura). O estilo só decide o texto por cima.
+   */
+  colorSwap?: { detailLast?: boolean };
 };
 
 export type AdMontageOutput = Partial<Record<AdFormat, Uint8Array>>;
@@ -183,6 +190,40 @@ export function planShots(style: AdStyle, clipDurations: number[], bodySeconds: 
   return shots;
 }
 
+/**
+ * "Troca de cor no mesmo gesto" (o truque dos anúncios validados): os clipes `colors` são a mesma
+ * coreografia filmada em cores diferentes; corta entre eles no MESMO instante do gesto, a cada
+ * `step` segundos, para a roupa parecer mudar sozinha no corpo. O clipe `detail` (textura) entra
+ * a meio, em dois cortes curtos.
+ */
+export function planColorSwap(
+  colorDurations: number[],
+  detail?: { index: number; duration: number } | null,
+  step = 0.45,
+): Shot[] {
+  const k = colorDurations.length;
+  if (k < 1) throw new Error("Faltam os clipes das cores.");
+  const D = Math.min(...colorDurations) - 0.15;
+  if (D < 2) throw new Error("Os clipes das cores são curtos demais.");
+  const shots: Shot[] = [{ clip: 0, start: 0.1, dur: Math.min(0.9, D - 0.1) }];
+  let t = 1.0;
+  let i = 1;
+  let detailDone = !detail || detail.duration < 1.2;
+  while (t + 0.25 < D) {
+    if (!detailDone && t >= D * 0.5) {
+      const dd = detail!;
+      shots.push({ clip: dd.index, start: 0.2, dur: 0.8 });
+      if (dd.duration >= 2.6) shots.push({ clip: dd.index, start: Math.min(1.6, dd.duration - 0.9), dur: 0.8 });
+      detailDone = true;
+    }
+    const dur = Math.min(step, D - t);
+    shots.push({ clip: i % k, start: t, dur });
+    t += dur;
+    i++;
+  }
+  return shots;
+}
+
 // ---------- desenho ----------
 
 type Ctx = {
@@ -279,7 +320,13 @@ async function renderFormat(
   const accent = hex(input.accent, "0x8B1A1E");
   const total = Math.max(6, Math.min(30, input.totalSeconds ?? 14));
   const bodySeconds = total - END_SECONDS;
-  const shots = planShots(input.style, clipDurations, bodySeconds);
+  const shots = input.shots?.length
+    ? input.shots
+    : input.colorSwap
+      ? input.colorSwap.detailLast && clipDurations.length > 1
+        ? planColorSwap(clipDurations.slice(0, -1), { index: clipDurations.length - 1, duration: clipDurations[clipDurations.length - 1] })
+        : planColorSwap(clipDurations)
+      : planShots(input.style, clipDurations, bodySeconds);
   const bodyDur = shots.reduce((a, s) => a + s.dur, 0);
   const fullDur = bodyDur + END_SECONDS;
 

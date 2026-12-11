@@ -38,3 +38,18 @@ describe("texto", () => {
     expect(textWidth("39 €", 100)).toBeGreaterThan(textWidth("9 €", 100));
   });
 });
+
+describe("planColorSwap", () => {
+  it("corta entre as cores no mesmo instante do gesto e põe o detalhe a meio", async () => {
+    const { planColorSwap } = await import("./ad-montage.server");
+    const shots = planColorSwap([8, 8, 8], { index: 3, duration: 4 });
+    const swaps = shots.filter((s) => s.clip !== 3);
+    // o tempo de origem avança sempre (a coreografia continua) e a cor muda a cada corte
+    for (let i = 2; i < swaps.length; i++) {
+      expect(swaps[i].start).toBeGreaterThan(swaps[i - 1].start);
+      expect(swaps[i].clip).not.toBe(swaps[i - 1].clip);
+    }
+    expect(shots.filter((s) => s.clip === 3).length).toBe(2);
+    for (const s of shots) expect(s.start + s.dur).toBeLessThanOrEqual(8);
+  });
+});
