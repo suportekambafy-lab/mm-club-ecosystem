@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { summarizeByChannel, type ChannelPayment, type ManualLeadSale } from "./sales-channel-rules";
 import { isCommercial, totalsByOrigin } from "./commercial-scope-rules";
-import { bucketRevenue, dayWindow, monthlyGoalEurCents, monthlyWindow, previousMonthWindow, summarizeGoal } from "./goal-rules";
+import { bucketRevenue, dayWindow, goalTiers, monthlyGoalEurCents, monthlyWindow, previousMonthWindow, summarizeGoal } from "./goal-rules";
 
 type Ctx = { supabase: any; userId: string; claims?: unknown };
 /** Faturação da empresa (meta, faturamento, vendas por vendedor): só o super admin. */
@@ -46,6 +46,7 @@ export const monthlyGoalProgress = createServerFn({ method: "GET" })
     const goalCents = goals.revenueGoalCents;
     return {
       ...window, goalCents, revenueCents, periods, ...summarizeGoal(revenueCents, goalCents),
+      tiers: goalTiers(goalCents),
       sales: month.commercialCount,
       cashCents: month.cashCents,
       companyRevenueCents: received.reduce((t, r) => t + r.cents, 0),

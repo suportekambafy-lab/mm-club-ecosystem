@@ -268,6 +268,48 @@ export const chargeMmpaySubscriptionNow = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Só o super admin: marca a próxima prestação como paga fora do MMpay, sem cobrar o cartão. */
+export const markMmpaySubscriptionChargePaid = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ id: z.string().uuid(), amountCents: z.number().int().min(100).max(10_000_000).nullable() }).parse(input),
+  )
+  .handler(async ({ context, data }) => {
+    const { assertCommercialSuperAdmin } = await import("@/lib/commercial/super-admin");
+    await assertCommercialSuperAdmin(context, "Só o super admin pode marcar prestações como pagas.");
+    const { markNextChargePaid } = await import("@/lib/billing/mmpay-subscriptions.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const result = await markNextChargePaid(data.id, data.amountCents ?? undefined);
+    await supabaseAdmin.from("admin_action_log").insert({
+      actor_id: context.userId,
+      action: "mmpay.mark_subscription_charge_paid",
+      entity_type: "mmpay_subscription",
+      entity_id: data.id,
+      after: { cycle: result.cycle, amount_cents: result.amountCents, status: result.status },
+    } as never);
+    return { ok: true, ...result };
+  });
+
+/** Só o super admin: apaga uma assinatura concluída ou cancelada (ex.: testes) e o seu histórico. */
+export const deleteMmpaySubscription = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ context, data }) => {
+    const { assertCommercialSuperAdmin } = await import("@/lib/commercial/super-admin");
+    await assertCommercialSuperAdmin(context, "Só o super admin pode apagar assinaturas.");
+    const { deleteSubscription } = await import("@/lib/billing/mmpay-subscriptions.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const sub = await deleteSubscription(data.id);
+    await supabaseAdmin.from("admin_action_log").insert({
+      actor_id: context.userId,
+      action: "mmpay.delete_subscription",
+      entity_type: "mmpay_subscription",
+      entity_id: data.id,
+      before: { status: sub.status, product_title: sub.product_title, charges_count: sub.charges_count },
+    } as never);
+    return { ok: true };
+  });
+
 export const cancelMmpaySubscription = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>

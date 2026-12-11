@@ -32,6 +32,7 @@ function Recurring() {
     <section aria-label="Resumo" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {tiles.map(([l, v]) => <div key={l} className="rounded-2xl border border-border bg-card p-4"><p className="truncate text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{l}</p><p className="mt-2 text-2xl font-bold tabular-nums">{subs.isError ? "Erro" : v}</p></div>)}
     </section>
-    <MmpaySubscriptions />
+    <p className="text-xs text-muted-foreground">Carrega numa assinatura para ver as cobranças, marcar uma prestação como paga, cancelar ou apagar.</p>
+    <MmpaySubscriptions canManage />
   </div>;
 }

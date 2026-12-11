@@ -243,3 +243,79 @@ export async function cancelSubscription(id: string, reason: string | null) {
   if (error) throw new Error(error.message);
   if (!data?.length) throw new Error("Esta assinatura já não está ativa.");
 }
+
+/**
+ * Marca a próxima prestação como paga fora do MMpay (ex.: transferência ou dinheiro): regista a
+ * cobrança como paga, sem falar com a Viva, e avança o calendário como numa cobrança normal.
+ * Usa o mesmo bloqueio (locked_until) do agendador e a regra de uma cobrança paga por ciclo,
+ * por isso o cartão nunca é cobrado pela prestação que foi marcada à mão.
+ */
+export async function markNextChargePaid(id: string, overrideCents?: number) {
+  const now = new Date();
+  const { data, error } = await supabaseAdmin
+    .from("mmpay_subscriptions")
+    .update({ locked_until: new Date(now.getTime() + 5 * 60_000).toISOString() } as never)
+    .eq("id", id)
+    .in("status", ["active", "past_due"])
+    .or(`locked_until.is.null,locked_until.lt.${now.toISOString()}`)
+    .select("id,product_title,amount_cents,billing_interval,billing_interval_count,total_cycles,total_amount_cents,installment_schedule_cents,charges_count,status,failed_attempts,next_charge_at,viva_initial_transaction_id");
+  if (error) throw new Error(error.message);
+  const sub = data?.[0] as SubRow | undefined;
+  if (!sub) throw new Error("Esta assinatura não está ativa ou está a ser cobrada neste momento. Tenta daqui a uns minutos.");
+  const release = (patch: Record<string, unknown>) =>
+    supabaseAdmin.from("mmpay_subscriptions").update({ ...patch, locked_until: null, updated_at: new Date().toISOString() } as never).eq("id", id);
+  if (sub.total_cycles && sub.charges_count >= sub.total_cycles) {
+    await release({});
+    throw new Error("Todas as prestações já estão pagas.");
+  }
+  const cycle = sub.charges_count + 1;
+  const cycleCents = overrideCents ?? (
+    sub.total_amount_cents && sub.total_cycles
+      ? installmentAmounts(sub.total_amount_cents, sub.total_cycles, sub.installment_schedule_cents)[cycle - 1] ?? sub.amount_cents
+      : sub.amount_cents);
+  const { data: prev } = await supabaseAdmin
+    .from("mmpay_subscription_charges").select("attempt").eq("subscription_id", id).eq("cycle_number", cycle)
+    .order("attempt", { ascending: false }).limit(1);
+  const attempt = ((prev?.[0]?.attempt as number | undefined) ?? 0) + 1;
+  // Uma só cobrança paga/em curso por ciclo: se já existir, a base recusa e nada muda.
+  const { error: insertErr } = await supabaseAdmin
+    .from("mmpay_subscription_charges")
+    .insert({ subscription_id: id, cycle_number: cycle, attempt, amount_cents: cycleCents, status: "paid", finished_at: now.toISOString() });
+  if (insertErr) {
+    await release({});
+    throw new Error("Esta prestação já está paga ou em cobrança.");
+  }
+  const next = afterPaidCharge({
+    chargesDone: cycle,
+    totalCycles: sub.total_cycles,
+    interval: sub.billing_interval as BillingInterval,
+    intervalCount: sub.billing_interval_count,
+    anchor: sub.next_charge_at ? new Date(sub.next_charge_at) : now,
+  });
+  await release({
+    charges_count: cycle,
+    failed_attempts: 0,
+    status: next.status,
+    last_charge_at: now.toISOString(),
+    next_charge_at: next.nextChargeAt?.toISOString() ?? null,
+    completed_at: next.status === "completed" ? now.toISOString() : null,
+  });
+  return { cycle, amountCents: cycleCents, status: next.status };
+}
+
+/**
+ * Apaga uma assinatura que já não está ativa (concluída ou cancelada), com o histórico de cobranças.
+ * Serve para limpar testes. Uma assinatura ativa tem de ser cancelada primeiro, para ninguém apagar
+ * por engano um plano que ainda está a cobrar.
+ */
+export async function deleteSubscription(id: string) {
+  const { data: sub, error } = await supabaseAdmin.from("mmpay_subscriptions").select("id,status,product_title,customer_email,charges_count").eq("id", id).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!sub) throw new Error("Assinatura não encontrada.");
+  if (!["completed", "cancelled"].includes(sub.status)) throw new Error("Cancela a assinatura antes de a apagar.");
+  const { error: chargesErr } = await supabaseAdmin.from("mmpay_subscription_charges").delete().eq("subscription_id", id);
+  if (chargesErr) throw new Error("Não foi possível apagar as cobranças desta assinatura.");
+  const { error: subErr } = await supabaseAdmin.from("mmpay_subscriptions").delete().eq("id", id).in("status", ["completed", "cancelled"]);
+  if (subErr) throw new Error("Não foi possível apagar a assinatura.");
+  return sub;
+}

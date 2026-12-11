@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Repeat } from "lucide-react";
-import { cancelMmpaySubscription, chargeMmpaySubscriptionNow, listMmpaySubscriptionCharges, listMmpaySubscriptions } from "@/lib/mmpay.functions";
+import { cancelMmpaySubscription, chargeMmpaySubscriptionNow, deleteMmpaySubscription, listMmpaySubscriptionCharges, listMmpaySubscriptions, markMmpaySubscriptionChargePaid } from "@/lib/mmpay.functions";
 import { intervalLabel, type BillingInterval } from "@/lib/mmpay/subscription-rules";
 import { formatMoney } from "@/lib/billing/types";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,8 @@ const STATUS: Record<string, { label: string; cls: string }> = {
 };
 const date = (d: string | null) => (d ? new Date(d).toLocaleDateString("pt-PT", { timeZone: "Europe/Lisbon" }) : "—");
 
-export function MmpaySubscriptions() {
+/** `canManage` (só o super admin, em Recorrentes) mostra "marcar como paga" e "apagar". */
+export function MmpaySubscriptions({ canManage = false }: { canManage?: boolean } = {}) {
   const qc = useQueryClient();
   const subs = useQuery({ queryKey: ["mmpay-subs"], queryFn: () => listMmpaySubscriptions() });
   const [openId, setOpenId] = useState<string | null>(null);
@@ -30,6 +31,7 @@ export function MmpaySubscriptions() {
     enabled: Boolean(openId),
   });
   const [customAmount, setCustomAmount] = useState("");
+  const [paidAmount, setPaidAmount] = useState("");
   const chargeNow = useMutation({
     mutationFn: () => {
       const v = customAmount.trim().replace(",", ".");
@@ -47,6 +49,27 @@ export function MmpaySubscriptions() {
       toast.error(e.message);
       void qc.invalidateQueries({ queryKey: ["mmpay-sub-charges", openId] });
     },
+  });
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ["mmpay-subs"] });
+    void qc.invalidateQueries({ queryKey: ["mmpay-sub-charges", openId] });
+    for (const k of ["commercial-sales-list", "commercial-monthly-goal", "commercial-revenue-range", "commercial-students", "commercial-finance"]) void qc.invalidateQueries({ queryKey: [k] });
+  };
+  // Prestação paga fora do MMpay (transferência, dinheiro): fica registada como paga, sem cobrar o cartão.
+  const markPaid = useMutation({
+    mutationFn: () => {
+      const v = paidAmount.trim().replace(",", ".");
+      const cents = v ? Math.round(Number(v) * 100) : null;
+      if (cents != null && (!Number.isFinite(cents) || cents < 100)) throw new Error("Valor inválido.");
+      return markMmpaySubscriptionChargePaid({ data: { id: openId!, amountCents: cents } });
+    },
+    onSuccess: (r) => { toast.success(`Prestação ${r.cycle} marcada como paga.`); setPaidAmount(""); refresh(); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const remove = useMutation({
+    mutationFn: () => deleteMmpaySubscription({ data: { id: openId! } }),
+    onSuccess: () => { toast.success("Assinatura apagada."); setOpenId(null); refresh(); },
+    onError: (e: Error) => toast.error(e.message),
   });
   const cancel = useMutation({
     mutationFn: () => cancelMmpaySubscription({ data: { id: openId!, reason: reason.trim() || null } }),
@@ -131,7 +154,7 @@ export function MmpaySubscriptions() {
                         <span className="flex items-center gap-2">
                           {formatMoney(c.amount_cents, "EUR")}
                           <span className={cn("rounded-full px-2 py-0.5 text-xs", c.status === "paid" ? "bg-primary/15 text-primary" : c.status === "failed" ? "bg-destructive/15 text-destructive" : "bg-muted")}>
-                            {c.status === "paid" ? "Paga" : c.status === "failed" ? "Falhou" : "Em curso"}
+                            {c.status === "paid" ? (c.cycle_number > 1 && !c.viva_transaction_id ? "Paga · marcada à mão" : "Paga") : c.status === "failed" ? "Falhou" : "Em curso"}
                           </span>
                         </span>
                         {c.error ? <p className="w-full text-xs text-destructive">{c.error}</p> : null}
@@ -156,6 +179,33 @@ export function MmpaySubscriptions() {
                       {chargeNow.isPending ? "A cobrar…" : "Cobrar agora"}
                     </Button>
                   </div>
+                </div>
+              ) : null}
+              {canManage && ["active", "past_due"].includes(open.status) && (!open.total_cycles || open.charges_count < open.total_cycles) ? (
+                <div className="space-y-2 border-t border-border pt-4">
+                  <h3 className="font-semibold">Marcar prestação como paga</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Para quando o cliente pagou a prestação {open.charges_count + 1} por fora (transferência, dinheiro). Fica registada como paga e o cartão não é cobrado por ela. Deixa o valor vazio para usar o valor previsto.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <input value={paidAmount} onChange={(e) => setPaidAmount(e.target.value)} inputMode="decimal" placeholder="Valor recebido em € (opcional)"
+                      className="min-w-0 flex-1 rounded-xl border border-border bg-background px-4 py-2.5 outline-none focus:border-primary" />
+                    <Button variant="outline" disabled={markPaid.isPending} onClick={() => {
+                      if (window.confirm(`Marcar a prestação ${open.charges_count + 1} de ${open.customer_name ?? open.customer_email} como já paga? O cartão não será cobrado por esta prestação.`)) markPaid.mutate();
+                    }}>
+                      {markPaid.isPending ? "A guardar…" : `Marcar prestação ${open.charges_count + 1} como paga`}
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+              {canManage && ["completed", "cancelled"].includes(open.status) ? (
+                <div className="space-y-2 border-t border-border pt-4">
+                  <p className="text-xs text-muted-foreground">Apagar tira esta assinatura e o histórico de cobranças da lista e das contas. Usa para limpar testes; não dá para desfazer.</p>
+                  <Button variant="destructive" disabled={remove.isPending} onClick={() => {
+                    if (window.confirm(`Apagar a assinatura "${open.product_title}" de ${open.customer_name ?? open.customer_email} e todo o histórico de cobranças? Não dá para desfazer.`)) remove.mutate();
+                  }}>
+                    {remove.isPending ? "A apagar…" : "Apagar assinatura"}
+                  </Button>
                 </div>
               ) : null}
               {["pending", "active", "past_due"].includes(open.status) ? (

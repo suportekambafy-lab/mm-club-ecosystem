@@ -157,3 +157,69 @@ export const deleteMaterial = createServerFn({ method: "POST" })
     if (error) throw new Error("Não foi possível apagar.");
     return { ok: true };
   });
+
+/**
+ * Metas e recordes: classificação do mês (closers por faturamento, SDR por calls marcadas e vendas
+ * das suas calls), os degraus da meta do mês e os recordes de sempre da empresa, dos closers e dos SDR.
+ */
+export const goalsAndRecords = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ monthKey: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) }).parse(d))
+  .handler(async ({ context, data: { monthKey } }) => {
+    await assertSuper(context);
+    const db = await adminDb();
+    const { loadSales } = await import("./commercial-sales.server");
+    const { bestPeriod, biggest, rankMonth, periodKey } = await import("./records-rules");
+    const { goalTiers, monthlyGoalEurCents } = await import("./goal-rules");
+    const [rows, leads, goal] = await Promise.all([
+      loadSales("2020-01-01T00:00:00.000Z", new Date(Date.now() + 86_400_000).toISOString()),
+      db.from("leads").select("call_booked_at, call_scheduled_by, status, sale_closed_at, sale_amount_cents").or("call_booked_at.not.is.null,status.eq.fechou").limit(10000),
+      db.from("commercial_goals").select("revenue_goal_cents").eq("month_key", monthKey).maybeSingle(),
+    ]);
+    if (leads.error) throw new Error("Não foi possível consultar as calls.");
+    const sold = rows.filter(r => isCommercial(r.origin));
+    const sales = sold.map(r => ({ at: r.at, who: r.sellerId, value: r.grossCents }));
+    const all = (leads.data ?? []) as { call_booked_at: string | null; call_scheduled_by: string | null; status: string; sale_closed_at: string | null; sale_amount_cents: number | null }[];
+    const booked = all.filter(l => l.call_booked_at).map(l => ({ at: l.call_booked_at!, who: l.call_scheduled_by, value: 1 }));
+    // Vendas das calls que cada SDR marcou.
+    const bookedSales = all.filter(l => l.status === "fechou" && l.sale_closed_at && l.call_scheduled_by).map(l => ({ at: l.sale_closed_at!, who: l.call_scheduled_by, value: l.sale_amount_cents ?? 0 }));
+
+    const top = biggest(sales);
+    const topRow = top ? sold.find(r => r.at === top.at && r.grossCents === top.value) : null;
+    const records = {
+      company: [
+        { title: "Melhor mês", kind: "money", best: bestPeriod(sales, "month", "sum", false) },
+        { title: "Melhor dia", kind: "money", best: bestPeriod(sales, "day", "sum", false) },
+        { title: "Maior venda", kind: "money", best: top ? { who: top.who, period: periodKey(top.at, "day"), value: top.value, count: 1 } : null, detail: topRow?.product ?? null },
+      ],
+      closers: [
+        { title: "Melhor mês (faturamento)", kind: "money", best: bestPeriod(sales, "month", "sum", true) },
+        { title: "Maior faturamento num dia", kind: "money", best: bestPeriod(sales, "day", "sum", true) },
+        { title: "Mais vendas num mês", kind: "count", best: bestPeriod(sales, "month", "count", true) },
+      ],
+      sdrs: [
+        { title: "Mais calls marcadas num mês", kind: "count", best: bestPeriod(booked, "month", "count", true) },
+        { title: "Mais calls marcadas num dia", kind: "count", best: bestPeriod(booked, "day", "count", true) },
+        { title: "Mais faturamento agendado num mês", kind: "money", best: bestPeriod(bookedSales, "month", "sum", true) },
+      ],
+    };
+    const closers = rankMonth(sales, monthKey, "sum");
+    const sdrCalls = rankMonth(booked, monthKey, "count");
+    const sdrSales = rankMonth(bookedSales, monthKey, "sum");
+    const sdrIds = [...new Set([...sdrCalls, ...sdrSales].map(r => r.who))];
+    const sdrs = sdrIds.map(id => ({ who: id, calls: sdrCalls.find(r => r.who === id)?.count ?? 0, sales: sdrSales.find(r => r.who === id)?.count ?? 0, cents: sdrSales.find(r => r.who === id)?.value ?? 0 }))
+      .sort((a, b) => b.cents - a.cents || b.calls - a.calls);
+
+    const ids = [...new Set([...closers.map(r => r.who), ...sdrIds, ...Object.values(records).flat().map(r => r.best?.who).filter((v): v is string => Boolean(v))])];
+    const { data: profiles } = ids.length ? await db.from("profiles").select("id, display_name").in("id", ids) : { data: [] };
+    const name = (id: string | null) => (id ? (profiles ?? []).find((p: any) => p.id === id)?.display_name ?? "Membro" : null);
+    const monthSales = sold.filter(r => periodKey(r.at, "month") === monthKey);
+    const base = Number(goal.data?.revenue_goal_cents ?? monthlyGoalEurCents(monthKey));
+    return {
+      monthKey,
+      month: { grossCents: monthSales.reduce((t, r) => t + r.grossCents, 0), sales: monthSales.length, tiers: goalTiers(base) },
+      closers: closers.map(r => ({ id: r.who, name: name(r.who)!, cents: r.value, sales: r.count })),
+      sdrs: sdrs.map(r => ({ id: r.who, name: name(r.who)!, calls: r.calls, sales: r.sales, cents: r.cents })),
+      records: Object.fromEntries(Object.entries(records).map(([group, list]) => [group, list.map(r => ({ title: r.title, kind: r.kind as "money" | "count", detail: ("detail" in r ? r.detail : null) ?? null, best: r.best ? { ...r.best, name: name(r.best.who) } : null }))])) as Record<"company" | "closers" | "sdrs", { title: string; kind: "money" | "count"; detail: string | null; best: { who: string | null; name: string | null; period: string; value: number; count: number } | null }[]>,
+    };
+  });

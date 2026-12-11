@@ -1,11 +1,15 @@
 import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
+import { activeGoalTier } from "@/lib/commercial/goal-rules";
 
 /**
  * Cartão da meta do mês no formato do painel de referência (modelo EDA):
  * faturado de meta, percentagem, barra e as quatro caixas de ritmo.
  * Só apresenta: os valores vêm do mesmo cálculo que já alimenta "Meta do mês" no painel.
  */
-export function MetaHero({ revenueCents, goalCents, sales }: { revenueCents: number; goalCents: number; sales?: number | null }) {
+export function MetaHero({ revenueCents, goalCents: baseGoalCents, sales, tiers }: { revenueCents: number; goalCents: number; sales?: number | null; tiers?: number[] }) {
+  // Com degraus (1.ª, 2.ª, 3.ª meta), a conta faz-se contra a meta em jogo: a primeira ainda por bater.
+  const tier = tiers?.length ? activeGoalTier(revenueCents, tiers) : null;
+  const goalCents = tier ? tier.goalCents : baseGoalCents;
   const now = new Date();
   const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
   const daysLeft = daysInMonth - now.getDate();
@@ -23,6 +27,9 @@ export function MetaHero({ revenueCents, goalCents, sales }: { revenueCents: num
   ];
   return <section aria-label="Meta do mês" className="rounded-3xl bg-[linear-gradient(135deg,#0b1626_0%,#101f33_60%,#152a44_100%)] p-6 text-white sm:p-7">
     <p className="text-sm text-white/55">Meta de {month}</p>
+    {tiers && tiers.length > 1 && <ul className="mt-3 flex flex-wrap gap-2" aria-label="Metas do mês">
+      {tiers.map((t, i) => <li key={t} className={`rounded-full border px-3 py-1 text-xs tabular-nums ${i === tier?.index ? "border-primary bg-primary/15 font-semibold text-white" : revenueCents >= t ? "border-white/15 text-white/70 line-through decoration-white/40" : "border-white/15 text-white/55"}`}>{i + 1}ª {formatSaleAmount(t)}</li>)}
+    </ul>}
     <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
       <p className="text-4xl font-bold leading-none tabular-nums sm:text-5xl">{formatSaleAmount(revenueCents)}{hasGoal && <span className="ml-2 text-base font-medium text-white/45">de {formatSaleAmount(goalCents)}</span>}</p>
       <p className="text-4xl font-bold leading-none tabular-nums text-primary sm:text-5xl">{percent}%</p>

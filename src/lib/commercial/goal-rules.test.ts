@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_MONTHLY_GOAL_EUR_CENTS, monthlyGoalEurCents, monthlyWindow, summarizeGoal } from "./goal-rules";
+import { activeGoalTier, DEFAULT_MONTHLY_GOAL_EUR_CENTS, goalTiers, monthlyGoalEurCents, monthlyWindow, summarizeGoal } from "./goal-rules";
 
 describe("meta do mês", () => {
   it("tem 20.000 € de objetivo em novembro de 2026", () => {
@@ -36,5 +36,16 @@ describe("meta do mês", () => {
 
   it("começa em 0% com zero vendas", () => {
     expect(summarizeGoal(0, 2_000_000)).toEqual({ percent: 0, remainingCents: 2_000_000, reached: false });
+  });
+
+  it("builds the three monthly goal tiers from the base goal and picks the one in play", () => {
+    const tiers = goalTiers(1_000_000);
+    expect(tiers).toEqual([1_000_000, 1_200_000, 1_500_000]);
+    expect(goalTiers(0)).toEqual([]);
+    expect(activeGoalTier(399_400, tiers)).toEqual({ index: 0, goalCents: 1_000_000 });
+    expect(activeGoalTier(1_000_000, tiers)).toEqual({ index: 1, goalCents: 1_200_000 });
+    expect(activeGoalTier(1_350_000, tiers)).toEqual({ index: 2, goalCents: 1_500_000 });
+    expect(activeGoalTier(2_000_000, tiers)).toEqual({ index: 2, goalCents: 1_500_000 });
+    expect(activeGoalTier(500, [])).toEqual({ index: 0, goalCents: 0 });
   });
 });

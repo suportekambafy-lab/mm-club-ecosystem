@@ -123,7 +123,7 @@ function CommercialHome() {
     </section>
     {period === "custom" && <div className="flex items-center gap-2 text-xs"><input type="date" aria-label="Desde" value={from} onChange={e => setFrom(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2" />até<input type="date" aria-label="Até" value={to} onChange={e => setTo(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2" /></div>}
 
-    <MetaHero revenueCents={goal.revenueCents} goalCents={goal.goalCents} sales={goal.sales} />
+    <MetaHero revenueCents={goal.revenueCents} goalCents={goal.goalCents} sales={goal.sales} tiers={goal.tiers} />
 
     <section aria-label="Números da operação">
       <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Números da operação</h2>
