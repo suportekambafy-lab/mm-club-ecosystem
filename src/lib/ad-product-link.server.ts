@@ -2,6 +2,7 @@
 // Lojas Shopify: /products/<handle>.js traz as opções e a foto de cada variante.
 // Outras lojas: JSON-LD ProductGroup/hasVariant (cor + imagem) e, em último caso, as fotos da página.
 import { absolute, formatPrice, get, plain, scrapeProduct } from "./product-scrape.server";
+import { guessProductKind, type AdProductKind } from "./ad-product-kind";
 
 export type AdColor = { name: string; image: string };
 export type AdProductLink = {
@@ -17,6 +18,8 @@ export type AdProductLink = {
   /** Outras fotos do produto, para escolher à mão quando a loja não diz as cores. */
   images: string[];
   source: string;
+  /** Tipo de produto adivinhado pelo nome, tipo e etiquetas da loja (o aluno pode corrigir). */
+  kind: AdProductKind;
 };
 
 const COLOR_OPTION = /^(colou?rs?|cor(es)?|colore?s?|couleurs?|farbe|kleur|färg|colour way|colorway)$/i;
@@ -32,6 +35,9 @@ type ShopifyVariant = {
 };
 type ShopifyProduct = {
   title?: string;
+  type?: string;
+  product_type?: string;
+  tags?: string[] | string;
   vendor?: string;
   price?: number;
   compare_at_price?: number | null;
@@ -54,7 +60,7 @@ const norm = (s: string) =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
-async function fromShopify(u: URL, currency: string | undefined): Promise<Omit<AdProductLink, "source" | "storeName" | "logo"> | null> {
+async function fromShopify(u: URL, currency: string | undefined): Promise<(Omit<AdProductLink, "source" | "storeName" | "logo" | "kind"> & { kindHint: string }) | null> {
   const m = u.pathname.match(/\/products\/[^/?#]+/);
   if (!m) return null;
   const res = await get(`${u.origin}${m[0]}.js`, "application/json");
@@ -99,6 +105,7 @@ async function fromShopify(u: URL, currency: string | undefined): Promise<Omit<A
     brand: j.vendor?.trim() || null,
     colors,
     images,
+    kindHint: [j.type, j.product_type, Array.isArray(j.tags) ? j.tags.join(" ") : j.tags].filter(Boolean).join(" "),
   };
 }
 
@@ -204,7 +211,8 @@ export async function readAdProductLink(u: URL): Promise<AdProductLink> {
       const ld = colorsFromJsonLd(html, u);
       if (ld.length > shop.colors.length) shop.colors = ld;
     }
-    return { ...shop, ...store, name: plain(shop.name, 120) ?? shop.name, source };
+    const { kindHint, ...rest } = shop;
+    return { ...rest, ...store, name: plain(shop.name, 120) ?? shop.name, source, kind: guessProductKind(shop.name, kindHint, u.pathname) };
   }
 
   const found = await scrapeProduct(u);
@@ -218,5 +226,6 @@ export async function readAdProductLink(u: URL): Promise<AdProductLink> {
     colors: html ? colorsFromJsonLd(html, u) : [],
     images: found.images.slice(0, 12),
     source,
+    kind: guessProductKind(found.name, u.pathname),
   };
 }

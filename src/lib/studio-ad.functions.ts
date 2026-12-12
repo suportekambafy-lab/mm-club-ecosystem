@@ -7,6 +7,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { adCreativeCost } from "./studio-config";
+import type { AdFraming, AdProductKind } from "./ad-product-kind";
 
 const BUCKET = "studio-media";
 /** Aberto a todos os alunos desde 12/12/2026 (pedido do victor); a lista só vale se AD_PUBLIC for false. */
@@ -21,63 +22,8 @@ function assertAdUnlocked(claims: unknown) {
   if (!email || !AD_UNLOCKED_EMAILS.includes(email)) throw new Error("Esta ferramenta ainda não está disponível.");
 }
 
-/**
- * Mesma coreografia para todas as cores: é isto que permite cortar entre elas no mesmo gesto.
- * framing: "no_face" = do queixo para baixo (como os anúncios validados; esconde as falhas de rosto da IA),
- * "face" = com o rosto do avatar, com regras de realismo de pele e expressão, "keep" = como na foto.
- */
-export function adChoreographyPrompt(framing: "no_face" | "face" | "keep" = "keep") {
-  const frame =
-    framing === "no_face"
-      ? "FRAMING: from just under the chin down to mid-thigh for the whole clip; the face is NEVER in frame, not even when walking. "
-      : framing === "face"
-        ? "FRAMING: chest-up to mid-thigh, the face stays small in frame. FACE REALISM: keep exactly the face of the photo (same features, skin tone, hair); natural skin texture with pores, no smoothing, no plastic look, natural eye blinks, calm neutral expression, no exaggerated smile, no talking, no lip movement. "
-        : "FRAMING: keep exactly the framing of the photo. If a face is visible, keep it identical, natural skin texture, calm neutral expression, no talking. ";
-  const look = framing === "no_face" ? "relaxes the shoulders" : "glances briefly at the camera with a calm expression";
-  return (
-    "Vertical fashion ad clip filmed on an iPhone held on a gimbal at chest height, natural daylight, real skin and real fabric texture. " +
-    "Use the attached photo as the first frame: same person, same outfit and colour, same place. ONE continuous take, the camera stays locked in the same position the whole time, no cuts, no zoom. " +
-    frame +
-    `Choreography with exact timing: 0-2s the person walks two slow relaxed steps straight toward the camera and stops. 2-4s folds the arms across the chest and ${look}. ` +
-    "4-6s unfolds the arms and puts the right hand in the trouser pocket, shifting the weight to one leg. 6-8s does a slow quarter turn to the left to show the side of the garment, then holds still. " +
-    "PHYSICAL REALISM: slow, simple, physically correct movements; hands and fingers never pass through clothing or the body; the garment keeps exactly the same colour, shape and state in every frame (nobody zips, unzips, buttons or ties anything). " +
-    "No text, no captions, no logos, no speech; only soft ambient room sound."
-  );
-}
-export const AD_CHOREOGRAPHY_PROMPT = adChoreographyPrompt("keep");
-
-export const AD_DETAIL_PROMPT =
-  "Vertical macro close-up filmed on an iPhone, natural daylight. A hand slowly runs its fingers over the fabric of the garment from the attached photo, then gently lifts the hem a little to show the texture. " +
-  "Very close framing on the fabric, shallow depth of field, real fibres visible. Slow, physically correct touch: fingers rest on the fabric and never pass through it. No face, no text, no logos, no speech.";
-
-/** Foto de modelo para a primeira cor: pessoa do pescoço para baixo, aspeto de telemóvel. */
-function modelShotPrompt(colorName: string) {
-  return (
-    "Vertical fashion ad photo shot on an iPhone in a bright minimal studio with soft natural daylight and a plain light-grey wall. " +
-    "A young adult model photographed from the neck down (the frame starts just under the chin; no face), standing relaxed, facing the camera, arms down, " +
-    `wearing EXACTLY the garment from the reference photo in the colour "${colorName}": same colour, cut, fabric, collar, buttons, logo and every detail. ` +
-    "Plain neutral trousers. The garment fills most of the frame, upper body to mid-thigh, centred. Real skin, real fabric texture, no text, no logos added, no props."
-  );
-}
-
-/** Foto de modelo com o avatar do membro: a mesma pessoa do retrato, com a peça da loja. */
-function modelShotAvatarPrompt(colorName: string) {
-  return (
-    "Vertical fashion ad photo shot on an iPhone in a bright minimal studio with soft natural daylight and a plain light-grey wall. " +
-    "The person from the SECOND reference photo (exactly the same face, hair, skin tone and body), framed from the chest up to mid-thigh, standing relaxed and facing the camera, calm neutral expression, " +
-    `wearing EXACTLY the garment from the FIRST reference photo in the colour "${colorName}": same colour, cut, fabric, collar, buttons, logo and every detail. ` +
-    "Plain neutral trousers. Natural skin texture with pores, no retouching, no plastic look. No text, no logos added, no props."
-  );
-}
-
-/** Fotos das outras cores: a mesma pessoa, pose e cenário da primeira foto; só muda a peça. */
-function nextColorPrompt(colorName: string) {
-  return (
-    "Two reference photos. Recreate the FIRST photo exactly (same model, same face if visible, same pose, same framing, same studio, same light, same trousers), " +
-    `changing only the garment to EXACTLY the garment of the SECOND photo in the colour "${colorName}": same colour, cut, fabric and details. ` +
-    "Vertical iPhone look, real fabric texture, no text. If the first photo shows no face, show no face."
-  );
-}
+// Prompts de cada tipo de produto (roupa, calças, calçado, mala, acessório) e coreografias sorteadas:
+// ver ad-product-kind.ts.
 
 type AdJob = { kind: "color" | "detail"; index: number; id: string; status: "pending" | "completed" | "failed"; error?: string };
 
@@ -89,6 +35,9 @@ type AdMeta = {
   /** Foto original da loja (para o painel de preço), quando veio de um link. */
   product_photo_path?: string;
   color_names?: string[];
+  /** Tipo de produto usado nos planos e semente da coreografia sorteada. */
+  product_kind?: AdProductKind;
+  seed?: number;
   options: AdOptions;
   feed_url?: string;
   /** Planos brutos do Gemini guardados, para refazer a edição noutro estilo sem pagar outra vez. */
@@ -196,6 +145,8 @@ export const startAdCreative = createServerFn({ method: "POST" })
         linkColors: z.array(z.object({ name: z.string().trim().min(1).max(40), image: z.string().url().max(2000) })).min(2).max(4).optional(),
         /** Criar fotos com a mesma pessoa e cenário a partir das fotos da loja (recomendado). */
         modelShots: z.boolean().optional(),
+        /** Tipo de produto (o aluno confirma ou corrige). Sem ele, adivinha-se pela foto. */
+        kind: z.enum(["clothing", "bottoms", "footwear", "bag", "accessory"]).optional(),
         options: optionsSchema,
       })
       .refine((d) => Boolean(d.photoPaths) !== Boolean(d.linkColors), "Junta fotos ou um link.")
@@ -224,8 +175,19 @@ export const startAdCreative = createServerFn({ method: "POST" })
     let photoPaths = data.photoPaths ?? [];
     let productPhotoPath: string | undefined;
     let photos: { bytes: Uint8Array; mime: string }[];
+    const seed = Math.floor(Math.random() * 2 ** 31) + 1;
+    const { adChoreography, adDetailPrompt, adModelShotPrompt, adNextColorPrompt } = await import("./ad-product-kind");
+    const resolveKind = async (img: { bytes: Uint8Array; mime: string }): Promise<AdProductKind> => {
+      if (data.kind) return data.kind;
+      const { classifyProductPhoto } = await import("./ad-kind-vision.server");
+      return (await classifyProductPhoto(img)) ?? "clothing";
+    };
+    let kind: AdProductKind = "clothing";
+    // Calçado, calças e acessórios nunca mostram o rosto: o avatar só entra na roupa de cima e nas malas.
+    const usesAvatar = (k: AdProductKind) => Boolean(data.options.avatarId) && (k === "clothing" || k === "bag");
     if (data.linkColors) {
       const shop = await Promise.all(data.linkColors.map((c) => downloadShopImage(c.image)));
+      kind = await resolveKind(shop[0]);
       const stamp = Date.now();
       productPhotoPath = `${userId}/ad-photos/${stamp}-loja.${extOf(shop[0].mime)}`;
       await uploadImage(db, productPhotoPath, shop[0]);
@@ -234,14 +196,13 @@ export const startAdCreative = createServerFn({ method: "POST" })
       } else {
         const { callImageModel, loadAvatarRef } = await import("./studio.functions");
         const toImg = (b64: string) => ({ bytes: Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), mime: "image/png" });
-        const avatar = data.options.avatarId ? await loadAvatarRef(supabase, userId, data.options.avatarId) : null;
+        const avatar = usesAvatar(kind) && data.options.avatarId ? await loadAvatarRef(supabase, userId, data.options.avatarId) : null;
+        const firstPrompt = adModelShotPrompt(kind, data.linkColors[0].name, Boolean(avatar), seed);
         const first = toImg(
-          avatar
-            ? await callImageModel(modelShotAvatarPrompt(data.linkColors[0].name), "1024x1536", [shop[0], avatar.ref])
-            : await callImageModel(modelShotPrompt(data.linkColors[0].name), "1024x1536", [shop[0]]),
+          avatar ? await callImageModel(firstPrompt, "1024x1536", [shop[0], avatar.ref]) : await callImageModel(firstPrompt, "1024x1536", [shop[0]]),
         );
         const rest = await Promise.all(
-          data.linkColors.slice(1).map(async (c, i) => toImg(await callImageModel(nextColorPrompt(c.name), "1024x1536", [first, shop[i + 1]]))),
+          data.linkColors.slice(1).map(async (c, i) => toImg(await callImageModel(adNextColorPrompt(kind, c.name), "1024x1536", [first, shop[i + 1]]))),
         );
         photos = [first, ...rest];
       }
@@ -253,17 +214,17 @@ export const startAdCreative = createServerFn({ method: "POST" })
       }
     } else {
       photos = await Promise.all(photoPaths.map((p) => downloadOwn(db, p)));
+      kind = await resolveKind(photos[0]);
     }
     const { startVideoJob } = await import("./studio-video.server");
-    // Fotos criadas por nós: sem avatar ficam do pescoço para baixo; com avatar têm rosto.
-    const framing: "no_face" | "face" | "keep" = data.linkColors && data.modelShots !== false ? (data.options.avatarId ? "face" : "no_face") : "keep";
+    // Fotos criadas por nós: sem rosto, exceto roupa de cima/mala com avatar. Fotos do aluno: como estão.
+    const framing: AdFraming = data.linkColors && data.modelShots !== false ? (usesAvatar(kind) ? "face" : "no_face") : "keep";
+    const colorPrompt = adChoreography(kind, framing, seed);
 
     const jobs: AdJob[] = [];
-    const colorIds = await Promise.all(
-      photos.map((ref) => startVideoJob({ prompt: adChoreographyPrompt(framing), aspect: "9:16", seconds: COLOR_SECONDS, ref })),
-    );
+    const colorIds = await Promise.all(photos.map((ref) => startVideoJob({ prompt: colorPrompt, aspect: "9:16", seconds: COLOR_SECONDS, ref })));
     colorIds.forEach((id, index) => jobs.push({ kind: "color", index, id, status: "pending" }));
-    const detailId = await startVideoJob({ prompt: AD_DETAIL_PROMPT, aspect: "9:16", seconds: DETAIL_SECONDS, ref: photos[0] });
+    const detailId = await startVideoJob({ prompt: adDetailPrompt(kind, seed), aspect: "9:16", seconds: DETAIL_SECONDS, ref: photos[0] });
     jobs.push({ kind: "detail", index: 0, id: detailId, status: "pending" });
 
     const meta: AdMeta = {
@@ -273,6 +234,8 @@ export const startAdCreative = createServerFn({ method: "POST" })
       photo_paths: photoPaths,
       product_photo_path: productPhotoPath,
       color_names: data.linkColors?.map((c) => c.name),
+      product_kind: kind,
+      seed,
       options: data.options,
       credits: cost,
     };

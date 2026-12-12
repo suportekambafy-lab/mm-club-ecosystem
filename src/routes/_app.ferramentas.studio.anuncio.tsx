@@ -13,6 +13,7 @@ import { listAdMusic, buildAdMusicLibrary, type AdMusicItem } from "@/lib/ad-mus
 import { StudioWizard } from "@/components/mm/studio/studio-wizard";
 import { ProgressTile, useEstimatedProgress } from "@/components/mm/studio/studio-progress";
 import { AvatarStep } from "@/components/mm/studio/avatar-picker";
+import { AD_PRODUCT_KINDS, type AdProductKind } from "@/lib/ad-product-kind";
 import { AdPreview, AD_EXAMPLE_PHOTOS, type AdStyleId } from "@/components/mm/studio/ad-preview";
 
 // "Anúncio que vende": aberto a todos os alunos desde 12/12/2026, pago em créditos (devolvidos se falhar).
@@ -86,6 +87,9 @@ function AdTool() {
   const [photos, setPhotos] = useState<{ file: File; preview: string }[]>([]);
   const [style, setStyle] = useState<AdStyleId>("dynamic");
   const [avatarId, setAvatarId] = useState<string | null>(null);
+  /** Tipo de produto: vem do link (o aluno corrige); null nas fotos = detetar pela foto no servidor. */
+  const [kind, setKind] = useState<AdProductKind | null>(null);
+  const showsPerson = mode === "link" && modelShots && (kind === "clothing" || kind === "bag" || kind === null);
   const [logo, setLogo] = useState<{ preview: string; url?: string; path?: string } | null>(() => {
     const u = (brand as { logo_url?: string } | null)?.logo_url;
     return u ? { preview: u, url: u } : null;
@@ -217,6 +221,7 @@ function AdTool() {
       const colors = r.colors.length >= 2 ? r.colors : r.images.map((image, i) => ({ name: `Foto ${i + 1}`, image }));
       if (colors.length < 2) throw new Error("Não encontrei fotos suficientes neste link. Usa \"As minhas fotos\".");
       setFound({ name: r.name, source: r.source, colors });
+      setKind(r.kind);
       setPicked(colors.slice(0, 3).map((c) => c.image));
       setF((p) => ({
         ...p,
@@ -269,7 +274,7 @@ function AdTool() {
       brandName: f.brandName.trim(),
       logoPath: logo?.path,
       logoUrl: logo?.path ? undefined : logo?.url,
-      avatarId: mode === "link" && modelShots && avatarId ? avatarId : undefined,
+      avatarId: showsPerson && avatarId ? avatarId : undefined,
       musicId: musicId ?? undefined,
     };
   };
@@ -283,7 +288,7 @@ function AdTool() {
       if (mode === "link") {
         if (chosenColors.length < 2) throw new Error("Escolhe pelo menos 2 cores.");
         setAssetId("starting");
-        res = await start({ data: { linkColors: chosenColors.map((c) => ({ name: c.name.slice(0, 40), image: c.image })), modelShots, options: options() } });
+        res = await start({ data: { linkColors: chosenColors.map((c) => ({ name: c.name.slice(0, 40), image: c.image })), modelShots, kind: kind ?? undefined, options: options() } });
       } else {
         if (photos.length < 2) throw new Error("Junta pelo menos 2 fotos (uma por cor).");
         setAssetId("starting");
@@ -293,7 +298,7 @@ function AdTool() {
           const small = await shrink(p.file, 1080);
           paths.push((await uploadMedia("studio-media", small, `${u.user?.id ?? "anon"}/ad-photos`, "media")).path);
         }
-        res = await start({ data: { photoPaths: paths, options: options() } });
+        res = await start({ data: { photoPaths: paths, kind: kind ?? undefined, options: options() } });
       }
       setState({ status: "pending", done: 0, total: colorCount + 1, verticalUrl: null, feedUrl: null, error: null });
       setAssetId(res.assetId);
@@ -448,6 +453,37 @@ function AdTool() {
                 <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => addFiles(e.target.files)} />
               </label>
             )}
+          </div>
+        </div>
+      )}
+      {(found || mode === "photos") && (
+        <div className="mt-4 rounded-[22px] bg-surface-1 p-4 ring-1 ring-border">
+          <div className="mb-1 text-sm font-semibold">Que tipo de produto é?</div>
+          <p className="mb-3 text-xs text-muted-foreground">
+            {mode === "link" && found ? "Detetámos pelo link; corrige se estiver errado. " : "Escolhe ou deixa detetar pela foto. "}
+            Cada tipo tem planos próprios: o calçado é filmado à altura dos pés, as calças da cintura para baixo.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {mode === "photos" && (
+              <button
+                type="button"
+                onClick={() => setKind(null)}
+                className={cn("rounded-full px-3.5 py-2 text-xs font-semibold ring-1 transition", kind === null ? "bg-primary text-primary-foreground ring-primary" : "bg-surface-2 ring-border hover:ring-primary/60")}
+              >
+                Detetar pela foto
+              </button>
+            )}
+            {AD_PRODUCT_KINDS.map((k) => (
+              <button
+                key={k.id}
+                type="button"
+                title={k.hint}
+                onClick={() => setKind(k.id)}
+                className={cn("rounded-full px-3.5 py-2 text-xs font-semibold ring-1 transition", kind === k.id ? "bg-primary text-primary-foreground ring-primary" : "bg-surface-2 ring-border hover:ring-primary/60")}
+              >
+                {k.label}
+              </button>
+            ))}
           </div>
         </div>
       )}
@@ -669,7 +705,7 @@ function AdTool() {
         <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-primary">
           <Sparkles className="h-3 w-3" /> MM Studio · Anúncio que vende
         </span>
-        <h1 className="mt-3 font-display text-[34px] leading-[1.05] tracking-tight md:text-[52px]">Anúncios de roupa que vendem</h1>
+        <h1 className="mt-3 font-display text-[34px] leading-[1.05] tracking-tight md:text-[52px]">Anúncios que vendem</h1>
         <p className="mx-auto mt-3 max-w-xl text-sm text-muted-foreground md:text-[15px]">
           A mesma pessoa, o mesmo gesto, a cor muda a cada corte. Feito como os anúncios validados, em 9:16 e 4:5.
         </p>
@@ -680,8 +716,8 @@ function AdTool() {
           <StudioWizard
             steps={[
               { label: "Produto", title: "Qual é o produto?", hint: "Cola o link da loja ou junta uma foto por cor.", content: productStep, ready: colorCount >= 2 },
-              ...(mode === "link" && modelShots
-                ? [{ label: "Pessoa", title: "Quem veste a roupa?", hint: "Escolhe um dos teus avatares ou fica sem rosto.", content: personStep }]
+              ...(showsPerson
+                ? [{ label: "Pessoa", title: kind === "bag" ? "Quem mostra a mala?" : "Quem veste a roupa?", hint: "Escolhe um dos teus avatares ou fica sem rosto.", content: personStep }]
                 : []),
               { label: "Edição", title: "Escolhe a edição e a música", hint: "Exemplos com as tuas cores. Todos cortam entre as cores no mesmo gesto, ao ritmo da música.", content: editStep },
               { label: "Loja e oferta", title: "Loja e oferta", hint: hasText(style) ? "O que aparece por cima do vídeo e no fecho." : "Este estilo não leva texto por cima: só o fecho com a tua marca.", content: offerStep },
