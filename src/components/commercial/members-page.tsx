@@ -69,7 +69,7 @@ export function MembersPage({ full = false }: { full?: boolean }) {
   return <div className="commercial-enter space-y-6">
     <div className="flex flex-wrap items-center justify-between gap-4"><div><h1 className="font-display text-3xl">Utilizadores</h1><p className="mt-2 text-sm text-admin-muted">Membros da plataforma MM Club</p></div>{full && <Button onClick={()=>setAccountDialog({mode:"create"})}><UserPlus />Novo utilizador</Button>}</div>
     <form onSubmit={searchMembers} className="flex max-w-2xl gap-2">
-      <label className="relative flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-admin-muted"/><input aria-label="Pesquisar utilizadores" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Nome ou email" className="h-10 w-full rounded-md border border-admin-border bg-admin-panel pl-10 pr-3 text-sm" /></label>
+      <label className="relative flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-admin-muted"/><input aria-label="Pesquisar utilizadores" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Nome, email ou telefone" className="h-10 w-full rounded-md border border-admin-border bg-admin-panel pl-10 pr-3 text-sm" /></label>
       <Button type="submit" disabled={busy} variant="outline">{busy ? <Loader2 className="animate-spin"/> : <Search/>}Pesquisar</Button>
     </form>
     <p className="text-sm text-admin-muted" aria-live="polite">{results

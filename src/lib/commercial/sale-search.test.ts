@@ -12,6 +12,7 @@ describe("matchesSaleSearch", () => {
     expect(matchesSaleSearch(sale, "+351 912")).toBe(true);
     expect(matchesSaleSearch(sale, "345 678")).toBe(true);
   });
+  it("número completo com indicativo acha o guardado sem indicativo", () => expect(matchesSaleSearch({ phone: "912 345 678" }, "+351 912 345 678")).toBe(true));
   it("não confunde texto com telefone", () => expect(matchesSaleSearch(sale, "ana 912")).toBe(false));
   it("sem telefone não falha", () => expect(matchesSaleSearch({ buyer: "Ana" }, "912")).toBe(false));
 });

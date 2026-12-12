@@ -54,7 +54,7 @@ export const commercialMembers = createServerFn({ method: "GET" }).middleware([r
       return out;
     }
     async function allAuthUsers() {
-      const out: { id: string; email?: string | null }[] = [];
+      const out: { id: string; email?: string | null; phone?: string | null }[] = [];
       for (let page = 1; page <= 200; page++) {
         const { data, error } = await db.auth.admin.listUsers({ page, perPage: PAGE });
         if (error) throw new Error("Não foi possível consultar os utilizadores.");
@@ -77,7 +77,27 @@ export const commercialMembers = createServerFn({ method: "GET" }).middleware([r
     for (const g of grants) { const l = grantsByUser.get(g.user_id) ?? []; l.push(g); grantsByUser.set(g.user_id, l); }
     const term = data.search.trim().toLocaleLowerCase();
     const now = Date.now();
-    const matches = profiles.filter(p => !term || `${p.display_name ?? ""} ${emailMap.get(p.id) ?? ""} ${p.id}`.toLocaleLowerCase().includes(term));
+    // Pesquisa por telefone/WhatsApp (victor 12/12/2026): as contas não guardam telefone, por isso procura nos
+    // pagamentos MMpay, leads e assinaturas, compara só os algarismos e liga pelo email.
+    const { phoneDigitsOf, phoneMatches } = await import("./sale-search");
+    const digits = phoneDigitsOf(data.search);
+    const phoneEmails = new Set<string>();
+    if (digits) {
+      const db2 = db as any;
+      const [pays, leads, subs] = await Promise.all([
+        all<{ email: string | null; phone: string | null }>((f, t) => db2.from("mmpay_payments").select("email, phone").not("phone", "is", null).order("id").range(f, t)),
+        all<{ email: string | null; whatsapp: string | null }>((f, t) => db2.from("leads").select("email, whatsapp").not("whatsapp", "is", null).order("id").range(f, t)),
+        all<{ customer_email: string | null; customer_phone: string | null }>((f, t) => db2.from("mmpay_subscriptions").select("customer_email, customer_phone").not("customer_phone", "is", null).order("id").range(f, t)),
+      ]);
+      const add = (email: string | null, phone: string | null) => { if (email && phoneMatches(phone, digits)) phoneEmails.add(email.trim().toLowerCase()); };
+      for (const r of pays) add(r.email, r.phone);
+      for (const r of leads) add(r.email, r.whatsapp);
+      for (const r of subs) add(r.customer_email, r.customer_phone);
+      for (const u of accounts as { email?: string | null; phone?: string | null }[]) add(u.email ?? null, u.phone ?? null);
+    }
+    const matches = profiles.filter(p => !term
+      || `${p.display_name ?? ""} ${emailMap.get(p.id) ?? ""} ${p.id}`.toLocaleLowerCase().includes(term)
+      || (digits !== null && phoneEmails.has((emailMap.get(p.id) ?? "").trim().toLowerCase())));
     const members = matches.slice(0, 100).map(p => {
       const active = (grantsByUser.get(p.id) ?? []).filter(g => !g.expires_at || Date.parse(g.expires_at) > now);
       const indefinite = active.some(g => !g.expires_at);
