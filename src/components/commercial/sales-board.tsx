@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { StaffAvatar } from "@/components/commercial/staff-avatar";
 import { ResendAccessButton } from "@/components/commercial/resend-access-button";
+import { ChangeEmailButton } from "@/components/commercial/change-email-button";
 import { listCommercialSales, setSaleCommercial, setSalePeople } from "@/lib/commercial/commercial-sales.functions";
 import { recurringCashflowReport } from "@/lib/commercial/crm.functions";
 import { ORIGIN_LABEL } from "@/lib/commercial/commercial-scope-rules";
@@ -195,7 +196,7 @@ export function SalesBoard({ tab, readOnly = false }: { tab: "geral" | "registo"
             <td className="px-4 py-3.5"><Pill className={STATE_CLS[st]}>{SALE_STATE_LABEL[st]}</Pill></td>
             <td className="px-4 py-3.5 text-right tabular-nums">{formatSaleAmount(Math.min(s.cents, s.grossCents))}</td>
             <td className="px-4 py-3.5 text-right font-bold tabular-nums">{formatSaleAmount(s.grossCents)}</td>
-            {!readOnly && <td className="px-3 py-2 text-right"><ResendAccessButton sale={s} /></td>}
+            {!readOnly && <td className="px-3 py-2 text-right"><div className="flex items-center justify-end gap-1.5">{s.email && <ChangeEmailButton target={s} />}<ResendAccessButton sale={s} /></div></td>}
           </tr>; })}
         </tbody>
       </table>
@@ -221,7 +222,7 @@ export function SalesBoard({ tab, readOnly = false }: { tab: "geral" | "registo"
               <td className="whitespace-nowrap px-4 py-3">{payLabel(s)}</td>
               <td className="px-4 py-3 text-right tabular-nums">{formatSaleAmount(Math.min(s.cents, s.grossCents))}</td>
               <td className="px-4 py-3 text-right font-bold tabular-nums">{formatSaleAmount(s.grossCents)}</td>
-              {!readOnly && <td className="px-3 py-2 text-right"><ResendAccessButton sale={s} /></td>}
+              {!readOnly && <td className="px-3 py-2 text-right"><div className="flex items-center justify-end gap-1.5">{s.email && <ChangeEmailButton target={s} />}<ResendAccessButton sale={s} /></div></td>}
             </tr>; })}
           </tbody>
         </table>
@@ -349,7 +350,7 @@ function SaleDetail({ sale, staff, onClose, readOnly = false }: { sale: Sale | n
           <p className="text-xs text-muted-foreground">Ao guardar, a venda, o ranking e as comissões passam para as pessoas escolhidas.</p>
           <Button disabled={busy || !changed} onClick={save}>{busy ? "A guardar…" : "Guardar closer e SDR"}</Button>
         </div>}
-        {!readOnly && <ResendAccessButton sale={sale} variant="full" />}
+        {!readOnly && <div className="flex items-center gap-2"><ResendAccessButton sale={sale} variant="full" />{sale.email && <ChangeEmailButton target={sale} className="h-10 w-10" onChanged={onClose} />}</div>}
         {sale.leadId && !readOnly && <Button asChild variant="outline" className="w-full"><Link to="/comercial/aplicacoes" search={{ lead: sale.leadId }}>Abrir lead</Link></Button>}
       </div>}
     </DialogContent>

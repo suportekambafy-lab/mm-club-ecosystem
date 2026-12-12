@@ -7,6 +7,7 @@ import { PERIODS, lisbonDay, periodLabel, periodRange, shortDay, type Period } f
 import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
 import { TransactionsView } from "@/components/commercial/transactions-view";
 import { ResendAccessButton } from "@/components/commercial/resend-access-button";
+import { ChangeEmailButton } from "@/components/commercial/change-email-button";
 import { cn } from "@/lib/utils";
 import { matchesSaleSearch } from "@/lib/commercial/sale-search";
 import { Search } from "lucide-react";
@@ -55,7 +56,7 @@ function WebinarSalesPage() {
           <span className="min-w-0"><span className="block truncate font-medium">{x.buyer || x.email || "Cliente"}</span><span className="block truncate text-xs text-muted-foreground">{shortDay(lisbonDay(new Date(x.at)))} · {x.commercial ? "Comercial" : `Webinar · ${ORIGIN_LABEL[x.origin]}`}</span></span>
           <span className="truncate text-xs text-muted-foreground">{x.product ?? "Fecho à mão"}</span>
           <span className="text-right font-semibold tabular-nums">{formatSaleAmount(x.cents)}</span>
-          <ResendAccessButton sale={x} />
+          <span className="flex items-center gap-1.5">{x.email && <ChangeEmailButton target={x} />}<ResendAccessButton sale={x} /></span>
         </li>)}
         {q.data && !list.length && <li className="py-6 text-center text-sm text-muted-foreground">{needle.trim() ? "Nenhuma venda encontrada neste período." : "Sem vendas neste período."}</li>}
       </ul>

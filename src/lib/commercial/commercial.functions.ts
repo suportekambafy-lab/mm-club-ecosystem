@@ -32,29 +32,59 @@ export const commercialSession = createServerFn({ method: "GET" }).middleware([r
   };
 });
 
+/**
+ * Lista de utilizadores (Comercial e Webinar). victor 12/12/2026: mostra o total e "X resultados de Y".
+ * Lê tudo em páginas (o PostgREST corta em 1000 linhas e o Auth em 1000 por página), por isso a pesquisa
+ * corre sobre todos; a resposta leva só os 100 primeiros resultados.
+ */
 export const commercialMembers = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ search: z.string().max(120).default("") }).parse(input))
   .handler(async ({ context, data }) => {
     await assertCommercialSuperAdmin(context);
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const PAGE = 1000;
+    async function all<T>(fetch: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>): Promise<T[]> {
+      const out: T[] = [];
+      for (let from = 0; from < 200_000; from += PAGE) {
+        const { data, error } = await fetch(from, from + PAGE - 1);
+        if (error) throw new Error("Não foi possível consultar os utilizadores.");
+        out.push(...((data ?? []) as T[]));
+        if (!data || data.length < PAGE) break;
+      }
+      return out;
+    }
+    async function allAuthUsers() {
+      const out: { id: string; email?: string | null }[] = [];
+      for (let page = 1; page <= 200; page++) {
+        const { data, error } = await db.auth.admin.listUsers({ page, perPage: PAGE });
+        if (error) throw new Error("Não foi possível consultar os utilizadores.");
+        out.push(...data.users);
+        if (data.users.length < PAGE) break;
+      }
+      return out;
+    }
     const [profiles, customers, roles, grants, accounts] = await Promise.all([
-      db.from("profiles").select("id, display_name, avatar_url, created_at").order("created_at", { ascending: false }).limit(2000),
-      db.from("billing_customers").select("user_id, email"),
-      db.from("user_roles").select("user_id, role").in("role", ["sdr", "closer"]),
-      db.from("entitlement_grants").select("user_id, expires_at, source").eq("feature_key", "academy.access").is("revoked_at", null),
-      db.auth.admin.listUsers({page:1,perPage:2000}),
+      all<{ id: string; display_name: string | null; avatar_url: string | null; created_at: string }>((f, t) => db.from("profiles").select("id, display_name, avatar_url, created_at").order("created_at", { ascending: false }).order("id").range(f, t)),
+      all<{ user_id: string; email: string | null }>((f, t) => db.from("billing_customers").select("user_id, email").order("user_id").range(f, t)),
+      all<{ user_id: string; role: string }>((f, t) => db.from("user_roles").select("user_id, role").in("role", ["sdr", "closer"]).order("user_id").range(f, t)),
+      all<{ user_id: string; expires_at: string | null }>((f, t) => db.from("entitlement_grants").select("id, user_id, expires_at").eq("feature_key", "academy.access").is("revoked_at", null).order("id").range(f, t)),
+      allAuthUsers(),
     ]);
-    if (profiles.error || customers.error || roles.error || grants.error || accounts.error) throw new Error("Não foi possível consultar os utilizadores.");
-    const emailMap = new Map((customers.data ?? []).map(c => [c.user_id, c.email]));
-    for (const user of accounts.data.users) { if (user.email) emailMap.set(user.id, user.email); }
-    const roleMap = new Map((roles.data ?? []).map(r => [r.user_id, r.role]));
-    const term = data.search.toLocaleLowerCase();
-    return (profiles.data ?? []).map(p => {
-      const active = (grants.data ?? []).filter(g => g.user_id === p.id && (!g.expires_at || Date.parse(g.expires_at) > Date.now()));
+    const emailMap = new Map(customers.map(c => [c.user_id, c.email]));
+    for (const user of accounts) { if (user.email) emailMap.set(user.id, user.email); }
+    const roleMap = new Map(roles.map(r => [r.user_id, r.role]));
+    const grantsByUser = new Map<string, { expires_at: string | null }[]>();
+    for (const g of grants) { const l = grantsByUser.get(g.user_id) ?? []; l.push(g); grantsByUser.set(g.user_id, l); }
+    const term = data.search.trim().toLocaleLowerCase();
+    const now = Date.now();
+    const matches = profiles.filter(p => !term || `${p.display_name ?? ""} ${emailMap.get(p.id) ?? ""} ${p.id}`.toLocaleLowerCase().includes(term));
+    const members = matches.slice(0, 100).map(p => {
+      const active = (grantsByUser.get(p.id) ?? []).filter(g => !g.expires_at || Date.parse(g.expires_at) > now);
       const indefinite = active.some(g => !g.expires_at);
       const expiry = active.map(g => g.expires_at).filter((v): v is string => Boolean(v)).sort().at(-1) ?? null;
       return { ...p, email: emailMap.get(p.id) ?? null, role: roleMap.get(p.id) ?? null, hasAccess: active.length > 0, expiresAt: indefinite ? null : expiry };
-    }).filter(p => `${p.display_name ?? ""} ${p.email ?? ""} ${p.id}`.toLocaleLowerCase().includes(term)).slice(0, 100);
+    });
+    return { total: profiles.length, matched: matches.length, members };
   });
 
 export const giveCommercialAccess = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
