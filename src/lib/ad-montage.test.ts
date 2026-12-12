@@ -87,4 +87,15 @@ describe("faixa e selo fora do rosto", () => {
     const { placeBannerBadge } = await import("./ad-montage.server");
     expect(placeBannerBadge(null, 720, 1280, 260).band.y1).toBeGreaterThan(0.5);
   });
+
+  it("o editor escolhe a faixa e o canto do selo, sem o selo tapar a faixa", async () => {
+    const { placeBannerBadge } = await import("./ad-montage.server");
+    const p = placeBannerBadge(null, 720, 1280, 260, { band: "top", corner: "tr" });
+    expect(p.band.y1).toBeLessThan(0.2);
+    expect(p.badge.x1).toBeGreaterThan(0.5);
+    expect(p.badge.y1).toBeGreaterThanOrEqual(p.band.y2);
+    const q = placeBannerBadge(null, 720, 1280, 260, { band: "bottom", corner: "bl" });
+    expect(q.badge.x1).toBeLessThan(0.1);
+    expect(q.badge.y2).toBeLessThanOrEqual(q.band.y1);
+  });
 });

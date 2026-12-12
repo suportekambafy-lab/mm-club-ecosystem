@@ -80,6 +80,10 @@ export type AdMontageInput = {
   avoid?: Box[] | null;
   /** Proporção largura/altura dos clipes (Gemini: 9/16). */
   clipAspect?: number;
+  /** Escolhas do editor (sem elas: automático). */
+  bandPos?: "top" | "bottom";
+  badgeCorner?: "tl" | "tr" | "bl" | "br";
+  panelSide?: "left" | "right";
 };
 
 export type AdMontageOutput = Partial<Record<AdFormat, Uint8Array>>;
@@ -285,17 +289,29 @@ function grow(b: Box, m: number): Box {
  * Escolhe onde vão a faixa (em cima ou em baixo) e o selo (um canto ou um lado) para não tapar rostos.
  * Tudo em frações do quadro de saída. `faces` null = não sabemos: faixa em baixo, selo em cima à direita.
  */
-export function placeBannerBadge(faces: Box[] | null, W: number, H: number, badgeD: number) {
+export function placeBannerBadge(
+  faces: Box[] | null,
+  W: number,
+  H: number,
+  badgeD: number,
+  force: { band?: "top" | "bottom"; corner?: "tl" | "tr" | "bl" | "br" } = {},
+) {
   const bandH = 0.115;
   const top: Box = { x1: 0, x2: 1, y1: 0.075, y2: 0.075 + bandH };
   const bottom: Box = { x1: 0, x2: 1, y1: 0.85 - bandH, y2: 0.85 };
   const avoid = (faces ?? []).map((f) => grow(f, 0.03));
   const cost = (b: Box) => avoid.reduce((a, f) => a + overlap(b, f), 0);
-  const band = faces === null ? bottom : cost(top) <= cost(bottom) ? top : bottom;
+  const band = force.band ? (force.band === "top" ? top : bottom) : faces === null ? bottom : cost(top) <= cost(bottom) ? top : bottom;
   const dw = badgeD / W;
   const dh = badgeD / H;
   const mx = 0.04;
   const my = 0.03;
+  if (force.corner) {
+    // Canto escolhido pelo aluno: só se afasta da faixa.
+    const x = force.corner.endsWith("l") ? mx : 1 - mx - dw;
+    const y = force.corner.startsWith("t") ? (band === top ? band.y2 + my : 0.06) : band === bottom ? band.y1 - my - dh : 0.96 - dh;
+    return { band, badge: { x1: x, y1: y, x2: x + dw, y2: y + dh } };
+  }
   const bandAvoid = grow(band, 0.01);
   const ys = band === top ? [0.96 - dh, 0.55 - dh / 2, band.y2 + my] : [0.06, 0.4, band.y1 - my - dh];
   const cands: Box[] = [];
@@ -354,7 +370,10 @@ async function drawText(ctx: Ctx, d: DT): Promise<string> {
   return parts.join(":");
 }
 
-/** Preço antigo riscado + preço novo, centrados em `cx`. */
+/**
+ * Preço antigo riscado por cima e preço novo por baixo (como nos anúncios validados), centrados em `cx`.
+ * Cada linha é medida e reduzida até caber em `maxW`: nunca sai do painel, seja "9 €" ou "1.299,00 €".
+ */
 async function drawPrices(
   ctx: Ctx,
   cx: number,
@@ -364,24 +383,22 @@ async function drawPrices(
   sizeNew: number,
   accent: string,
   oldColor: string,
+  maxW: number,
 ): Promise<string[]> {
-  const sizeOld = sizeNew * 0.5;
-  const gap = sizeNew * 0.16;
-  const wNew = textWidth(newPrice, sizeNew);
-  const wOld = oldPrice ? textWidth(oldPrice, sizeOld) : 0;
-  const total = wNew + (oldPrice ? gap + wOld : 0);
-  const x0 = cx - total / 2;
+  const fit = (t: string, size: number) => Math.min(size, maxW / Math.max(1, textWidth(t, 1)));
+  const sNew = fit(newPrice, sizeNew);
   const out: string[] = [];
   if (oldPrice) {
-    out.push(await drawText(ctx, { text: oldPrice, size: sizeOld, color: oldColor, x: x0, left: true, baseline }));
-    const lineH = Math.max(2, Math.round(sizeOld * 0.09));
+    const sOld = fit(oldPrice, sizeNew * 0.55);
+    const wOld = textWidth(oldPrice, sOld);
+    const yOld = baseline - sNew * 1.05;
+    out.push(await drawText(ctx, { text: oldPrice, size: sOld, color: oldColor, x: cx, baseline: yOld }));
+    const lineH = Math.max(2, Math.round(sOld * 0.09));
     out.push(
-      `drawbox=x=${Math.round(x0 - 2)}:y=${Math.round(baseline - sizeOld * 0.36)}:w=${Math.round(wOld + 4)}:h=${lineH}:color=${oldColor}:t=fill`,
+      `drawbox=x=${Math.round(cx - wOld / 2 - 3)}:y=${Math.round(yOld - sOld * 0.36)}:w=${Math.round(wOld + 6)}:h=${lineH}:color=${oldColor}:t=fill`,
     );
   }
-  out.push(
-    await drawText(ctx, { text: newPrice, size: sizeNew, color: accent, x: x0 + (oldPrice ? wOld + gap : 0), left: true, baseline }),
-  );
+  out.push(await drawText(ctx, { text: newPrice, size: sNew, color: accent, x: cx, baseline }));
   return out;
 }
 
@@ -454,9 +471,10 @@ async function renderFormat(
   const filters: string[] = [];
   if (panel) {
     g.push(`color=c=0xFAFAF8:s=${W}x${H}:r=${FPS}:d=${bodyDur.toFixed(3)},format=yuv420p[pbg]`);
-    g.push(`[pbg][cut]overlay=x=${panelW}:y=0:shortest=1[pv]`);
+    const right = input.panelSide === "right";
+    g.push(`[pbg][cut]overlay=x=${right ? 0 : panelW}:y=0:shortest=1[pv]`);
     let base = "pv";
-    const cx = panelW / 2;
+    const cx = right ? VW + panelW / 2 : panelW / 2;
     // O painel tem sempre a mesma largura: no 4:5 o texto não encolhe tanto como a altura.
     const pu = Math.max(u, 0.85);
     // marca no topo do painel
@@ -482,26 +500,27 @@ async function renderFormat(
     if (input.productName) {
       const lines = wrapWords(input.productName, 15, 2);
       for (const line of lines) {
-        filters.push(await drawText(ctx, { text: line, size: 23 * pu, color: "0x111111", x: cx, baseline: y }));
+        const size = Math.min(23 * pu, (panelW * 0.88) / Math.max(1, textWidth(line, 1)));
+        filters.push(await drawText(ctx, { text: line, size, color: "0x111111", x: cx, baseline: y }));
         y += 28 * pu;
       }
     }
     if (input.priceTag) {
       filters.push(
         await drawText(ctx, {
-          text: input.priceTag.toUpperCase(), size: 18 * pu, color: "white", x: cx, baseline: Math.max(y + 22 * pu, H * 0.665),
+          text: input.priceTag.toUpperCase(), size: Math.min(18 * pu, (panelW * 0.78) / Math.max(1, textWidth(input.priceTag.toUpperCase(), 1))), color: "white", x: cx, baseline: Math.max(y + 22 * pu, H * 0.665),
           box: accent, boxPad: 7 * pu,
         }),
       );
     }
     if (input.newPrice) {
-      filters.push(...(await drawPrices(ctx, cx, Math.max(y + 90 * pu, H * 0.76), input.oldPrice, input.newPrice, 54 * pu, accent, "0x8A8A8A")));
+      filters.push(...(await drawPrices(ctx, cx, Math.max(y + 110 * pu, H * 0.79), input.oldPrice, input.newPrice, 54 * pu, accent, "0x8A8A8A", panelW * 0.88)));
     }
     g.push(`[${base}]${filters.length ? filters.join(",") : "null"}[body]`);
   } else if (input.style === "banner_badge") {
     const D = Math.round(Math.min(W * 0.36, H * 0.21));
     const faces = input.avoid === undefined || input.avoid === null ? null : input.avoid.map((b) => mapBox(b, input.clipAspect ?? 9 / 16, VW, VH));
-    const place = placeBannerBadge(faces, W, H, D);
+    const place = placeBannerBadge(faces, W, H, D, { band: input.bandPos, corner: input.badgeCorner });
     // faixa (em cima ou em baixo, onde não tapa o rosto)
     const bandY = Math.round(H * place.band.y1);
     const bandH = Math.round(H * (place.band.y2 - place.band.y1));

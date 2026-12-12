@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, Coins, Download, ImagePlus, Link2, Loader2, Music2, Pause, Play, RefreshCw, VolumeX, Sparkles, Store, Upload, X } from "lucide-react";
+import { Check, Coins, Download, ImagePlus, Link2, Loader2, Music2, Pause, PencilLine, Play, RefreshCw, VolumeX, Sparkles, Store, Upload, X } from "lucide-react";
 import { useStudio } from "@/lib/studio-context";
 import { adFeatures, startAdCreative, pollAdCreative, readAdLink, remixAdCreative, listAdCreatives, type AdHistoryItem } from "@/lib/studio-ad.functions";
 import { supabase } from "@/integrations/supabase/client";
@@ -63,6 +63,29 @@ function Field(props: { label: string; value: string; onChange: (v: string) => v
   );
 }
 
+function PlaceRow(props: { label: string; value: string; options: { id: string; label: string }[]; onChange: (v: string) => void }) {
+  return (
+    <div className="mt-4">
+      <div className="mb-2 text-xs font-semibold text-muted-foreground">{props.label}</div>
+      <div className="flex flex-wrap gap-2">
+        {props.options.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            onClick={() => props.onChange(o.id)}
+            className={cn(
+              "rounded-full px-3.5 py-2 text-xs font-semibold ring-1 transition",
+              props.value === o.id ? "bg-primary text-primary-foreground ring-primary" : "bg-surface-2 ring-border hover:ring-primary/60",
+            )}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function AdTool() {
   const { brand, balance, refresh } = useStudio();
   const start = useServerFn(startAdCreative);
@@ -113,6 +136,9 @@ function AdTool() {
     offerSmall: "Stock limitado",
     cta: "Comprar agora",
   });
+  /** Editor: posições escolhidas à mão (vazio = automático). */
+  const [layout, setLayout] = useState<{ bandPos?: "top" | "bottom"; badgeCorner?: "tl" | "tr" | "bl" | "br"; panelSide?: "left" | "right" }>({});
+  const [editStyle, setEditStyle] = useState<AdStyleId>("dynamic");
   const [busy, setBusy] = useState(false);
   const [assetId, setAssetId] = useState<string | null>(null);
   const [state, setState] = useState<AdState | null>(null);
@@ -283,12 +309,15 @@ function AdTool() {
       logoUrl: logo?.path ? undefined : logo?.url,
       avatarId: showsPerson && avatarId ? avatarId : undefined,
       musicId: musicId ?? undefined,
+      ...(s === "banner_badge" ? { bandPos: layout.bandPos, badgeCorner: layout.badgeCorner } : {}),
+      ...(s === "price_panel" ? { panelSide: layout.panelSide } : {}),
     };
   };
 
   const submit = async () => {
     setErr(null);
     if (!f.brandName.trim()) return setErr("Escreve o nome da loja.");
+    setEditStyle(style);
     setBusy(true);
     try {
       let res: { assetId: string };
@@ -326,6 +355,7 @@ function AdTool() {
     try {
       const r = await remix({ data: { assetId: fromId, options: options(s) } });
       setStyle(s);
+      setEditStyle(s);
       setAssetId(r.assetId);
       setState(r);
       loadHistory();
@@ -780,28 +810,96 @@ function AdTool() {
                 )}
               </div>
               {state.canRemix && (
-                <div className="rounded-[22px] bg-surface-1 p-4 ring-1 ring-border">
+                <div className="rounded-[22px] bg-surface-1 p-4 ring-1 ring-border sm:p-5">
                   <h3 className="flex items-center gap-2 text-sm font-semibold">
-                    <RefreshCw className="h-4 w-4 text-primary" /> Experimentar outra edição (grátis, com as mesmas filmagens)
+                    <PencilLine className="h-4 w-4 text-primary" /> Editar o anúncio (grátis, com as mesmas filmagens)
                   </h3>
-                  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <p className="mt-1 text-xs text-muted-foreground">Muda a edição, o texto, os preços e onde ficam a faixa, o selo ou o painel. Depois carrega em "Atualizar vídeo".</p>
+                  <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {STYLES.map((s) => (
                       <button
                         key={s.id}
                         type="button"
-                        disabled={Boolean(remixing)}
-                        onClick={() => doRemix(s.id)}
+                        onClick={() => setEditStyle(s.id)}
                         className={cn(
-                          "inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold ring-1 transition disabled:opacity-60",
-                          style === s.id ? "bg-primary/15 ring-primary" : "bg-surface-2 ring-border hover:ring-primary/50",
+                          "rounded-xl px-3 py-2.5 text-sm font-semibold ring-1 transition",
+                          editStyle === s.id ? "bg-primary/15 ring-primary" : "bg-surface-2 ring-border hover:ring-primary/50",
                         )}
                       >
-                        {remixing === s.id && <Loader2 className="h-4 w-4 animate-spin" />}
                         {s.label}
                       </button>
                     ))}
                   </div>
-                  <p className="mt-2 text-[11px] text-muted-foreground">Leva uns 20 segundos. Para mudar o texto, volta ao passo "Loja e oferta" e carrega aqui outra vez.</p>
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                    {editStyle === "price_panel" && (
+                      <>
+                        <Field label="Nome do produto" value={f.productName} onChange={set("productName")} />
+                        <Field label="Etiqueta" value={f.priceTag} onChange={set("priceTag")} placeholder="Black Friday" />
+                        <Field label="Preço antigo (riscado)" value={f.oldPrice} onChange={set("oldPrice")} placeholder="129,00 €" />
+                        <Field label="Preço novo" value={f.newPrice} onChange={set("newPrice")} placeholder="89,00 €" />
+                      </>
+                    )}
+                    {editStyle === "banner_badge" && (
+                      <>
+                        <Field label="Faixa · linha 1" value={f.offerTitle} onChange={set("offerTitle")} placeholder="Black Friday" />
+                        <Field label="Faixa · linha 2" value={f.offerLine} onChange={set("offerLine")} placeholder="Até 50% de desconto" />
+                        <Field label="Selo · por cima do preço" value={f.priceTag} onChange={set("priceTag")} placeholder="Pack 2" />
+                        <Field label="Selo · preço antigo" value={f.oldPrice} onChange={set("oldPrice")} placeholder="129,00 €" />
+                        <Field label="Selo · preço novo" value={f.newPrice} onChange={set("newPrice")} placeholder="89,00 €" />
+                      </>
+                    )}
+                    <Field label="Fecho · título" value={f.offerTitle} onChange={set("offerTitle")} placeholder="Black Friday" className={editStyle === "banner_badge" ? "hidden" : ""} />
+                    <Field label="Fecho · oferta" value={f.offerLine} onChange={set("offerLine")} placeholder="Até 50% de desconto" className={editStyle === "banner_badge" ? "hidden" : ""} />
+                    <Field label="Fecho · letra pequena" value={f.offerSmall} onChange={set("offerSmall")} placeholder="Stock limitado" />
+                    <Field label="Fecho · botão" value={f.cta} onChange={set("cta")} placeholder="Comprar agora" />
+                  </div>
+                  {editStyle === "price_panel" && (
+                    <PlaceRow
+                      label="Painel"
+                      value={layout.panelSide ?? "left"}
+                      options={[
+                        { id: "left", label: "À esquerda" },
+                        { id: "right", label: "À direita" },
+                      ]}
+                      onChange={(v) => setLayout((l) => ({ ...l, panelSide: v as "left" | "right" }))}
+                    />
+                  )}
+                  {editStyle === "banner_badge" && (
+                    <>
+                      <PlaceRow
+                        label="Faixa"
+                        value={layout.bandPos ?? "auto"}
+                        options={[
+                          { id: "auto", label: "Automático" },
+                          { id: "top", label: "Em cima" },
+                          { id: "bottom", label: "Em baixo" },
+                        ]}
+                        onChange={(v) => setLayout((l) => ({ ...l, bandPos: v === "auto" ? undefined : (v as "top" | "bottom") }))}
+                      />
+                      <PlaceRow
+                        label="Selo"
+                        value={layout.badgeCorner ?? "auto"}
+                        options={[
+                          { id: "auto", label: "Automático" },
+                          { id: "tl", label: "↖ Em cima à esq." },
+                          { id: "tr", label: "↗ Em cima à dir." },
+                          { id: "bl", label: "↙ Em baixo à esq." },
+                          { id: "br", label: "↘ Em baixo à dir." },
+                        ]}
+                        onChange={(v) => setLayout((l) => ({ ...l, badgeCorner: v === "auto" ? undefined : (v as "tl" | "tr" | "bl" | "br") }))}
+                      />
+                      <p className="mt-2 text-[11px] text-muted-foreground">Automático põe a faixa e o selo onde não tapam o rosto.</p>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    disabled={Boolean(remixing)}
+                    onClick={() => doRemix(editStyle)}
+                    className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-60 sm:w-auto"
+                  >
+                    {remixing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                    {remixing ? "A atualizar… (uns 20 s)" : "Atualizar vídeo · grátis"}
+                  </button>
                 </div>
               )}
             </div>
@@ -836,6 +934,22 @@ function AdTool() {
                   setAssetId(h.id);
                   setState({ status: "ready", done: 0, total: 0, verticalUrl: h.verticalUrl, feedUrl: h.feedUrl, error: null, canRemix: h.canRemix });
                   if (STYLES.some((s) => s.id === h.style)) setStyle(h.style as AdStyleId);
+                  const o = h.options;
+                  setEditStyle((STYLES.some((s) => s.id === h.style) ? h.style : "dynamic") as AdStyleId);
+                  setF((p) => ({
+                    ...p,
+                    brandName: o.brandName ?? p.brandName,
+                    productName: o.productName ?? "",
+                    oldPrice: o.oldPrice ?? "",
+                    newPrice: o.newPrice ?? "",
+                    priceTag: o.priceTag ?? "",
+                    offerTitle: o.offerTitle ?? "",
+                    offerLine: o.offerLine ?? "",
+                    offerSmall: o.offerSmall ?? "",
+                    cta: o.cta ?? "",
+                  }));
+                  setLayout({ bandPos: o.bandPos, badgeCorner: o.badgeCorner, panelSide: o.panelSide });
+                  if (o.musicId) setMusicId(o.musicId);
                   if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
                 className="group overflow-hidden rounded-2xl bg-black text-left ring-1 ring-border hover:ring-primary/50"

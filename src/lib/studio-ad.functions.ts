@@ -78,6 +78,10 @@ const optionsSchema = z.object({
   offerSmall: z.string().trim().max(30).optional(),
   cta: z.string().trim().max(24).optional(),
   endTheme: z.enum(["light", "dark"]).optional(),
+  /** Editor: posição da faixa, canto do selo e lado do painel (sem eles: automático). */
+  bandPos: z.enum(["top", "bottom"]).optional(),
+  badgeCorner: z.enum(["tl", "tr", "bl", "br"]).optional(),
+  panelSide: z.enum(["left", "right"]).optional(),
 });
 type AdOptions = z.infer<typeof optionsSchema>;
 
@@ -376,7 +380,7 @@ async function renderAd(db: StorageDb, userId: string, clips: Uint8Array[], deta
   }
   // Faixa + selo: saber onde estão os rostos para nunca os tapar (só os planos das cores; o detalhe não tem rosto).
   let avoid: import("./ad-montage.server").Box[] | null = null;
-  if (o.style === "banner_badge") {
+  if (o.style === "banner_badge" && !(o.bandPos && o.badgeCorner)) {
     const { detectFaces } = await import("./ad-face.server");
     avoid = await detectFaces(detail ? clips.slice(0, -1) : clips);
     console.info("[ad] rostos:", avoid === null ? "desconhecido" : avoid.length);
@@ -404,6 +408,9 @@ async function renderAd(db: StorageDb, userId: string, clips: Uint8Array[], deta
     offerSmall: o.offerSmall,
     cta: o.cta,
     endTheme: o.endTheme,
+    bandPos: o.bandPos,
+    badgeCorner: o.badgeCorner,
+    panelSide: o.panelSide,
   });
   const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const verticalPath = `${userId}/videos/anuncio-${stamp}-9x16.mp4`;
@@ -462,7 +469,17 @@ export const remixAdCreative = createServerFn({ method: "POST" })
     return { assetId: ins.id as string, status: "ready", done: 0, total: 0, verticalUrl: out.verticalUrl, feedUrl: out.feedUrl, error: null, canRemix: true };
   });
 
-export type AdHistoryItem = { id: string; verticalUrl: string; feedUrl: string | null; style: string; createdAt: string; canRemix: boolean; productName: string | null };
+export type AdHistoryItem = {
+  id: string;
+  verticalUrl: string;
+  feedUrl: string | null;
+  style: string;
+  createdAt: string;
+  canRemix: boolean;
+  productName: string | null;
+  /** Texto e posições usados, para o editor abrir com eles. */
+  options: AdOptions;
+};
 
 /** Os últimos anúncios prontos do membro. */
 export const listAdCreatives = createServerFn({ method: "GET" })
@@ -490,5 +507,6 @@ export const listAdCreatives = createServerFn({ method: "GET" })
         createdAt: r.created_at as string,
         canRemix: Boolean(m.clip_paths?.length),
         productName: m.options.productName ?? null,
+        options: m.options,
       }));
   });
