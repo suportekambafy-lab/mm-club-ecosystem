@@ -86,6 +86,8 @@ export type AdMontageInput = {
    */
   bare?: boolean;
   overlay?: Partial<Record<AdFormat, Uint8Array>>;
+  /** Pré-visualização do editor: metade do tamanho, compressão rápida e sem som (uns segundos em vez de ~20). */
+  preview?: boolean;
   /** Escolhas do editor (sem elas: automático). */
   bandPos?: "top" | "bottom";
   badgeCorner?: "tl" | "tr" | "bl" | "br";
@@ -664,7 +666,7 @@ async function renderFormat(
     "-filter_complex", g.join(";"),
     "-map", "[v]", "-map", audioMap,
     "-t", fullDur.toFixed(3),
-    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", String(FPS), "-pix_fmt", "yuv420p",
+    "-c:v", "libx264", "-preset", input.preview ? "ultrafast" : "veryfast", "-crf", input.preview ? "30" : "20", "-r", String(FPS), "-pix_fmt", "yuv420p",
     "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out,
   );
   const res = await run(bin, args, 240_000);
@@ -709,7 +711,8 @@ export async function buildAdMontage(input: AdMontageInput): Promise<AdMontageOu
     const formats = input.formats?.length ? input.formats : (["9:16", "4:5"] as AdFormat[]);
     const result: AdMontageOutput = {};
     for (const fmt of formats) {
-      const ctx: Ctx = { W: 720, H: fmt === "9:16" ? 1280 : 900, fontBold, fontMedium, dir, files: 0 };
+      const k = input.preview ? 0.5 : 1;
+      const ctx: Ctx = { W: 720 * k, H: (fmt === "9:16" ? 1280 : 900) * k, fontBold, fontMedium, dir, files: 0 };
       const out = join(dir, `out-${fmt === "9:16" ? "v" : "f"}.mp4`);
       const ov = input.overlay?.[fmt];
       let overlay: string | undefined;

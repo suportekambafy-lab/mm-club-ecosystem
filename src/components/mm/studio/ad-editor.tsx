@@ -18,9 +18,10 @@ import {
   Trash2,
   Type,
   Undo2,
+  Upload,
   X,
 } from "lucide-react";
-import { exportAdEdit, prepareAdEditor, type AdEditLayout } from "@/lib/studio-ad.functions";
+import { adEditorInfo, exportAdEdit, prepareAdEditor, type AdEditLayout } from "@/lib/studio-ad.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { uploadMedia } from "@/lib/media-upload";
 import { cn } from "@/lib/utils";
@@ -74,17 +75,22 @@ function styleTemplate(o: Options): "price_panel" | "banner_badge" | "dynamic" {
 
 export function AdEditor(props: { assetId: string; options: Options; onClose: () => void; onExported: (r: Exported) => void }) {
   const prepare = useServerFn(prepareAdEditor);
+  const info = useServerFn(adEditorInfo);
   const doExport = useServerFn(exportAdEdit);
   const [fmt, setFmt] = useState<AdFormatId>("9:16");
   const [layout, setLayout] = useState<AdEditLayout>(props.options.style === "price_panel" ? "panel_left" : "full");
-  const [base, setBase] = useState<{ verticalUrl: string; feedUrl: string } | null>(null);
+  const [bases, setBases] = useState<Record<string, string>>({});
   const [loadingBase, setLoadingBase] = useState(true);
+  /** Texto, música e logo do próprio anúncio (vêm do servidor). */
+  const [adOpts, setAdOpts] = useState<Options>(props.options);
+  /** Logo trocado no editor (caminho na pasta do aluno). */
+  const [logoPath, setLogoPath] = useState<string | null>(null);
   const [images, setImages] = useState<Images>({});
   const [designs, setDesigns] = useState<Designs | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   const [guides, setGuides] = useState<{ v: number | null; h: number | null }>({ v: null, h: null });
   const [end, setEnd] = useState({
-    offerTitle: String(props.options.offerTitle ?? ""),
+    offerTitle: String(adOpts.offerTitle ?? ""),
     offerLine: String(props.options.offerLine ?? ""),
     offerSmall: String(props.options.offerSmall ?? ""),
     cta: String(props.options.cta ?? ""),
@@ -99,7 +105,6 @@ export function AdEditor(props: { assetId: string; options: Options; onClose: ()
   const textRef = useRef<HTMLTextAreaElement | null>(null);
   const [disp, setDisp] = useState({ w: 0, h: 0 });
   const [inEnd, setInEnd] = useState(false);
-  const firstLoad = useRef(true);
 
   // Fontes do editor (Google Fonts, como o resto do site).
   useEffect(() => {
@@ -119,40 +124,72 @@ export function AdEditor(props: { assetId: string; options: Options; onClose: ()
     };
   }, []);
 
-  // Vídeo limpo por baixo (e, na primeira vez, o desenho inicial).
+  // 1) Na hora: texto, logo e foto do próprio anúncio e o desenho inicial.
   useEffect(() => {
     let alive = true;
-    setLoadingBase(true);
-    setErr(null);
-    prepare({ data: { assetId: props.assetId, layout, options: props.options as never } })
+    info({ data: { assetId: props.assetId } })
       .then(async (r) => {
         if (!alive) return;
-        setBase({ verticalUrl: r.verticalUrl, feedUrl: r.feedUrl });
-        if (firstLoad.current) {
-          firstLoad.current = false;
-          const [logo, product] = await Promise.all([loadImage(r.logoUrl), loadImage(r.productUrl)]);
-          const imgs: Images = { logo, product };
-          setImages(imgs);
-          const saved = r.layers as Designs | null;
-          if (saved && Array.isArray(saved["9:16"]) && Array.isArray(saved["4:5"])) {
-            setDesigns(saved);
-            if (r.layout && r.layout !== layout) setLayout(r.layout);
-          } else {
-            const st = styleTemplate(props.options);
-            setDesigns({
-              "9:16": templateLayers(st, props.options, "9:16", imgs, "left"),
-              "4:5": templateLayers(st, props.options, "4:5", imgs, "left"),
-            });
-          }
+        const o = { ...(r.options as Options), style: props.options.style };
+        setAdOpts(o);
+        setLogoPath(null);
+        setEnd({ offerTitle: String(o.offerTitle ?? ""), offerLine: String(o.offerLine ?? ""), offerSmall: String(o.offerSmall ?? ""), cta: String(o.cta ?? "") });
+        const [logo, product] = await Promise.all([loadImage(r.logoUrl), loadImage(r.productUrl)]);
+        if (!alive) return;
+        const imgs: Images = { logo, product };
+        setImages(imgs);
+        const saved = r.layers as Designs | null;
+        if (saved && Array.isArray(saved["9:16"]) && Array.isArray(saved["4:5"])) {
+          setDesigns(saved);
+          if (r.layout) setLayout(r.layout);
+        } else {
+          const st = styleTemplate(o);
+          setLayout(st === "price_panel" ? "panel_left" : "full");
+          setDesigns({ "9:16": templateLayers(st, o, "9:16", imgs, "left"), "4:5": templateLayers(st, o, "4:5", imgs, "left") });
         }
       })
+      .catch((e) => alive && setErr(e instanceof Error ? e.message : String(e)));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.assetId]);
+
+  // 2) O vídeo limpo por baixo: versão leve, só do formato e layout que se estão a ver (fica guardada).
+  const baseKey = `${layout}|${fmt}`;
+  const infoReady = designs !== null;
+  useEffect(() => {
+    if (!infoReady || bases[baseKey]) return;
+    let alive = true;
+    setLoadingBase(true);
+    prepare({ data: { assetId: props.assetId, layout, format: fmt, pace: props.options.style === "dynamic_fast" ? "fast" : "normal" } })
+      .then((r) => alive && setBases((b) => ({ ...b, [baseKey]: r.url })))
       .catch((e) => alive && setErr(e instanceof Error ? e.message : String(e)))
       .finally(() => alive && setLoadingBase(false));
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layout, props.assetId]);
+  }, [baseKey, props.assetId, infoReady]);
+
+  // Trocar o logo (fica também no fecho).
+  const swapLogo = async (file: File | undefined) => {
+    if (!file) return;
+    setErr(null);
+    try {
+      const im = await loadImage(URL.createObjectURL(file));
+      if (!im) throw new Error("Não consegui abrir essa imagem.");
+      const { data: u } = await supabase.auth.getUser();
+      const up = await uploadMedia("studio-media", file, `${u.user?.id ?? "anon"}/ad-logos`, "media");
+      setLogoPath(up.path);
+      setImages((cur) => ({ ...cur, logo: im }));
+      if (designs && !designs[fmt].some((l) => l.kind === "image" && l.src === "logo")) {
+        add({ id: uid(), kind: "image", src: "logo", x: layout === "panel_left" ? 0.18 : layout === "panel_right" ? 0.82 : 0.5, y: 0.12, w: 0.24 });
+      }
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    }
+  };
 
   // Tamanho do palco no ecrã.
   useEffect(() => {
@@ -323,20 +360,20 @@ export function AdEditor(props: { assetId: string; options: Options; onClose: ()
   // ---------- adicionar ----------
   const accent = "#8B1A1E";
   const addText = () => add({ id: uid(), kind: "text", text: "O teu texto", font: "Montserrat", weight: 800, size: 0.06, color: "#FFFFFF", x: 0.5, y: 0.5 });
-  const addPrice = () => add({ id: uid(), kind: "text", text: String(props.options.newPrice || "49,90 €"), font: "Montserrat", weight: 800, size: 0.08, color: accent, x: 0.5, y: 0.5 });
+  const addPrice = () => add({ id: uid(), kind: "text", text: String(adOpts.newPrice || "49,90 €"), font: "Montserrat", weight: 800, size: 0.08, color: accent, x: 0.5, y: 0.5 });
   const addOld = () =>
-    add({ id: uid(), kind: "text", text: String(props.options.oldPrice || "79,90 €"), font: "Montserrat", weight: 700, size: 0.045, color: "#8A8A8A", strike: true, x: 0.5, y: 0.45 });
+    add({ id: uid(), kind: "text", text: String(adOpts.oldPrice || "79,90 €"), font: "Montserrat", weight: 700, size: 0.045, color: "#8A8A8A", strike: true, x: 0.5, y: 0.45 });
   const addBand = () => {
     if (!designs) return;
     const r: Layer = { id: uid(), kind: "rect", x: 0.5, y: 0.15, w: 1, h: 0.1, fill: accent };
-    const t: Layer = { id: uid(), kind: "text", text: String(props.options.offerTitle || "BLACK FRIDAY").toUpperCase(), font: "Montserrat", weight: 800, size: 0.055, color: "#FFFFFF", x: 0.5, y: 0.15 };
+    const t: Layer = { id: uid(), kind: "text", text: String(adOpts.offerTitle || "BLACK FRIDAY").toUpperCase(), font: "Montserrat", weight: 800, size: 0.055, color: "#FFFFFF", x: 0.5, y: 0.15 };
     commit({ ...designs, [fmt]: [...designs[fmt], r, t] });
     setSel(t.id);
   };
   const addBadge = () => {
     if (!designs) return;
     const c: Layer = { id: uid(), kind: "circle", x: 0.75, y: 0.17, w: 0.34, fill: "#FFFFFF" };
-    const t: Layer = { id: uid(), kind: "text", text: String(props.options.newPrice || "49,90 €"), font: "Montserrat", weight: 800, size: 0.06, color: accent, x: 0.75, y: 0.17 };
+    const t: Layer = { id: uid(), kind: "text", text: String(adOpts.newPrice || "49,90 €"), font: "Montserrat", weight: 800, size: 0.06, color: accent, x: 0.75, y: 0.17 };
     commit({ ...designs, [fmt]: [...designs[fmt], c, t] });
     setSel(t.id);
   };
@@ -346,8 +383,8 @@ export function AdEditor(props: { assetId: string; options: Options; onClose: ()
     if (st === "price_panel" && layout === "full") setLayout("panel_left");
     if (st !== "price_panel" && layout !== "full") setLayout("full");
     commit({
-      "9:16": templateLayers(st, props.options, "9:16", images, st === "price_panel" ? side : "left"),
-      "4:5": templateLayers(st, props.options, "4:5", images, st === "price_panel" ? side : "left"),
+      "9:16": templateLayers(st, adOpts, "9:16", images, st === "price_panel" ? side : "left"),
+      "4:5": templateLayers(st, adOpts, "4:5", images, st === "price_panel" ? side : "left"),
     });
     setSel(null);
   };
@@ -380,8 +417,9 @@ export function AdEditor(props: { assetId: string; options: Options; onClose: ()
         paths[f] = (await uploadMedia("studio-media", file, folder, "media")).path;
       }
       const options = {
-        ...props.options,
+        ...adOpts,
         ...Object.fromEntries(Object.entries(end).map(([k, v]) => [k, v.trim() || undefined])),
+        ...(logoPath ? { logoPath, logoUrl: undefined } : {}),
       };
       const r = await doExport({
         data: { assetId: props.assetId, layout, options: options as never, overlayVertical: paths["9:16"], overlayFeed: paths["4:5"], layers: designs },
@@ -396,7 +434,7 @@ export function AdEditor(props: { assetId: string; options: Options; onClose: ()
 
   // Caixa da seleção, no ecrã.
   const selBox = selected && measureCtx ? layerBox(measureCtx, selected, W, H, images) : null;
-  const videoUrl = base ? (fmt === "9:16" ? base.verticalUrl : base.feedUrl) : null;
+  const videoUrl = bases[baseKey] ?? null;
 
   return (
     <div className="rounded-[22px] bg-surface-1 p-3 ring-1 ring-border sm:p-5">
@@ -456,9 +494,12 @@ export function AdEditor(props: { assetId: string; options: Options; onClose: ()
                 />
               </div>
             )}
-            {(loadingBase || !designs) && (
+            {!videoUrl && images.product && (
+              <img src={images.product.src} alt="" className="absolute inset-0 h-full w-full rounded-[18px] object-cover opacity-40 blur-sm" />
+            )}
+            {((loadingBase && !videoUrl) || !designs) && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-[18px] bg-black/60 px-6 text-center text-xs text-white">
-                <Loader2 className="h-5 w-5 animate-spin" /> A preparar o vídeo limpo (uns 20 s na primeira vez)…
+                <Loader2 className="h-5 w-5 animate-spin" /> A preparar o vídeo…
               </div>
             )}
           </div>
@@ -494,6 +535,10 @@ export function AdEditor(props: { assetId: string; options: Options; onClose: ()
               <Chip onClick={addBand} icon={<RectangleHorizontal className="h-3.5 w-3.5" />}>Faixa</Chip>
               <Chip onClick={addBadge} icon={<Circle className="h-3.5 w-3.5" />}>Selo</Chip>
               {images.logo && <Chip onClick={() => add({ id: uid(), kind: "image", src: "logo", x: 0.5, y: 0.12, w: 0.3 })} icon={<ImageIcon className="h-3.5 w-3.5" />}>Logo</Chip>}
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1.5 text-xs font-semibold ring-1 ring-border transition hover:ring-primary/60">
+                <Upload className="h-3.5 w-3.5" /> {images.logo ? "Trocar logo" : "Juntar logo"}
+                <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => swapLogo(e.target.files?.[0])} />
+              </label>
               {images.product && <Chip onClick={() => add({ id: uid(), kind: "image", src: "product", x: 0.5, y: 0.5, w: 0.4 })} icon={<ImageIcon className="h-3.5 w-3.5" />}>Foto do produto</Chip>}
             </div>
           </Section>

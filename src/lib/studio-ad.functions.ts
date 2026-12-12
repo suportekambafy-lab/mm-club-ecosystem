@@ -371,6 +371,8 @@ type AdEditRender = {
   overlay?: { "9:16"?: Uint8Array; "4:5"?: Uint8Array };
   /** Onde guardar (base do editor); sem isto, vai para videos/ como os outros anúncios. */
   paths?: { vertical: string; feed: string };
+  /** Pré-visualização leve de um só formato (o editor pede o que está a mostrar). */
+  preview?: "9:16" | "4:5";
 };
 
 async function renderAd(
@@ -411,12 +413,13 @@ async function renderAd(
     colorSwap: music
       ? { detailLast: detail, beat: music.track.beat, fast }
       : { detailLast: detail, step: fast ? 0.28 : 0.45 },
-    music: music?.bytes ?? null,
+    music: edit?.preview ? null : music?.bytes ?? null,
     musicStart: music?.track.firstBeat,
     style: edit ? (edit.layout === "full" ? "lookbook" : "price_panel") : dynamic ? "lookbook" : o.style === "banner_badge" ? "banner_badge" : "price_panel",
     bare: Boolean(edit),
     overlay: edit?.overlay,
-    formats: ["9:16", "4:5"],
+    preview: Boolean(edit?.preview),
+    formats: edit?.preview ? [edit.preview] : ["9:16", "4:5"],
     brandName: o.brandName,
     logo,
     productImage,
@@ -436,8 +439,8 @@ async function renderAd(
   const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const verticalPath = edit?.paths?.vertical ?? `${userId}/videos/anuncio-${stamp}-9x16.mp4`;
   const feedPath = edit?.paths?.feed ?? `${userId}/videos/anuncio-${stamp}-4x5.mp4`;
-  const verticalUrl = await uploadOwn(db, verticalPath, out["9:16"]!);
-  const feedUrl = await uploadOwn(db, feedPath, out["4:5"]!);
+  const verticalUrl = out["9:16"] ? await uploadOwn(db, verticalPath, out["9:16"]) : "";
+  const feedUrl = out["4:5"] ? await uploadOwn(db, feedPath, out["4:5"]) : "";
   return { verticalUrl, feedUrl, verticalPath, feedPath };
 }
 
@@ -516,32 +519,47 @@ async function signOwn(db: StorageDb, path: string, seconds = 60 * 60 * 24): Pro
  */
 export const prepareAdEditor = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((v: unknown) => z.object({ assetId: z.string().uuid(), layout: layoutSchema, options: optionsSchema }).parse(v))
+  .inputValidator((v: unknown) =>
+    z.object({ assetId: z.string().uuid(), layout: layoutSchema, format: z.enum(["9:16", "4:5"]), pace: z.enum(["normal", "fast"]).optional() }).parse(v),
+  )
   .handler(async ({ data, context }) => {
     assertAdUnlocked(context.claims);
     const { supabase, userId } = context;
     const db = supabase as unknown as StorageDb;
     const { row, meta } = await loadEditableAd(supabase, userId, data.assetId);
-    const pace = data.options.style === "dynamic_fast" ? "fast" : "normal";
-    const key = `${userId}/ad-edit/${row.id}-${data.layout}-${pace}-${(data.options.musicId ?? "none").replace(/[^a-z0-9-]/gi, "")}`;
-    const paths = { vertical: `${key}-9x16.mp4`, feed: `${key}-4x5.mp4` };
-    let vertical = await signOwn(db, paths.vertical);
-    let feed = await signOwn(db, paths.feed);
-    if (!vertical || !feed) {
+    // O texto, a música e o logo são os do próprio anúncio (não os do formulário, que pode ter o logo da marca do aluno).
+    const o: AdOptions = { ...meta.options, style: data.pace === "fast" ? "dynamic_fast" : meta.options.style };
+    const pace = o.style === "dynamic_fast" ? "fast" : "normal";
+    const fmt = data.format === "9:16" ? "9x16" : "4x5";
+    const key = `${userId}/ad-edit/${row.id}-${data.layout}-${pace}-${(o.musicId ?? "none").replace(/[^a-z0-9-]/gi, "")}-p`;
+    const path = `${key}-${fmt}.mp4`;
+    let url = await signOwn(db, path);
+    if (!url) {
       const clips: Uint8Array[] = [];
       for (const p of meta.clip_paths!) clips.push((await downloadOwn(db, p)).bytes);
-      const out = await renderAd(db, userId, clips, Boolean(meta.detail_included), meta.product_photo_path ?? meta.photo_paths[0], data.options, {
+      const out = await renderAd(db, userId, clips, Boolean(meta.detail_included), meta.product_photo_path ?? meta.photo_paths[0], o, {
         layout: data.layout,
-        paths,
+        paths: { vertical: `${key}-9x16.mp4`, feed: `${key}-4x5.mp4` },
+        preview: data.format,
       });
-      vertical = out.verticalUrl;
-      feed = out.feedUrl;
+      url = data.format === "9:16" ? out.verticalUrl : out.feedUrl;
     }
-    const productPath = meta.product_photo_path ?? meta.photo_paths[0];
-    const product = await signOwn(db, productPath);
-    // Logo: copiado para a pasta do membro (um logo de outra loja "sujava" o desenho no navegador).
+    return { url };
+  });
+
+/** Abre o editor na hora: texto, logo e foto do próprio anúncio e o desenho guardado (o vídeo vem à parte). */
+export const adEditorInfo = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => z.object({ assetId: z.string().uuid() }).parse(v))
+  .handler(async ({ data, context }) => {
+    assertAdUnlocked(context.claims);
+    const { supabase, userId } = context;
+    const db = supabase as unknown as StorageDb;
+    const { row, meta } = await loadEditableAd(supabase, userId, data.assetId);
+    const o = meta.options;
+    const product = await signOwn(db, meta.product_photo_path ?? meta.photo_paths[0]);
+    // Logo do anúncio, copiado para a pasta do membro (um logo de outra loja "sujava" o desenho no navegador).
     let logo: string | null = null;
-    const o = data.options;
     if (o.logoPath && o.logoPath.startsWith(`${userId}/`) && !o.logoPath.includes("..")) logo = await signOwn(db, o.logoPath);
     else if (o.logoUrl) {
       const lp = `${userId}/ad-edit/${row.id}-logo`;
@@ -556,7 +574,7 @@ export const prepareAdEditor = createServerFn({ method: "POST" })
         }
       }
     }
-    return { verticalUrl: vertical, feedUrl: feed, productUrl: product, logoUrl: logo, layers: meta.edit_layers ?? null, layout: meta.edit_layout ?? null };
+    return { productUrl: product, logoUrl: logo, options: meta.options, layers: meta.edit_layers ?? null, layout: meta.edit_layout ?? null };
   });
 
 /** Exporta: o mesmo vídeo limpo com o PNG das camadas por cima, nos dois formatos. Grátis (mesmas filmagens). */

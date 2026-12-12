@@ -265,7 +265,11 @@ function AdTool() {
         oldPrice: r.oldPrice ?? p.oldPrice,
         brandName: (r.storeName || r.brand || p.brandName || "").slice(0, 40),
       }));
+      // O logo é o da loja do link; o logo da marca do aluno só fica se a loja for a dele.
+      const own = String((brand as { brand_name?: string } | null)?.brand_name ?? "").trim().toLowerCase();
+      const shop = String(r.storeName || r.brand || "").trim().toLowerCase();
       if (r.logo) setLogo({ preview: r.logo, url: r.logo });
+      else if (shop && shop !== own) setLogo(null);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     } finally {
@@ -893,6 +897,15 @@ function AdTool() {
                     cta: o.cta ?? "",
                   }));
                   setLayout({ bandPos: o.bandPos, badgeCorner: o.badgeCorner, panelSide: o.panelSide });
+                  if (o.logoUrl) setLogo({ preview: o.logoUrl, url: o.logoUrl });
+                  else if (o.logoPath) {
+                    const path = o.logoPath;
+                    setLogo({ preview: "", path });
+                    supabase.storage
+                      .from("studio-media")
+                      .createSignedUrl(path, 3600)
+                      .then(({ data }) => data && setLogo({ preview: data.signedUrl, path }));
+                  } else setLogo(null);
                   if (o.musicId) setMusicId(o.musicId);
                   if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
