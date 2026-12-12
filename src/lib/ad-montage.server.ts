@@ -666,7 +666,7 @@ async function renderFormat(
     "-filter_complex", g.join(";"),
     "-map", "[v]", "-map", audioMap,
     "-t", fullDur.toFixed(3),
-    "-c:v", "libx264", "-preset", input.preview ? "ultrafast" : "veryfast", "-crf", input.preview ? "30" : "20", "-r", String(FPS), "-pix_fmt", "yuv420p",
+    "-c:v", "libx264", "-preset", input.preview ? "ultrafast" : "veryfast", "-crf", input.preview ? "25" : "20", "-r", String(FPS), "-pix_fmt", "yuv420p",
     "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out,
   );
   const res = await run(bin, args, 240_000);

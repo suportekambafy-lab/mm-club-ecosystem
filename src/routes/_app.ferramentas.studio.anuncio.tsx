@@ -265,11 +265,8 @@ function AdTool() {
         oldPrice: r.oldPrice ?? p.oldPrice,
         brandName: (r.storeName || r.brand || p.brandName || "").slice(0, 40),
       }));
-      // O logo é o da loja do link; o logo da marca do aluno só fica se a loja for a dele.
-      const own = String((brand as { brand_name?: string } | null)?.brand_name ?? "").trim().toLowerCase();
-      const shop = String(r.storeName || r.brand || "").trim().toLowerCase();
-      if (r.logo) setLogo({ preview: r.logo, url: r.logo });
-      else if (shop && shop !== own) setLogo(null);
+      // Regra do victor (12/12): por defeito, o logo é sempre o do site da loja do link; o aluno pode enviar o seu para o trocar.
+      setLogo(r.logo ? { preview: r.logo, url: r.logo } : null);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     } finally {
