@@ -13,8 +13,8 @@ const BUCKET = "studio-media";
 /** Aberto a todos os alunos desde 12/12/2026 (pedido do victor); a lista só vale se AD_PUBLIC for false. */
 const AD_PUBLIC = true;
 const AD_UNLOCKED_EMAILS = ["victormuabi20@gmail.com"];
-/** Tipos de produto (calçado, calças, mala, acessório) e coreografias sorteadas: true = todos; false = só a lista acima. */
-export const AD_KINDS_PUBLIC = false;
+/** Tipos de produto (calçado, calças, mala, acessório) e coreografias sorteadas: true = todos (victor, 12/12 "Sim, para todos"); false = só a lista acima. */
+export const AD_KINDS_PUBLIC = true;
 function kindsUnlocked(claims: unknown): boolean {
   if (AD_KINDS_PUBLIC) return true;
   const email = String((claims as { email?: unknown } | null)?.email ?? "").trim().toLowerCase();
