@@ -55,6 +55,9 @@ type AdMeta = {
   refunded?: boolean;
   vertical_path?: string;
   feed_path?: string;
+  /** Desenho do editor (camadas) e layout do vídeo por baixo. */
+  edit_layers?: unknown;
+  edit_layout?: AdEditLayout;
   error?: string;
 };
 
@@ -362,7 +365,23 @@ export const pollAdCreative = createServerFn({ method: "POST" })
     return summary();
   });
 
-async function renderAd(db: StorageDb, userId: string, clips: Uint8Array[], detail: boolean, productPhotoPath: string, o: AdOptions) {
+type AdEditRender = {
+  layout: AdEditLayout;
+  /** PNG transparente por formato, desenhado no editor; sem ele sai o vídeo limpo (base do editor). */
+  overlay?: { "9:16"?: Uint8Array; "4:5"?: Uint8Array };
+  /** Onde guardar (base do editor); sem isto, vai para videos/ como os outros anúncios. */
+  paths?: { vertical: string; feed: string };
+};
+
+async function renderAd(
+  db: StorageDb,
+  userId: string,
+  clips: Uint8Array[],
+  detail: boolean,
+  productPhotoPath: string,
+  o: AdOptions,
+  edit?: AdEditRender,
+) {
   const productImage = (await downloadOwn(db, productPhotoPath)).bytes;
   let logo: Uint8Array | null = null;
   try {
@@ -380,7 +399,7 @@ async function renderAd(db: StorageDb, userId: string, clips: Uint8Array[], deta
   }
   // Faixa + selo: saber onde estão os rostos para nunca os tapar (só os planos das cores; o detalhe não tem rosto).
   let avoid: import("./ad-montage.server").Box[] | null = null;
-  if (o.style === "banner_badge" && !(o.bandPos && o.badgeCorner)) {
+  if (!edit && o.style === "banner_badge" && !(o.bandPos && o.badgeCorner)) {
     const { detectFaces } = await import("./ad-face.server");
     avoid = await detectFaces(detail ? clips.slice(0, -1) : clips);
     console.info("[ad] rostos:", avoid === null ? "desconhecido" : avoid.length);
@@ -394,7 +413,9 @@ async function renderAd(db: StorageDb, userId: string, clips: Uint8Array[], deta
       : { detailLast: detail, step: fast ? 0.28 : 0.45 },
     music: music?.bytes ?? null,
     musicStart: music?.track.firstBeat,
-    style: dynamic ? "lookbook" : o.style === "banner_badge" ? "banner_badge" : "price_panel",
+    style: edit ? (edit.layout === "full" ? "lookbook" : "price_panel") : dynamic ? "lookbook" : o.style === "banner_badge" ? "banner_badge" : "price_panel",
+    bare: Boolean(edit),
+    overlay: edit?.overlay,
     formats: ["9:16", "4:5"],
     brandName: o.brandName,
     logo,
@@ -410,11 +431,11 @@ async function renderAd(db: StorageDb, userId: string, clips: Uint8Array[], deta
     endTheme: o.endTheme,
     bandPos: o.bandPos,
     badgeCorner: o.badgeCorner,
-    panelSide: o.panelSide,
+    panelSide: edit ? (edit.layout === "panel_right" ? "right" : "left") : o.panelSide,
   });
   const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const verticalPath = `${userId}/videos/anuncio-${stamp}-9x16.mp4`;
-  const feedPath = `${userId}/videos/anuncio-${stamp}-4x5.mp4`;
+  const verticalPath = edit?.paths?.vertical ?? `${userId}/videos/anuncio-${stamp}-9x16.mp4`;
+  const feedPath = edit?.paths?.feed ?? `${userId}/videos/anuncio-${stamp}-4x5.mp4`;
   const verticalUrl = await uploadOwn(db, verticalPath, out["9:16"]!);
   const feedUrl = await uploadOwn(db, feedPath, out["4:5"]!);
   return { verticalUrl, feedUrl, verticalPath, feedPath };
@@ -459,6 +480,142 @@ export const remixAdCreative = createServerFn({ method: "POST" })
         url: out.verticalUrl,
         format: "ad_creative",
         style: data.options.style,
+        product_id: null,
+        credits_used: 0,
+        metadata: next as never,
+      })
+      .select("id")
+      .single();
+    if (insErr) throw new Error(insErr.message);
+    return { assetId: ins.id as string, status: "ready", done: 0, total: 0, verticalUrl: out.verticalUrl, feedUrl: out.feedUrl, error: null, canRemix: true };
+  });
+
+// ---------- Editor (tipo Canva): vídeo limpo por baixo, camadas desenhadas no navegador por cima ----------
+
+export type AdEditLayout = "full" | "panel_left" | "panel_right";
+const layoutSchema = z.enum(["full", "panel_left", "panel_right"]);
+
+async function loadEditableAd(supabase: unknown, userId: string, assetId: string) {
+  const sb = supabase as { from: (t: string) => any };
+  const { data: row, error } = await sb.from("mm_studio_assets").select("id, metadata").eq("id", assetId).eq("user_id", userId).maybeSingle();
+  if (error) throw new Error(error.message);
+  const meta = row?.metadata as unknown as AdMeta | undefined;
+  if (!row || !meta?.clip_paths?.length) throw new Error("Este anúncio não tem os planos guardados. Gera um novo.");
+  return { row: row as { id: string }, meta };
+}
+
+async function signOwn(db: StorageDb, path: string, seconds = 60 * 60 * 24): Promise<string | null> {
+  const r = await db.storage.from(BUCKET).createSignedUrl(path, seconds);
+  return r.error || !r.data ? null : r.data.signedUrl;
+}
+
+/**
+ * Prepara o editor: o vídeo limpo (só os planos e o fecho; no painel, o painel vazio) nos dois formatos,
+ * a foto do produto e o logo guardados na pasta do membro (para o navegador os poder desenhar no PNG).
+ * Fica guardado: abrir o editor outra vez com o mesmo layout e música não volta a montar nada.
+ */
+export const prepareAdEditor = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => z.object({ assetId: z.string().uuid(), layout: layoutSchema, options: optionsSchema }).parse(v))
+  .handler(async ({ data, context }) => {
+    assertAdUnlocked(context.claims);
+    const { supabase, userId } = context;
+    const db = supabase as unknown as StorageDb;
+    const { row, meta } = await loadEditableAd(supabase, userId, data.assetId);
+    const pace = data.options.style === "dynamic_fast" ? "fast" : "normal";
+    const key = `${userId}/ad-edit/${row.id}-${data.layout}-${pace}-${(data.options.musicId ?? "none").replace(/[^a-z0-9-]/gi, "")}`;
+    const paths = { vertical: `${key}-9x16.mp4`, feed: `${key}-4x5.mp4` };
+    let vertical = await signOwn(db, paths.vertical);
+    let feed = await signOwn(db, paths.feed);
+    if (!vertical || !feed) {
+      const clips: Uint8Array[] = [];
+      for (const p of meta.clip_paths!) clips.push((await downloadOwn(db, p)).bytes);
+      const out = await renderAd(db, userId, clips, Boolean(meta.detail_included), meta.product_photo_path ?? meta.photo_paths[0], data.options, {
+        layout: data.layout,
+        paths,
+      });
+      vertical = out.verticalUrl;
+      feed = out.feedUrl;
+    }
+    const productPath = meta.product_photo_path ?? meta.photo_paths[0];
+    const product = await signOwn(db, productPath);
+    // Logo: copiado para a pasta do membro (um logo de outra loja "sujava" o desenho no navegador).
+    let logo: string | null = null;
+    const o = data.options;
+    if (o.logoPath && o.logoPath.startsWith(`${userId}/`) && !o.logoPath.includes("..")) logo = await signOwn(db, o.logoPath);
+    else if (o.logoUrl) {
+      const lp = `${userId}/ad-edit/${row.id}-logo`;
+      logo = await signOwn(db, lp);
+      if (!logo) {
+        try {
+          const img = await downloadShopImage(o.logoUrl, 200);
+          const up = await db.storage.from(BUCKET).upload(lp, img.bytes, { contentType: img.mime, upsert: true });
+          if (!up.error) logo = await signOwn(db, lp);
+        } catch {
+          logo = null;
+        }
+      }
+    }
+    return { verticalUrl: vertical, feedUrl: feed, productUrl: product, logoUrl: logo, layers: meta.edit_layers ?? null, layout: meta.edit_layout ?? null };
+  });
+
+/** Exporta: o mesmo vídeo limpo com o PNG das camadas por cima, nos dois formatos. Grátis (mesmas filmagens). */
+export const exportAdEdit = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) =>
+    z
+      .object({
+        assetId: z.string().uuid(),
+        layout: layoutSchema,
+        options: optionsSchema,
+        overlayVertical: z.string().min(3).max(300),
+        overlayFeed: z.string().min(3).max(300),
+        /** O desenho (camadas) para voltar a abrir o editor igual. */
+        layers: z.unknown().optional(),
+      })
+      .parse(v),
+  )
+  .handler(async ({ data, context }) => {
+    assertAdUnlocked(context.claims);
+    const { supabase, userId } = context;
+    const db = supabase as unknown as StorageDb;
+    for (const p of [data.overlayVertical, data.overlayFeed]) {
+      if (!p.startsWith(`${userId}/ad-edit/`) || p.includes("..")) throw new Error("Camadas inválidas.");
+    }
+    const layersJson = data.layers === undefined ? undefined : JSON.stringify(data.layers);
+    if (layersJson && layersJson.length > 200_000) throw new Error("Demasiadas camadas.");
+    const { row, meta } = await loadEditableAd(supabase, userId, data.assetId);
+    const clips: Uint8Array[] = [];
+    for (const p of meta.clip_paths!) clips.push((await downloadOwn(db, p)).bytes);
+    const overlay = {
+      "9:16": (await downloadOwn(db, data.overlayVertical)).bytes,
+      "4:5": (await downloadOwn(db, data.overlayFeed)).bytes,
+    };
+    const out = await renderAd(db, userId, clips, Boolean(meta.detail_included), meta.product_photo_path ?? meta.photo_paths[0], data.options, {
+      layout: data.layout,
+      overlay,
+    });
+    const next: AdMeta = {
+      ...meta,
+      status: "ready",
+      options: data.options,
+      remix_of: row.id,
+      credits: 0,
+      feed_url: out.feedUrl,
+      vertical_path: out.verticalPath,
+      feed_path: out.feedPath,
+      edit_layers: layersJson ? JSON.parse(layersJson) : undefined,
+      edit_layout: data.layout,
+      error: undefined,
+    };
+    const { data: ins, error: insErr } = await supabase
+      .from("mm_studio_assets")
+      .insert({
+        user_id: userId,
+        kind: "video",
+        url: out.verticalUrl,
+        format: "ad_creative",
+        style: "edited",
         product_id: null,
         credits_used: 0,
         metadata: next as never,

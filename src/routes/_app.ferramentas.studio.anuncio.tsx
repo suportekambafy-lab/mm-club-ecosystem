@@ -15,6 +15,7 @@ import { ProgressTile, useEstimatedProgress } from "@/components/mm/studio/studi
 import { AvatarStep } from "@/components/mm/studio/avatar-picker";
 import { AD_PRODUCT_KINDS, type AdProductKind } from "@/lib/ad-product-kind";
 import { AdPreview, AD_EXAMPLE_PHOTOS, type AdStyleId } from "@/components/mm/studio/ad-preview";
+import { AdEditor } from "@/components/mm/studio/ad-editor";
 
 // "Anúncio que vende": aberto a todos os alunos desde 12/12/2026, pago em créditos (devolvidos se falhar).
 export const Route = createFileRoute("/_app/ferramentas/studio/anuncio")({
@@ -139,6 +140,7 @@ function AdTool() {
   /** Editor: posições escolhidas à mão (vazio = automático). */
   const [layout, setLayout] = useState<{ bandPos?: "top" | "bottom"; badgeCorner?: "tl" | "tr" | "bl" | "br"; panelSide?: "left" | "right" }>({});
   const [editStyle, setEditStyle] = useState<AdStyleId>("dynamic");
+  const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [assetId, setAssetId] = useState<string | null>(null);
   const [state, setState] = useState<AdState | null>(null);
@@ -809,98 +811,40 @@ function AdTool() {
                   ) : null,
                 )}
               </div>
-              {state.canRemix && (
-                <div className="rounded-[22px] bg-surface-1 p-4 ring-1 ring-border sm:p-5">
-                  <h3 className="flex items-center gap-2 text-sm font-semibold">
-                    <PencilLine className="h-4 w-4 text-primary" /> Editar o anúncio (grátis, com as mesmas filmagens)
-                  </h3>
-                  <p className="mt-1 text-xs text-muted-foreground">Muda a edição, o texto, os preços e onde ficam a faixa, o selo ou o painel. Depois carrega em "Atualizar vídeo".</p>
-                  <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    {STYLES.map((s) => (
-                      <button
-                        key={s.id}
-                        type="button"
-                        onClick={() => setEditStyle(s.id)}
-                        className={cn(
-                          "rounded-xl px-3 py-2.5 text-sm font-semibold ring-1 transition",
-                          editStyle === s.id ? "bg-primary/15 ring-primary" : "bg-surface-2 ring-border hover:ring-primary/50",
-                        )}
-                      >
-                        {s.label}
-                      </button>
-                    ))}
+              {state.canRemix && assetId && assetId !== "starting" && (
+                editing ? (
+                  <AdEditor
+                    key={assetId}
+                    assetId={assetId}
+                    options={options(editStyle) as never}
+                    onClose={() => setEditing(false)}
+                    onExported={(r) => {
+                      setEditing(false);
+                      setAssetId(r.assetId);
+                      setState(r);
+                      loadHistory();
+                      if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                  />
+                ) : (
+                  <div className="flex flex-col items-center gap-3 rounded-[22px] bg-surface-1 p-5 text-center ring-1 ring-border">
+                    <div>
+                      <h3 className="flex items-center justify-center gap-2 text-base font-semibold">
+                        <PencilLine className="h-4 w-4 text-primary" /> Editar o anúncio
+                      </h3>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Arrasta os textos, o preço, o selo e a faixa para onde quiseres, muda as cores e a letra. Grátis, com as mesmas filmagens.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setEditing(true)}
+                      className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground"
+                    >
+                      <PencilLine className="h-4 w-4" /> Abrir o editor
+                    </button>
                   </div>
-                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                    {editStyle === "price_panel" && (
-                      <>
-                        <Field label="Nome do produto" value={f.productName} onChange={set("productName")} />
-                        <Field label="Etiqueta" value={f.priceTag} onChange={set("priceTag")} placeholder="Black Friday" />
-                        <Field label="Preço antigo (riscado)" value={f.oldPrice} onChange={set("oldPrice")} placeholder="129,00 €" />
-                        <Field label="Preço novo" value={f.newPrice} onChange={set("newPrice")} placeholder="89,00 €" />
-                      </>
-                    )}
-                    {editStyle === "banner_badge" && (
-                      <>
-                        <Field label="Faixa · linha 1" value={f.offerTitle} onChange={set("offerTitle")} placeholder="Black Friday" />
-                        <Field label="Faixa · linha 2" value={f.offerLine} onChange={set("offerLine")} placeholder="Até 50% de desconto" />
-                        <Field label="Selo · por cima do preço" value={f.priceTag} onChange={set("priceTag")} placeholder="Pack 2" />
-                        <Field label="Selo · preço antigo" value={f.oldPrice} onChange={set("oldPrice")} placeholder="129,00 €" />
-                        <Field label="Selo · preço novo" value={f.newPrice} onChange={set("newPrice")} placeholder="89,00 €" />
-                      </>
-                    )}
-                    <Field label="Fecho · título" value={f.offerTitle} onChange={set("offerTitle")} placeholder="Black Friday" className={editStyle === "banner_badge" ? "hidden" : ""} />
-                    <Field label="Fecho · oferta" value={f.offerLine} onChange={set("offerLine")} placeholder="Até 50% de desconto" className={editStyle === "banner_badge" ? "hidden" : ""} />
-                    <Field label="Fecho · letra pequena" value={f.offerSmall} onChange={set("offerSmall")} placeholder="Stock limitado" />
-                    <Field label="Fecho · botão" value={f.cta} onChange={set("cta")} placeholder="Comprar agora" />
-                  </div>
-                  {editStyle === "price_panel" && (
-                    <PlaceRow
-                      label="Painel"
-                      value={layout.panelSide ?? "left"}
-                      options={[
-                        { id: "left", label: "À esquerda" },
-                        { id: "right", label: "À direita" },
-                      ]}
-                      onChange={(v) => setLayout((l) => ({ ...l, panelSide: v as "left" | "right" }))}
-                    />
-                  )}
-                  {editStyle === "banner_badge" && (
-                    <>
-                      <PlaceRow
-                        label="Faixa"
-                        value={layout.bandPos ?? "auto"}
-                        options={[
-                          { id: "auto", label: "Automático" },
-                          { id: "top", label: "Em cima" },
-                          { id: "bottom", label: "Em baixo" },
-                        ]}
-                        onChange={(v) => setLayout((l) => ({ ...l, bandPos: v === "auto" ? undefined : (v as "top" | "bottom") }))}
-                      />
-                      <PlaceRow
-                        label="Selo"
-                        value={layout.badgeCorner ?? "auto"}
-                        options={[
-                          { id: "auto", label: "Automático" },
-                          { id: "tl", label: "↖ Em cima à esq." },
-                          { id: "tr", label: "↗ Em cima à dir." },
-                          { id: "bl", label: "↙ Em baixo à esq." },
-                          { id: "br", label: "↘ Em baixo à dir." },
-                        ]}
-                        onChange={(v) => setLayout((l) => ({ ...l, badgeCorner: v === "auto" ? undefined : (v as "tl" | "tr" | "bl" | "br") }))}
-                      />
-                      <p className="mt-2 text-[11px] text-muted-foreground">Automático põe a faixa e o selo onde não tapam o rosto.</p>
-                    </>
-                  )}
-                  <button
-                    type="button"
-                    disabled={Boolean(remixing)}
-                    onClick={() => doRemix(editStyle)}
-                    className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-60 sm:w-auto"
-                  >
-                    {remixing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-                    {remixing ? "A atualizar… (uns 20 s)" : "Atualizar vídeo · grátis"}
-                  </button>
-                </div>
+                )
               )}
             </div>
           )}

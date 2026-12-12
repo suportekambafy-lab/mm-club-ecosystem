@@ -80,6 +80,12 @@ export type AdMontageInput = {
   avoid?: Box[] | null;
   /** Proporção largura/altura dos clipes (Gemini: 9/16). */
   clipAspect?: number;
+  /**
+   * Editor: `bare` = só os planos (e o painel vazio no price_panel), sem textos por cima; `overlay` = PNG
+   * transparente do tamanho do formato, desenhado no navegador, posto por cima dos planos (não no fecho).
+   */
+  bare?: boolean;
+  overlay?: Partial<Record<AdFormat, Uint8Array>>;
   /** Escolhas do editor (sem elas: automático). */
   bandPos?: "top" | "bottom";
   badgeCorner?: "tl" | "tr" | "bl" | "br";
@@ -410,7 +416,7 @@ async function renderFormat(
   input: AdMontageInput,
   clipFiles: string[],
   clipDurations: number[],
-  extra: { product?: string; logo?: string; music?: string; noClipAudio?: boolean },
+  extra: { product?: string; logo?: string; music?: string; overlay?: string; noClipAudio?: boolean },
   out: string,
 ): Promise<void> {
   const { W, H } = ctx;
@@ -456,6 +462,12 @@ async function renderFormat(
     args.push("-stream_loop", "-1", "-i", extra.music);
     audioIdx = idx++;
   }
+  let overlayIdx = -1;
+  if (extra.overlay) {
+    args.push("-loop", "1", "-framerate", String(FPS), "-t", bodyDur.toFixed(3), "-i", extra.overlay);
+    overlayIdx = idx++;
+  }
+  const bare = Boolean(input.bare || extra.overlay);
 
   const g: string[] = [];
   // 1) planos
@@ -477,47 +489,49 @@ async function renderFormat(
     const cx = right ? VW + panelW / 2 : panelW / 2;
     // O painel tem sempre a mesma largura: no 4:5 o texto não encolhe tanto como a altura.
     const pu = Math.max(u, 0.85);
-    // marca no topo do painel
-    if (logoIdx >= 0) {
-      const lw = Math.round(panelW * 0.62);
-      g.push(`[${logoIdx}:v]scale=${lw}:-1,format=rgba[plogo]`);
-      g.push(`[${base}][plogo]overlay=x=${Math.round(cx - lw / 2)}:y=${Math.round(H * 0.19)}-h:shortest=1[pv2]`);
-      base = "pv2";
-    } else {
-      const name = input.brandName.toUpperCase();
-      const size = Math.min(32 * pu, (panelW * 0.8) / Math.max(1, textWidth(name, 1)));
-      filters.push(await drawText(ctx, { text: name, size, color: "0x111111", x: cx, baseline: H * 0.19 }));
-    }
-    // foto do produto
-    if (productIdx >= 0) {
-      const pw = Math.round(panelW * 0.92);
-      const ph = Math.round(H * 0.27);
-      g.push(`[${productIdx}:v]scale=${pw}:${ph}:force_original_aspect_ratio=decrease,format=rgba[pimg]`);
-      g.push(`[${base}][pimg]overlay=x=${Math.round(cx)}-w/2:y=${Math.round(H * 0.37)}-h/2:shortest=1[pv3]`);
-      base = "pv3";
-    }
-    let y = H * 0.565;
-    if (input.productName) {
-      const lines = wrapWords(input.productName, 15, 2);
-      for (const line of lines) {
-        const size = Math.min(23 * pu, (panelW * 0.88) / Math.max(1, textWidth(line, 1)));
-        filters.push(await drawText(ctx, { text: line, size, color: "0x111111", x: cx, baseline: y }));
-        y += 28 * pu;
+    if (!bare) {
+      // marca no topo do painel
+      if (logoIdx >= 0) {
+        const lw = Math.round(panelW * 0.62);
+        g.push(`[${logoIdx}:v]scale=${lw}:-1,format=rgba[plogo]`);
+        g.push(`[${base}][plogo]overlay=x=${Math.round(cx - lw / 2)}:y=${Math.round(H * 0.19)}-h:shortest=1[pv2]`);
+        base = "pv2";
+      } else {
+        const name = input.brandName.toUpperCase();
+        const size = Math.min(32 * pu, (panelW * 0.8) / Math.max(1, textWidth(name, 1)));
+        filters.push(await drawText(ctx, { text: name, size, color: "0x111111", x: cx, baseline: H * 0.19 }));
+      }
+      // foto do produto
+      if (productIdx >= 0) {
+        const pw = Math.round(panelW * 0.92);
+        const ph = Math.round(H * 0.27);
+        g.push(`[${productIdx}:v]scale=${pw}:${ph}:force_original_aspect_ratio=decrease,format=rgba[pimg]`);
+        g.push(`[${base}][pimg]overlay=x=${Math.round(cx)}-w/2:y=${Math.round(H * 0.37)}-h/2:shortest=1[pv3]`);
+        base = "pv3";
+      }
+      let y = H * 0.565;
+      if (input.productName) {
+        const lines = wrapWords(input.productName, 15, 2);
+        for (const line of lines) {
+          const size = Math.min(23 * pu, (panelW * 0.88) / Math.max(1, textWidth(line, 1)));
+          filters.push(await drawText(ctx, { text: line, size, color: "0x111111", x: cx, baseline: y }));
+          y += 28 * pu;
+        }
+      }
+      if (input.priceTag) {
+        filters.push(
+          await drawText(ctx, {
+            text: input.priceTag.toUpperCase(), size: Math.min(18 * pu, (panelW * 0.78) / Math.max(1, textWidth(input.priceTag.toUpperCase(), 1))), color: "white", x: cx, baseline: Math.max(y + 22 * pu, H * 0.665),
+            box: accent, boxPad: 7 * pu,
+          }),
+        );
+      }
+      if (input.newPrice) {
+        filters.push(...(await drawPrices(ctx, cx, Math.max(y + 110 * pu, H * 0.79), input.oldPrice, input.newPrice, 54 * pu, accent, "0x8A8A8A", panelW * 0.88)));
       }
     }
-    if (input.priceTag) {
-      filters.push(
-        await drawText(ctx, {
-          text: input.priceTag.toUpperCase(), size: Math.min(18 * pu, (panelW * 0.78) / Math.max(1, textWidth(input.priceTag.toUpperCase(), 1))), color: "white", x: cx, baseline: Math.max(y + 22 * pu, H * 0.665),
-          box: accent, boxPad: 7 * pu,
-        }),
-      );
-    }
-    if (input.newPrice) {
-      filters.push(...(await drawPrices(ctx, cx, Math.max(y + 110 * pu, H * 0.79), input.oldPrice, input.newPrice, 54 * pu, accent, "0x8A8A8A", panelW * 0.88)));
-    }
     g.push(`[${base}]${filters.length ? filters.join(",") : "null"}[body]`);
-  } else if (input.style === "banner_badge") {
+  } else if (input.style === "banner_badge" && !bare) {
     const D = Math.round(Math.min(W * 0.36, H * 0.21));
     const faces = input.avoid === undefined || input.avoid === null ? null : input.avoid.map((b) => mapBox(b, input.clipAspect ?? 9 / 16, VW, VH));
     const place = placeBannerBadge(faces, W, H, D, { band: input.bandPos, corner: input.badgeCorner });
@@ -622,7 +636,13 @@ async function renderFormat(
   g.push(`[${endBase}]${ef.join(",")}[end]`);
 
   // 4) juntar e som
-  g.push(`[body][end]concat=n=2:v=1:a=0,format=yuv420p[v]`);
+  let bodyLabel = "body";
+  if (overlayIdx >= 0) {
+    g.push(`[${overlayIdx}:v]scale=${W}:${H},format=rgba[ovl]`);
+    g.push(`[body][ovl]overlay=0:0:shortest=1,format=yuv420p[bodyo]`);
+    bodyLabel = "bodyo";
+  }
+  g.push(`[${bodyLabel}][end]concat=n=2:v=1:a=0,format=yuv420p[v]`);
   let audioMap: string;
   if (audioIdx >= 0) {
     const ms = Math.max(0, input.musicStart ?? 0);
@@ -691,7 +711,13 @@ export async function buildAdMontage(input: AdMontageInput): Promise<AdMontageOu
     for (const fmt of formats) {
       const ctx: Ctx = { W: 720, H: fmt === "9:16" ? 1280 : 900, fontBold, fontMedium, dir, files: 0 };
       const out = join(dir, `out-${fmt === "9:16" ? "v" : "f"}.mp4`);
-      await renderFormat(bin, ctx, input, clipFiles, clipDurations, extra, out);
+      const ov = input.overlay?.[fmt];
+      let overlay: string | undefined;
+      if (ov) {
+        overlay = join(dir, `overlay-${fmt === "9:16" ? "v" : "f"}.png`);
+        await writeFile(overlay, ov);
+      }
+      await renderFormat(bin, ctx, input, clipFiles, clipDurations, { ...extra, overlay }, out);
       result[fmt] = new Uint8Array(await readFile(out));
     }
     return result;
