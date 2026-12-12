@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, Coins, Download, ImagePlus, Link2, Loader2, Music2, Pause, Play, RefreshCw, VolumeX, Sparkles, Store, Upload, X } from "lucide-react";
 import { useStudio } from "@/lib/studio-context";
-import { startAdCreative, pollAdCreative, readAdLink, remixAdCreative, listAdCreatives, type AdHistoryItem } from "@/lib/studio-ad.functions";
+import { adFeatures, startAdCreative, pollAdCreative, readAdLink, remixAdCreative, listAdCreatives, type AdHistoryItem } from "@/lib/studio-ad.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { uploadMedia } from "@/lib/media-upload";
 import { directDownloadUrl } from "@/lib/download-url";
@@ -68,6 +68,13 @@ function AdTool() {
   const start = useServerFn(startAdCreative);
   const poll = useServerFn(pollAdCreative);
   const readLink = useServerFn(readAdLink);
+  const getFeatures = useServerFn(adFeatures);
+  const [kindsOn, setKindsOn] = useState(false);
+  useEffect(() => {
+    getFeatures()
+      .then((r) => setKindsOn(r.kinds))
+      .catch(() => undefined);
+  }, [getFeatures]);
   const remix = useServerFn(remixAdCreative);
   const listAds = useServerFn(listAdCreatives);
   const listMusic = useServerFn(listAdMusic);
@@ -89,7 +96,7 @@ function AdTool() {
   const [avatarId, setAvatarId] = useState<string | null>(null);
   /** Tipo de produto: vem do link (o aluno corrige); null nas fotos = detetar pela foto no servidor. */
   const [kind, setKind] = useState<AdProductKind | null>(null);
-  const showsPerson = mode === "link" && modelShots && (kind === "clothing" || kind === "bag" || kind === null);
+  const showsPerson = mode === "link" && modelShots && (!kindsOn || kind === "clothing" || kind === "bag" || kind === null);
   const [logo, setLogo] = useState<{ preview: string; url?: string; path?: string } | null>(() => {
     const u = (brand as { logo_url?: string } | null)?.logo_url;
     return u ? { preview: u, url: u } : null;
@@ -456,7 +463,7 @@ function AdTool() {
           </div>
         </div>
       )}
-      {(found || mode === "photos") && (
+      {kindsOn && (found || mode === "photos") && (
         <div className="mt-4 rounded-[22px] bg-surface-1 p-4 ring-1 ring-border">
           <div className="mb-1 text-sm font-semibold">Que tipo de produto é?</div>
           <p className="mb-3 text-xs text-muted-foreground">

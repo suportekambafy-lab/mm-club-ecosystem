@@ -13,6 +13,13 @@ const BUCKET = "studio-media";
 /** Aberto a todos os alunos desde 12/12/2026 (pedido do victor); a lista só vale se AD_PUBLIC for false. */
 const AD_PUBLIC = true;
 const AD_UNLOCKED_EMAILS = ["victormuabi20@gmail.com"];
+/** Tipos de produto (calçado, calças, mala, acessório) e coreografias sorteadas: true = todos; false = só a lista acima. */
+export const AD_KINDS_PUBLIC = false;
+function kindsUnlocked(claims: unknown): boolean {
+  if (AD_KINDS_PUBLIC) return true;
+  const email = String((claims as { email?: unknown } | null)?.email ?? "").trim().toLowerCase();
+  return AD_UNLOCKED_EMAILS.includes(email);
+}
 const COLOR_SECONDS = 8;
 const DETAIL_SECONDS = 4;
 
@@ -134,6 +141,11 @@ export const readAdLink = createServerFn({ method: "POST" })
     return readAdProductLink(new URL(clean));
   });
 
+/** O que está aberto para esta conta (os tipos de produto ainda estão em teste). */
+export const adFeatures = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => ({ kinds: kindsUnlocked(context.claims) }));
+
 export const startAdCreative = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((v: unknown) =>
@@ -175,9 +187,12 @@ export const startAdCreative = createServerFn({ method: "POST" })
     let photoPaths = data.photoPaths ?? [];
     let productPhotoPath: string | undefined;
     let photos: { bytes: Uint8Array; mime: string }[];
-    const seed = Math.floor(Math.random() * 2 ** 31) + 1;
+    const kindsOn = kindsUnlocked(context.claims);
+    // Fechado: roupa e sempre a mesma coreografia, como até agora.
+    const seed = kindsOn ? Math.floor(Math.random() * 2 ** 31) + 1 : 1;
     const { adChoreography, adDetailPrompt, adModelShotPrompt, adNextColorPrompt } = await import("./ad-product-kind");
     const resolveKind = async (img: { bytes: Uint8Array; mime: string }): Promise<AdProductKind> => {
+      if (!kindsOn) return "clothing";
       if (data.kind) return data.kind;
       const { classifyProductPhoto } = await import("./ad-kind-vision.server");
       return (await classifyProductPhoto(img)) ?? "clothing";
