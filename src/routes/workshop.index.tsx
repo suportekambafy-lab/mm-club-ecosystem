@@ -6,6 +6,7 @@ import { LiveBadge, WorkshopRibbons, WorkshopStyles, WsLogo, useDarkChrome } fro
 import { WorkshopReserveModal, captureWorkshopAttribution } from "@/components/workshop/reserve-modal";
 import { getWorkshopSeats } from "@/lib/workshop/workshop.functions";
 import { loadTikTokPixel } from "@/lib/workshop/tracking";
+import { sessionLabel, workshopSessionFor } from "@/lib/workshop/session";
 import victorPhoto from "@/assets/mentores/victor.jpg";
 import lojaGymshark from "@/assets/workshop-loja-gymshark.jpg";
 import lojaSkims from "@/assets/workshop-loja-skims.jpg";
@@ -77,13 +78,26 @@ function SectionTitle({ kicker, children }: { kicker: string; children: React.Re
   );
 }
 
+/** Só a sessão em que a pessoa entraria agora (sem dizer que há sessões todos os dias, pedido do victor). */
+function NextSessionLabel() {
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => {
+    setNow(new Date());
+    const t = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+  if (!now) return <>Ao vivo às 20:30 (Lisboa)</>;
+  const s = workshopSessionFor(now);
+  return <>{sessionLabel(s.date, s.time, now)} (Lisboa)</>;
+}
+
 function SeatsBar() {
   const { data } = useQuery({ queryKey: ["workshop-seats"], queryFn: () => getWorkshopSeats(), staleTime: 60_000, refetchInterval: 120_000 });
   const pct = data ? Math.round((data.taken / Math.max(1, data.total)) * 100) : 0;
   return (
     <div className="mx-auto mt-7 w-full max-w-md">
       <div className="flex items-center justify-between text-[12px] font-semibold">
-        <span className="flex items-center gap-1.5 text-white/80"><Users className="h-3.5 w-3.5 text-[#C5A059]" /> Vagas da próxima sessão</span>
+        <span className="flex items-center gap-1.5 text-white/80"><Users className="h-3.5 w-3.5 text-[#C5A059]" /> Vagas do workshop</span>
         <span className="tabular-nums text-[#C5A059]">{data ? `${pct}% preenchidas` : "…"}</span>
       </div>
       <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-white/10">
@@ -194,7 +208,7 @@ function WorkshopPage() {
             Aprenda a criar a sua loja online sem stock, armazém ou logística própria.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[13px] text-white/70">
-            <span className="flex items-center gap-1.5"><CalendarCheck className="h-4 w-4 text-[#C5A059]" /> Todos os dias às 20:30 (Lisboa)</span>
+            <span className="flex items-center gap-1.5"><CalendarCheck className="h-4 w-4 text-[#C5A059]" /> <NextSessionLabel /></span>
             <span className="flex items-center gap-1.5"><MonitorPlay className="h-4 w-4 text-[#C5A059]" /> Ao vivo com Victor Muabi</span>
           </div>
           <div ref={heroCta} className="w-full"><CTA onClick={openModal} className="mt-8 w-full" /></div>
