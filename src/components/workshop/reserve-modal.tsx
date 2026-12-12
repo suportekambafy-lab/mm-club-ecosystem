@@ -57,7 +57,8 @@ export function WorkshopReserveModal({ open, onClose }: { open: boolean; onClose
   const [country, setCountry] = useState("PT");
   const [countryTouched, setCountryTouched] = useState(false);
   const [phone, setPhone] = useState("");
-  const [consent, setConsent] = useState(false);
+  // Já marcada a pedido do victor (12/12/2026); continua obrigatória e a pessoa pode desmarcar.
+  const [consent, setConsent] = useState(true);
   const [website, setWebsite] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

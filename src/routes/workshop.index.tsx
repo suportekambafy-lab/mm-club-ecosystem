@@ -7,11 +7,11 @@ import { WorkshopReserveModal, captureWorkshopAttribution } from "@/components/w
 import { getWorkshopSeats } from "@/lib/workshop/workshop.functions";
 import { loadTikTokPixel } from "@/lib/workshop/tracking";
 import victorPhoto from "@/assets/mentores/victor.jpg";
-import show1 from "@/assets/studio-showcase-1.jpg";
-import show2 from "@/assets/studio-showcase-2.jpg";
-import show4 from "@/assets/studio-showcase-4.jpg";
-import show5 from "@/assets/studio-showcase-5.jpg";
-import show6 from "@/assets/studio-showcase-6.jpg";
+import lojaGymshark from "@/assets/workshop-loja-gymshark.jpg";
+import lojaSkims from "@/assets/workshop-loja-skims.jpg";
+import lojaKylie from "@/assets/workshop-loja-kylie.jpg";
+import lojaAllbirds from "@/assets/workshop-loja-allbirds.jpg";
+import lojaMvmt from "@/assets/workshop-loja-mvmt.jpg";
 
 export const Route = createFileRoute("/workshop/")({
   head: () => ({
@@ -40,13 +40,14 @@ const LEARN = [
   { icon: CreditCard, title: "Receber pagamentos", text: "Como aceitar pagamentos online de forma simples e segura." },
 ];
 
-/* Imagens ilustrativas de nichos (falta o victor enviar capturas de lojas reais de alunos). */
+/* Capturas (telemóvel) dos sites oficiais de lojas online conhecidas, tiradas a 12/12/2026, só como
+   exemplo do tipo de loja (pedido do victor). Não são alunos nem parceiros do MM Club. */
 const STORES = [
-  { img: show1, name: "Beleza e cuidado", tag: "Cosmética" },
-  { img: show4, name: "Perfumaria", tag: "Fragrâncias" },
-  { img: show2, name: "Acessórios masculinos", tag: "Moda" },
-  { img: show5, name: "Tecnologia", tag: "Áudio" },
-  { img: show6, name: "Casa e café", tag: "Lifestyle" },
+  { img: lojaGymshark, name: "Gymshark", tag: "Roupa de ginásio", domain: "gymshark.com" },
+  { img: lojaSkims, name: "SKIMS", tag: "Moda", domain: "skims.com" },
+  { img: lojaKylie, name: "Kylie Cosmetics", tag: "Maquilhagem", domain: "kyliecosmetics.com" },
+  { img: lojaAllbirds, name: "Allbirds", tag: "Calçado", domain: "allbirds.com" },
+  { img: lojaMvmt, name: "MVMT", tag: "Relógios", domain: "mvmt.com" },
 ];
 
 const TESTIMONIALS = [
@@ -96,7 +97,7 @@ function StoreShowcase() {
   const [active, setActive] = useState(0);
   return (
     <>
-      <div className="mt-9 flex h-[380px] gap-2 sm:h-[460px] sm:gap-3">
+      <div className="mx-auto mt-9 flex h-[420px] max-w-[760px] gap-2 sm:h-[640px] sm:gap-3">
         {STORES.map((s, i) => {
           const on = i === active;
           return (
@@ -110,18 +111,19 @@ function StoreShowcase() {
               className={`group relative overflow-hidden rounded-2xl border transition-[flex-grow,border-color] duration-500 ease-out ${on ? "border-[#C5A059]/70" : "border-white/10"}`}
               style={{ flexGrow: on ? 6 : 1, flexBasis: 0 }}
             >
-              <img src={s.img} alt="" loading={i < 2 ? "eager" : "lazy"} decoding="async" className={`absolute inset-0 h-full w-full object-cover transition duration-700 ${on ? "scale-100" : "scale-110 grayscale-[60%]"}`} />
-              <span className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
+              <img src={s.img} alt={`Página inicial da loja online ${s.name}`} loading={i < 2 ? "eager" : "lazy"} decoding="async" className={`absolute inset-0 h-full w-full object-cover object-top transition duration-700 ${on ? "scale-100" : "grayscale-[70%]"}`} />
+              <span className={`absolute inset-0 bg-gradient-to-t from-black/95 via-black/10 to-transparent transition-opacity ${on ? "opacity-100" : "opacity-60"}`} />
               <span className={`absolute inset-x-0 bottom-0 p-4 text-left transition-opacity duration-300 ${on ? "opacity-100" : "opacity-0"}`}>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#C5A059] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-black"><ShoppingBag className="h-3 w-3" /> {s.tag}</span>
                 <span className="mt-2 block text-lg font-bold text-white sm:text-xl">{s.name}</span>
+                <span className="block text-[12px] text-white/55">{s.domain}</span>
               </span>
-              {!on && <span className="absolute bottom-3 left-1/2 hidden -translate-x-1/2 -rotate-90 whitespace-nowrap text-[10px] font-semibold uppercase tracking-widest text-white/70 sm:block">{s.tag}</span>}
+              {!on && <span className="absolute bottom-16 left-1/2 hidden -translate-x-1/2 -rotate-90 whitespace-nowrap text-[11px] font-bold uppercase tracking-widest text-white sm:block">{s.name}</span>}
             </button>
           );
         })}
       </div>
-      <p className="mt-3 text-center text-[11px] text-white/35">Imagens ilustrativas de nichos possíveis.</p>
+      <p className="mx-auto mt-3 max-w-xl text-center text-[11px] leading-relaxed text-white/35">Capturas dos sites oficiais destas marcas, só como exemplo de lojas online de sucesso. As marcas pertencem aos respetivos donos e não têm ligação ao MM Club.</p>
     </>
   );
 }
@@ -239,8 +241,8 @@ function WorkshopPage() {
 
       {/* EXEMPLOS DE LOJAS */}
       <section className="relative border-t border-white/5 px-5 py-14 sm:py-20">
-        <SectionTitle kicker="Inspiração">Exemplos de lojas que podes criar</SectionTitle>
-        <p className="mx-auto mt-3 max-w-xl text-center text-[14px] text-white/55">Toca em cada exemplo para o veres em destaque.</p>
+        <SectionTitle kicker="Inspiração">Lojas online que são referência</SectionTitle>
+        <p className="mx-auto mt-3 max-w-xl text-center text-[14px] text-white/55">Grandes marcas que vendem pela internet. Toca em cada uma para a veres em destaque.</p>
         <div className="mx-auto max-w-5xl"><StoreShowcase /></div>
       </section>
 
