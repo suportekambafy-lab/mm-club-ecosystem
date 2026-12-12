@@ -2,7 +2,7 @@ import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } 
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeftRight, LayoutGrid, Link2, LogOut, PanelLeftClose, PanelLeftOpen, Radio, Receipt, Users } from "lucide-react";
+import { ArrowLeftRight, CalendarClock, LayoutGrid, Link2, LogOut, PanelLeftClose, PanelLeftOpen, Radio, Receipt, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { commercialSession } from "@/lib/commercial/commercial.functions";
 import { SaleBroadcastListener } from "@/components/admin/sale-broadcast";
@@ -35,6 +35,7 @@ const ITEMS = [
   { to: "/webinar/utilizadores", label: "Utilizadores", icon: Users },
   { to: "/webinar/mmpay", label: "MMpay", icon: Link2 },
   { to: "/webinar/ao-vivo", label: "Live View", icon: Radio },
+  { to: "/webinar/workshop", label: "Workshop", icon: CalendarClock },
 ] as const;
 
 function WebinarLayout() {

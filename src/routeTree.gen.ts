@@ -84,6 +84,8 @@ import { Route as PagarCodeRouteImport } from './routes/pagar.$code'
 import { Route as PagarRetornoRouteImport } from './routes/pagar.retorno'
 import { Route as ProgramasProgramaRouteImport } from './routes/programas_.$programa'
 import { Route as UpsellTrial14RouteImport } from './routes/upsell.trial14'
+import { Route as WorkshopIndexRouteImport } from './routes/workshop.index'
+import { Route as WorkshopConfirmadoRouteImport } from './routes/workshop.confirmado'
 import { Route as AppAcademiaIndexRouteImport } from './routes/_app.academia.index'
 import { Route as AppAcademiaCourseIdRouteImport } from './routes/_app.academia.$courseId'
 import { Route as AppAcademiaPesquisaRouteImport } from './routes/_app.academia.pesquisa'
@@ -122,6 +124,7 @@ import { Route as AuthenticatedWebinarAoVivoRouteImport } from './routes/_authen
 import { Route as AuthenticatedWebinarMmpayRouteImport } from './routes/_authenticated/webinar.mmpay'
 import { Route as AuthenticatedWebinarUtilizadoresRouteImport } from './routes/_authenticated/webinar.utilizadores'
 import { Route as AuthenticatedWebinarVendasRouteImport } from './routes/_authenticated/webinar.vendas'
+import { Route as AuthenticatedWebinarWorkshopRouteImport } from './routes/_authenticated/webinar.workshop'
 import { Route as AdminFinanceiroIndexRouteImport } from './routes/admin.financeiro.index'
 import { Route as AdminFinanceiroCatalogoRouteImport } from './routes/admin.financeiro.catalogo'
 import { Route as AdminFinanceiroCobrancasRouteImport } from './routes/admin.financeiro.cobrancas'
@@ -572,6 +575,16 @@ const UpsellTrial14Route = UpsellTrial14RouteImport.update({
   path: '/upsell/trial14',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WorkshopIndexRoute = WorkshopIndexRouteImport.update({
+  id: '/workshop/',
+  path: '/workshop/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorkshopConfirmadoRoute = WorkshopConfirmadoRouteImport.update({
+  id: '/workshop/confirmado',
+  path: '/workshop/confirmado',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppAcademiaIndexRoute = AppAcademiaIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -786,6 +799,12 @@ const AuthenticatedWebinarVendasRoute =
   AuthenticatedWebinarVendasRouteImport.update({
     id: '/vendas',
     path: '/vendas',
+    getParentRoute: () => AuthenticatedWebinarRoute,
+  } as any)
+const AuthenticatedWebinarWorkshopRoute =
+  AuthenticatedWebinarWorkshopRouteImport.update({
+    id: '/workshop',
+    path: '/workshop',
     getParentRoute: () => AuthenticatedWebinarRoute,
   } as any)
 const AdminFinanceiroIndexRoute = AdminFinanceiroIndexRouteImport.update({
@@ -1293,8 +1312,10 @@ export interface FileRoutesByFullPath {
   '/pagar/retorno': typeof PagarRetornoRoute
   '/programas/$programa': typeof ProgramasProgramaRoute
   '/upsell/trial14': typeof UpsellTrial14Route
+  '/workshop/confirmado': typeof WorkshopConfirmadoRoute
   '/admin/': typeof AdminIndexRoute
   '/checkout/': typeof CheckoutIndexRoute
+  '/workshop/': typeof WorkshopIndexRoute
   '/academia/$courseId': typeof AppAcademiaCourseIdRouteWithChildren
   '/academia/pesquisa': typeof AppAcademiaPesquisaRoute
   '/ajuda/$slug': typeof AppAjudaSlugRoute
@@ -1327,6 +1348,7 @@ export interface FileRoutesByFullPath {
   '/webinar/mmpay': typeof AuthenticatedWebinarMmpayRoute
   '/webinar/utilizadores': typeof AuthenticatedWebinarUtilizadoresRoute
   '/webinar/vendas': typeof AuthenticatedWebinarVendasRoute
+  '/webinar/workshop': typeof AuthenticatedWebinarWorkshopRoute
   '/admin/financeiro/catalogo': typeof AdminFinanceiroCatalogoRoute
   '/admin/financeiro/cobrancas': typeof AdminFinanceiroCobrancasRoute
   '/admin/financeiro/cupoes': typeof AdminFinanceiroCupoesRoute
@@ -1473,8 +1495,10 @@ export interface FileRoutesByTo {
   '/pagar/retorno': typeof PagarRetornoRoute
   '/programas/$programa': typeof ProgramasProgramaRoute
   '/upsell/trial14': typeof UpsellTrial14Route
+  '/workshop/confirmado': typeof WorkshopConfirmadoRoute
   '/admin': typeof AdminIndexRoute
   '/checkout': typeof CheckoutIndexRoute
+  '/workshop': typeof WorkshopIndexRoute
   '/academia/pesquisa': typeof AppAcademiaPesquisaRoute
   '/ajuda/$slug': typeof AppAjudaSlugRoute
   '/especialistas/$expertId': typeof AppEspecialistasExpertIdRoute
@@ -1505,6 +1529,7 @@ export interface FileRoutesByTo {
   '/webinar/mmpay': typeof AuthenticatedWebinarMmpayRoute
   '/webinar/utilizadores': typeof AuthenticatedWebinarUtilizadoresRoute
   '/webinar/vendas': typeof AuthenticatedWebinarVendasRoute
+  '/webinar/workshop': typeof AuthenticatedWebinarWorkshopRoute
   '/admin/financeiro/catalogo': typeof AdminFinanceiroCatalogoRoute
   '/admin/financeiro/cobrancas': typeof AdminFinanceiroCobrancasRoute
   '/admin/financeiro/cupoes': typeof AdminFinanceiroCupoesRoute
@@ -1662,8 +1687,10 @@ export interface FileRoutesById {
   '/pagar/retorno': typeof PagarRetornoRoute
   '/programas_/$programa': typeof ProgramasProgramaRoute
   '/upsell/trial14': typeof UpsellTrial14Route
+  '/workshop/confirmado': typeof WorkshopConfirmadoRoute
   '/admin/': typeof AdminIndexRoute
   '/checkout/': typeof CheckoutIndexRoute
+  '/workshop/': typeof WorkshopIndexRoute
   '/_app/academia/$courseId': typeof AppAcademiaCourseIdRouteWithChildren
   '/_app/academia/pesquisa': typeof AppAcademiaPesquisaRoute
   '/_app/ajuda/$slug': typeof AppAjudaSlugRoute
@@ -1696,6 +1723,7 @@ export interface FileRoutesById {
   '/_authenticated/webinar/mmpay': typeof AuthenticatedWebinarMmpayRoute
   '/_authenticated/webinar/utilizadores': typeof AuthenticatedWebinarUtilizadoresRoute
   '/_authenticated/webinar/vendas': typeof AuthenticatedWebinarVendasRoute
+  '/_authenticated/webinar/workshop': typeof AuthenticatedWebinarWorkshopRoute
   '/admin/financeiro/catalogo': typeof AdminFinanceiroCatalogoRoute
   '/admin/financeiro/cobrancas': typeof AdminFinanceiroCobrancasRoute
   '/admin/financeiro/cupoes': typeof AdminFinanceiroCupoesRoute
@@ -1852,8 +1880,10 @@ export interface FileRouteTypes {
     | '/pagar/retorno'
     | '/programas/$programa'
     | '/upsell/trial14'
+    | '/workshop/confirmado'
     | '/admin/'
     | '/checkout/'
+    | '/workshop/'
     | '/academia/$courseId'
     | '/academia/pesquisa'
     | '/ajuda/$slug'
@@ -1886,6 +1916,7 @@ export interface FileRouteTypes {
     | '/webinar/mmpay'
     | '/webinar/utilizadores'
     | '/webinar/vendas'
+    | '/webinar/workshop'
     | '/admin/financeiro/catalogo'
     | '/admin/financeiro/cobrancas'
     | '/admin/financeiro/cupoes'
@@ -2032,8 +2063,10 @@ export interface FileRouteTypes {
     | '/pagar/retorno'
     | '/programas/$programa'
     | '/upsell/trial14'
+    | '/workshop/confirmado'
     | '/admin'
     | '/checkout'
+    | '/workshop'
     | '/academia/pesquisa'
     | '/ajuda/$slug'
     | '/especialistas/$expertId'
@@ -2064,6 +2097,7 @@ export interface FileRouteTypes {
     | '/webinar/mmpay'
     | '/webinar/utilizadores'
     | '/webinar/vendas'
+    | '/webinar/workshop'
     | '/admin/financeiro/catalogo'
     | '/admin/financeiro/cobrancas'
     | '/admin/financeiro/cupoes'
@@ -2220,8 +2254,10 @@ export interface FileRouteTypes {
     | '/pagar/retorno'
     | '/programas_/$programa'
     | '/upsell/trial14'
+    | '/workshop/confirmado'
     | '/admin/'
     | '/checkout/'
+    | '/workshop/'
     | '/_app/academia/$courseId'
     | '/_app/academia/pesquisa'
     | '/_app/ajuda/$slug'
@@ -2254,6 +2290,7 @@ export interface FileRouteTypes {
     | '/_authenticated/webinar/mmpay'
     | '/_authenticated/webinar/utilizadores'
     | '/_authenticated/webinar/vendas'
+    | '/_authenticated/webinar/workshop'
     | '/admin/financeiro/catalogo'
     | '/admin/financeiro/cobrancas'
     | '/admin/financeiro/cupoes'
@@ -2369,7 +2406,9 @@ export interface RootRouteChildren {
   PagarRetornoRoute: typeof PagarRetornoRoute
   ProgramasProgramaRoute: typeof ProgramasProgramaRoute
   UpsellTrial14Route: typeof UpsellTrial14Route
+  WorkshopConfirmadoRoute: typeof WorkshopConfirmadoRoute
   CheckoutIndexRoute: typeof CheckoutIndexRoute
+  WorkshopIndexRoute: typeof WorkshopIndexRoute
   ApiKnowledgeSearchRoute: typeof ApiKnowledgeSearchRoute
   ApiPublicStudioThumbRoute: typeof ApiPublicStudioThumbRoute
   ApiRealtimeSessionRoute: typeof ApiRealtimeSessionRoute
@@ -2944,6 +2983,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UpsellTrial14RouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/workshop/': {
+      id: '/workshop/'
+      path: '/workshop'
+      fullPath: '/workshop/'
+      preLoaderRoute: typeof WorkshopIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/workshop/confirmado': {
+      id: '/workshop/confirmado'
+      path: '/workshop/confirmado'
+      fullPath: '/workshop/confirmado'
+      preLoaderRoute: typeof WorkshopConfirmadoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_app/academia/': {
       id: '/_app/academia/'
       path: '/'
@@ -3208,6 +3261,13 @@ declare module '@tanstack/react-router' {
       path: '/vendas'
       fullPath: '/webinar/vendas'
       preLoaderRoute: typeof AuthenticatedWebinarVendasRouteImport
+      parentRoute: typeof AuthenticatedWebinarRoute
+    }
+    '/_authenticated/webinar/workshop': {
+      id: '/_authenticated/webinar/workshop'
+      path: '/workshop'
+      fullPath: '/webinar/workshop'
+      preLoaderRoute: typeof AuthenticatedWebinarWorkshopRouteImport
       parentRoute: typeof AuthenticatedWebinarRoute
     }
     '/admin/financeiro/': {
@@ -3802,6 +3862,7 @@ interface AuthenticatedWebinarRouteChildren {
   AuthenticatedWebinarMmpayRoute: typeof AuthenticatedWebinarMmpayRoute
   AuthenticatedWebinarUtilizadoresRoute: typeof AuthenticatedWebinarUtilizadoresRoute
   AuthenticatedWebinarVendasRoute: typeof AuthenticatedWebinarVendasRoute
+  AuthenticatedWebinarWorkshopRoute: typeof AuthenticatedWebinarWorkshopRoute
   AuthenticatedWebinarIndexRoute: typeof AuthenticatedWebinarIndexRoute
 }
 
@@ -3810,6 +3871,7 @@ const AuthenticatedWebinarRouteChildren: AuthenticatedWebinarRouteChildren = {
   AuthenticatedWebinarMmpayRoute: AuthenticatedWebinarMmpayRoute,
   AuthenticatedWebinarUtilizadoresRoute: AuthenticatedWebinarUtilizadoresRoute,
   AuthenticatedWebinarVendasRoute: AuthenticatedWebinarVendasRoute,
+  AuthenticatedWebinarWorkshopRoute: AuthenticatedWebinarWorkshopRoute,
   AuthenticatedWebinarIndexRoute: AuthenticatedWebinarIndexRoute,
 }
 
@@ -4125,7 +4187,9 @@ const rootRouteChildren: RootRouteChildren = {
   PagarRetornoRoute: PagarRetornoRoute,
   ProgramasProgramaRoute: ProgramasProgramaRoute,
   UpsellTrial14Route: UpsellTrial14Route,
+  WorkshopConfirmadoRoute: WorkshopConfirmadoRoute,
   CheckoutIndexRoute: CheckoutIndexRoute,
+  WorkshopIndexRoute: WorkshopIndexRoute,
   ApiKnowledgeSearchRoute: ApiKnowledgeSearchRoute,
   ApiPublicStudioThumbRoute: ApiPublicStudioThumbRoute,
   ApiRealtimeSessionRoute: ApiRealtimeSessionRoute,
