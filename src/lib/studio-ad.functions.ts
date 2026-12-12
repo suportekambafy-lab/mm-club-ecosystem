@@ -6,13 +6,17 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { adCreativeCost } from "./studio-config";
 
 const BUCKET = "studio-media";
+/** Aberto a todos os alunos desde 12/12/2026 (pedido do victor); a lista só vale se AD_PUBLIC for false. */
+const AD_PUBLIC = true;
 const AD_UNLOCKED_EMAILS = ["victormuabi20@gmail.com"];
 const COLOR_SECONDS = 8;
 const DETAIL_SECONDS = 4;
 
 function assertAdUnlocked(claims: unknown) {
+  if (AD_PUBLIC) return;
   const email = String((claims as { email?: unknown } | null)?.email ?? "").trim().toLowerCase();
   if (!email || !AD_UNLOCKED_EMAILS.includes(email)) throw new Error("Esta ferramenta ainda não está disponível.");
 }
@@ -91,6 +95,8 @@ type AdMeta = {
   clip_paths?: string[];
   detail_included?: boolean;
   remix_of?: string;
+  credits?: number;
+  refunded?: boolean;
   vertical_path?: string;
   feed_path?: string;
   error?: string;
@@ -105,6 +111,8 @@ const optionsSchema = z.object({
   logoUrl: z.string().url().max(2000).optional(),
   /** Avatar do membro para mostrar a roupa (com rosto). Sem avatar: do pescoço para baixo. */
   avatarId: z.string().uuid().optional(),
+  /** Faixa da biblioteca de músicas (os cortes seguem as batidas). Sem ela: som ambiente. */
+  musicId: z.string().max(40).optional(),
   productName: z.string().trim().max(60).optional(),
   oldPrice: z.string().trim().max(14).optional(),
   newPrice: z.string().trim().max(14).optional(),
@@ -197,6 +205,22 @@ export const startAdCreative = createServerFn({ method: "POST" })
     assertAdUnlocked(context.claims);
     const { supabase, userId } = context;
     const db = supabase as unknown as StorageDb;
+    const colorTotal = (data.linkColors ?? data.photoPaths ?? []).length;
+    const cost = adCreativeCost(colorTotal);
+    if (data.photoPaths) {
+      for (const p of data.photoPaths) {
+        if (!p.startsWith(`${userId}/`) || p.includes("..")) throw new Error("Foto inválida.");
+      }
+    }
+    const { assertAiBudget } = await import("./ai-budget.server");
+    await assertAiBudget(cost);
+    const { error: spendErr } = await supabase.rpc("mm_studio_spend_credits", { _user_id: userId, _amount: cost, _reason: "ad_creative" });
+    if (spendErr) {
+      if (String(spendErr.message).includes("insufficient_credits")) throw new Error(`Precisas de ${cost} créditos. Carrega mais créditos para continuar.`);
+      throw new Error(spendErr.message);
+    }
+    const refund = () => supabase.rpc("mm_studio_refund_credits", { _user_id: userId, _amount: cost, _reason: "ad_creative_failed" });
+    try {
     let photoPaths = data.photoPaths ?? [];
     let productPhotoPath: string | undefined;
     let photos: { bytes: Uint8Array; mime: string }[];
@@ -228,9 +252,6 @@ export const startAdCreative = createServerFn({ method: "POST" })
         photoPaths.push(path);
       }
     } else {
-      for (const p of photoPaths) {
-        if (!p.startsWith(`${userId}/`) || p.includes("..")) throw new Error("Foto inválida.");
-      }
       photos = await Promise.all(photoPaths.map((p) => downloadOwn(db, p)));
     }
     const { startVideoJob } = await import("./studio-video.server");
@@ -253,6 +274,7 @@ export const startAdCreative = createServerFn({ method: "POST" })
       product_photo_path: productPhotoPath,
       color_names: data.linkColors?.map((c) => c.name),
       options: data.options,
+      credits: cost,
     };
     const { data: asset, error } = await supabase
       .from("mm_studio_assets")
@@ -263,13 +285,17 @@ export const startAdCreative = createServerFn({ method: "POST" })
         format: "ad_creative",
         style: data.options.style,
         product_id: null,
-        credits_used: 0,
+        credits_used: cost,
         metadata: meta as never,
       })
       .select("id")
       .single();
     if (error) throw new Error(error.message);
     return { assetId: asset.id as string };
+    } catch (e) {
+      await refund();
+      throw e;
+    }
   });
 
 export const pollAdCreative = createServerFn({ method: "POST" })
@@ -289,6 +315,10 @@ export const pollAdCreative = createServerFn({ method: "POST" })
     const meta = row.metadata as unknown as AdMeta;
     const save = async (patch: Partial<AdMeta>, url?: string) => {
       Object.assign(meta, patch);
+      if (meta.status === "failed" && meta.credits && !meta.refunded) {
+        const { error: rErr } = await supabase.rpc("mm_studio_refund_credits", { _user_id: userId, _amount: meta.credits, _reason: "ad_creative_failed" });
+        if (!rErr) meta.refunded = true;
+      }
       await supabase
         .from("mm_studio_assets")
         .update({ metadata: meta as never, ...(url ? { url } : {}) })
@@ -300,7 +330,7 @@ export const pollAdCreative = createServerFn({ method: "POST" })
       total: meta.jobs.length,
       verticalUrl: meta.status === "ready" ? (row.url as string) : null,
       feedUrl: meta.feed_url ?? null,
-      error: meta.error ?? null,
+      error: meta.error ? `${meta.error}${meta.refunded ? " Os créditos foram devolvidos." : ""}` : null,
       canRemix: Boolean(meta.clip_paths?.length),
     });
     if (meta.status !== "pending") return summary();
@@ -360,10 +390,20 @@ async function renderAd(db: StorageDb, userId: string, clips: Uint8Array[], deta
     logo = null; // sem logo, a montagem escreve o nome da loja
   }
   const dynamic = o.style === "dynamic" || o.style === "dynamic_fast" || o.style === "lookbook";
+  const fast = o.style === "dynamic_fast";
+  let music: { track: { beat: number; firstBeat: number }; bytes: Uint8Array } | null = null;
+  if (o.musicId) {
+    const { loadAdMusic } = await import("./ad-music.functions");
+    music = await loadAdMusic(o.musicId).catch(() => null);
+  }
   const { buildAdMontage } = await import("./ad-montage.server");
   const out = await buildAdMontage({
     clips,
-    colorSwap: { detailLast: detail, step: o.style === "dynamic_fast" ? 0.28 : 0.45 },
+    colorSwap: music
+      ? { detailLast: detail, beat: music.track.beat, fast }
+      : { detailLast: detail, step: fast ? 0.28 : 0.45 },
+    music: music?.bytes ?? null,
+    musicStart: music?.track.firstBeat,
     style: dynamic ? "lookbook" : o.style === "banner_badge" ? "banner_badge" : "price_panel",
     formats: ["9:16", "4:5"],
     brandName: o.brandName,
@@ -412,6 +452,7 @@ export const remixAdCreative = createServerFn({ method: "POST" })
       status: "ready",
       options: data.options,
       remix_of: row.id as string,
+      credits: 0,
       feed_url: out.feedUrl,
       vertical_path: out.verticalPath,
       feed_path: out.feedPath,

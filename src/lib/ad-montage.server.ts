@@ -63,7 +63,16 @@ export type AdMontageInput = {
    * Troca de cor no mesmo gesto: os clipes são a mesma coreografia em cores diferentes
    * (e, se `detailLast`, o último é um grande plano da textura). O estilo só decide o texto por cima.
    */
-  colorSwap?: { detailLast?: boolean; /** Segundos entre cortes (0,45 normal; 0,28 rápido). */ step?: number };
+  colorSwap?: {
+    detailLast?: boolean;
+    /** Segundos entre cortes (0,45 normal; 0,28 rápido). */
+    step?: number;
+    /** Duração de uma batida da música: os cortes passam a cair nas batidas (gancho e detalhes também). */
+    beat?: number;
+    fast?: boolean;
+  };
+  /** Segundo da música onde começa o anúncio (a primeira batida), para o 1.º corte cair na batida. */
+  musicStart?: number;
 };
 
 export type AdMontageOutput = Partial<Record<AdFormat, Uint8Array>>;
@@ -196,24 +205,40 @@ export function planShots(style: AdStyle, clipDurations: number[], bodySeconds: 
  * `step` segundos, para a roupa parecer mudar sozinha no corpo. O clipe `detail` (textura) entra
  * a meio, em dois cortes curtos.
  */
+/** Número inteiro de batidas mais perto do alvo (uma batida no mínimo). */
+export function onBeat(beat: number, target: number): number {
+  const k = Math.max(1, Math.round(target / beat));
+  return k * beat;
+}
+
+/** Ritmo dos cortes a partir da batida: normal ~0,4–0,8 s, rápido ~0,22–0,4 s, sempre múltiplos da batida. */
+export function beatTiming(beat: number, fast = false) {
+  // Meia batida só no ritmo rápido; no normal, batidas inteiras.
+  const pick = (min: number) => (fast ? [0.5, 1, 2] : [1, 2, 4]).map((k) => k * beat).find((d) => d >= min) ?? 4 * beat;
+  return { step: pick(fast ? 0.22 : 0.4), hook: onBeat(beat, 0.9), detail: onBeat(beat, 0.8) };
+}
+
 export function planColorSwap(
   colorDurations: number[],
   detail?: { index: number; duration: number } | null,
   step = 0.45,
+  timing?: { hook?: number; detail?: number },
 ): Shot[] {
   const k = colorDurations.length;
   if (k < 1) throw new Error("Faltam os clipes das cores.");
   const D = Math.min(...colorDurations) - 0.15;
   if (D < 2) throw new Error("Os clipes das cores são curtos demais.");
-  const shots: Shot[] = [{ clip: 0, start: 0.1, dur: Math.min(0.9, D - 0.1) }];
-  let t = 1.0;
+  const hook = timing?.hook ?? 0.9;
+  const dDur = timing?.detail ?? 0.8;
+  const shots: Shot[] = [{ clip: 0, start: 0.1, dur: Math.min(hook, D - 0.1) }];
+  let t = 0.1 + hook;
   let i = 1;
   let detailDone = !detail || detail.duration < 1.2;
   while (t + 0.25 < D) {
     if (!detailDone && t >= D * 0.5) {
       const dd = detail!;
-      shots.push({ clip: dd.index, start: 0.2, dur: 0.8 });
-      if (dd.duration >= 2.6) shots.push({ clip: dd.index, start: Math.min(1.6, dd.duration - 0.9), dur: 0.8 });
+      shots.push({ clip: dd.index, start: 0.2, dur: Math.min(dDur, dd.duration - 0.3) });
+      if (dd.duration >= 2.6) shots.push({ clip: dd.index, start: Math.min(1.6, dd.duration - dDur - 0.1), dur: dDur });
       detailDone = true;
     }
     const dur = Math.min(step, D - t);
@@ -323,9 +348,14 @@ async function renderFormat(
   const shots = input.shots?.length
     ? input.shots
     : input.colorSwap
-      ? input.colorSwap.detailLast && clipDurations.length > 1
-        ? planColorSwap(clipDurations.slice(0, -1), { index: clipDurations.length - 1, duration: clipDurations[clipDurations.length - 1] }, input.colorSwap.step)
-        : planColorSwap(clipDurations, null, input.colorSwap.step)
+      ? (() => {
+          const cs = input.colorSwap;
+          const tm = cs.beat ? beatTiming(cs.beat, cs.fast) : null;
+          const step = tm?.step ?? cs.step;
+          return cs.detailLast && clipDurations.length > 1
+            ? planColorSwap(clipDurations.slice(0, -1), { index: clipDurations.length - 1, duration: clipDurations[clipDurations.length - 1] }, step, tm ?? undefined)
+            : planColorSwap(clipDurations, null, step, tm ?? undefined);
+        })()
       : planShots(input.style, clipDurations, bodySeconds);
   const bodyDur = shots.reduce((a, s) => a + s.dur, 0);
   const fullDur = bodyDur + END_SECONDS;
@@ -509,7 +539,8 @@ async function renderFormat(
   g.push(`[body][end]concat=n=2:v=1:a=0,format=yuv420p[v]`);
   let audioMap: string;
   if (audioIdx >= 0) {
-    g.push(`[${audioIdx}:a]atrim=0:${fullDur.toFixed(3)},asetpts=PTS-STARTPTS,afade=t=out:st=${(fullDur - 0.8).toFixed(3)}:d=0.8[a]`);
+    const ms = Math.max(0, input.musicStart ?? 0);
+    g.push(`[${audioIdx}:a]atrim=${ms.toFixed(3)}:${(ms + fullDur).toFixed(3)},asetpts=PTS-STARTPTS,afade=t=out:st=${(fullDur - 0.8).toFixed(3)}:d=0.8[a]`);
     audioMap = "[a]";
   } else if (input.style === "single" && !extra.noClipAudio) {
     const s = shots[0];

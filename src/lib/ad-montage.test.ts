@@ -53,3 +53,23 @@ describe("planColorSwap", () => {
     for (const s of shots) expect(s.start + s.dur).toBeLessThanOrEqual(8);
   });
 });
+
+describe("cortes ao ritmo da música", () => {
+  it("todos os cortes caem em múltiplos da batida", async () => {
+    const { beatTiming, planColorSwap } = await import("./ad-montage.server");
+    for (const bpm of [100, 112, 140]) {
+      const beat = 60 / bpm;
+      for (const fast of [false, true]) {
+        const tm = beatTiming(beat, fast);
+        const shots = planColorSwap([8, 8, 8], { index: 3, duration: 4 }, tm.step, tm);
+        let t = 0;
+        for (const s of shots.slice(0, -1)) {
+          t += s.dur;
+          const k = t / (beat / 2);
+          expect(Math.abs(k - Math.round(k))).toBeLessThan(1e-6);
+        }
+        expect(tm.step).toBeGreaterThanOrEqual(fast ? 0.2 : 0.4);
+      }
+    }
+  });
+});

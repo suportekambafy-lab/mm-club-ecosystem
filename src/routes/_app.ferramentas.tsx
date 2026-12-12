@@ -24,9 +24,10 @@ import {
   Lock,
   Youtube,
   type LucideIcon,
+  Megaphone,
 } from "lucide-react";
 import { getStudioContext, listAssets } from "@/lib/studio.functions";
-import { STUDIO_COSTS, IMAGE_BATCH_SIZE, AVATAR_COST, personSwapCost } from "@/lib/studio-config";
+import { STUDIO_COSTS, IMAGE_BATCH_SIZE, AVATAR_COST, personSwapCost, adCreativeCost } from "@/lib/studio-config";
 import { useStudioShowcase, ShowcaseMedia, type ShowcaseItem } from "@/components/mm/studio/tool-showcase";
 import { useAvatars } from "@/components/mm/studio/avatar-picker";
 import { LOGO_BATCH_COST } from "@/lib/studio-logo";
@@ -36,6 +37,7 @@ import { LogoArt, StyleArt, moodOf } from "@/components/mm/studio/studio-art";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { Thumb, thumbSrc } from "@/components/mm/studio/media-thumb";
+import { AdPreview, AD_EXAMPLE_PHOTOS } from "@/components/mm/studio/ad-preview";
 
 export const Route = createFileRoute("/_app/ferramentas")({
   head: () => ({
@@ -148,6 +150,15 @@ function FerramentasHome() {
 
       {/* Big tools: carousel */}
       <ToolCarousel>
+        <ToolCard
+          to="/ferramentas/studio/anuncio"
+          icon={Megaphone}
+          title="Anúncio que vende"
+          desc="Cola o link da roupa: a cor muda a cada corte."
+          price={`desde ${adCreativeCost(2)} créditos`}
+          tag="Novo"
+          preview={<AdToolPreview />}
+        />
         <ToolCard
           to="/ferramentas/studio/imagens"
           icon={ImageIcon}
@@ -305,6 +316,18 @@ function ToolCarousel({ children }: { children: ReactNode }) {
         </button>
       )}
     </section>
+  );
+}
+
+/** Cartão do "Anúncio que vende": telemóvel com a troca de cor animada sobre o fundo desfocado. */
+function AdToolPreview() {
+  return (
+    <div className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[#0b0a09]">
+      <img src={AD_EXAMPLE_PHOTOS[1]} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-40 blur-xl" />
+      <div className="relative h-[86%] overflow-hidden rounded-[18px] shadow-[0_20px_50px_-15px_rgba(0,0,0,0.8)] ring-1 ring-white/15" style={{ aspectRatio: "9 / 16" }}>
+        <AdPreview photos={AD_EXAMPLE_PHOTOS} style="price_panel" text={{ brandName: "A tua marca", productName: "Camisola de malha", oldPrice: "69 €", newPrice: "39 €", priceTag: "Black Friday", offerLine: "Até 50% de desconto", cta: "Comprar agora" }} className="h-full" />
+      </div>
+    </div>
   );
 }
 

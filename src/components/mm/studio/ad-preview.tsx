@@ -31,15 +31,23 @@ export function AdPreview({
   text,
   className,
   paused,
+  beatMs,
 }: {
   photos: string[];
   style: AdStyleId;
   text: AdPreviewText;
   className?: string;
   paused?: boolean;
+  /** Duração de uma batida da música escolhida: os cortes seguem-na (como no vídeo final). */
+  beatMs?: number;
 }) {
   const list = photos.length >= 2 ? photos : AD_EXAMPLE_PHOTOS;
-  const step = style === "dynamic_fast" ? 280 : 450;
+  const fast = style === "dynamic_fast";
+  const step = beatMs
+    ? ((fast ? [0.5, 1, 2] : [1, 2, 4]).map((k) => k * beatMs).find((d) => d >= (fast ? 220 : 400)) ?? beatMs * 4)
+    : fast
+      ? 280
+      : 450;
   const cuts = Math.round(6500 / step); // ~6,5 s de cortes e depois o fecho
   const [tick, setTick] = useState(0);
   useEffect(() => {

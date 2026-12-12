@@ -1,19 +1,21 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, Download, ImagePlus, Link2, Loader2, Lock, RefreshCw, Sparkles, Store, Upload, X } from "lucide-react";
+import { Check, Coins, Download, ImagePlus, Link2, Loader2, Music2, Pause, Play, RefreshCw, VolumeX, Sparkles, Store, Upload, X } from "lucide-react";
 import { useStudio } from "@/lib/studio-context";
 import { startAdCreative, pollAdCreative, readAdLink, remixAdCreative, listAdCreatives, type AdHistoryItem } from "@/lib/studio-ad.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { uploadMedia } from "@/lib/media-upload";
 import { directDownloadUrl } from "@/lib/download-url";
 import { cn } from "@/lib/utils";
+import { adCreativeCost } from "@/lib/studio-config";
+import { listAdMusic, buildAdMusicLibrary, type AdMusicItem } from "@/lib/ad-music.functions";
 import { StudioWizard } from "@/components/mm/studio/studio-wizard";
 import { ProgressTile, useEstimatedProgress } from "@/components/mm/studio/studio-progress";
 import { AvatarStep } from "@/components/mm/studio/avatar-picker";
 import { AdPreview, AD_EXAMPLE_PHOTOS, type AdStyleId } from "@/components/mm/studio/ad-preview";
 
-// "Anúncio que vende" (teste, 11/12/2026): página sem atalho no menu, só para a conta do victor.
+// "Anúncio que vende": aberto a todos os alunos desde 12/12/2026, pago em créditos (devolvidos se falhar).
 export const Route = createFileRoute("/_app/ferramentas/studio/anuncio")({
   component: AdPage,
 });
@@ -43,18 +45,6 @@ async function shrink(file: File, max: number, png = false): Promise<File> {
 }
 
 function AdPage() {
-  const { swapUnlocked } = useStudio();
-  if (!swapUnlocked) {
-    return (
-      <div className="mx-auto flex max-w-md flex-col items-center gap-4 rounded-[24px] bg-surface-1 px-6 py-12 text-center ring-1 ring-border">
-        <Lock className="h-6 w-6 text-primary" />
-        <p className="text-sm text-muted-foreground">Esta ferramenta ainda não está disponível.</p>
-        <Link to="/ferramentas" className="rounded-full bg-surface-2 px-4 py-2 text-sm font-semibold ring-1 ring-border">
-          Voltar às Ferramentas
-        </Link>
-      </div>
-    );
-  }
   return <AdTool />;
 }
 
@@ -73,12 +63,19 @@ function Field(props: { label: string; value: string; onChange: (v: string) => v
 }
 
 function AdTool() {
-  const { brand } = useStudio();
+  const { brand, balance, refresh } = useStudio();
   const start = useServerFn(startAdCreative);
   const poll = useServerFn(pollAdCreative);
   const readLink = useServerFn(readAdLink);
   const remix = useServerFn(remixAdCreative);
   const listAds = useServerFn(listAdCreatives);
+  const listMusic = useServerFn(listAdMusic);
+  const buildMusic = useServerFn(buildAdMusicLibrary);
+  const [music, setMusic] = useState<{ tracks: AdMusicItem[]; canBuild: boolean; missing: number } | null>(null);
+  const [musicId, setMusicId] = useState<string | null>(null);
+  const [playing, setPlaying] = useState<string | null>(null);
+  const [buildingMusic, setBuildingMusic] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const [mode, setMode] = useState<"link" | "photos">("link");
   const [url, setUrl] = useState("");
@@ -120,6 +117,47 @@ function AdTool() {
   }, [listAds]);
   useEffect(loadHistory, [loadHistory]);
 
+  const loadMusic = useCallback(() => {
+    listMusic()
+      .then((m) => {
+        setMusic(m);
+        setMusicId((cur) => cur ?? m.tracks[0]?.id ?? null);
+      })
+      .catch(() => setMusic({ tracks: [], canBuild: false, missing: 0 }));
+  }, [listMusic]);
+  useEffect(loadMusic, [loadMusic]);
+  useEffect(() => () => audioRef.current?.pause(), []);
+
+  const togglePlay = (t: AdMusicItem) => {
+    if (playing === t.id) {
+      audioRef.current?.pause();
+      setPlaying(null);
+      return;
+    }
+    audioRef.current?.pause();
+    const a = new Audio(t.url);
+    a.loop = true;
+    a.currentTime = t.firstBeat;
+    void a.play().catch(() => undefined);
+    audioRef.current = a;
+    setPlaying(t.id);
+    setMusicId(t.id);
+  };
+
+  const createMusic = async () => {
+    setBuildingMusic(true);
+    setErr(null);
+    try {
+      const r = await buildMusic({ data: {} });
+      if (r.errors.length) setErr(`Algumas faixas falharam: ${r.errors.join("; ")}`);
+      loadMusic();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBuildingMusic(false);
+    }
+  };
+
   useEffect(() => {
     if (!assetId || state?.status !== "pending") return;
     let stop = false;
@@ -129,7 +167,10 @@ function AdTool() {
         if (stop) return;
         setState(s);
         if (s.status === "pending") setTimeout(tick, 8000);
-        else loadHistory();
+        else {
+          loadHistory();
+          refresh();
+        }
       } catch (e) {
         if (!stop) setTimeout(tick, 12000);
         console.warn(e);
@@ -147,10 +188,13 @@ function AdTool() {
   const previewPhotos = mode === "link" ? chosenColors.map((c) => c.image) : photos.map((p) => p.preview);
   const shownPhotos = previewPhotos.length >= 2 ? previewPhotos : AD_EXAMPLE_PHOTOS;
   const colorCount = mode === "link" ? chosenColors.length : photos.length;
-  const estimate = (colorCount || 3) * 0.56 + 0.28 + (mode === "link" && modelShots ? (colorCount || 3) * 0.25 : 0);
+  const cost = adCreativeCost(colorCount || 3);
+  const short = balance < cost;
   const pending = state?.status === "pending" || busy;
   const pct = useEstimatedProgress(Boolean(assetId) && pending, mode === "link" && modelShots ? 330 : 240);
 
+  const chosenTrack = music?.tracks.find((t) => t.id === musicId) ?? null;
+  const beatMs = chosenTrack ? chosenTrack.beat * 1000 : undefined;
   const previewText = {
     brandName: f.brandName,
     logo: logo?.preview ?? null,
@@ -226,6 +270,7 @@ function AdTool() {
       logoPath: logo?.path,
       logoUrl: logo?.path ? undefined : logo?.url,
       avatarId: mode === "link" && modelShots && avatarId ? avatarId : undefined,
+      musicId: musicId ?? undefined,
     };
   };
 
@@ -252,8 +297,10 @@ function AdTool() {
       }
       setState({ status: "pending", done: 0, total: colorCount + 1, verticalUrl: null, feedUrl: null, error: null });
       setAssetId(res.assetId);
+      refresh();
     } catch (e) {
       setAssetId(null);
+      refresh();
       setErr(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
@@ -422,7 +469,81 @@ function AdTool() {
     </div>
   );
 
+  const musicPicker = (
+    <div className="mt-8 rounded-[22px] bg-surface-1 p-4 ring-1 ring-border">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-sm font-semibold">
+          <Music2 className="h-4 w-4 text-primary" /> Música
+        </h3>
+        <span className="text-[11px] text-muted-foreground">Os cortes entre cores seguem as batidas da música. Faixas nossas, livres para anúncios.</span>
+      </div>
+      {!music ? (
+        <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" /> A carregar músicas…
+        </div>
+      ) : (
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+          <button
+            type="button"
+            onClick={() => {
+              audioRef.current?.pause();
+              setPlaying(null);
+              setMusicId(null);
+            }}
+            className={cn(
+              "flex items-center gap-2 rounded-xl px-3 py-2.5 text-left ring-1 transition",
+              musicId === null ? "bg-primary/15 ring-primary" : "bg-surface-2 ring-border hover:ring-primary/40",
+            )}
+          >
+            <VolumeX className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold">Sem música</span>
+              <span className="block truncate text-[11px] text-muted-foreground">Som ambiente</span>
+            </span>
+          </button>
+          {music.tracks.map((t) => (
+            <div
+              key={t.id}
+              className={cn(
+                "flex items-center gap-2 rounded-xl px-2 py-2 ring-1 transition",
+                musicId === t.id ? "bg-primary/15 ring-primary" : "bg-surface-2 ring-border hover:ring-primary/40",
+              )}
+            >
+              <button
+                type="button"
+                onClick={() => togglePlay(t)}
+                aria-label={playing === t.id ? "Pausar" : "Ouvir"}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"
+              >
+                {playing === t.id ? <Pause className="h-3.5 w-3.5" /> : <Play className="ml-0.5 h-3.5 w-3.5" />}
+              </button>
+              <button type="button" onClick={() => setMusicId(t.id)} className="min-w-0 flex-1 text-left">
+                <span className="block truncate text-sm font-semibold">{t.title}</span>
+                <span className="block truncate text-[11px] text-muted-foreground">
+                  {t.mood} · {Math.round(t.bpm)} BPM
+                </span>
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {music && music.canBuild && music.missing > 0 && (
+        <button
+          type="button"
+          onClick={createMusic}
+          disabled={buildingMusic}
+          className="mt-3 inline-flex items-center gap-2 rounded-full bg-surface-2 px-4 py-2 text-xs font-semibold ring-1 ring-border disabled:opacity-60"
+        >
+          {buildingMusic ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Music2 className="h-3.5 w-3.5" />}
+          {buildingMusic ? "A criar as músicas (1 a 3 minutos)…" : `Criar ${music.missing} músicas (só tu vês este botão · ~${(music.missing * 0.2).toFixed(1).replace(".", ",")} $)`}
+        </button>
+      )}
+      {music && !music.canBuild && music.tracks.length === 0 && <p className="mt-2 text-[11px] text-muted-foreground">Músicas a chegar em breve.</p>}
+    </div>
+  );
+
   const editStep = (
+    <div>
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
       {STYLES.map((s) => (
         <button
@@ -434,7 +555,7 @@ function AdTool() {
             style === s.id ? "ring-2 ring-primary" : "ring-border hover:ring-primary/40",
           )}
         >
-          <AdPreview photos={shownPhotos} style={s.id} text={previewText} className="rounded-[14px]" />
+          <AdPreview photos={shownPhotos} style={s.id} text={previewText} beatMs={beatMs} className="rounded-[14px]" />
           {style === s.id && (
             <span className="absolute right-4 top-4 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow">
               <Check className="h-3.5 w-3.5" />
@@ -447,6 +568,8 @@ function AdTool() {
           <span className="mt-0.5 px-1.5 pb-1.5 text-xs leading-snug text-muted-foreground">{s.hint}</span>
         </button>
       ))}
+    </div>
+    {musicPicker}
     </div>
   );
 
@@ -513,13 +636,20 @@ function AdTool() {
       </div>
       <div className="md:sticky md:top-24 md:self-start">
         <p className="mb-2 text-center text-xs font-semibold text-muted-foreground">Pré-visualização</p>
-        <AdPreview photos={shownPhotos} style={style} text={previewText} className="mx-auto max-w-[260px] rounded-[22px] ring-1 ring-border" />
+        <AdPreview photos={shownPhotos} style={style} text={previewText} beatMs={beatMs} className="mx-auto max-w-[260px] rounded-[22px] ring-1 ring-border" />
         <p className="mt-2 text-center text-[11px] text-muted-foreground">O vídeo final tem a pessoa em movimento e sai em 9:16 e 4:5.</p>
       </div>
     </div>
   );
 
-  const finish = (
+  const finish = short ? (
+    <Link
+      to="/ferramentas"
+      className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-7 py-3 text-sm font-semibold text-primary-foreground"
+    >
+      <Coins className="h-4 w-4" /> Faltam {(cost - balance).toLocaleString("pt-PT")} créditos · Carregar
+    </Link>
+  ) : (
     <button
       type="button"
       disabled={busy || colorCount < 2}
@@ -527,7 +657,7 @@ function AdTool() {
       className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-7 py-3 text-sm font-semibold text-primary-foreground shadow-[0_12px_40px_-14px_oklch(0.82_0.13_82/0.7)] transition hover:brightness-110 disabled:opacity-50"
     >
       {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-      Gerar anúncio · ~{estimate.toFixed(1).replace(".", ",")} $
+      Gerar anúncio · {cost.toLocaleString("pt-PT")} créditos
     </button>
   );
 
@@ -537,7 +667,7 @@ function AdTool() {
     <div className="flex flex-col gap-10 pb-16">
       <header className="mx-auto max-w-3xl text-center">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-primary">
-          <Sparkles className="h-3 w-3" /> Anúncio que vende · Teste
+          <Sparkles className="h-3 w-3" /> MM Studio · Anúncio que vende
         </span>
         <h1 className="mt-3 font-display text-[34px] leading-[1.05] tracking-tight md:text-[52px]">Anúncios de roupa que vendem</h1>
         <p className="mx-auto mt-3 max-w-xl text-sm text-muted-foreground md:text-[15px]">
@@ -553,7 +683,7 @@ function AdTool() {
               ...(mode === "link" && modelShots
                 ? [{ label: "Pessoa", title: "Quem veste a roupa?", hint: "Escolhe um dos teus avatares ou fica sem rosto.", content: personStep }]
                 : []),
-              { label: "Edição", title: "Escolhe a edição", hint: "Exemplos com as tuas cores. Todos cortam entre as cores no mesmo gesto.", content: editStep },
+              { label: "Edição", title: "Escolhe a edição e a música", hint: "Exemplos com as tuas cores. Todos cortam entre as cores no mesmo gesto, ao ritmo da música.", content: editStep },
               { label: "Loja e oferta", title: "Loja e oferta", hint: hasText(style) ? "O que aparece por cima do vídeo e no fecho." : "Este estilo não leva texto por cima: só o fecho com a tua marca.", content: offerStep },
             ]}
             finish={finish}

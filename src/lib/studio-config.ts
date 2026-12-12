@@ -8,6 +8,12 @@ export const STUDIO_COSTS = {
 
 export const IMAGE_BATCH_SIZE = 2;
 
+/** "Anúncio que vende": um plano de 8 s por cor + um detalhe, ao preço dos vídeos (250 por plano). */
+export const AD_UNIT_COST = STUDIO_COSTS.video;
+export function adCreativeCost(colors: number): number {
+  return (Math.max(2, Math.min(4, colors)) + 1) * AD_UNIT_COST;
+}
+
 export type ImageStyle =
   | "luxo"
   | "minimalista"
