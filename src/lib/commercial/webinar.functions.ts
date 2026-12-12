@@ -31,7 +31,8 @@ export const webinarSales = createServerFn({ method: "GET" })
       direct: { cents: t.outsideCents, sales: t.outsideCount, direta: t.direta, suporte: t.suporte, prestacao: t.prestacao },
       products: [...cur.reduce((m, r) => { const k = r.product ?? "Fecho à mão"; const g = m.get(k) ?? { count: 0, cents: 0 }; g.count += 1; g.cents += value(r); m.set(k, g); return m; }, new Map<string, { count: number; cents: number }>())]
         .map(([name, g]) => ({ name, ...g })).sort((x, y) => y.cents - x.cents).slice(0, 6),
-      list: [...cur].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 300)
-        .map(r => ({ id: r.id, kind: r.kind, at: r.at, cents: value(r), origin: r.origin, commercial: isCommercial(r.origin), buyer: r.buyer, email: r.email, product: r.product })),
+      // Todas as vendas do período (a página mostra as 300 mais recentes, mas a pesquisa corre sobre todas).
+      list: [...cur].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 5000)
+        .map(r => ({ id: r.id, kind: r.kind, at: r.at, cents: value(r), origin: r.origin, commercial: isCommercial(r.origin), buyer: r.buyer, email: r.email, phone: r.phone ?? null, product: r.product })),
     };
   });

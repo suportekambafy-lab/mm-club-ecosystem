@@ -16,6 +16,8 @@ export type SaleRow = {
   origin: SaleOrigin;
   buyer: string | null;
   email: string | null;
+  /** Telefone do cliente (pagamento, senão o WhatsApp do lead), só para a pesquisa. */
+  phone?: string | null;
   product: string | null;
   /** Meio de pagamento do pagamento MMpay (ex.: Klarna, Card). */
   method: string | null;
@@ -33,7 +35,7 @@ export type SaleRow = {
 };
 
 const BATCH = 500;
-const PAYMENT_COLS = "id, amount_cents, paid_at, name, email, sale_channel, seller_id, lead_id, payment_method, stripe_session_id, mmpay_links(title)";
+const PAYMENT_COLS = "id, amount_cents, paid_at, name, email, sale_channel, seller_id, lead_id, payment_method, stripe_session_id, phone, mmpay_links(title)";
 
 async function collect<T>(fetch: (offset: number, limit: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>): Promise<T[]> {
   const rows: T[] = [];
@@ -82,10 +84,10 @@ export async function loadSales(from: string, to: string): Promise<SaleRow[]> {
     collect<any>((o, l) => db.from("mmpay_payments").select(PAYMENT_COLS).eq("status", "paid")
       .gte("paid_at", from).lt("paid_at", to).order("id").range(o, o + l - 1)),
     collect<any>((o, l) => db.from("leads")
-      .select("id, nome, email, sale_amount_cents, sale_closed_at, sale_closed_by, sale_payment_id, call_scheduled_by").eq("status", "fechou")
+      .select("id, nome, email, whatsapp, sale_amount_cents, sale_closed_at, sale_closed_by, sale_payment_id, call_scheduled_by").eq("status", "fechou")
       .gte("sale_closed_at", from).lt("sale_closed_at", to).order("id").range(o, o + l - 1)),
     collect<any>((o, l) => db.from("mmpay_subscription_charges")
-      .select("id, amount_cents, finished_at, cycle_number, subscription_id, mmpay_subscriptions(customer_name, customer_email, product_title, viva_initial_order_code)").eq("status", "paid").gt("cycle_number", 1)
+      .select("id, amount_cents, finished_at, cycle_number, subscription_id, mmpay_subscriptions(customer_name, customer_email, customer_phone, product_title, viva_initial_order_code)").eq("status", "paid").gt("cycle_number", 1)
       .gte("finished_at", from).lt("finished_at", to).order("id").range(o, o + l - 1)),
   ]);
 
@@ -93,7 +95,7 @@ export async function loadSales(from: string, to: string): Promise<SaleRow[]> {
   const leadOfPayment = new Map<string, any>();
   for (const l of closedLeads) if (l.sale_payment_id) leadOfPayment.set(l.sale_payment_id, l);
   const otherLeads = await byChunks<any>(paidInRange.map(p => p.id).filter(id => !leadOfPayment.has(id)), chunk =>
-    db.from("leads").select("id, nome, email, sale_amount_cents, sale_closed_at, sale_closed_by, sale_payment_id, call_scheduled_by").eq("status", "fechou").not("sale_closed_at", "is", null).in("sale_payment_id", chunk));
+    db.from("leads").select("id, nome, email, whatsapp, sale_amount_cents, sale_closed_at, sale_closed_by, sale_payment_id, call_scheduled_by").eq("status", "fechou").not("sale_closed_at", "is", null).in("sale_payment_id", chunk));
   const closedElsewhere = new Set(otherLeads.map(l => l.sale_payment_id as string));
 
   // Pagamentos de leads fechados no intervalo, mesmo pagos fora dele.
@@ -142,7 +144,7 @@ export async function loadSales(from: string, to: string): Promise<SaleRow[]> {
       cents: commercial ? p.amount_cents + extra.cents : p.amount_cents,
       firstCents: p.amount_cents,
       grossCents: commercial && sub ? contractCents({ paidCents: p.amount_cents, ...sub }) : p.amount_cents,
-      buyer: p.name ?? null, email: p.email ?? null, product: p.mmpay_links?.title ?? null,
+      buyer: p.name ?? null, email: p.email ?? null, phone: p.phone ?? null, product: p.mmpay_links?.title ?? null,
       method: p.payment_method ?? null,
       plan: sub ? { paid: 1 + extra.count, cycles: sub.total_cycles ?? null, nextAt: sub.next_charge_at ?? null, status: sub.status ?? null } : null,
       sellerId, sdrId, contactedBy: recoveryFor(p, contacts)?.contacted_by ?? null, leadId, byLead,
@@ -158,15 +160,15 @@ export async function loadSales(from: string, to: string): Promise<SaleRow[]> {
 
   const rows: SaleRow[] = [
     ...leadSales.map(({ lead: l, payment: p }): SaleRow => p
-      ? fromPayment(p, "closer", saleCountsAt(p.paid_at, l.sale_closed_at), l.sale_closed_by ?? p.seller_id ?? null, l.id, true, l.call_scheduled_by ?? null)
+      ? { ...fromPayment(p, "closer", saleCountsAt(p.paid_at, l.sale_closed_at), l.sale_closed_by ?? p.seller_id ?? null, l.id, true, l.call_scheduled_by ?? null), phone: p.phone ?? l.whatsapp ?? null }
       : {
         id: l.id, kind: "lead", at: l.sale_closed_at, cents: l.sale_amount_cents ?? 0, grossCents: l.sale_amount_cents ?? 0, firstCents: l.sale_amount_cents ?? 0, origin: "manual",
-        buyer: l.nome ?? null, email: l.email ?? null, product: null, method: null, plan: null, sellerId: l.sale_closed_by ?? null, sdrId: l.call_scheduled_by ?? null, contactedBy: null, leadId: l.id, byLead: true,
+        buyer: l.nome ?? null, email: l.email ?? null, phone: l.whatsapp ?? null, product: null, method: null, plan: null, sellerId: l.sale_closed_by ?? null, sdrId: l.call_scheduled_by ?? null, contactedBy: null, leadId: l.id, byLead: true,
       }),
     ...loosePayments.map(p => fromPayment(p, paymentOrigin(p), p.paid_at, p.seller_id ?? null, p.lead_id ?? null)),
     ...charges.filter(c => !commercialCodes.has(c.mmpay_subscriptions?.viva_initial_order_code ?? "")).map((c): SaleRow => ({
       id: c.id, kind: "charge", at: c.finished_at, cents: c.amount_cents, grossCents: c.amount_cents, origin: "prestacao",
-      buyer: c.mmpay_subscriptions?.customer_name ?? null, email: c.mmpay_subscriptions?.customer_email ?? null,
+      buyer: c.mmpay_subscriptions?.customer_name ?? null, email: c.mmpay_subscriptions?.customer_email ?? null, phone: c.mmpay_subscriptions?.customer_phone ?? null,
       product: `${c.mmpay_subscriptions?.product_title ?? "Assinatura"} · prestação ${c.cycle_number}`, method: null, plan: null, sellerId: null, contactedBy: null, leadId: null, byLead: false,
     })),
   ];

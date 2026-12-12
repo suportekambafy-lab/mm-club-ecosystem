@@ -8,6 +8,8 @@ import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
 import { TransactionsView } from "@/components/commercial/transactions-view";
 import { ResendAccessButton } from "@/components/commercial/resend-access-button";
 import { cn } from "@/lib/utils";
+import { matchesSaleSearch } from "@/lib/commercial/sale-search";
+import { Search } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/webinar/vendas")({
   head: () => ({ meta: [{ title: "Vendas — Webinar MM Club" }, { name: "robots", content: "noindex,nofollow" }] }),
@@ -22,9 +24,11 @@ function WebinarSalesPage() {
   const [period, setPeriod] = useState<Period>("month");
   const [from, setFrom] = useState(""); const [to, setTo] = useState("");
   const [origin, setOrigin] = useState<"all" | "comercial" | "webinar">("all");
+  const [needle, setNeedle] = useState("");
   const range = useMemo(() => periodRange(period, from, to), [period, from, to]);
   const q = useQuery({ queryKey: ["webinar-sales", "v2", range?.fromIso, range?.toIso], queryFn: () => webinarSales({ data: range! }), enabled: tab === "vendas" && Boolean(range), refetchInterval: 60_000, retry: 2 });
-  const list = (q.data?.list ?? []).filter(x => origin === "all" || (origin === "comercial" ? x.commercial : !x.commercial));
+  const list = (q.data?.list ?? []).filter(x => (origin === "all" || (origin === "comercial" ? x.commercial : !x.commercial)) && matchesSaleSearch(x, needle));
+  const shown = list.slice(0, 300);
   const total = list.reduce((t, x) => t + x.cents, 0);
   return <div className="commercial-enter space-y-5">
     <section className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -42,18 +46,20 @@ function WebinarSalesPage() {
           {([["all", "Todas"], ["comercial", "Comercial"], ["webinar", "Webinar"]] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={origin === k} onClick={() => setOrigin(k)} className={chip(origin === k)}>{l}</button>)}
         </div>
       </div>
+      <label className="relative mb-3 block sm:max-w-sm"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <input type="search" aria-label="Procurar venda" value={needle} onChange={e => setNeedle(e.target.value)} placeholder="Procurar por nome, email ou telefone" className="h-9 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-sm" /></label>
       {period === "custom" && <div className="mb-3 flex items-center gap-2 text-xs"><input type="date" aria-label="Desde" value={from} onChange={e => setFrom(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2" />até<input type="date" aria-label="Até" value={to} onChange={e => setTo(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2" /></div>}
       <p className="mb-2 text-xs text-muted-foreground">{q.data ? `${list.length} ${list.length === 1 ? "venda" : "vendas"} · ${formatSaleAmount(total)} · ${periodLabel(period, from, to)}` : q.isError ? "Não foi possível carregar." : range ? "A carregar…" : "Escolhe as datas."}</p>
       <ul>
-        {list.map(x => <li key={`${x.kind}:${x.id}`} className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-border/60 py-2.5 text-sm last:border-0">
+        {shown.map(x => <li key={`${x.kind}:${x.id}`} className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-border/60 py-2.5 text-sm last:border-0">
           <span className="min-w-0"><span className="block truncate font-medium">{x.buyer || x.email || "Cliente"}</span><span className="block truncate text-xs text-muted-foreground">{shortDay(lisbonDay(new Date(x.at)))} · {x.commercial ? "Comercial" : `Webinar · ${ORIGIN_LABEL[x.origin]}`}</span></span>
           <span className="truncate text-xs text-muted-foreground">{x.product ?? "Fecho à mão"}</span>
           <span className="text-right font-semibold tabular-nums">{formatSaleAmount(x.cents)}</span>
           <ResendAccessButton sale={x} />
         </li>)}
-        {q.data && !list.length && <li className="py-6 text-center text-sm text-muted-foreground">Sem vendas neste período.</li>}
+        {q.data && !list.length && <li className="py-6 text-center text-sm text-muted-foreground">{needle.trim() ? "Nenhuma venda encontrada neste período." : "Sem vendas neste período."}</li>}
       </ul>
-      {q.data && q.data.list.length >= 300 && <p className="mt-2 text-xs text-muted-foreground">A mostrar as 300 mais recentes.</p>}
+      {list.length > shown.length && <p className="mt-2 text-xs text-muted-foreground">A mostrar as 300 mais recentes de {list.length}. Usa a pesquisa para encontrar as outras.</p>}
     </section>}
     {tab === "transacoes" && <Suspense fallback={<p className="py-10 text-center text-sm text-muted-foreground">A carregar…</p>}><TransactionsView embedded /></Suspense>}
   </div>;

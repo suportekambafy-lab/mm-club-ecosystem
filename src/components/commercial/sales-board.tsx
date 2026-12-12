@@ -17,6 +17,7 @@ import {
 } from "@/lib/commercial/sales-view-rules";
 import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
 import { cn } from "@/lib/utils";
+import { matchesSaleSearch } from "@/lib/commercial/sale-search";
 
 type SalesData = Awaited<ReturnType<typeof listCommercialSales>>;
 type Sale = SalesData["sales"][number];
@@ -88,16 +89,15 @@ function useFilters(rows: Sale[]) {
   const closers = people(s => [s.sellerId, s.seller]);
   const sdrs = people(s => [s.sdrId, s.sdr]);
   const products = [...new Set(rows.map(s => s.product).filter((v): v is string => Boolean(v)))].sort((a, b) => a.localeCompare(b, "pt"));
-  const needle = q.trim().toLocaleLowerCase();
   const filtered = rows.filter(s =>
-    (!needle || `${s.buyer ?? ""} ${s.email ?? ""}`.toLocaleLowerCase().includes(needle))
+    matchesSaleSearch(s, q)
     && (!closer || (closer === "none" ? !s.sellerId : s.sellerId === closer))
     && (!sdr || (sdr === "none" ? !s.sdrId : s.sdrId === sdr))
     && (!product || s.product === product)
     && (!state || saleState(s) === state));
   const bar = <div className="flex flex-wrap items-center gap-2">
     <label className="relative min-w-[220px] flex-1 sm:max-w-[290px]"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-      <input value={q} onChange={e => setQ(e.target.value)} placeholder="Procurar pelo nome do cliente" className={cn(FIELD, "w-full pl-9")} /></label>
+      <input value={q} onChange={e => setQ(e.target.value)} type="search" aria-label="Procurar venda" placeholder="Procurar por nome, email ou telefone" className={cn(FIELD, "w-full pl-9")} /></label>
     <select aria-label="Closer" value={closer} onChange={e => setCloser(e.target.value)} className={FIELD}><option value="">Todos os closers</option>{closers.map(([id, n]) => <option key={id} value={id}>{n}</option>)}<option value="none">Sem closer</option></select>
     <select aria-label="SDR" value={sdr} onChange={e => setSdr(e.target.value)} className={FIELD}><option value="">Todos os SDRs</option>{sdrs.map(([id, n]) => <option key={id} value={id}>{n}</option>)}<option value="none">Sem SDR</option></select>
     <select aria-label="Produto" value={product} onChange={e => setProduct(e.target.value)} className={cn(FIELD, "max-w-[220px]")}><option value="">Todos os produtos</option>{products.map(p => <option key={p} value={p}>{p}</option>)}</select>
