@@ -73,3 +73,18 @@ describe("cortes ao ritmo da música", () => {
     }
   });
 });
+
+describe("faixa e selo fora do rosto", () => {
+  it("com rosto em cima, a faixa vai para baixo e o selo não toca no rosto", async () => {
+    const { placeBannerBadge } = await import("./ad-montage.server");
+    const face = { x1: 0.43, y1: 0.05, x2: 0.6, y2: 0.2 };
+    const p = placeBannerBadge([face], 720, 1280, 260);
+    expect(p.band.y1).toBeGreaterThan(0.5);
+    const inter = Math.max(0, Math.min(p.badge.x2, face.x2) - Math.max(p.badge.x1, face.x1)) * Math.max(0, Math.min(p.badge.y2, face.y2) - Math.max(p.badge.y1, face.y1));
+    expect(inter).toBe(0);
+  });
+  it("sem saber onde está o rosto, a faixa vai para baixo", async () => {
+    const { placeBannerBadge } = await import("./ad-montage.server");
+    expect(placeBannerBadge(null, 720, 1280, 260).band.y1).toBeGreaterThan(0.5);
+  });
+});

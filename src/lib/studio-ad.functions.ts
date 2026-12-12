@@ -396,8 +396,16 @@ async function renderAd(db: StorageDb, userId: string, clips: Uint8Array[], deta
     const { loadAdMusic } = await import("./ad-music.functions");
     music = await loadAdMusic(o.musicId).catch(() => null);
   }
+  // Faixa + selo: saber onde estão os rostos para nunca os tapar (só os planos das cores; o detalhe não tem rosto).
+  let avoid: import("./ad-montage.server").Box[] | null = null;
+  if (o.style === "banner_badge") {
+    const { detectFaces } = await import("./ad-face.server");
+    avoid = await detectFaces(detail ? clips.slice(0, -1) : clips);
+    console.info("[ad] rostos:", avoid === null ? "desconhecido" : avoid.length);
+  }
   const { buildAdMontage } = await import("./ad-montage.server");
   const out = await buildAdMontage({
+    avoid,
     clips,
     colorSwap: music
       ? { detailLast: detail, beat: music.track.beat, fast }

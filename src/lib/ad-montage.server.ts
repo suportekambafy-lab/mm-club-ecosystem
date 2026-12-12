@@ -73,6 +73,13 @@ export type AdMontageInput = {
   };
   /** Segundo da música onde começa o anúncio (a primeira batida), para o 1.º corte cair na batida. */
   musicStart?: number;
+  /**
+   * Zonas a não tapar (rostos), em fração do quadro do clipe (0–1). A faixa e o selo vão para onde
+   * não as tapem. Sem esta informação a faixa vai para baixo (o rosto costuma estar em cima).
+   */
+  avoid?: Box[] | null;
+  /** Proporção largura/altura dos clipes (Gemini: 9/16). */
+  clipAspect?: number;
 };
 
 export type AdMontageOutput = Partial<Record<AdFormat, Uint8Array>>;
@@ -247,6 +254,55 @@ export function planColorSwap(
     i++;
   }
   return shots;
+}
+
+// ---------- colocação inteligente (não tapar o rosto) ----------
+
+export type Box = { x1: number; y1: number; x2: number; y2: number };
+
+/** Passa uma caixa do quadro do clipe para o quadro de saída (o clipe é escalado a "cobrir" e cortado ao meio). */
+export function mapBox(b: Box, clipAspect: number, VW: number, VH: number): Box {
+  const sw = clipAspect;
+  const sh = 1;
+  const sc = Math.max(VW / sw, VH / sh);
+  const ox = (sw * sc - VW) / 2;
+  const oy = (sh * sc - VH) / 2;
+  const f = (v: number, o: number, len: number, total: number) => Math.min(1, Math.max(0, (v * len * sc - o) / total));
+  return { x1: f(b.x1, ox, sw, VW), x2: f(b.x2, ox, sw, VW), y1: f(b.y1, oy, sh, VH), y2: f(b.y2, oy, sh, VH) };
+}
+
+function overlap(a: Box, b: Box): number {
+  const w = Math.max(0, Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1));
+  const h = Math.max(0, Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1));
+  return w * h;
+}
+
+function grow(b: Box, m: number): Box {
+  return { x1: b.x1 - m, y1: b.y1 - m, x2: b.x2 + m, y2: b.y2 + m };
+}
+
+/**
+ * Escolhe onde vão a faixa (em cima ou em baixo) e o selo (um canto ou um lado) para não tapar rostos.
+ * Tudo em frações do quadro de saída. `faces` null = não sabemos: faixa em baixo, selo em cima à direita.
+ */
+export function placeBannerBadge(faces: Box[] | null, W: number, H: number, badgeD: number) {
+  const bandH = 0.115;
+  const top: Box = { x1: 0, x2: 1, y1: 0.075, y2: 0.075 + bandH };
+  const bottom: Box = { x1: 0, x2: 1, y1: 0.85 - bandH, y2: 0.85 };
+  const avoid = (faces ?? []).map((f) => grow(f, 0.03));
+  const cost = (b: Box) => avoid.reduce((a, f) => a + overlap(b, f), 0);
+  const band = faces === null ? bottom : cost(top) <= cost(bottom) ? top : bottom;
+  const dw = badgeD / W;
+  const dh = badgeD / H;
+  const mx = 0.04;
+  const my = 0.03;
+  const bandAvoid = grow(band, 0.01);
+  const ys = band === top ? [0.96 - dh, 0.55 - dh / 2, band.y2 + my] : [0.06, 0.4, band.y1 - my - dh];
+  const cands: Box[] = [];
+  for (const y of ys) for (const x of [mx, 1 - mx - dw]) cands.push({ x1: x, y1: y, x2: x + dw, y2: y + dh });
+  const scored = cands.map((c, i) => ({ c, i, k: cost(c) * 10 + overlap(c, bandAvoid) * 100 }));
+  scored.sort((a, b) => a.k - b.k || a.i - b.i);
+  return { band, badge: scored[0].c };
 }
 
 // ---------- desenho ----------
@@ -443,23 +499,26 @@ async function renderFormat(
     }
     g.push(`[${base}]${filters.length ? filters.join(",") : "null"}[body]`);
   } else if (input.style === "banner_badge") {
-    // faixa no topo
-    const bandY = Math.round(H * 0.075);
-    const bandH = Math.round(H * 0.115);
+    const D = Math.round(Math.min(W * 0.36, H * 0.21));
+    const faces = input.avoid === undefined || input.avoid === null ? null : input.avoid.map((b) => mapBox(b, input.clipAspect ?? 9 / 16, VW, VH));
+    const place = placeBannerBadge(faces, W, H, D);
+    // faixa (em cima ou em baixo, onde não tapa o rosto)
+    const bandY = Math.round(H * place.band.y1);
+    const bandH = Math.round(H * (place.band.y2 - place.band.y1));
     filters.push(`drawbox=x=0:y=${bandY}:w=${W}:h=${bandH}:color=${accent}:t=fill`);
     const l1 = (input.offerTitle ?? "").toUpperCase();
     const l2 = (input.offerLine ?? "").toUpperCase();
+    const fitW = (t: string, size: number, maxW: number) => Math.min(size, maxW / Math.max(1, textWidth(t, 1)));
     if (l1 && l2) {
-      filters.push(await drawText(ctx, { text: l1, size: 34 * u, color: "white", x: W / 2, baseline: bandY + bandH * 0.45 }));
-      filters.push(await drawText(ctx, { text: l2, size: 34 * u, color: "white", x: W / 2, baseline: bandY + bandH * 0.82 }));
+      filters.push(await drawText(ctx, { text: l1, size: fitW(l1, 34 * u, W * 0.9), color: "white", x: W / 2, baseline: bandY + bandH * 0.45 }));
+      filters.push(await drawText(ctx, { text: l2, size: fitW(l2, 34 * u, W * 0.9), color: "white", x: W / 2, baseline: bandY + bandH * 0.82 }));
     } else if (l1 || l2) {
-      filters.push(await drawText(ctx, { text: l1 || l2, size: 40 * u, color: "white", x: W / 2, baseline: bandY + bandH * 0.66 }));
+      filters.push(await drawText(ctx, { text: l1 || l2, size: fitW(l1 || l2, 40 * u, W * 0.9), color: "white", x: W / 2, baseline: bandY + bandH * 0.66 }));
     }
     g.push(`[cut]${filters.join(",")}[band]`);
     let base = "band";
-    // selo redondo com o preço
+    // selo redondo com o preço (cada linha medida e reduzida até caber dentro do círculo)
     if (input.newPrice) {
-      const D = Math.round(Math.min(W * 0.36, H * 0.21));
       const r = D / 2;
       const ring = Math.max(3, Math.round(D * 0.025));
       g.push(
@@ -469,23 +528,31 @@ async function renderFormat(
           `b='if(lt(hypot(X-${r},Y-${r}),${r - ring * 2}),255,if(lt(hypot(X-${r},Y-${r}),${r - ring}),${parseInt(accent.slice(6, 8), 16)},255))':` +
           `a='if(lt(hypot(X-${r},Y-${r}),${r}),255,0)'[badge]`,
       );
-      const bx = Math.round(W * 0.04);
-      const by = Math.round(H * 0.96 - D);
+      const bx = Math.round(W * place.badge.x1);
+      const by = Math.round(H * place.badge.y1);
       g.push(`[${base}][badge]overlay=x=${bx}:y=${by}:shortest=1[bb]`);
       base = "bb";
       const bcx = bx + r;
       const bf: string[] = [];
       const s = D / 260; // tamanhos pensados para um selo de 260 px
-      if (input.priceTag) bf.push(await drawText(ctx, { text: input.priceTag.toUpperCase(), size: 22 * s, color: accent, x: bcx, baseline: by + D * 0.33 }));
+      // largura útil do círculo à altura de cada linha (corda), com folga
+      const chord = (yFrac: number) => 2 * Math.sqrt(Math.max(0, (r - ring * 2) ** 2 - (D * yFrac - r) ** 2)) * 0.86;
+      const tag = input.priceTag?.toUpperCase();
+      const hasOld = Boolean(input.oldPrice);
+      const yTag = hasOld ? 0.3 : 0.36;
+      const yOld = 0.5;
+      const yNew = hasOld ? 0.76 : tag ? 0.68 : 0.6;
+      if (tag) bf.push(await drawText(ctx, { text: tag, size: fitW(tag, 22 * s, chord(yTag - 0.04)), color: accent, x: bcx, baseline: by + D * yTag }));
       if (input.oldPrice) {
-        const so = 28 * s;
-        bf.push(await drawText(ctx, { text: input.oldPrice, size: so, color: accent, x: bcx, baseline: by + D * 0.52 }));
+        const so = fitW(input.oldPrice, 28 * s, chord(yOld - 0.05));
+        bf.push(await drawText(ctx, { text: input.oldPrice, size: so, color: accent, x: bcx, baseline: by + D * yOld }));
         const wo = textWidth(input.oldPrice, so);
         bf.push(
-          `drawbox=x=${Math.round(bcx - wo / 2 - 2)}:y=${Math.round(by + D * 0.52 - so * 0.36)}:w=${Math.round(wo + 4)}:h=${Math.max(2, Math.round(so * 0.09))}:color=${accent}:t=fill`,
+          `drawbox=x=${Math.round(bcx - wo / 2 - 2)}:y=${Math.round(by + D * yOld - so * 0.36)}:w=${Math.round(wo + 4)}:h=${Math.max(2, Math.round(so * 0.09))}:color=${accent}:t=fill`,
         );
       }
-      bf.push(await drawText(ctx, { text: input.newPrice, size: 64 * s, color: accent, x: bcx, baseline: by + D * 0.80 }));
+      const sn = fitW(input.newPrice, 64 * s, Math.min(chord(yNew - 0.1), chord(yNew)));
+      bf.push(await drawText(ctx, { text: input.newPrice, size: sn, color: accent, x: bcx, baseline: by + D * yNew }));
       g.push(`[${base}]${bf.join(",")}[body]`);
     } else {
       g.push(`[${base}]null[body]`);
