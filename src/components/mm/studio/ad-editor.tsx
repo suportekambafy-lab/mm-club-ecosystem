@@ -231,8 +231,9 @@ export function AdEditor(props: { assetId: string; options: Options; onClose: ()
   };
   const snapTargetsX = useMemo(() => {
     const t = [W / 2];
-    if (layout === "panel_left") t.push(W * 0.18);
-    if (layout === "panel_right") t.push(W * 0.82);
+    // centro do painel e centro da parte do vídeo
+    if (layout === "panel_left") t.push(W * 0.18, W * 0.68);
+    if (layout === "panel_right") t.push(W * 0.82, W * 0.32);
     return t;
   }, [W, layout]);
 
@@ -400,7 +401,7 @@ export function AdEditor(props: { assetId: string; options: Options; onClose: ()
   return (
     <div className="rounded-[22px] bg-surface-1 p-3 ring-1 ring-border sm:p-5">
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <h3 className="mr-auto text-sm font-semibold">Editor do anúncio</h3>
+        <h3 className="mr-auto hidden text-sm font-semibold sm:block">Editor do anúncio</h3>
         <Seg value={fmt} onChange={(v) => setFmt(v as AdFormatId)} options={[{ id: "9:16", label: "9:16 Reels" }, { id: "4:5", label: "4:5 Feed" }]} />
         <button type="button" onClick={doUndo} className="rounded-full bg-surface-2 p-2 ring-1 ring-border" aria-label="Desfazer" title="Desfazer">
           <Undo2 className="h-4 w-4" />
@@ -415,7 +416,7 @@ export function AdEditor(props: { assetId: string; options: Options; onClose: ()
         <div className="mx-auto w-full" style={{ maxWidth: fmt === "9:16" ? "min(420px, calc((100svh - 220px) * 0.5625))" : "min(420px, calc((100svh - 220px) * 0.8))" }}>
           <div
             ref={stageRef}
-            className="relative w-full touch-none select-none overflow-hidden rounded-[18px] bg-black ring-1 ring-border"
+            className="relative w-full touch-none select-none rounded-[18px] bg-black ring-1 ring-border"
             style={{ aspectRatio: `${W} / ${H}` }}
             onPointerDown={onStageDown}
             onPointerMove={onMove}
@@ -436,10 +437,10 @@ export function AdEditor(props: { assetId: string; options: Options; onClose: ()
                   const v = e.currentTarget;
                   setInEnd(Boolean(v.duration) && v.currentTime > v.duration - END_SECONDS);
                 }}
-                className="absolute inset-0 h-full w-full object-cover"
+                className="absolute inset-0 h-full w-full rounded-[18px] object-cover"
               />
             )}
-            <canvas ref={canvasRef} className={cn("absolute inset-0 h-full w-full transition-opacity", inEnd && !sel ? "opacity-0" : "opacity-100")} />
+            <canvas ref={canvasRef} className={cn("absolute inset-0 h-full w-full rounded-[18px] transition-opacity", inEnd && !sel ? "opacity-0" : "opacity-100")} />
             {guides.v !== null && <div className="pointer-events-none absolute inset-y-0 w-px bg-fuchsia-500" style={{ left: guides.v * scale }} />}
             {guides.h !== null && <div className="pointer-events-none absolute inset-x-0 h-px bg-fuchsia-500" style={{ top: guides.h * scale }} />}
             {selBox && (
@@ -456,7 +457,7 @@ export function AdEditor(props: { assetId: string; options: Options; onClose: ()
               </div>
             )}
             {(loadingBase || !designs) && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/60 text-xs text-white">
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-[18px] bg-black/60 px-6 text-center text-xs text-white">
                 <Loader2 className="h-5 w-5 animate-spin" /> A preparar o vídeo limpo (uns 20 s na primeira vez)…
               </div>
             )}
