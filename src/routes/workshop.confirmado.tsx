@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { CalendarClock, Check, Loader2, MessageCircle, Ticket, Volume2, VolumeX } from "lucide-react";
+import { CalendarClock, Check, Loader2, MessageCircle, Ticket } from "lucide-react";
 import { LiveBadge, WorkshopStyles, WsLogo, useDarkChrome } from "@/components/workshop/workshop-ui";
 import { getWorkshopConfirmInfo, saveWorkshopGoal, type WorkshopConfirmInfo } from "@/lib/workshop/workshop.functions";
 import {
@@ -26,7 +26,6 @@ export const Route = createFileRoute("/workshop/confirmado")({
   component: ConfirmadoPage,
 });
 
-const WELCOME_HLS = "https://vz-5c879716-268.b-cdn.net/31e668ed-3a87-49ee-adbb-e26991920b4c/playlist.m3u8";
 const REDIRECT_SECONDS = 3;
 
 function readReservation(): StoredWorkshopReservation | null {
@@ -45,56 +44,6 @@ function readReservation(): StoredWorkshopReservation | null {
 
 function writeReservation(r: StoredWorkshopReservation) {
   try { sessionStorage.setItem(WORKSHOP_STORAGE_KEY, JSON.stringify(r)); localStorage.setItem(WORKSHOP_STORAGE_KEY, JSON.stringify(r)); } catch { /* noop */ }
-}
-
-function WelcomeVideo() {
-  const ref = useRef<HTMLVideoElement>(null);
-  const [muted, setMuted] = useState(true);
-  useEffect(() => {
-    const video = ref.current;
-    if (!video) return;
-    let hls: { destroy: () => void } | null = null;
-    let cancelled = false;
-    if (video.canPlayType("application/vnd.apple.mpegurl")) {
-      video.src = WELCOME_HLS;
-    } else {
-      void import("hls.js").then(({ default: Hls }) => {
-        if (cancelled) return;
-        if (Hls.isSupported()) {
-          const h = new Hls({ capLevelToPlayerSize: true });
-          h.loadSource(WELCOME_HLS);
-          h.attachMedia(video);
-          hls = h;
-        } else {
-          video.src = WELCOME_HLS;
-        }
-      });
-    }
-    video.play().catch(() => {});
-    return () => { cancelled = true; hls?.destroy(); };
-  }, []);
-
-  function toggleSound() {
-    const v = ref.current;
-    if (!v) return;
-    v.muted = !v.muted;
-    if (!v.muted) { v.currentTime = 0; void v.play().catch(() => {}); }
-    setMuted(v.muted);
-  }
-
-  return (
-    <div className="ws-border-anim relative mx-auto aspect-[9/16] w-full max-w-[320px] overflow-hidden rounded-3xl bg-black">
-      <video ref={ref} className="h-full w-full object-cover" playsInline muted autoPlay loop={false} controls={!muted} preload="metadata" />
-      {muted && (
-        <button type="button" onClick={toggleSound} className="absolute inset-0 flex items-end justify-center bg-gradient-to-t from-black/70 via-transparent to-transparent p-5">
-          <span className="flex items-center gap-2 rounded-full bg-[#C5A059] px-4 py-2.5 text-sm font-bold text-black shadow-lg"><Volume2 className="h-4 w-4" /> Tocar com som</span>
-        </button>
-      )}
-      {!muted && (
-        <button type="button" onClick={toggleSound} aria-label="Sem som" className="absolute right-3 top-3 rounded-full bg-black/60 p-2 text-white"><VolumeX className="h-4 w-4" /></button>
-      )}
-    </div>
-  );
 }
 
 function Countdown({ startsAt }: { startsAt: string }) {
@@ -193,17 +142,12 @@ function ConfirmadoPage() {
       <div className="relative mx-auto max-w-lg">
         <div className="flex justify-center"><WsLogo /></div>
 
-        {/* Grupo VIP (aviso em destaque) */}
+        {/* Grupo VIP: aviso no topo */}
         {info?.vipUrl && (
-          <div className="mt-6 rounded-2xl border border-[#25D366]/40 bg-[#25D366]/10 p-4 text-center">
-            <p className="flex items-center justify-center gap-2 text-[15px] font-bold text-white">
-              <Loader2 className="h-4 w-4 animate-spin text-[#25D366]" />
-              A redirecionar para o Grupo VIP em {Math.max(left, 0)} segundo{left === 1 ? "" : "s"}...
-            </p>
-            <a href={info.vipUrl} className="ws-btn mt-4 flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-[18px] text-[15px] font-extrabold uppercase tracking-wide">
-              <MessageCircle className="h-5 w-5" /> Entrar no Grupo VIP do WhatsApp
-            </a>
-          </div>
+          <p role="status" className="mt-6 flex items-center justify-center gap-2 rounded-2xl border border-[#25D366]/40 bg-[#25D366]/10 px-4 py-3 text-center text-[15px] font-bold text-white">
+            <Loader2 className="h-4 w-4 animate-spin text-[#25D366]" />
+            A redirecionar para o Grupo VIP em {Math.max(left, 0)} segundo{left === 1 ? "" : "s"}...
+          </p>
         )}
 
         {/* Bilhete */}
@@ -227,19 +171,19 @@ function ConfirmadoPage() {
           <p className="mt-5 text-[13px] text-white/55">O link de acesso chega ao teu WhatsApp <span className="text-white/80">{res.phone}</span>.</p>
         </div>
 
+        {/* Botão do Grupo VIP, logo a seguir ao bilhete */}
+        {info?.vipUrl && (
+          <a href={info.vipUrl} className="ws-btn mt-5 flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-[18px] text-[15px] font-extrabold uppercase tracking-wide">
+            <MessageCircle className="h-5 w-5" /> Entrar no Grupo VIP do WhatsApp
+          </a>
+        )}
+
         {/* WhatsApp privado (sem Grupo VIP para este dia) */}
         {info && !info.vipUrl && privateWa && (
           <a href={privateWa} target="_blank" rel="noreferrer" className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#25D366] px-5 py-[18px] text-[15px] font-extrabold uppercase tracking-wide text-black shadow-[0_10px_30px_-10px_rgba(37,211,102,.6)]">
             <MessageCircle className="h-5 w-5" /> Confirmar no WhatsApp
           </a>
         )}
-
-        {/* Vídeo de boas-vindas */}
-        <div className="mt-10 text-center">
-          <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#C5A059]">Mensagem do Victor</p>
-          <h2 className="mt-1.5 text-xl font-extrabold text-white">Vê isto antes do workshop</h2>
-          <div className="mt-5"><WelcomeVideo /></div>
-        </div>
 
         {/* Objetivo */}
         <div className="ws-card mt-10 rounded-3xl p-5 sm:p-6">

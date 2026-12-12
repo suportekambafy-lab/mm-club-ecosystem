@@ -1,5 +1,5 @@
 -- Workshop Marca Milionária (pedido do victor, 12/12/2026): reservas de /workshop,
--- links dos Grupos VIP do WhatsApp por data de sessão e definições da página.
+-- links dos Grupos VIP do WhatsApp por sessão (DD/MM) e definições da página.
 -- Escritas só pelo servidor (service role). Leitura no cliente: só admins.
 
 CREATE TABLE IF NOT EXISTS public.workshop_reservations (
@@ -39,19 +39,32 @@ CREATE POLICY "admins read workshop reservations" ON public.workshop_reservation
   FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'admin'));
 COMMENT ON TABLE public.workshop_reservations IS 'Workshop Marca Milionária sign-ups from /workshop. Inserted only by the server (service role).';
 
-CREATE TABLE IF NOT EXISTS public.workshop_vip_groups (
-  session_date date PRIMARY KEY,
+-- Links dos Grupos VIP do WhatsApp por sessão (tag DD/MM), pedido do victor a 12/12/2026.
+CREATE TABLE IF NOT EXISTS public.workshop_group_links (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_tag text NOT NULL UNIQUE CHECK (session_tag ~ '^[0-3][0-9]/[01][0-9]$'),
   invite_url text NOT NULL CHECK (invite_url ~ '^https://chat\.whatsapp\.com/[A-Za-z0-9]{10,40}$'),
+  notes text CHECK (notes IS NULL OR char_length(notes) <= 300),
   active boolean NOT NULL DEFAULT true,
-  created_by uuid,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
-ALTER TABLE public.workshop_vip_groups ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "admins read workshop vip groups" ON public.workshop_vip_groups;
-CREATE POLICY "admins read workshop vip groups" ON public.workshop_vip_groups
+ALTER TABLE public.workshop_group_links ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "admins read workshop group links" ON public.workshop_group_links;
+CREATE POLICY "admins read workshop group links" ON public.workshop_group_links
   FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'admin'));
-COMMENT ON TABLE public.workshop_vip_groups IS 'WhatsApp VIP group invite link per workshop session date. Written only by the server.';
+COMMENT ON TABLE public.workshop_group_links IS 'WhatsApp VIP group invite link per workshop session (tag DD/MM). Written only by the server.';
+
+-- Só devolve o link ativo de uma sessão; a tabela continua fechada ao público.
+CREATE OR REPLACE FUNCTION public.get_session_group_link(_session_tag text)
+RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT invite_url
+  FROM public.workshop_group_links
+  WHERE session_tag = _session_tag AND active = true
+  ORDER BY updated_at DESC LIMIT 1;
+$$;
+REVOKE ALL ON FUNCTION public.get_session_group_link(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_session_group_link(text) TO anon, authenticated, service_role;
 
 CREATE TABLE IF NOT EXISTS public.workshop_settings (
   id smallint PRIMARY KEY DEFAULT 1 CHECK (id = 1),

@@ -64,3 +64,17 @@ describe("telefone e links", () => {
     expect(parseWhatsappGroupUrl("https://wa.me/351912345678")).toBeNull();
   });
 });
+
+import { dateForTag, isSessionTag } from "./session";
+describe("tags DD/MM", () => {
+  it("valida", () => {
+    expect(isSessionTag("14/12")).toBe(true);
+    expect(isSessionTag("4/12")).toBe(false);
+    expect(isSessionTag("32/01")).toBe(false);
+  });
+  it("data mais próxima", () => {
+    expect(dateForTag("14/12", "2026-12-12")).toBe("2026-12-14");
+    expect(dateForTag("02/01", "2026-12-30")).toBe("2027-01-02");
+    expect(dateForTag("30/12", "2027-01-02")).toBe("2026-12-30");
+  });
+});

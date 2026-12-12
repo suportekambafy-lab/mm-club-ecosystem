@@ -144,3 +144,22 @@ export function parseWhatsappGroupUrl(input: string): string | null {
   const m = input.trim().match(/^(?:https?:\/\/)?chat\.whatsapp\.com\/(?:invite\/)?([A-Za-z0-9]{10,40})(?:[/?#].*)?$/);
   return m ? `https://chat.whatsapp.com/${m[1]}` : null;
 }
+
+/** "14/12" válido (dia/mês). */
+export function isSessionTag(tag: string): boolean {
+  const m = tag.match(/^(\d{2})\/(\d{2})$/);
+  if (!m) return false;
+  const d = Number(m[1]);
+  const mo = Number(m[2]);
+  return mo >= 1 && mo <= 12 && d >= 1 && d <= 31;
+}
+
+/** Próxima data (YYYY-MM-DD) com esta tag, a contar de hoje; ontem e antes passam para o ano seguinte só se tiver passado mais de ~6 meses. */
+export function dateForTag(tag: string, today: string): string {
+  const [d, m] = tag.split("/").map(Number);
+  const [ty] = today.split("-").map(Number);
+  const candidates = [ty - 1, ty, ty + 1].map((y) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`);
+  const t = Date.parse(`${today}T00:00:00Z`);
+  // A data mais próxima de hoje (passada ou futura).
+  return candidates.reduce((best, c) => (Math.abs(Date.parse(`${c}T00:00:00Z`) - t) < Math.abs(Date.parse(`${best}T00:00:00Z`) - t) ? c : best));
+}

@@ -2,16 +2,28 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ExternalLink, Loader2, MessageCircle, Trash2 } from "lucide-react";
+import { CalendarDays, Copy, ExternalLink, Loader2, MessageCircle, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Switch } from "@/components/ui/switch";
 import {
-  adminDeleteVipGroup,
-  adminSaveVipGroup,
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  adminDeleteGroupLink,
+  adminSaveGroupLink,
+  adminSetGroupLinkActive,
   adminSaveWorkshopSettings,
   adminWorkshopOverview,
 } from "@/lib/workshop/workshop.functions";
-import { WORKSHOP_GOALS, lisbonToday, sessionDayMonth, workshopSessionFor } from "@/lib/workshop/session";
+import { WORKSHOP_GOALS, dateForTag, lisbonToday, sessionDayMonth, workshopSessionFor } from "@/lib/workshop/session";
+
+const WEEKDAY = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+const weekday = (iso: string) => WEEKDAY[new Date(`${iso}T12:00:00Z`).getUTCDay()];
+const toIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 const goalLabel = (id: string | null) => WORKSHOP_GOALS.find((g) => g.id === id)?.label ?? "—";
 
@@ -25,8 +37,9 @@ function addDays(date: string, n: number) {
 export function WorkshopAdminPage() {
   const qc = useQueryClient();
   const overview = useServerFn(adminWorkshopOverview);
-  const saveGroup = useServerFn(adminSaveVipGroup);
-  const delGroup = useServerFn(adminDeleteVipGroup);
+  const saveGroup = useServerFn(adminSaveGroupLink);
+  const setActive = useServerFn(adminSetGroupLinkActive);
+  const delGroup = useServerFn(adminDeleteGroupLink);
   const saveSettings = useServerFn(adminSaveWorkshopSettings);
   const next = workshopSessionFor(new Date()).date;
   const [day, setDay] = useState<string>(next);
@@ -34,23 +47,27 @@ export function WorkshopAdminPage() {
 
   const [gDate, setGDate] = useState(next);
   const [gUrl, setGUrl] = useState("");
+  const [gNotes, setGNotes] = useState("");
+  const [calOpen, setCalOpen] = useState(false);
+  const [toDelete, setToDelete] = useState<{ id: string; tag: string } | null>(null);
+  const urlOk = gUrl.trim().startsWith("https://chat.whatsapp.com/") && gUrl.trim().length > 36;
   const [wa, setWa] = useState<string | null>(null);
   const [seats, setSeats] = useState<string | null>(null);
 
   const refresh = () => qc.invalidateQueries({ queryKey: ["workshop-admin"] });
   const addGroup = useMutation({
-    mutationFn: () => saveGroup({ data: { sessionDate: gDate, inviteUrl: gUrl, active: true } }),
-    onSuccess: () => { toast.success(`Grupo VIP de ${sessionDayMonth(gDate)} guardado.`); setGUrl(""); setGDate(addDays(gDate, 1)); refresh(); },
+    mutationFn: () => saveGroup({ data: { sessionTag: sessionDayMonth(gDate), inviteUrl: gUrl.trim(), notes: gNotes, active: true } }),
+    onSuccess: () => { toast.success(`Link do grupo de ${sessionDayMonth(gDate)} guardado.`); setGUrl(""); setGNotes(""); setGDate(addDays(gDate, 1)); refresh(); },
     onError: (e: Error) => toast.error(e.message),
   });
   const toggleGroup = useMutation({
-    mutationFn: (g: { session_date: string; invite_url: string; active: boolean }) => saveGroup({ data: { sessionDate: g.session_date, inviteUrl: g.invite_url, active: !g.active } }),
+    mutationFn: (g: { id: string; active: boolean }) => setActive({ data: { id: g.id, active: g.active } }),
     onSuccess: refresh,
     onError: (e: Error) => toast.error(e.message),
   });
   const removeGroup = useMutation({
-    mutationFn: (d: string) => delGroup({ data: { sessionDate: d } }),
-    onSuccess: refresh,
+    mutationFn: (id: string) => delGroup({ data: { id } }),
+    onSuccess: () => { toast.success("Link apagado."); setToDelete(null); refresh(); },
     onError: (e: Error) => toast.error(e.message),
   });
   const settingsMut = useMutation({
@@ -66,6 +83,13 @@ export function WorkshopAdminPage() {
     return m;
   }, [rows]);
   const today = lisbonToday();
+  // Da sessão mais próxima (hoje/amanhã) para a mais distante; as que já passaram ficam no fim.
+  const groups = useMemo(() => {
+    const list = (q.data?.groups ?? []).map((g) => ({ ...g, date: dateForTag(g.session_tag, today) }));
+    const up = list.filter((g) => g.date >= today).sort((a, b) => a.date.localeCompare(b.date));
+    const past = list.filter((g) => g.date < today).sort((a, b) => b.date.localeCompare(a.date));
+    return [...up, ...past];
+  }, [q.data, today]);
 
   if (q.data?.tablesMissing) {
     return (
@@ -88,24 +112,58 @@ export function WorkshopAdminPage() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-2xl border border-border bg-card p-5">
-          <h2 className="font-semibold">Grupos VIP do WhatsApp</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Um link por data de sessão. Quem reserva para esse dia é levado para o grupo 3 segundos depois da confirmação.</p>
-          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-            <Input type="date" value={gDate} onChange={(e) => setGDate(e.target.value)} className="sm:w-44" />
-            <Input value={gUrl} onChange={(e) => setGUrl(e.target.value)} placeholder="https://chat.whatsapp.com/…" />
-            <Button onClick={() => addGroup.mutate()} disabled={!gUrl || addGroup.isPending}>{addGroup.isPending ? <Loader2 className="animate-spin" /> : "Guardar"}</Button>
+          <h2 className="font-semibold">Links de Grupos WhatsApp</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Um link por sessão (DD/MM). Quem reserva para esse dia é levado para o grupo 3 segundos depois da confirmação.</p>
+          <div className="mt-4 grid gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Popover open={calOpen} onOpenChange={setCalOpen}>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" className="justify-start sm:w-48"><CalendarDays />{sessionDayMonth(gDate)} · {weekday(gDate)}</Button>
+                </PopoverTrigger>
+                <PopoverContent align="start" className="w-auto p-0">
+                  <Calendar mode="single" selected={new Date(`${gDate}T12:00:00`)} onSelect={(d) => { if (d) { setGDate(toIso(d)); setCalOpen(false); } }} />
+                </PopoverContent>
+              </Popover>
+              <Input value={gUrl} onChange={(e) => setGUrl(e.target.value)} placeholder="https://chat.whatsapp.com/…" aria-invalid={!!gUrl && !urlOk} />
+            </div>
+            {gUrl && !urlOk && <p className="text-xs text-destructive">O link tem de começar por https://chat.whatsapp.com/</p>}
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Input value={gNotes} onChange={(e) => setGNotes(e.target.value)} maxLength={300} placeholder="Notas (opcional), ex.: Grupo da sessão de sábado" />
+              <Button onClick={() => addGroup.mutate()} disabled={!urlOk || addGroup.isPending}>{addGroup.isPending ? <Loader2 className="animate-spin" /> : "Guardar link"}</Button>
+            </div>
+            <p className="text-xs text-muted-foreground">Se já existir um link para {sessionDayMonth(gDate)}, é substituído.</p>
           </div>
           <ul className="mt-4 divide-y divide-border text-sm">
-            {(q.data?.groups ?? []).map((g) => (
-              <li key={g.session_date} className="flex items-center gap-3 py-2.5">
-                <span className={`w-14 font-semibold tabular-nums ${g.session_date < today ? "text-muted-foreground" : ""}`}>{sessionDayMonth(g.session_date)}</span>
-                <a href={g.invite_url} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-primary hover:underline">{g.invite_url.replace("https://", "")}</a>
-                <button type="button" onClick={() => toggleGroup.mutate(g)} className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${g.active ? "bg-emerald-500/15 text-emerald-600" : "bg-muted text-muted-foreground"}`}>{g.active ? "Ativo" : "Desligado"}</button>
-                <button type="button" aria-label="Apagar" onClick={() => removeGroup.mutate(g.session_date)} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
+            {groups.map((g) => (
+              <li key={g.id} className={`flex items-center gap-3 py-3 ${g.date < today ? "opacity-55" : ""}`}>
+                <div className="w-16 shrink-0 text-center">
+                  <p className="text-lg font-bold tabular-nums leading-none">{g.session_tag}</p>
+                  <p className="mt-1 text-[11px] text-muted-foreground">{g.date === today ? "Hoje" : g.date === addDays(today, 1) ? "Amanhã" : weekday(g.date)}</p>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-primary">{g.invite_url.replace("https://", "")}</p>
+                  {g.notes && <p className="truncate text-xs text-muted-foreground">{g.notes}</p>}
+                </div>
+                <button type="button" title="Copiar link" aria-label="Copiar link" onClick={() => { void navigator.clipboard.writeText(g.invite_url); toast.success("Link copiado."); }} className="text-muted-foreground hover:text-foreground"><Copy className="h-4 w-4" /></button>
+                <a href={g.invite_url} target="_blank" rel="noreferrer" title="Abrir link" aria-label="Abrir link" className="text-muted-foreground hover:text-foreground"><ExternalLink className="h-4 w-4" /></a>
+                <Switch checked={g.active} onCheckedChange={(v) => toggleGroup.mutate({ id: g.id, active: v })} aria-label={g.active ? "Desativar link" : "Ativar link"} />
+                <button type="button" aria-label="Apagar" onClick={() => setToDelete({ id: g.id, tag: g.session_tag })} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
               </li>
             ))}
-            {!q.isLoading && !(q.data?.groups ?? []).length && <li className="py-3 text-muted-foreground">Ainda não há grupos. Sem grupo, a página mostra o botão do WhatsApp privado.</li>}
+            {!q.isLoading && !groups.length && <li className="py-3 text-muted-foreground">Ainda não há links. Sem link, a confirmação mostra o botão do WhatsApp privado.</li>}
           </ul>
+          <AlertDialog open={!!toDelete} onOpenChange={(o) => !o && setToDelete(null)}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Apagar o link de {toDelete?.tag}?</AlertDialogTitle>
+                <AlertDialogDescription>Quem reservar para esse dia deixa de ser levado para o grupo. Se só quiseres pausar, usa o interruptor.</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                <AlertDialogAction onClick={() => toDelete && removeGroup.mutate(toDelete.id)}>Apagar</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </section>
 
         <section className="rounded-2xl border border-border bg-card p-5">

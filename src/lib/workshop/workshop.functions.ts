@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { WORKSHOP_GOALS, normalizePhone, parseWhatsappGroupUrl, workshopSessionFor } from "./session";
+import { WORKSHOP_GOALS, isSessionTag, normalizePhone, parseWhatsappGroupUrl, sessionDayMonth, workshopSessionFor } from "./session";
 
 /**
  * Workshop Marca Milionária (/workshop e /workshop/confirmado), pedido do victor a 12/12/2026.
@@ -142,17 +142,17 @@ export const saveWorkshopGoal = createServerFn({ method: "POST" })
 
 export type WorkshopConfirmInfo = { vipUrl: string | null; whatsappNumber: string | null };
 
-/** Grupo VIP ativo para a data da sessão (DD/MM) e o WhatsApp privado de reserva. */
+/** Grupo VIP ativo para a sessão (tag DD/MM, pela função get_session_group_link) e o WhatsApp privado de reserva. */
 export const getWorkshopConfirmInfo = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => z.object({ sessionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).parse(input))
   .handler(async ({ data }): Promise<WorkshopConfirmInfo> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const db = supabaseAdmin as any;
-    const [group, settings] = await Promise.all([
-      db.from("workshop_vip_groups").select("invite_url, active").eq("session_date", data.sessionDate).maybeSingle(),
+    const [link, settings] = await Promise.all([
+      db.rpc("get_session_group_link", { _session_tag: sessionDayMonth(data.sessionDate) }),
       db.from("workshop_settings").select("whatsapp_number").eq("id", 1).maybeSingle(),
     ]);
-    const url = group.data?.active ? parseWhatsappGroupUrl(String(group.data.invite_url ?? "")) : null;
+    const url = typeof link.data === "string" ? parseWhatsappGroupUrl(link.data) : null;
     return { vipUrl: url, whatsappNumber: settings.data?.whatsapp_number ?? null };
   });
 
@@ -196,7 +196,7 @@ export const adminWorkshopOverview = createServerFn({ method: "GET" })
     if (data.sessionDate) q = q.eq("session_date", data.sessionDate);
     const [rows, groups, settings] = await Promise.all([
       q,
-      db.from("workshop_vip_groups").select("session_date, invite_url, active").order("session_date", { ascending: false }).limit(60),
+      db.from("workshop_group_links").select("id, session_tag, invite_url, notes, active, updated_at").limit(400),
       db.from("workshop_settings").select("whatsapp_number, seats_per_session").eq("id", 1).maybeSingle(),
     ]);
     const missing = [rows.error, groups.error, settings.error].some((e) => e && /does not exist|schema cache/i.test(e.message ?? ""));
@@ -206,37 +206,51 @@ export const adminWorkshopOverview = createServerFn({ method: "GET" })
         id: string; full_name: string; email: string; phone: string; session_date: string; session_time: string;
         goal: string | null; utm_source: string | null; utm_campaign: string | null; created_at: string;
       }>,
-      groups: (groups.data ?? []) as Array<{ session_date: string; invite_url: string; active: boolean }>,
+      groups: (groups.data ?? []) as Array<{ id: string; session_tag: string; invite_url: string; notes: string | null; active: boolean; updated_at: string }>,
       settings: { whatsappNumber: settings.data?.whatsapp_number ?? "", seatsPerSession: Number(settings.data?.seats_per_session ?? 100) },
     };
   });
 
-export const adminSaveVipGroup = createServerFn({ method: "POST" })
+const tagSchema = z.string().refine(isSessionTag, "Data inválida (DD/MM).");
+
+/** Guarda o link de uma sessão: atualiza se a tag DD/MM já existir, senão cria. */
+export const adminSaveGroupLink = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
-    z.object({ sessionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), inviteUrl: z.string().max(300), active: z.boolean() }).parse(input),
+    z.object({ sessionTag: tagSchema, inviteUrl: z.string().max(300), notes: z.string().trim().max(300).optional().nullable(), active: z.boolean().default(true) }).parse(input),
   )
   .handler(async ({ context, data }) => {
     await assertAdmin(context as any);
     const url = parseWhatsappGroupUrl(data.inviteUrl);
-    if (!url) throw new Error("O link tem de ser de um grupo do WhatsApp (chat.whatsapp.com/…).");
+    if (!url || !data.inviteUrl.trim().startsWith("https://chat.whatsapp.com/")) throw new Error("O link tem de começar por https://chat.whatsapp.com/");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await (supabaseAdmin as any).from("workshop_vip_groups").upsert(
-      { session_date: data.sessionDate, invite_url: url, active: data.active, created_by: (context as any).userId, updated_at: new Date().toISOString() },
-      { onConflict: "session_date" },
+    const { error } = await (supabaseAdmin as any).from("workshop_group_links").upsert(
+      { session_tag: data.sessionTag, invite_url: url, notes: data.notes || null, active: data.active, updated_at: new Date().toISOString() },
+      { onConflict: "session_tag" },
     );
-    if (error) throw new Error("Não foi possível guardar o grupo.");
+    if (error) throw new Error("Não foi possível guardar o link.");
     return { ok: true };
   });
 
-export const adminDeleteVipGroup = createServerFn({ method: "POST" })
+export const adminSetGroupLinkActive = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ sessionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).parse(input))
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid(), active: z.boolean() }).parse(input))
   .handler(async ({ context, data }) => {
     await assertAdmin(context as any);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await (supabaseAdmin as any).from("workshop_vip_groups").delete().eq("session_date", data.sessionDate);
-    if (error) throw new Error("Não foi possível apagar o grupo.");
+    const { error } = await (supabaseAdmin as any).from("workshop_group_links").update({ active: data.active, updated_at: new Date().toISOString() }).eq("id", data.id);
+    if (error) throw new Error("Não foi possível alterar o link.");
+    return { ok: true };
+  });
+
+export const adminDeleteGroupLink = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ context, data }) => {
+    await assertAdmin(context as any);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await (supabaseAdmin as any).from("workshop_group_links").delete().eq("id", data.id);
+    if (error) throw new Error("Não foi possível apagar o link.");
     return { ok: true };
   });
 
