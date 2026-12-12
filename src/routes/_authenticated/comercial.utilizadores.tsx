@@ -16,8 +16,7 @@ export const Route = createFileRoute("/_authenticated/comercial/utilizadores")({
   ] }), component: CommercialMembersRoute,
 });
 
-// O fundador continua a ver todos os botões; quem mais tem acesso total vê só "Reenviar acesso".
+// victor 12/12/2026: só "Reenviar acesso" para todos, ele incluído. Para repor os outros botões: <MembersPage full />.
 function CommercialMembersRoute() {
-  const { isFounder } = Route.useRouteContext() as { isFounder?: boolean };
-  return <Suspense fallback={<PageSkeleton />}><MembersPage full={Boolean(isFounder)} /></Suspense>;
+  return <Suspense fallback={<PageSkeleton />}><MembersPage /></Suspense>;
 }
