@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { StaffAvatar } from "@/components/commercial/staff-avatar";
+import { ResendAccessButton } from "@/components/commercial/resend-access-button";
 import { listCommercialSales, setSaleCommercial, setSalePeople } from "@/lib/commercial/commercial-sales.functions";
 import { recurringCashflowReport } from "@/lib/commercial/crm.functions";
 import { ORIGIN_LABEL } from "@/lib/commercial/commercial-scope-rules";
@@ -182,7 +183,7 @@ export function SalesBoard({ tab, readOnly = false }: { tab: "geral" | "registo"
     {!range && <Empty loading={false} error={false} text="Escolhe as datas." />}
     {range && tab === "geral" && <div className="overflow-x-auto rounded-2xl border border-border bg-card">
       <table className="w-full min-w-[1080px] text-sm">
-        <thead className="bg-muted/40"><tr>{["Lead", "Produto", "Closer", "SDR", "Pagamento", "Data", "Estado"].map(h => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Recebido</th><th className={cn(TH, "text-right")}>Valor</th></tr></thead>
+        <thead className="bg-muted/40"><tr>{["Lead", "Produto", "Closer", "SDR", "Pagamento", "Data", "Estado"].map(h => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Recebido</th><th className={cn(TH, "text-right")}>Valor</th>{!readOnly && <th className={TH}><span className="sr-only">Acesso</span></th>}</tr></thead>
         <tbody>
           {filtered.map(s => { const st = saleState(s); const kind = payKind(s); return <tr key={`${s.kind}:${s.id}`} onClick={() => setOpen(s)} className="cursor-pointer border-t border-border hover:bg-muted/40">
             <td className="max-w-[240px] px-4 py-3.5"><p className="truncate font-semibold">{s.buyer || s.email || "Cliente"}</p></td>
@@ -194,6 +195,7 @@ export function SalesBoard({ tab, readOnly = false }: { tab: "geral" | "registo"
             <td className="px-4 py-3.5"><Pill className={STATE_CLS[st]}>{SALE_STATE_LABEL[st]}</Pill></td>
             <td className="px-4 py-3.5 text-right tabular-nums">{formatSaleAmount(Math.min(s.cents, s.grossCents))}</td>
             <td className="px-4 py-3.5 text-right font-bold tabular-nums">{formatSaleAmount(s.grossCents)}</td>
+            {!readOnly && <td className="px-3 py-2 text-right"><ResendAccessButton sale={s} /></td>}
           </tr>; })}
         </tbody>
       </table>
@@ -207,7 +209,7 @@ export function SalesBoard({ tab, readOnly = false }: { tab: "geral" | "registo"
           {gt.pendingCents > 0 && <span>por receber {formatSaleAmount(gt.pendingCents)}</span>}
         </header>
         <table className="w-full min-w-[1060px] text-sm">
-          <thead><tr>{["Data", "Lead", "E-mail", "Produto", "Closer", "SDR", "Pagamento"].map(h => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Pago</th><th className={cn(TH, "text-right")}>Valor</th></tr></thead>
+          <thead><tr>{["Data", "Lead", "E-mail", "Produto", "Closer", "SDR", "Pagamento"].map(h => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Pago</th><th className={cn(TH, "text-right")}>Valor</th>{!readOnly && <th className={TH}><span className="sr-only">Acesso</span></th>}</tr></thead>
           <tbody>
             {g.rows.map(s => { const kind = payKind(s); return <tr key={`${s.kind}:${s.id}`} onClick={() => setOpen(s)} className="cursor-pointer border-t border-border hover:bg-muted/40">
               <td className="px-4 py-3 tabular-nums text-muted-foreground" title={fullWhen(s.at)}>{day(s.at)}</td>
@@ -219,6 +221,7 @@ export function SalesBoard({ tab, readOnly = false }: { tab: "geral" | "registo"
               <td className="whitespace-nowrap px-4 py-3">{payLabel(s)}</td>
               <td className="px-4 py-3 text-right tabular-nums">{formatSaleAmount(Math.min(s.cents, s.grossCents))}</td>
               <td className="px-4 py-3 text-right font-bold tabular-nums">{formatSaleAmount(s.grossCents)}</td>
+              {!readOnly && <td className="px-3 py-2 text-right"><ResendAccessButton sale={s} /></td>}
             </tr>; })}
           </tbody>
         </table>
@@ -346,6 +349,7 @@ function SaleDetail({ sale, staff, onClose, readOnly = false }: { sale: Sale | n
           <p className="text-xs text-muted-foreground">Ao guardar, a venda, o ranking e as comissões passam para as pessoas escolhidas.</p>
           <Button disabled={busy || !changed} onClick={save}>{busy ? "A guardar…" : "Guardar closer e SDR"}</Button>
         </div>}
+        {!readOnly && <ResendAccessButton sale={sale} variant="full" />}
         {sale.leadId && !readOnly && <Button asChild variant="outline" className="w-full"><Link to="/comercial/aplicacoes" search={{ lead: sale.leadId }}>Abrir lead</Link></Button>}
       </div>}
     </DialogContent>

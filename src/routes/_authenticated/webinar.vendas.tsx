@@ -6,6 +6,7 @@ import { ORIGIN_LABEL } from "@/lib/commercial/commercial-scope-rules";
 import { PERIODS, lisbonDay, periodLabel, periodRange, shortDay, type Period } from "@/lib/commercial/period-range";
 import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
 import { TransactionsView } from "@/components/commercial/transactions-view";
+import { ResendAccessButton } from "@/components/commercial/resend-access-button";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/webinar/vendas")({
@@ -44,10 +45,11 @@ function WebinarSalesPage() {
       {period === "custom" && <div className="mb-3 flex items-center gap-2 text-xs"><input type="date" aria-label="Desde" value={from} onChange={e => setFrom(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2" />até<input type="date" aria-label="Até" value={to} onChange={e => setTo(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2" /></div>}
       <p className="mb-2 text-xs text-muted-foreground">{q.data ? `${list.length} ${list.length === 1 ? "venda" : "vendas"} · ${formatSaleAmount(total)} · ${periodLabel(period, from, to)}` : q.isError ? "Não foi possível carregar." : range ? "A carregar…" : "Escolhe as datas."}</p>
       <ul>
-        {list.map(x => <li key={`${x.kind}:${x.id}`} className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] items-center gap-3 border-b border-border/60 py-2.5 text-sm last:border-0">
+        {list.map(x => <li key={`${x.kind}:${x.id}`} className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-border/60 py-2.5 text-sm last:border-0">
           <span className="min-w-0"><span className="block truncate font-medium">{x.buyer || x.email || "Cliente"}</span><span className="block truncate text-xs text-muted-foreground">{shortDay(lisbonDay(new Date(x.at)))} · {x.commercial ? "Comercial" : `Webinar · ${ORIGIN_LABEL[x.origin]}`}</span></span>
           <span className="truncate text-xs text-muted-foreground">{x.product ?? "Fecho à mão"}</span>
           <span className="text-right font-semibold tabular-nums">{formatSaleAmount(x.cents)}</span>
+          <ResendAccessButton sale={x} />
         </li>)}
         {q.data && !list.length && <li className="py-6 text-center text-sm text-muted-foreground">Sem vendas neste período.</li>}
       </ul>
