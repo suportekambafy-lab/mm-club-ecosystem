@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PartnersTabs } from "@/components/admin/partners-tabs";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -93,6 +94,8 @@ function ApplicationsPage() {
   const rows = apps.data?.rows ?? [];
 
   return (
+    <>
+    <PartnersTabs />
     <div className="space-y-5 p-4 md:p-6">
       <header>
         <h1 className="text-lg font-semibold text-admin-fg">Pedidos do MM Partners</h1>
@@ -205,5 +208,6 @@ function ApplicationsPage() {
         </ul>
       )}
     </div>
+    </>
   );
 }

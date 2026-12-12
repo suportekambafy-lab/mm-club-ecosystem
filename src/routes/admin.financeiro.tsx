@@ -49,6 +49,7 @@ const TABS: { to: string; label: string; exact?: boolean }[] = [
   { to: "/admin/financeiro/receita", label: "Receita" },
   { to: "/admin/financeiro/cupoes", label: "Cupões" },
   { to: "/admin/financeiro/catalogo", label: "Catálogo" },
+  { to: "/admin/saude", label: "Saúde do billing" },
 ];
 
 function GlobalSearch() {

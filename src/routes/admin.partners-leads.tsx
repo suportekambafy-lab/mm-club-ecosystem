@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { PartnersTabs } from "@/components/admin/partners-tabs";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -101,6 +102,8 @@ function LeadsPage() {
   const t = q.data!.totals;
 
   return (
+    <>
+    <PartnersTabs />
     <div className="space-y-6 p-4 md:p-6">
       <header>
         <h1 className="text-xl font-semibold text-admin-fg">Leads do MM Partners</h1>
@@ -252,5 +255,6 @@ function LeadsPage() {
         </div>
       </section>
     </div>
+    </>
   );
 }

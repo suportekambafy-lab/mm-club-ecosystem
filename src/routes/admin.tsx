@@ -109,55 +109,53 @@ type AdminTo =
   | "/admin/moderacao"
   | "/admin/suporte";
 
-type NavItem = { to: AdminTo; label: string; icon: typeof Home; exact?: boolean };
+type NavItem = { to: AdminTo; label: string; icon: typeof Home; exact?: boolean; also?: string[] };
 
-const topNav: NavItem[] = [
-  { to: "/admin", label: "Início", icon: Home, exact: true },
-  { to: "/admin/saude", label: "Notificações", icon: Bell },
-];
+// Menu simplificado (victor, 12/12/2026). As páginas tiradas do menu continuam
+// a funcionar pelo link: Notificações/Saúde do billing, Vendas, Subscrições,
+// Cupões e Catálogo ficam como abas do Financeiro; Leads e Pedidos do MM
+// Partners ficam como abas da página MM Partners; Eventos e Ferramentas
+// (páginas vazias), Aplicações (= /comercial/aplicacoes), Mensagens de suporte
+// (= /atendimento) e Ativações Legacy saíram do menu.
+const topNav: NavItem[] = [{ to: "/admin", label: "Início", icon: Home, exact: true }];
 
 const nav: Array<{ label: string; items: NavItem[] }> = [
-  {
-    label: "Negócio",
-    items: [
-      { to: "/admin/financeiro", label: "Financeiro", icon: Wallet, exact: true },
-      { to: "/admin/financeiro/receita", label: "Vendas", icon: TrendingUp },
-      { to: "/admin/financeiro/subscricoes", label: "Subscrições", icon: Repeat },
-      { to: "/admin/financeiro/cupoes", label: "Cupões", icon: Ticket },
-      { to: "/admin/financeiro/catalogo", label: "Catálogo", icon: Package },
-      { to: "/admin/saude", label: "Saúde do billing", icon: HeartPulse },
-      { to: "/admin/comunicacao", label: "Comunicação", icon: Mail },
-      { to: "/admin/parcerias", label: "Parcerias & Créditos", icon: Coins },
-      { to: "/admin/aplicacoes", label: "Aplicações", icon: UserPlus },
-      { to: "/admin/servicos", label: "Serviços individuais", icon: UserPlus },
-      { to: "/admin/ativacoes", label: "Ativações Legacy", icon: UserPlus },
-      { to: "/admin/partners-leads", label: "Leads do MM Partners", icon: UserPlus },
-      { to: "/admin/partners-pedidos", label: "Pedidos do MM Partners", icon: UserPlus },
-
-    ],
-  },
   {
     label: "Conteúdo",
     items: [
       { to: "/admin/cursos", label: "Cursos", icon: BookOpen },
       { to: "/admin/aulas", label: "Aulas", icon: PlayCircle },
+      { to: "/admin/transcricoes", label: "Transcrições", icon: Sparkles },
+      { to: "/admin/quizzes", label: "MM Quiz", icon: GraduationCap },
       { to: "/admin/progresso", label: "Progresso dos alunos", icon: GraduationCap },
       { to: "/admin/certificados", label: "Certificados & Sequências", icon: Award },
-      { to: "/admin/quizzes", label: "MM Quiz", icon: GraduationCap },
-      { to: "/admin/transcricoes", label: "Transcrições", icon: Sparkles },
       { to: "/admin/mmcast", label: "MMCast", icon: Mic },
     ],
   },
   {
-    label: "Programação",
+    label: "Ao vivo e comunidade",
     items: [
-      { to: "/admin/eventos", label: "Eventos", icon: CalendarDays },
       { to: "/admin/lives", label: "Lives", icon: Radio },
-      { to: "/admin/ferramentas", label: "Ferramentas", icon: Wrench },
       { to: "/admin/moderacao", label: "Moderação", icon: Gavel },
-      { to: "/admin/suporte", label: "Mensagens de suporte", icon: Headset },
-      { to: "/admin/seguranca", label: "Segurança", icon: ShieldCheck },
     ],
+  },
+  {
+    label: "Negócio",
+    items: [
+      { to: "/admin/financeiro", label: "Financeiro", icon: Wallet, also: ["/admin/saude"] },
+      { to: "/admin/servicos", label: "Serviços individuais", icon: UserPlus },
+      {
+        to: "/admin/parcerias",
+        label: "MM Partners",
+        icon: Coins,
+        also: ["/admin/partners-leads", "/admin/partners-pedidos"],
+      },
+      { to: "/admin/comunicacao", label: "Comunicação", icon: Mail },
+    ],
+  },
+  {
+    label: "Sistema",
+    items: [{ to: "/admin/seguranca", label: "Segurança", icon: ShieldCheck }],
   },
 ];
 
@@ -218,12 +216,13 @@ function AdminLayout() {
     return () => sub.subscription.unsubscribe();
   }, [pathname, router]);
 
-  const isActive = (to: string, exact?: boolean) =>
-    exact ? pathname === to : pathname === to || pathname.startsWith(to + "/");
+  const matches = (to: string) => pathname === to || pathname.startsWith(to + "/");
+  const isActive = (to: string, exact?: boolean, also?: string[]) =>
+    exact ? pathname === to : matches(to) || (also ?? []).some(matches);
 
   const renderItem = (item: NavItem) => {
     const Icon = item.icon;
-    const active = isActive(item.to, item.exact);
+    const active = isActive(item.to, item.exact, item.also);
     return (
       <Link
         key={item.to + item.label}
@@ -350,7 +349,7 @@ function AdminLayout() {
         <nav className="sticky top-14 z-20 flex gap-1 overflow-x-auto bg-admin-bg px-4 py-2 lg:hidden">
           {[...topNav, ...nav.flatMap((s) => s.items)].map((item) => {
             const Icon = item.icon;
-            const active = isActive(item.to, item.exact);
+            const active = isActive(item.to, item.exact, item.also);
             return (
               <Link
                 key={item.to + item.label}
