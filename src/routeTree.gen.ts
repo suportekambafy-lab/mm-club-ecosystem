@@ -120,8 +120,8 @@ import { Route as AuthenticatedComercialVendasRouteImport } from './routes/_auth
 import { Route as AuthenticatedWebinarIndexRouteImport } from './routes/_authenticated/webinar.index'
 import { Route as AuthenticatedWebinarAoVivoRouteImport } from './routes/_authenticated/webinar.ao-vivo'
 import { Route as AuthenticatedWebinarMmpayRouteImport } from './routes/_authenticated/webinar.mmpay'
-import { Route as AuthenticatedWebinarVendasRouteImport } from './routes/_authenticated/webinar.vendas'
 import { Route as AuthenticatedWebinarUtilizadoresRouteImport } from './routes/_authenticated/webinar.utilizadores'
+import { Route as AuthenticatedWebinarVendasRouteImport } from './routes/_authenticated/webinar.vendas'
 import { Route as AdminFinanceiroIndexRouteImport } from './routes/admin.financeiro.index'
 import { Route as AdminFinanceiroCatalogoRouteImport } from './routes/admin.financeiro.catalogo'
 import { Route as AdminFinanceiroCobrancasRouteImport } from './routes/admin.financeiro.cobrancas'
@@ -136,11 +136,13 @@ import { Route as AdminLivesIndexRouteImport } from './routes/admin.lives.index'
 import { Route as ApiKnowledgeSearchRouteImport } from './routes/api.knowledge.search'
 import { Route as ApiPublicStudioThumbRouteImport } from './routes/api/public/studio-thumb'
 import { Route as ApiRealtimeSessionRouteImport } from './routes/api.realtime.session'
+import { Route as ApiVoiceReenviarAcessoRouteImport } from './routes/api/voice/reenviar-acesso'
 import { Route as AppAcademiaCourseIdIndexRouteImport } from './routes/_app.academia.$courseId.index'
 import { Route as AppAcademiaCourseIdLessonIdRouteImport } from './routes/_app.academia.$courseId.$lessonId'
 import { Route as AppFerramentasProductLabIndexRouteImport } from './routes/_app.ferramentas.product-lab.index'
 import { Route as AppFerramentasProductLabProductIdRouteImport } from './routes/_app.ferramentas.product-lab.$productId'
 import { Route as AppFerramentasStudioIndexRouteImport } from './routes/_app.ferramentas.studio.index'
+import { Route as AppFerramentasStudioAnuncioRouteImport } from './routes/_app.ferramentas.studio.anuncio'
 import { Route as AppFerramentasStudioAvataresRouteImport } from './routes/_app.ferramentas.studio.avatares'
 import { Route as AppFerramentasStudioCriativosRouteImport } from './routes/_app.ferramentas.studio.criativos'
 import { Route as AppFerramentasStudioImagensRouteImport } from './routes/_app.ferramentas.studio.imagens'
@@ -774,16 +776,16 @@ const AuthenticatedWebinarMmpayRoute =
     path: '/mmpay',
     getParentRoute: () => AuthenticatedWebinarRoute,
   } as any)
-const AuthenticatedWebinarVendasRoute =
-  AuthenticatedWebinarVendasRouteImport.update({
-    id: '/vendas',
-    path: '/vendas',
-    getParentRoute: () => AuthenticatedWebinarRoute,
-  } as any)
 const AuthenticatedWebinarUtilizadoresRoute =
   AuthenticatedWebinarUtilizadoresRouteImport.update({
     id: '/utilizadores',
     path: '/utilizadores',
+    getParentRoute: () => AuthenticatedWebinarRoute,
+  } as any)
+const AuthenticatedWebinarVendasRoute =
+  AuthenticatedWebinarVendasRouteImport.update({
+    id: '/vendas',
+    path: '/vendas',
     getParentRoute: () => AuthenticatedWebinarRoute,
   } as any)
 const AdminFinanceiroIndexRoute = AdminFinanceiroIndexRouteImport.update({
@@ -859,6 +861,11 @@ const ApiRealtimeSessionRoute = ApiRealtimeSessionRouteImport.update({
   path: '/api/realtime/session',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiVoiceReenviarAcessoRoute = ApiVoiceReenviarAcessoRouteImport.update({
+  id: '/api/voice/reenviar-acesso',
+  path: '/api/voice/reenviar-acesso',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppAcademiaCourseIdIndexRoute =
   AppAcademiaCourseIdIndexRouteImport.update({
     id: '/',
@@ -887,6 +894,12 @@ const AppFerramentasStudioIndexRoute =
   AppFerramentasStudioIndexRouteImport.update({
     id: '/',
     path: '/',
+    getParentRoute: () => AppFerramentasStudioRoute,
+  } as any)
+const AppFerramentasStudioAnuncioRoute =
+  AppFerramentasStudioAnuncioRouteImport.update({
+    id: '/anuncio',
+    path: '/anuncio',
     getParentRoute: () => AppFerramentasStudioRoute,
   } as any)
 const AppFerramentasStudioAvataresRoute =
@@ -1312,8 +1325,8 @@ export interface FileRoutesByFullPath {
   '/comercial/vendas': typeof AuthenticatedComercialVendasRoute
   '/webinar/ao-vivo': typeof AuthenticatedWebinarAoVivoRoute
   '/webinar/mmpay': typeof AuthenticatedWebinarMmpayRoute
-  '/webinar/vendas': typeof AuthenticatedWebinarVendasRoute
   '/webinar/utilizadores': typeof AuthenticatedWebinarUtilizadoresRoute
+  '/webinar/vendas': typeof AuthenticatedWebinarVendasRoute
   '/admin/financeiro/catalogo': typeof AdminFinanceiroCatalogoRoute
   '/admin/financeiro/cobrancas': typeof AdminFinanceiroCobrancasRoute
   '/admin/financeiro/cupoes': typeof AdminFinanceiroCupoesRoute
@@ -1326,6 +1339,7 @@ export interface FileRoutesByFullPath {
   '/api/knowledge/search': typeof ApiKnowledgeSearchRoute
   '/api/public/studio-thumb': typeof ApiPublicStudioThumbRoute
   '/api/realtime/session': typeof ApiRealtimeSessionRoute
+  '/api/voice/reenviar-acesso': typeof ApiVoiceReenviarAcessoRoute
   '/academia/': typeof AppAcademiaIndexRoute
   '/ajuda/': typeof AppAjudaIndexRoute
   '/jade/': typeof AppJadeIndexRoute
@@ -1336,6 +1350,7 @@ export interface FileRoutesByFullPath {
   '/admin/lives/': typeof AdminLivesIndexRoute
   '/academia/$courseId/$lessonId': typeof AppAcademiaCourseIdLessonIdRoute
   '/ferramentas/product-lab/$productId': typeof AppFerramentasProductLabProductIdRoute
+  '/ferramentas/studio/anuncio': typeof AppFerramentasStudioAnuncioRoute
   '/ferramentas/studio/avatares': typeof AppFerramentasStudioAvataresRoute
   '/ferramentas/studio/criativos': typeof AppFerramentasStudioCriativosRoute
   '/ferramentas/studio/imagens': typeof AppFerramentasStudioImagensRoute
@@ -1488,8 +1503,8 @@ export interface FileRoutesByTo {
   '/comercial/vendas': typeof AuthenticatedComercialVendasRoute
   '/webinar/ao-vivo': typeof AuthenticatedWebinarAoVivoRoute
   '/webinar/mmpay': typeof AuthenticatedWebinarMmpayRoute
-  '/webinar/vendas': typeof AuthenticatedWebinarVendasRoute
   '/webinar/utilizadores': typeof AuthenticatedWebinarUtilizadoresRoute
+  '/webinar/vendas': typeof AuthenticatedWebinarVendasRoute
   '/admin/financeiro/catalogo': typeof AdminFinanceiroCatalogoRoute
   '/admin/financeiro/cobrancas': typeof AdminFinanceiroCobrancasRoute
   '/admin/financeiro/cupoes': typeof AdminFinanceiroCupoesRoute
@@ -1502,6 +1517,7 @@ export interface FileRoutesByTo {
   '/api/knowledge/search': typeof ApiKnowledgeSearchRoute
   '/api/public/studio-thumb': typeof ApiPublicStudioThumbRoute
   '/api/realtime/session': typeof ApiRealtimeSessionRoute
+  '/api/voice/reenviar-acesso': typeof ApiVoiceReenviarAcessoRoute
   '/academia': typeof AppAcademiaIndexRoute
   '/ajuda': typeof AppAjudaIndexRoute
   '/jade': typeof AppJadeIndexRoute
@@ -1512,6 +1528,7 @@ export interface FileRoutesByTo {
   '/admin/lives': typeof AdminLivesIndexRoute
   '/academia/$courseId/$lessonId': typeof AppAcademiaCourseIdLessonIdRoute
   '/ferramentas/product-lab/$productId': typeof AppFerramentasProductLabProductIdRoute
+  '/ferramentas/studio/anuncio': typeof AppFerramentasStudioAnuncioRoute
   '/ferramentas/studio/avatares': typeof AppFerramentasStudioAvataresRoute
   '/ferramentas/studio/criativos': typeof AppFerramentasStudioCriativosRoute
   '/ferramentas/studio/imagens': typeof AppFerramentasStudioImagensRoute
@@ -1677,8 +1694,8 @@ export interface FileRoutesById {
   '/_authenticated/comercial/vendas': typeof AuthenticatedComercialVendasRoute
   '/_authenticated/webinar/ao-vivo': typeof AuthenticatedWebinarAoVivoRoute
   '/_authenticated/webinar/mmpay': typeof AuthenticatedWebinarMmpayRoute
-  '/_authenticated/webinar/vendas': typeof AuthenticatedWebinarVendasRoute
   '/_authenticated/webinar/utilizadores': typeof AuthenticatedWebinarUtilizadoresRoute
+  '/_authenticated/webinar/vendas': typeof AuthenticatedWebinarVendasRoute
   '/admin/financeiro/catalogo': typeof AdminFinanceiroCatalogoRoute
   '/admin/financeiro/cobrancas': typeof AdminFinanceiroCobrancasRoute
   '/admin/financeiro/cupoes': typeof AdminFinanceiroCupoesRoute
@@ -1691,6 +1708,7 @@ export interface FileRoutesById {
   '/api/knowledge/search': typeof ApiKnowledgeSearchRoute
   '/api/public/studio-thumb': typeof ApiPublicStudioThumbRoute
   '/api/realtime/session': typeof ApiRealtimeSessionRoute
+  '/api/voice/reenviar-acesso': typeof ApiVoiceReenviarAcessoRoute
   '/_app/academia/': typeof AppAcademiaIndexRoute
   '/_app/ajuda/': typeof AppAjudaIndexRoute
   '/_app/jade/': typeof AppJadeIndexRoute
@@ -1701,6 +1719,7 @@ export interface FileRoutesById {
   '/admin/lives/': typeof AdminLivesIndexRoute
   '/_app/academia/$courseId/$lessonId': typeof AppAcademiaCourseIdLessonIdRoute
   '/_app/ferramentas/product-lab/$productId': typeof AppFerramentasProductLabProductIdRoute
+  '/_app/ferramentas/studio/anuncio': typeof AppFerramentasStudioAnuncioRoute
   '/_app/ferramentas/studio/avatares': typeof AppFerramentasStudioAvataresRoute
   '/_app/ferramentas/studio/criativos': typeof AppFerramentasStudioCriativosRoute
   '/_app/ferramentas/studio/imagens': typeof AppFerramentasStudioImagensRoute
@@ -1865,8 +1884,8 @@ export interface FileRouteTypes {
     | '/comercial/vendas'
     | '/webinar/ao-vivo'
     | '/webinar/mmpay'
-    | '/webinar/vendas'
     | '/webinar/utilizadores'
+    | '/webinar/vendas'
     | '/admin/financeiro/catalogo'
     | '/admin/financeiro/cobrancas'
     | '/admin/financeiro/cupoes'
@@ -1879,6 +1898,7 @@ export interface FileRouteTypes {
     | '/api/knowledge/search'
     | '/api/public/studio-thumb'
     | '/api/realtime/session'
+    | '/api/voice/reenviar-acesso'
     | '/academia/'
     | '/ajuda/'
     | '/jade/'
@@ -1889,6 +1909,7 @@ export interface FileRouteTypes {
     | '/admin/lives/'
     | '/academia/$courseId/$lessonId'
     | '/ferramentas/product-lab/$productId'
+    | '/ferramentas/studio/anuncio'
     | '/ferramentas/studio/avatares'
     | '/ferramentas/studio/criativos'
     | '/ferramentas/studio/imagens'
@@ -2041,8 +2062,8 @@ export interface FileRouteTypes {
     | '/comercial/vendas'
     | '/webinar/ao-vivo'
     | '/webinar/mmpay'
-    | '/webinar/vendas'
     | '/webinar/utilizadores'
+    | '/webinar/vendas'
     | '/admin/financeiro/catalogo'
     | '/admin/financeiro/cobrancas'
     | '/admin/financeiro/cupoes'
@@ -2055,6 +2076,7 @@ export interface FileRouteTypes {
     | '/api/knowledge/search'
     | '/api/public/studio-thumb'
     | '/api/realtime/session'
+    | '/api/voice/reenviar-acesso'
     | '/academia'
     | '/ajuda'
     | '/jade'
@@ -2065,6 +2087,7 @@ export interface FileRouteTypes {
     | '/admin/lives'
     | '/academia/$courseId/$lessonId'
     | '/ferramentas/product-lab/$productId'
+    | '/ferramentas/studio/anuncio'
     | '/ferramentas/studio/avatares'
     | '/ferramentas/studio/criativos'
     | '/ferramentas/studio/imagens'
@@ -2229,8 +2252,8 @@ export interface FileRouteTypes {
     | '/_authenticated/comercial/vendas'
     | '/_authenticated/webinar/ao-vivo'
     | '/_authenticated/webinar/mmpay'
-    | '/_authenticated/webinar/vendas'
     | '/_authenticated/webinar/utilizadores'
+    | '/_authenticated/webinar/vendas'
     | '/admin/financeiro/catalogo'
     | '/admin/financeiro/cobrancas'
     | '/admin/financeiro/cupoes'
@@ -2243,6 +2266,7 @@ export interface FileRouteTypes {
     | '/api/knowledge/search'
     | '/api/public/studio-thumb'
     | '/api/realtime/session'
+    | '/api/voice/reenviar-acesso'
     | '/_app/academia/'
     | '/_app/ajuda/'
     | '/_app/jade/'
@@ -2253,6 +2277,7 @@ export interface FileRouteTypes {
     | '/admin/lives/'
     | '/_app/academia/$courseId/$lessonId'
     | '/_app/ferramentas/product-lab/$productId'
+    | '/_app/ferramentas/studio/anuncio'
     | '/_app/ferramentas/studio/avatares'
     | '/_app/ferramentas/studio/criativos'
     | '/_app/ferramentas/studio/imagens'
@@ -2348,6 +2373,7 @@ export interface RootRouteChildren {
   ApiKnowledgeSearchRoute: typeof ApiKnowledgeSearchRoute
   ApiPublicStudioThumbRoute: typeof ApiPublicStudioThumbRoute
   ApiRealtimeSessionRoute: typeof ApiRealtimeSessionRoute
+  ApiVoiceReenviarAcessoRoute: typeof ApiVoiceReenviarAcessoRoute
   ApiPublicCloudflareStreamWebhookRoute: typeof ApiPublicCloudflareStreamWebhookRoute
   ApiPublicCronCallRemindersRoute: typeof ApiPublicCronCallRemindersRoute
   ApiPublicHooksAiSpendCheckRoute: typeof ApiPublicHooksAiSpendCheckRoute
@@ -3170,18 +3196,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWebinarMmpayRouteImport
       parentRoute: typeof AuthenticatedWebinarRoute
     }
-    '/_authenticated/webinar/vendas': {
-      id: '/_authenticated/webinar/vendas'
-      path: '/vendas'
-      fullPath: '/webinar/vendas'
-      preLoaderRoute: typeof AuthenticatedWebinarVendasRouteImport
-      parentRoute: typeof AuthenticatedWebinarRoute
-    }
     '/_authenticated/webinar/utilizadores': {
       id: '/_authenticated/webinar/utilizadores'
       path: '/utilizadores'
       fullPath: '/webinar/utilizadores'
       preLoaderRoute: typeof AuthenticatedWebinarUtilizadoresRouteImport
+      parentRoute: typeof AuthenticatedWebinarRoute
+    }
+    '/_authenticated/webinar/vendas': {
+      id: '/_authenticated/webinar/vendas'
+      path: '/vendas'
+      fullPath: '/webinar/vendas'
+      preLoaderRoute: typeof AuthenticatedWebinarVendasRouteImport
       parentRoute: typeof AuthenticatedWebinarRoute
     }
     '/admin/financeiro/': {
@@ -3282,6 +3308,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRealtimeSessionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/voice/reenviar-acesso': {
+      id: '/api/voice/reenviar-acesso'
+      path: '/api/voice/reenviar-acesso'
+      fullPath: '/api/voice/reenviar-acesso'
+      preLoaderRoute: typeof ApiVoiceReenviarAcessoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_app/academia/$courseId/': {
       id: '/_app/academia/$courseId/'
       path: '/'
@@ -3315,6 +3348,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/ferramentas/studio/'
       preLoaderRoute: typeof AppFerramentasStudioIndexRouteImport
+      parentRoute: typeof AppFerramentasStudioRoute
+    }
+    '/_app/ferramentas/studio/anuncio': {
+      id: '/_app/ferramentas/studio/anuncio'
+      path: '/anuncio'
+      fullPath: '/ferramentas/studio/anuncio'
+      preLoaderRoute: typeof AppFerramentasStudioAnuncioRouteImport
       parentRoute: typeof AppFerramentasStudioRoute
     }
     '/_app/ferramentas/studio/avatares': {
@@ -3760,16 +3800,16 @@ const AuthenticatedComercialRouteWithChildren =
 interface AuthenticatedWebinarRouteChildren {
   AuthenticatedWebinarAoVivoRoute: typeof AuthenticatedWebinarAoVivoRoute
   AuthenticatedWebinarMmpayRoute: typeof AuthenticatedWebinarMmpayRoute
-  AuthenticatedWebinarVendasRoute: typeof AuthenticatedWebinarVendasRoute
   AuthenticatedWebinarUtilizadoresRoute: typeof AuthenticatedWebinarUtilizadoresRoute
+  AuthenticatedWebinarVendasRoute: typeof AuthenticatedWebinarVendasRoute
   AuthenticatedWebinarIndexRoute: typeof AuthenticatedWebinarIndexRoute
 }
 
 const AuthenticatedWebinarRouteChildren: AuthenticatedWebinarRouteChildren = {
   AuthenticatedWebinarAoVivoRoute: AuthenticatedWebinarAoVivoRoute,
   AuthenticatedWebinarMmpayRoute: AuthenticatedWebinarMmpayRoute,
-  AuthenticatedWebinarVendasRoute: AuthenticatedWebinarVendasRoute,
   AuthenticatedWebinarUtilizadoresRoute: AuthenticatedWebinarUtilizadoresRoute,
+  AuthenticatedWebinarVendasRoute: AuthenticatedWebinarVendasRoute,
   AuthenticatedWebinarIndexRoute: AuthenticatedWebinarIndexRoute,
 }
 
@@ -3823,6 +3863,7 @@ const AppAcademiaRouteWithChildren = AppAcademiaRoute._addFileChildren(
 )
 
 interface AppFerramentasStudioRouteChildren {
+  AppFerramentasStudioAnuncioRoute: typeof AppFerramentasStudioAnuncioRoute
   AppFerramentasStudioAvataresRoute: typeof AppFerramentasStudioAvataresRoute
   AppFerramentasStudioCriativosRoute: typeof AppFerramentasStudioCriativosRoute
   AppFerramentasStudioImagensRoute: typeof AppFerramentasStudioImagensRoute
@@ -3835,6 +3876,7 @@ interface AppFerramentasStudioRouteChildren {
 }
 
 const AppFerramentasStudioRouteChildren: AppFerramentasStudioRouteChildren = {
+  AppFerramentasStudioAnuncioRoute: AppFerramentasStudioAnuncioRoute,
   AppFerramentasStudioAvataresRoute: AppFerramentasStudioAvataresRoute,
   AppFerramentasStudioCriativosRoute: AppFerramentasStudioCriativosRoute,
   AppFerramentasStudioImagensRoute: AppFerramentasStudioImagensRoute,
@@ -4087,6 +4129,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiKnowledgeSearchRoute: ApiKnowledgeSearchRoute,
   ApiPublicStudioThumbRoute: ApiPublicStudioThumbRoute,
   ApiRealtimeSessionRoute: ApiRealtimeSessionRoute,
+  ApiVoiceReenviarAcessoRoute: ApiVoiceReenviarAcessoRoute,
   ApiPublicCloudflareStreamWebhookRoute: ApiPublicCloudflareStreamWebhookRoute,
   ApiPublicCronCallRemindersRoute: ApiPublicCronCallRemindersRoute,
   ApiPublicHooksAiSpendCheckRoute: ApiPublicHooksAiSpendCheckRoute,

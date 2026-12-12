@@ -6,20 +6,28 @@ import { SALE_ACCESS_ACTOR_PER_HOUR, SALE_ACCESS_PER_HOUR } from "./sale-access-
  * Recusa contas da equipa. Limites: 3 por aluno por hora (somando as duas páginas) e 30 por pessoa da equipa.
  * Regista em email_log (kind = logKind) e admin_action_log (actor_id). A palavra-passe nunca sai daqui.
  */
+/** Erro com código, para quem chama (ex.: o agente de voz) saber porque falhou sem ler a mensagem. */
+export class AccessResendError extends Error {
+  constructor(public code: "team_account" | "user_limit" | "actor_limit" | "password_failed" | "email_failed", message: string) { super(message); }
+}
+
 export async function resendAccessToUser(input: {
-  actorId: string; userId: string; email: string; name: string | null;
-  logKind: "sale_access_resend" | "member_access_resend"; ref: string; action: string; extra?: Record<string, unknown>;
+  /** Quem pediu; null = agente de voz (sem pessoa da equipa, sem limite por pessoa). */
+  actorId: string | null; actorEmail?: string; userId: string; email: string; name: string | null;
+  logKind: "sale_access_resend" | "member_access_resend" | "voice_access_resend"; ref: string; action: string; extra?: Record<string, unknown>;
 }): Promise<{ email: string }> {
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
   const [byUser, byActor, roles] = await Promise.all([
-    db.from("email_log").select("id", { count: "exact", head: true }).in("kind", ["sale_access_resend", "member_access_resend"]).eq("user_id", input.userId).eq("status", "sent").gte("sent_at", since),
-    db.from("admin_action_log").select("id", { count: "exact", head: true }).in("action", ["sale.resend_access", "member.resend_access"]).eq("actor_id", input.actorId).gte("created_at", since),
+    db.from("email_log").select("id", { count: "exact", head: true }).in("kind", ["sale_access_resend", "member_access_resend", "voice_access_resend"]).eq("user_id", input.userId).eq("status", "sent").gte("sent_at", since),
+    input.actorId
+      ? db.from("admin_action_log").select("id", { count: "exact", head: true }).in("action", ["sale.resend_access", "member.resend_access"]).eq("actor_id", input.actorId).gte("created_at", since)
+      : Promise.resolve({ count: 0 }),
     db.from("user_roles").select("role").eq("user_id", input.userId),
   ]);
-  if (roles.data?.some(r => r.role !== "user")) throw new Error("Esta conta é da equipa: a palavra-passe não muda por aqui.");
-  if ((byUser.count ?? 0) >= SALE_ACCESS_PER_HOUR) throw new Error(`Já reenviaste o acesso a este aluno ${SALE_ACCESS_PER_HOUR} vezes na última hora. Espera um pouco.`);
-  if ((byActor.count ?? 0) >= SALE_ACCESS_ACTOR_PER_HOUR) throw new Error("Chegaste ao limite de reenvios por hora. Espera um pouco.");
+  if (roles.data?.some(r => r.role !== "user")) throw new AccessResendError("team_account", "Esta conta é da equipa: a palavra-passe não muda por aqui.");
+  if ((byUser.count ?? 0) >= SALE_ACCESS_PER_HOUR) throw new AccessResendError("user_limit", `Já reenviaste o acesso a este aluno ${SALE_ACCESS_PER_HOUR} vezes na última hora. Espera um pouco.`);
+  if ((byActor.count ?? 0) >= SALE_ACCESS_ACTOR_PER_HOUR) throw new AccessResendError("actor_limit", "Chegaste ao limite de reenvios por hora. Espera um pouco.");
 
   let name = input.name;
   if (!name) {
@@ -27,7 +35,7 @@ export async function resendAccessToUser(input: {
     name = prof?.display_name ?? null;
   }
   const { resetMemberPassword, sendNewMemberAccess } = await import("@/lib/member-onboarding.server");
-  const password = await resetMemberPassword(db, input.userId).catch(() => { throw new Error("Não foi possível criar uma palavra-passe nova. Tenta outra vez."); });
+  const password = await resetMemberPassword(db, input.userId).catch(() => { throw new AccessResendError("password_failed", "Não foi possível criar uma palavra-passe nova. Tenta outra vez."); });
   let sent = false;
   let failure: string | null = null;
   try {
@@ -43,8 +51,8 @@ export async function resendAccessToUser(input: {
   }
   await Promise.all([
     db.from("email_log").insert({ kind: input.logKind, ref: input.ref, recipient: input.email, user_id: input.userId, status: sent ? "sent" : "failed", error: failure }),
-    db.from("admin_action_log").insert({ actor_id: input.actorId, action: input.action, entity_type: "user", entity_id: input.userId, after: { email: input.email, sent, password_reset: true, ...input.extra } as never }),
+    db.from("admin_action_log").insert({ actor_id: input.actorId, actor_email: input.actorEmail ?? null, action: input.action, entity_type: "user", entity_id: input.userId, after: { email: input.email, sent, password_reset: true, ...input.extra } as never }),
   ]);
-  if (!sent) throw new Error("A palavra-passe foi renovada, mas o email não saiu. Tenta outra vez daqui a pouco.");
+  if (!sent) throw new AccessResendError("email_failed", "A palavra-passe foi renovada, mas o email não saiu. Tenta outra vez daqui a pouco.");
   return { email: input.email };
 }
