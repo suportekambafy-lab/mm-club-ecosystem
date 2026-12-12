@@ -121,6 +121,7 @@ import { Route as AuthenticatedWebinarIndexRouteImport } from './routes/_authent
 import { Route as AuthenticatedWebinarAoVivoRouteImport } from './routes/_authenticated/webinar.ao-vivo'
 import { Route as AuthenticatedWebinarMmpayRouteImport } from './routes/_authenticated/webinar.mmpay'
 import { Route as AuthenticatedWebinarVendasRouteImport } from './routes/_authenticated/webinar.vendas'
+import { Route as AuthenticatedWebinarUtilizadoresRouteImport } from './routes/_authenticated/webinar.utilizadores'
 import { Route as AdminFinanceiroIndexRouteImport } from './routes/admin.financeiro.index'
 import { Route as AdminFinanceiroCatalogoRouteImport } from './routes/admin.financeiro.catalogo'
 import { Route as AdminFinanceiroCobrancasRouteImport } from './routes/admin.financeiro.cobrancas'
@@ -779,6 +780,12 @@ const AuthenticatedWebinarVendasRoute =
     path: '/vendas',
     getParentRoute: () => AuthenticatedWebinarRoute,
   } as any)
+const AuthenticatedWebinarUtilizadoresRoute =
+  AuthenticatedWebinarUtilizadoresRouteImport.update({
+    id: '/utilizadores',
+    path: '/utilizadores',
+    getParentRoute: () => AuthenticatedWebinarRoute,
+  } as any)
 const AdminFinanceiroIndexRoute = AdminFinanceiroIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -1306,6 +1313,7 @@ export interface FileRoutesByFullPath {
   '/webinar/ao-vivo': typeof AuthenticatedWebinarAoVivoRoute
   '/webinar/mmpay': typeof AuthenticatedWebinarMmpayRoute
   '/webinar/vendas': typeof AuthenticatedWebinarVendasRoute
+  '/webinar/utilizadores': typeof AuthenticatedWebinarUtilizadoresRoute
   '/admin/financeiro/catalogo': typeof AdminFinanceiroCatalogoRoute
   '/admin/financeiro/cobrancas': typeof AdminFinanceiroCobrancasRoute
   '/admin/financeiro/cupoes': typeof AdminFinanceiroCupoesRoute
@@ -1481,6 +1489,7 @@ export interface FileRoutesByTo {
   '/webinar/ao-vivo': typeof AuthenticatedWebinarAoVivoRoute
   '/webinar/mmpay': typeof AuthenticatedWebinarMmpayRoute
   '/webinar/vendas': typeof AuthenticatedWebinarVendasRoute
+  '/webinar/utilizadores': typeof AuthenticatedWebinarUtilizadoresRoute
   '/admin/financeiro/catalogo': typeof AdminFinanceiroCatalogoRoute
   '/admin/financeiro/cobrancas': typeof AdminFinanceiroCobrancasRoute
   '/admin/financeiro/cupoes': typeof AdminFinanceiroCupoesRoute
@@ -1669,6 +1678,7 @@ export interface FileRoutesById {
   '/_authenticated/webinar/ao-vivo': typeof AuthenticatedWebinarAoVivoRoute
   '/_authenticated/webinar/mmpay': typeof AuthenticatedWebinarMmpayRoute
   '/_authenticated/webinar/vendas': typeof AuthenticatedWebinarVendasRoute
+  '/_authenticated/webinar/utilizadores': typeof AuthenticatedWebinarUtilizadoresRoute
   '/admin/financeiro/catalogo': typeof AdminFinanceiroCatalogoRoute
   '/admin/financeiro/cobrancas': typeof AdminFinanceiroCobrancasRoute
   '/admin/financeiro/cupoes': typeof AdminFinanceiroCupoesRoute
@@ -1856,6 +1866,7 @@ export interface FileRouteTypes {
     | '/webinar/ao-vivo'
     | '/webinar/mmpay'
     | '/webinar/vendas'
+    | '/webinar/utilizadores'
     | '/admin/financeiro/catalogo'
     | '/admin/financeiro/cobrancas'
     | '/admin/financeiro/cupoes'
@@ -2031,6 +2042,7 @@ export interface FileRouteTypes {
     | '/webinar/ao-vivo'
     | '/webinar/mmpay'
     | '/webinar/vendas'
+    | '/webinar/utilizadores'
     | '/admin/financeiro/catalogo'
     | '/admin/financeiro/cobrancas'
     | '/admin/financeiro/cupoes'
@@ -2218,6 +2230,7 @@ export interface FileRouteTypes {
     | '/_authenticated/webinar/ao-vivo'
     | '/_authenticated/webinar/mmpay'
     | '/_authenticated/webinar/vendas'
+    | '/_authenticated/webinar/utilizadores'
     | '/admin/financeiro/catalogo'
     | '/admin/financeiro/cobrancas'
     | '/admin/financeiro/cupoes'
@@ -3164,6 +3177,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWebinarVendasRouteImport
       parentRoute: typeof AuthenticatedWebinarRoute
     }
+    '/_authenticated/webinar/utilizadores': {
+      id: '/_authenticated/webinar/utilizadores'
+      path: '/utilizadores'
+      fullPath: '/webinar/utilizadores'
+      preLoaderRoute: typeof AuthenticatedWebinarUtilizadoresRouteImport
+      parentRoute: typeof AuthenticatedWebinarRoute
+    }
     '/admin/financeiro/': {
       id: '/admin/financeiro/'
       path: '/'
@@ -3741,6 +3761,7 @@ interface AuthenticatedWebinarRouteChildren {
   AuthenticatedWebinarAoVivoRoute: typeof AuthenticatedWebinarAoVivoRoute
   AuthenticatedWebinarMmpayRoute: typeof AuthenticatedWebinarMmpayRoute
   AuthenticatedWebinarVendasRoute: typeof AuthenticatedWebinarVendasRoute
+  AuthenticatedWebinarUtilizadoresRoute: typeof AuthenticatedWebinarUtilizadoresRoute
   AuthenticatedWebinarIndexRoute: typeof AuthenticatedWebinarIndexRoute
 }
 
@@ -3748,6 +3769,7 @@ const AuthenticatedWebinarRouteChildren: AuthenticatedWebinarRouteChildren = {
   AuthenticatedWebinarAoVivoRoute: AuthenticatedWebinarAoVivoRoute,
   AuthenticatedWebinarMmpayRoute: AuthenticatedWebinarMmpayRoute,
   AuthenticatedWebinarVendasRoute: AuthenticatedWebinarVendasRoute,
+  AuthenticatedWebinarUtilizadoresRoute: AuthenticatedWebinarUtilizadoresRoute,
   AuthenticatedWebinarIndexRoute: AuthenticatedWebinarIndexRoute,
 }
 

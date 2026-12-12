@@ -60,15 +60,8 @@ export const resendAccessEmail = createServerFn({ method: "POST" }).middleware([
   if (user.error || !user.data.user?.email) throw new Error("Utilizador não encontrado ou sem email.");
   const email = user.data.user.email;
   const name = (user.data.user.user_metadata?.display_name as string | undefined) || null;
-  const { resetMemberPassword, sendNewMemberAccess } = await import("@/lib/member-onboarding.server");
-  const password = await resetMemberPassword(db, data.userId).catch(() => { throw new Error("Não foi possível criar uma nova palavra-passe. Tenta novamente."); });
-  try {
-    const result = await sendNewMemberAccess({ email, name, password, eventId: `resend-${data.userId}-${Date.now()}` });
-    if (!result.sent) throw new Error("suppressed");
-  } catch (sendError) {
-    console.error("[member.resend_access] falha no envio", data.userId, sendError);
-    throw new Error("A palavra-passe foi renovada, mas o email não saiu. Tenta novamente.");
-  }
-  await db.from("admin_action_log").insert({ actor_id: context.userId, action: "member.resend_access", entity_type: "user", entity_id: data.userId, after: { email, password_reset: true } });
+  // Mesmas regras do "Reenviar acesso" das Vendas: recusa a equipa, limite por hora, email_log + admin_action_log.
+  const { resendAccessToUser } = await import("./access-resend.server");
+  await resendAccessToUser({ actorId: context.userId, userId: data.userId, email, name, logKind: "member_access_resend", ref: `user:${data.userId}`, action: "member.resend_access" });
   return { ok: true, email };
 });

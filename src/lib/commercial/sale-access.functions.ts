@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { SALE_ACCESS_PER_HOUR, SALE_ACCESS_ACTOR_PER_HOUR, saleAccessRef } from "./sale-access-rules";
+import { saleAccessRef } from "./sale-access-rules";
 
 const schema = z.object({ kind: z.enum(["mmpay", "lead", "charge"]), id: z.string().uuid() });
 
@@ -37,47 +37,13 @@ export const resendSaleAccess = createServerFn({ method: "POST" })
     email = (email ?? "").trim().toLowerCase();
     if (!email || !email.includes("@")) throw new Error("Esta venda não tem email do aluno.");
 
-    // 2. Limites: poucos reenvios por venda e por pessoa, na última hora.
-    const ref = saleAccessRef(data.kind, data.id);
-    const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-    const [bySale, byActor] = await Promise.all([
-      db.from("email_log").select("id", { count: "exact", head: true }).eq("kind", "sale_access_resend").eq("ref", ref).eq("status", "sent").gte("sent_at", since),
-      db.from("admin_action_log").select("id", { count: "exact", head: true }).eq("action", "sale.resend_access").eq("actor_id", context.userId).gte("created_at", since),
-    ]);
-    if ((bySale.count ?? 0) >= SALE_ACCESS_PER_HOUR) throw new Error(`Já reenviaste o acesso desta venda ${SALE_ACCESS_PER_HOUR} vezes na última hora. Espera um pouco.`);
-    if ((byActor.count ?? 0) >= SALE_ACCESS_ACTOR_PER_HOUR) throw new Error("Chegaste ao limite de reenvios por hora. Espera um pouco.");
-
-    // 3. A conta do aluno. Contas da equipa nunca mudam de palavra-passe por aqui.
+    // 2. A conta do aluno; o resto (equipa, limites, palavra-passe, email, registo) é igual em Utilizadores.
     const { findUserIdByEmail } = await import("@/lib/billing/guest.server");
     const userId = await findUserIdByEmail(email);
     if (!userId) throw new Error("Este cliente ainda não tem conta no site com este email.");
-    const { data: roles } = await db.from("user_roles").select("role").eq("user_id", userId);
-    if (roles?.some(r => r.role !== "user")) throw new Error("Esta conta é da equipa: a palavra-passe não muda por aqui.");
-    if (!name) {
-      const { data: prof } = await db.from("profiles").select("display_name").eq("id", userId).maybeSingle();
-      name = prof?.display_name ?? null;
-    }
-
-    // 4. Palavra-passe nova e o mesmo email de boas-vindas.
-    const { resetMemberPassword, sendNewMemberAccess } = await import("@/lib/member-onboarding.server");
-    const password = await resetMemberPassword(db, userId).catch(() => { throw new Error("Não foi possível criar uma palavra-passe nova. Tenta outra vez."); });
-    let sent = false;
-    let failure: string | null = null;
-    try {
-      const result = await sendNewMemberAccess({
-        email, name, password, eventId: `sale-resend-${data.id}-${Date.now()}`,
-        accessDescription: "Voltámos a enviar-te os teus dados de acesso ao MM Club, com uma palavra-passe nova (a anterior deixou de funcionar).",
-      });
-      sent = result.sent;
-      if (!sent) failure = "suppressed";
-    } catch (e) {
-      failure = e instanceof Error ? e.message.slice(0, 300) : "erro";
-      console.error("[sale.resend_access] falha no envio", data.kind, data.id);
-    }
-    await Promise.all([
-      db.from("email_log").insert({ kind: "sale_access_resend", ref, recipient: email, user_id: userId, status: sent ? "sent" : "failed", error: failure }),
-      db.from("admin_action_log").insert({ actor_id: context.userId, action: "sale.resend_access", entity_type: "user", entity_id: userId, after: { email, sale_kind: data.kind, sale_id: data.id, sent, password_reset: true } }),
-    ]);
-    if (!sent) throw new Error("A palavra-passe foi renovada, mas o email não saiu. Tenta outra vez daqui a pouco.");
-    return { ok: true, email };
+    const { resendAccessToUser } = await import("./access-resend.server");
+    return { ok: true, ...(await resendAccessToUser({
+      actorId: context.userId, userId, email, name, logKind: "sale_access_resend", ref: saleAccessRef(data.kind, data.id),
+      action: "sale.resend_access", extra: { sale_kind: data.kind, sale_id: data.id },
+    })) };
   });
