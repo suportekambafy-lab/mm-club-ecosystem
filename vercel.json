@@ -18,6 +18,10 @@
     {
       "path": "/api/public/hooks/lives-egress-guard",
       "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/public/hooks/workshop-seq-tick",
+      "schedule": "*/5 * * * *"
     }
   ]
 }

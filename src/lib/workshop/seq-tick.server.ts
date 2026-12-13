@@ -1,0 +1,155 @@
+/**
+ * Sequência automática de emails do Workshop Marca Milionária (pedido do victor, 13/12/2026).
+ * Corre de 5 em 5 minutos (Vercel Cron). Para cada inscrição vê que email está "na hora"
+ * e envia-o uma única vez (email_log kind workshop_seq_N). Sessões de 13/12 ou antes ficam de fora
+ * (essas tiveram envio manual). Para desligar: WORKSHOP_SEQ_DISABLED=1 na Vercel.
+ */
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { WORKSHOP_SEQ_EMAILS } from "./seq-emails";
+
+const FROM = "Victor Muabi <geral@mmclub.pt>";
+const FIRST_SESSION = "2026-12-14";
+const CHECKOUT_CODE = "8hdsbqe6";
+const MIN = 60_000;
+const H = 60 * MIN;
+
+type Res = { email: string; full_name: string; session_date: string; session_time: string; session_at: string; created_at: string };
+
+function firstName(full: string | null | undefined): string {
+  const f = (full ?? "").trim().split(/\s+/)[0] ?? "";
+  if (!f) return "amigo(a)";
+  return f.charAt(0).toUpperCase() + f.slice(1).toLowerCase();
+}
+function esc(s: string) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function dataSessao(sessionAt: Date): string {
+  return new Intl.DateTimeFormat("pt-PT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Lisbon" }).format(sessionAt);
+}
+
+/** Que email (1–10) está na hora para esta inscrição, ou null. */
+export function dueEmail(r: Res, now: number, hasGroup: boolean): string[] {
+  const start = new Date(r.session_at).getTime();
+  const created = new Date(r.created_at).getTime();
+  const [hh, mm] = r.session_time.split(":").map(Number);
+  const day08 = start - ((hh - 8) * 60 + mm) * MIN; // 08:00 de Lisboa no dia da sessão
+  const due: string[] = [];
+  const within = (from: number, to: number) => now >= from && now < to;
+  if (within(created, start)) due.push(hasGroup ? "1" : "1b");
+  if (hasGroup && within(created + 30 * MIN, created + 3 * H) && start - now >= 90 * MIN) due.push("2");
+  if (created < day08 && within(day08, day08 + 4 * H) && now < start - 60 * MIN) due.push("3");
+  if (within(start - 60 * MIN, start)) due.push("4");
+  if (within(start, start + 10 * MIN)) due.push("5");
+  if (within(start + 15 * MIN, start + 30 * MIN)) due.push("6");
+  if (within(start + 2 * H, start + 12 * H)) due.push("7");
+  if (within(day08 + 26 * H, day08 + 36 * H)) due.push("8");
+  if (within(day08 + 50 * H, day08 + 60 * H)) due.push("9");
+  if (within(day08 + 74 * H, day08 + 84 * H)) due.push("10");
+  return due;
+}
+
+const OFFER = new Set(["7", "8", "9", "10"]);
+
+export async function runWorkshopSeqTick(opts: { dryRun?: boolean } = {}) {
+  if (process.env.WORKSHOP_SEQ_DISABLED === "1") return { ok: true, disabled: true };
+  const now = Date.now();
+  const { data: rows, error } = await supabaseAdmin
+    .from("workshop_reservations" as never)
+    .select("email, full_name, session_date, session_time, session_at, created_at")
+    .gte("session_date", FIRST_SESSION)
+    .gte("session_at", new Date(now - 5 * 24 * H).toISOString())
+    .lte("created_at", new Date(now).toISOString())
+    .order("created_at", { ascending: true })
+    .limit(10000);
+  if (error) return { ok: false, error: error.message };
+  const list = (rows ?? []) as unknown as Res[];
+
+  // Grupo VIP por sessão (DD/MM)
+  const groups = new Map<string, string | null>();
+  for (const d of new Set(list.map((r) => r.session_date))) {
+    const tag = `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+    const { data } = await supabaseAdmin.rpc("get_session_group_link" as never, { _session_tag: tag } as never);
+    groups.set(d, typeof data === "string" && data ? data : null);
+  }
+
+  // Quem já comprou (link MMpay da oferta)
+  const buyers = new Set<string>();
+  const { data: link } = await supabaseAdmin.from("mmpay_links").select("id").eq("code", CHECKOUT_CODE).maybeSingle();
+  if (link?.id) {
+    const { data: paid } = await supabaseAdmin.from("mmpay_payments").select("email").eq("link_id", link.id).eq("status", "paid").limit(10000);
+    for (const p of (paid ?? []) as Array<{ email: string | null }>) if (p.email) buyers.add(p.email.trim().toLowerCase());
+  }
+
+  // Candidatos (uma vez por email + tipo)
+  type Job = { key: string; to: string; ref: string; kind: string; vars: Record<string, string> };
+  const jobs = new Map<string, Job>();
+  for (const r of list) {
+    const to = (r.email ?? "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) continue;
+    const group = groups.get(r.session_date) ?? null;
+    for (const n of dueEmail(r, now, !!group)) {
+      if (OFFER.has(n) && buyers.has(to)) continue;
+      const kind = `workshop_seq_${n === "1b" ? "1" : n}`;
+      const ref = ["8", "9", "10"].includes(n) ? "oferta" : r.session_date;
+      const key = `${kind}|${ref}|${to}`;
+      if (jobs.has(key)) continue;
+      jobs.set(key, {
+        key, to, ref, kind,
+        vars: {
+          n,
+          primeiro_nome: firstName(r.full_name),
+          data_sessao: dataSessao(new Date(r.session_at)),
+          horario_sessao: `${r.session_time.replace(":", "h")} (hora de Lisboa)`,
+          link_grupo_vip: group ?? "",
+        },
+      });
+    }
+  }
+  if (jobs.size === 0) return { ok: true, due: 0, sent: 0 };
+
+  // Tirar quem já recebeu
+  const kinds = [...new Set([...jobs.values()].map((j) => j.kind))];
+  const { data: logged } = await supabaseAdmin
+    .from("email_log")
+    .select("recipient, kind, ref")
+    .in("kind", kinds)
+    .eq("status", "sent")
+    .limit(50000);
+  for (const l of (logged ?? []) as Array<{ recipient: string; kind: string; ref: string }>) {
+    jobs.delete(`${l.kind}|${l.ref}|${(l.recipient ?? "").toLowerCase()}`);
+  }
+  const pending = [...jobs.values()];
+  const byType: Record<string, number> = {};
+  for (const j of pending) byType[j.vars.n] = (byType[j.vars.n] ?? 0) + 1;
+  if (opts.dryRun || pending.length === 0) return { ok: true, due: pending.length, byType, sent: 0, dryRun: !!opts.dryRun };
+
+  const resendKey = process.env.RESEND_API_KEY;
+  if (!resendKey) return { ok: false, error: "missing_resend_key" };
+  let sent = 0;
+  const errors: string[] = [];
+  for (let i = 0; i < pending.length; i += 100) {
+    const chunk = pending.slice(i, i + 100);
+    const payload = chunk.map((j) => {
+      const t = WORKSHOP_SEQ_EMAILS[j.vars.n];
+      const fill = (s: string, html: boolean) =>
+        s.replace(/\{(primeiro_nome|data_sessao|horario_sessao|link_grupo_vip)\}/g, (_, k: string) => (html ? esc(j.vars[k]) : j.vars[k]));
+      return { from: FROM, to: [j.to], reply_to: "geral@mmclub.pt", subject: fill(t.subject, false), html: fill(t.html, true) };
+    });
+    const res = await fetch("https://api.resend.com/emails/batch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${resendKey}`, "x-mm-access-email": "1" },
+      body: JSON.stringify(payload),
+    });
+    const body = await res.text();
+    if (!res.ok || body.includes("safe-mode-")) {
+      errors.push(`${res.status}: ${body.slice(0, 300)}`);
+      continue;
+    }
+    sent += chunk.length;
+    await supabaseAdmin.from("email_log").insert(
+      chunk.map((j) => ({ user_id: null, recipient: j.to, kind: j.kind, ref: j.ref, status: "sent" })) as never,
+    );
+  }
+  console.log(`[workshop-seq] enviados=${sent} ${JSON.stringify(byType)} erros=${errors.length}`);
+  return { ok: errors.length === 0, due: pending.length, byType, sent, errors };
+}

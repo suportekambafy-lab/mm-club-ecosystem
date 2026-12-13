@@ -35,6 +35,10 @@ export const Route = createFileRoute("/api/public/hooks/workshop-live-emails")({
           return Response.json({ error: "not_found" }, { status: 404 });
         }
         const acao = url.searchParams.get("acao") ?? "contar";
+        if (acao === "seq") {
+          const { runWorkshopSeqTick } = await import("@/lib/workshop/seq-tick.server");
+          return Response.json(await runWorkshopSeqTick({ dryRun: true }));
+        }
         const n = Number(url.searchParams.get("n") ?? 0);
         const sessao = url.searchParams.get("sessao") ?? lisbonToday();
         if (!/^\d{4}-\d{2}-\d{2}$/.test(sessao)) return Response.json({ error: "sessao" }, { status: 400 });
