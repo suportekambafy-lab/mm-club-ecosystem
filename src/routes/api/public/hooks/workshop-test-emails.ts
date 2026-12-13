@@ -5,7 +5,6 @@
  * O destinatário é fixo: não há maneira de enviar para outra pessoa.
  */
 import { createFileRoute } from "@tanstack/react-router";
-import { SAFE_MODE_EMAIL_HEADER } from "@/lib/outbound-shim.server";
 
 const TO = "victormuabi20@gmail.com";
 const FROM = "Victor Muabi <geral@mmclub.pt>";
@@ -45,7 +44,7 @@ export const Route = createFileRoute("/api/public/hooks/workshop-test-emails")({
               "Content-Type": "application/json",
               Authorization: `Bearer ${resendKey}`,
               // Destinatário fixo (só o victor): passa o SAFE_MODE como os emails de acesso individuais.
-              [SAFE_MODE_EMAIL_HEADER]: "1",
+              "x-mm-access-email": "1",
             },
             body: payload,
           });
