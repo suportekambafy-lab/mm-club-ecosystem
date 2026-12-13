@@ -188,14 +188,19 @@ export const adminWorkshopOverview = createServerFn({ method: "GET" })
     await assertAdmin(context as any);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const db = supabaseAdmin as any;
-    let q = db
-      .from("workshop_reservations")
-      .select("id, full_name, email, phone, session_date, session_time, goal, utm_source, utm_campaign, created_at")
-      .order("created_at", { ascending: false })
-      .limit(500);
-    if (data.sessionDate) q = q.eq("session_date", data.sessionDate);
+    const baseCols = "id, full_name, email, phone, session_date, session_time, goal, utm_source, utm_campaign, created_at";
+    const listRows = (cols: string) => {
+      let q = db.from("workshop_reservations").select(cols).order("created_at", { ascending: false }).limit(500);
+      if (data.sessionDate) q = q.eq("session_date", data.sessionDate);
+      return q;
+    };
+    // attended_at vem da migração 0050; sem ela a lista continua a funcionar, só sem o badge.
+    const withAttendance = async () => {
+      const r = await listRows(`${baseCols}, attended_at`);
+      return r.error && /attended_at/i.test(r.error.message ?? "") ? listRows(baseCols) : r;
+    };
     const [rows, groups, settings] = await Promise.all([
-      q,
+      withAttendance(),
       db.from("workshop_group_links").select("id, session_tag, invite_url, notes, active, updated_at").limit(400),
       db.from("workshop_settings").select("whatsapp_number, seats_per_session").eq("id", 1).maybeSingle(),
     ]);
@@ -205,6 +210,7 @@ export const adminWorkshopOverview = createServerFn({ method: "GET" })
       reservations: (rows.data ?? []) as Array<{
         id: string; full_name: string; email: string; phone: string; session_date: string; session_time: string;
         goal: string | null; utm_source: string | null; utm_campaign: string | null; created_at: string;
+        attended_at?: string | null;
       }>,
       groups: (groups.data ?? []) as Array<{ id: string; session_tag: string; invite_url: string; notes: string | null; active: boolean; updated_at: string }>,
       settings: { whatsappNumber: settings.data?.whatsapp_number ?? "", seatsPerSession: Number(settings.data?.seats_per_session ?? 100) },

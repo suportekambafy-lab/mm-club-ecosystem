@@ -82,6 +82,7 @@ export function WorkshopAdminPage() {
     rows.forEach((r) => m.set(r.goal ?? "", (m.get(r.goal ?? "") ?? 0) + 1));
     return m;
   }, [rows]);
+  const attendedCount = useMemo(() => rows.filter((r) => r.attended_at).length, [rows]);
   const today = lisbonToday();
   // Da sessão mais próxima (hoje/amanhã) para a mais distante; as que já passaram ficam no fim.
   const groups = useMemo(() => {
@@ -185,7 +186,7 @@ export function WorkshopAdminPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-5">
           <div>
             <h2 className="font-semibold">Reservas {day ? `da sessão de ${sessionDayMonth(day)}` : "(todas, últimas 500)"}</h2>
-            <p className="text-sm text-muted-foreground">{q.isLoading ? "A carregar…" : `${rows.length} reserva${rows.length === 1 ? "" : "s"}`}{byGoal.size ? ` · ${WORKSHOP_GOALS.map((g) => `${g.label}: ${byGoal.get(g.id) ?? 0}`).join(" · ")}` : ""}</p>
+            <p className="text-sm text-muted-foreground">{q.isLoading ? "A carregar…" : `${rows.length} reserva${rows.length === 1 ? "" : "s"} · ${attendedCount} participa${attendedCount === 1 ? "ou" : "ram"} na live`}{byGoal.size ? ` · ${WORKSHOP_GOALS.map((g) => `${g.label}: ${byGoal.get(g.id) ?? 0}`).join(" · ")}` : ""}</p>
           </div>
           <div className="flex items-center gap-2">
             <Input type="date" value={day} onChange={(e) => setDay(e.target.value)} className="w-44" />
@@ -200,7 +201,15 @@ export function WorkshopAdminPage() {
             <tbody className="divide-y divide-border">
               {rows.map((r) => (
                 <tr key={r.id}>
-                  <td className="px-4 py-2.5 font-medium">{r.full_name}</td>
+                  <td className="px-4 py-2.5 font-medium">
+                    <span>{r.full_name}</span>
+                    {r.attended_at && (
+                      <span
+                        title={`Entrou na live (NovaWebinar) ${new Date(r.attended_at).toLocaleString("pt-PT", { timeZone: "Europe/Lisbon", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`}
+                        className="ml-2 inline-flex items-center rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400"
+                      >Participou</span>
+                    )}
+                  </td>
                   <td className="whitespace-nowrap px-4 py-2.5"><a className="text-primary hover:underline" href={`https://wa.me/${r.phone.replace(/\D/g, "")}`} target="_blank" rel="noreferrer">{r.phone}</a></td>
                   <td className="px-4 py-2.5">{r.email}</td>
                   <td className="whitespace-nowrap px-4 py-2.5">{sessionDayMonth(r.session_date)} {r.session_time}</td>
