@@ -98,11 +98,35 @@ export const commercialMembers = createServerFn({ method: "GET" }).middleware([r
     const matches = profiles.filter(p => !term
       || `${p.display_name ?? ""} ${emailMap.get(p.id) ?? ""} ${p.id}`.toLocaleLowerCase().includes(term)
       || (digits !== null && phoneEmails.has((emailMap.get(p.id) ?? "").trim().toLowerCase())));
-    const members = matches.slice(0, 100).map(p => {
+    // Telefone de cada utilizador mostrado (victor 13/12/2026, para o agente de voz ligar): pagamentos MMpay mais
+    // recentes, depois assinaturas, leads e a conta. Prefere um número com indicativo (+).
+    const shown = matches.slice(0, 100);
+    const phoneByEmail = new Map<string, string>();
+    {
+      const keys = [...new Set(shown.map(p => emailMap.get(p.id)).filter((e): e is string => Boolean(e)).flatMap(e => [e, e.trim().toLowerCase()]))];
+      const db3 = db as any;
+      const [pays, subs, leads] = keys.length ? await Promise.all([
+        db3.from("mmpay_payments").select("email, phone").in("email", keys).not("phone", "is", null).order("created_at", { ascending: false }).limit(2000),
+        db3.from("mmpay_subscriptions").select("customer_email, customer_phone").in("customer_email", keys).not("customer_phone", "is", null).order("created_at", { ascending: false }).limit(1000),
+        db3.from("leads").select("email, whatsapp").in("email", keys).not("whatsapp", "is", null).order("created_at", { ascending: false }).limit(1000),
+      ]) : [{ data: [] }, { data: [] }, { data: [] }];
+      const candidates = new Map<string, string[]>();
+      const push = (email: string | null, phone: string | null) => {
+        const k = (email ?? "").trim().toLowerCase(); const v = (phone ?? "").trim();
+        if (!k || v.replace(/\D/g, "").length < 7) return;
+        const l = candidates.get(k) ?? []; l.push(v); candidates.set(k, l);
+      };
+      for (const r of (pays.data ?? []) as { email: string | null; phone: string | null }[]) push(r.email, r.phone);
+      for (const r of (subs.data ?? []) as { customer_email: string | null; customer_phone: string | null }[]) push(r.customer_email, r.customer_phone);
+      for (const r of (leads.data ?? []) as { email: string | null; whatsapp: string | null }[]) push(r.email, r.whatsapp);
+      for (const u of accounts as { email?: string | null; phone?: string | null }[]) if (u.phone) push(u.email ?? null, `+${u.phone.replace(/^\+/, "")}`);
+      for (const [k, list] of candidates) phoneByEmail.set(k, list.find(v => /^(\+|00)/.test(v)) ?? list[0]);
+    }
+    const members = shown.map(p => {
       const active = (grantsByUser.get(p.id) ?? []).filter(g => !g.expires_at || Date.parse(g.expires_at) > now);
       const indefinite = active.some(g => !g.expires_at);
       const expiry = active.map(g => g.expires_at).filter((v): v is string => Boolean(v)).sort().at(-1) ?? null;
-      return { ...p, email: emailMap.get(p.id) ?? null, role: roleMap.get(p.id) ?? null, hasAccess: active.length > 0, expiresAt: indefinite ? null : expiry };
+      return { ...p, email: emailMap.get(p.id) ?? null, phone: phoneByEmail.get((emailMap.get(p.id) ?? "").trim().toLowerCase()) ?? null, role: roleMap.get(p.id) ?? null, hasAccess: active.length > 0, expiresAt: indefinite ? null : expiry };
     });
     return { total: profiles.length, matched: matches.length, members };
   });

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { StaffAvatar } from "@/components/commercial/staff-avatar";
 import { ResendAccessButton } from "@/components/commercial/resend-access-button";
+import { PhoneCell } from "@/components/commercial/phone-cell";
 import { ChangeEmailButton } from "@/components/commercial/change-email-button";
 import { listCommercialSales, setSaleCommercial, setSalePeople } from "@/lib/commercial/commercial-sales.functions";
 import { recurringCashflowReport } from "@/lib/commercial/crm.functions";
@@ -183,11 +184,12 @@ export function SalesBoard({ tab, readOnly = false }: { tab: "geral" | "registo"
     {bar}
     {!range && <Empty loading={false} error={false} text="Escolhe as datas." />}
     {range && tab === "geral" && <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-      <table className="w-full min-w-[1080px] text-sm">
-        <thead className="bg-muted/40"><tr>{["Lead", "Produto", "Closer", "SDR", "Pagamento", "Data", "Estado"].map(h => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Recebido</th><th className={cn(TH, "text-right")}>Valor</th>{!readOnly && <th className={TH}><span className="sr-only">Acesso</span></th>}</tr></thead>
+      <table className="w-full min-w-[1240px] text-sm">
+        <thead className="bg-muted/40"><tr>{["Lead", "Telefone", "Produto", "Closer", "SDR", "Pagamento", "Data", "Estado"].map(h => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Recebido</th><th className={cn(TH, "text-right")}>Valor</th>{!readOnly && <th className={TH}><span className="sr-only">Acesso</span></th>}</tr></thead>
         <tbody>
           {filtered.map(s => { const st = saleState(s); const kind = payKind(s); return <tr key={`${s.kind}:${s.id}`} onClick={() => setOpen(s)} className="cursor-pointer border-t border-border hover:bg-muted/40">
             <td className="max-w-[240px] px-4 py-3.5"><p className="truncate font-semibold">{s.buyer || s.email || "Cliente"}</p></td>
+            <td className="px-4 py-3.5"><PhoneCell phone={s.phone} /></td>
             <td className="max-w-[180px] truncate px-4 py-3.5 text-muted-foreground">{s.product ?? "—"}</td>
             <td className="max-w-[190px] px-4 py-3.5"><Person id={s.sellerId} name={s.seller} empty="Sem closer" /></td>
             <td className="max-w-[190px] px-4 py-3.5"><Person id={s.sdrId} name={s.sdr} empty="Sem SDR" /></td>
@@ -209,13 +211,14 @@ export function SalesBoard({ tab, readOnly = false }: { tab: "geral" | "registo"
           <span>{gt.count} {gt.count === 1 ? "venda" : "vendas"}</span><span>valor <b className="text-foreground">{formatSaleAmount(gt.grossCents)}</b></span><span>pago <b className="text-foreground">{formatSaleAmount(gt.receivedCents)}</b></span>
           {gt.pendingCents > 0 && <span>por receber {formatSaleAmount(gt.pendingCents)}</span>}
         </header>
-        <table className="w-full min-w-[1060px] text-sm">
-          <thead><tr>{["Data", "Lead", "E-mail", "Produto", "Closer", "SDR", "Pagamento"].map(h => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Pago</th><th className={cn(TH, "text-right")}>Valor</th>{!readOnly && <th className={TH}><span className="sr-only">Acesso</span></th>}</tr></thead>
+        <table className="w-full min-w-[1220px] text-sm">
+          <thead><tr>{["Data", "Lead", "E-mail", "Telefone", "Produto", "Closer", "SDR", "Pagamento"].map(h => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Pago</th><th className={cn(TH, "text-right")}>Valor</th>{!readOnly && <th className={TH}><span className="sr-only">Acesso</span></th>}</tr></thead>
           <tbody>
             {g.rows.map(s => { const kind = payKind(s); return <tr key={`${s.kind}:${s.id}`} onClick={() => setOpen(s)} className="cursor-pointer border-t border-border hover:bg-muted/40">
               <td className="px-4 py-3 tabular-nums text-muted-foreground" title={fullWhen(s.at)}>{day(s.at)}</td>
               <td className="max-w-[220px] px-4 py-3"><Pill className={cn(KIND_CLS[kind], "max-w-full truncate align-middle font-semibold")}>{s.buyer || "Cliente"}</Pill></td>
               <td className="max-w-[200px] truncate px-4 py-3 text-muted-foreground">{s.email ?? "—"}</td>
+              <td className="px-4 py-3"><PhoneCell phone={s.phone} /></td>
               <td className="max-w-[160px] truncate px-4 py-3">{s.product ?? "—"}</td>
               <td className="max-w-[170px] px-4 py-3"><Person id={s.sellerId} name={s.seller} empty="Sem closer" /></td>
               <td className="max-w-[170px] px-4 py-3"><Person id={s.sdrId} name={s.sdr} empty="—" /></td>
