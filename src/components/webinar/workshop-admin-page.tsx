@@ -44,6 +44,8 @@ export function WorkshopAdminPage() {
   const next = workshopSessionFor(new Date()).date;
   const [day, setDay] = useState<string>(next);
   const [att, setAtt] = useState<"all" | "yes" | "no">("all");
+  const [pay, setPay] = useState<"all" | "yes" | "no">("all");
+  const [goalF, setGoalF] = useState<string>("all");
   const q = useQuery({ queryKey: ["workshop-admin", day], queryFn: () => overview({ data: { sessionDate: day || null } }) });
 
   const [gDate, setGDate] = useState(next);
@@ -84,7 +86,11 @@ export function WorkshopAdminPage() {
     return m;
   }, [rows]);
   const attendedCount = useMemo(() => rows.filter((r) => r.attended_at).length, [rows]);
-  const shown = useMemo(() => (att === "all" ? rows : rows.filter((r) => (att === "yes" ? !!r.attended_at : !r.attended_at))), [rows, att]);
+  const paidCount = useMemo(() => rows.filter((r) => r.paid_at).length, [rows]);
+  const shown = useMemo(() => rows.filter((r) =>
+    (att === "all" || (att === "yes" ? !!r.attended_at : !r.attended_at)) &&
+    (pay === "all" || (pay === "yes" ? !!r.paid_at : !r.paid_at)) &&
+    (goalF === "all" || (r.goal ?? "") === goalF)), [rows, att, pay, goalF]);
   const today = lisbonToday();
   // Da sessão mais próxima (hoje/amanhã) para a mais distante; as que já passaram ficam no fim.
   const groups = useMemo(() => {
@@ -188,17 +194,26 @@ export function WorkshopAdminPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-5">
           <div>
             <h2 className="font-semibold">Reservas {day ? `da sessão de ${sessionDayMonth(day)}` : "(todas, últimas 500)"}</h2>
-            <p className="text-sm text-muted-foreground">{q.isLoading ? "A carregar…" : `${rows.length} reserva${rows.length === 1 ? "" : "s"} · ${attendedCount} participa${attendedCount === 1 ? "ou" : "ram"} na live`}{byGoal.size ? ` · ${WORKSHOP_GOALS.map((g) => `${g.label}: ${byGoal.get(g.id) ?? 0}`).join(" · ")}` : ""}</p>
+            <p className="text-sm text-muted-foreground">{q.isLoading ? "A carregar…" : `${rows.length} reserva${rows.length === 1 ? "" : "s"} · ${attendedCount} participa${attendedCount === 1 ? "ou" : "ram"} na live · ${paidCount} paga${paidCount === 1 ? "" : "ram"}${shown.length !== rows.length ? ` · a mostrar ${shown.length}` : ""}`}{byGoal.size ? ` · ${WORKSHOP_GOALS.map((g) => `${g.label}: ${byGoal.get(g.id) ?? 0}`).join(" · ")}` : ""}</p>
           </div>
           <div className="flex items-center gap-2">
             <Input type="date" value={day} onChange={(e) => setDay(e.target.value)} className="w-44" />
             <Button variant="ghost" onClick={() => setDay("")}>Todas</Button>
-            <div className="flex rounded-lg border border-border p-0.5 text-sm" role="group" aria-label="Filtrar por presença">
-              {([["all", "Todos"], ["yes", `Participou (${attendedCount})`], ["no", `Não participou (${rows.length - attendedCount})`]] as const).map(([v, label]) => (
-                <button key={v} type="button" onClick={() => setAtt(v)} aria-pressed={att === v}
-                  className={`rounded-md px-3 py-1.5 transition-colors ${att === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{label}</button>
-              ))}
-            </div>
+            <select value={att} onChange={(e) => setAtt(e.target.value as typeof att)} aria-label="Presença" className="h-10 rounded-md border border-input bg-background px-3 text-sm">
+              <option value="all">Presença: todos</option>
+              <option value="yes">Participou ({attendedCount})</option>
+              <option value="no">Não participou ({rows.length - attendedCount})</option>
+            </select>
+            <select value={pay} onChange={(e) => setPay(e.target.value as typeof pay)} aria-label="Pagamento" className="h-10 rounded-md border border-input bg-background px-3 text-sm">
+              <option value="all">Pagamento: todos</option>
+              <option value="yes">Pagou ({paidCount})</option>
+              <option value="no">Não pagou ({rows.length - paidCount})</option>
+            </select>
+            <select value={goalF} onChange={(e) => setGoalF(e.target.value)} aria-label="Objetivo" className="h-10 rounded-md border border-input bg-background px-3 text-sm">
+              <option value="all">Objetivo: todos</option>
+              {WORKSHOP_GOALS.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
+              <option value="">Sem objetivo</option>
+            </select>
           </div>
         </div>
         <div className="overflow-x-auto">
@@ -217,6 +232,12 @@ export function WorkshopAdminPage() {
                         className="ml-2 inline-flex items-center rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400"
                       >Participou</span>
                     )}
+                    {r.paid_at && (
+                      <span
+                        title={`Pagou ${r.paid_cents ? (r.paid_cents / 100).toLocaleString("pt-PT", { style: "currency", currency: "EUR" }) : ""} em ${new Date(r.paid_at).toLocaleString("pt-PT", { timeZone: "Europe/Lisbon", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`}
+                        className="ml-2 inline-flex items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400"
+                      >Pagou</span>
+                    )}
                   </td>
                   <td className="whitespace-nowrap px-4 py-2.5"><a className="text-primary hover:underline" href={`https://wa.me/${r.phone.replace(/\D/g, "")}`} target="_blank" rel="noreferrer">{r.phone}</a></td>
                   <td className="px-4 py-2.5">{r.email}</td>
@@ -226,7 +247,7 @@ export function WorkshopAdminPage() {
                   <td className="whitespace-nowrap px-4 py-2.5 text-muted-foreground">{new Date(r.created_at).toLocaleString("pt-PT", { timeZone: "Europe/Lisbon", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
                 </tr>
               ))}
-              {!q.isLoading && !shown.length && <tr><td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">{rows.length ? (att === "yes" ? "Ninguém marcado como participante ainda." : "Todos participaram.") : "Ainda sem reservas."}</td></tr>}
+              {!q.isLoading && !shown.length && <tr><td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">{rows.length ? "Ninguém com estes filtros." : "Ainda sem reservas."}</td></tr>}
             </tbody>
           </table>
         </div>

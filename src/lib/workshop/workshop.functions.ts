@@ -204,13 +204,30 @@ export const adminWorkshopOverview = createServerFn({ method: "GET" })
       db.from("workshop_group_links").select("id, session_tag, invite_url, notes, active, updated_at").limit(400),
       db.from("workshop_settings").select("whatsapp_number, seats_per_session").eq("id", 1).maybeSingle(),
     ]);
+    // "Pagou" = pagamento pago no MMpay (inclui links do Stripe) depois da inscrição, pelo email ou telefone.
+    const resRows = (rows.data ?? []) as Array<{ id: string; email: string; phone: string; created_at: string }>;
+    const paidBy = new Map<string, { at: string; cents: number }>();
+    if (resRows.length) {
+      const since = resRows.reduce((m, r) => (r.created_at < m ? r.created_at : m), resRows[0]!.created_at);
+      const { data: pays } = await db.from("mmpay_payments")
+        .select("email, phone, amount_cents, paid_at, created_at, status")
+        .or("status.eq.paid,paid_at.not.is.null").gte("created_at", since).limit(5000);
+      const { samePhone } = await import("./attendance");
+      const list = (pays ?? []) as Array<{ email: string | null; phone: string | null; amount_cents: number | null; paid_at: string | null; created_at: string }>;
+      for (const r of resRows) {
+        const em = r.email.trim().toLowerCase();
+        const hit = list.find((p) => (p.paid_at ?? p.created_at) >= r.created_at &&
+          ((p.email && p.email.trim().toLowerCase() === em) || samePhone(p.phone, r.phone)));
+        if (hit) paidBy.set(r.id, { at: hit.paid_at ?? hit.created_at, cents: Number(hit.amount_cents ?? 0) });
+      }
+    }
     const missing = [rows.error, groups.error, settings.error].some((e) => e && /does not exist|schema cache/i.test(e.message ?? ""));
     return {
       tablesMissing: missing,
-      reservations: (rows.data ?? []) as Array<{
+      reservations: ((rows.data ?? []) as Array<{ id: string }>).map((r) => ({ ...r, paid_at: paidBy.get(r.id)?.at ?? null, paid_cents: paidBy.get(r.id)?.cents ?? null })) as Array<{
         id: string; full_name: string; email: string; phone: string; session_date: string; session_time: string;
         goal: string | null; utm_source: string | null; utm_campaign: string | null; created_at: string;
-        attended_at?: string | null;
+        attended_at?: string | null; paid_at: string | null; paid_cents: number | null;
       }>,
       groups: (groups.data ?? []) as Array<{ id: string; session_tag: string; invite_url: string; notes: string | null; active: boolean; updated_at: string }>,
       settings: { whatsappNumber: settings.data?.whatsapp_number ?? "", seatsPerSession: Number(settings.data?.seats_per_session ?? 100) },
