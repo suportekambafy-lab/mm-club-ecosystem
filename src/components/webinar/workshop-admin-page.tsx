@@ -43,6 +43,7 @@ export function WorkshopAdminPage() {
   const saveSettings = useServerFn(adminSaveWorkshopSettings);
   const next = workshopSessionFor(new Date()).date;
   const [day, setDay] = useState<string>(next);
+  const [att, setAtt] = useState<"all" | "yes" | "no">("all");
   const q = useQuery({ queryKey: ["workshop-admin", day], queryFn: () => overview({ data: { sessionDate: day || null } }) });
 
   const [gDate, setGDate] = useState(next);
@@ -83,6 +84,7 @@ export function WorkshopAdminPage() {
     return m;
   }, [rows]);
   const attendedCount = useMemo(() => rows.filter((r) => r.attended_at).length, [rows]);
+  const shown = useMemo(() => (att === "all" ? rows : rows.filter((r) => (att === "yes" ? !!r.attended_at : !r.attended_at))), [rows, att]);
   const today = lisbonToday();
   // Da sessão mais próxima (hoje/amanhã) para a mais distante; as que já passaram ficam no fim.
   const groups = useMemo(() => {
@@ -191,6 +193,12 @@ export function WorkshopAdminPage() {
           <div className="flex items-center gap-2">
             <Input type="date" value={day} onChange={(e) => setDay(e.target.value)} className="w-44" />
             <Button variant="ghost" onClick={() => setDay("")}>Todas</Button>
+            <div className="flex rounded-lg border border-border p-0.5 text-sm" role="group" aria-label="Filtrar por presença">
+              {([["all", "Todos"], ["yes", `Participou (${attendedCount})`], ["no", `Não participou (${rows.length - attendedCount})`]] as const).map(([v, label]) => (
+                <button key={v} type="button" onClick={() => setAtt(v)} aria-pressed={att === v}
+                  className={`rounded-md px-3 py-1.5 transition-colors ${att === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{label}</button>
+              ))}
+            </div>
           </div>
         </div>
         <div className="overflow-x-auto">
@@ -199,7 +207,7 @@ export function WorkshopAdminPage() {
               <tr><th className="px-4 py-2.5">Nome</th><th className="px-4 py-2.5">WhatsApp</th><th className="px-4 py-2.5">Email</th><th className="px-4 py-2.5">Sessão</th><th className="px-4 py-2.5">Objetivo</th><th className="px-4 py-2.5">Origem</th><th className="px-4 py-2.5">Inscrição</th></tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {rows.map((r) => (
+              {shown.map((r) => (
                 <tr key={r.id}>
                   <td className="px-4 py-2.5 font-medium">
                     <span>{r.full_name}</span>
@@ -218,7 +226,7 @@ export function WorkshopAdminPage() {
                   <td className="whitespace-nowrap px-4 py-2.5 text-muted-foreground">{new Date(r.created_at).toLocaleString("pt-PT", { timeZone: "Europe/Lisbon", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
                 </tr>
               ))}
-              {!q.isLoading && !rows.length && <tr><td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">Ainda sem reservas.</td></tr>}
+              {!q.isLoading && !shown.length && <tr><td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">{rows.length ? (att === "yes" ? "Ninguém marcado como participante ainda." : "Todos participaram.") : "Ainda sem reservas."}</td></tr>}
             </tbody>
           </table>
         </div>
