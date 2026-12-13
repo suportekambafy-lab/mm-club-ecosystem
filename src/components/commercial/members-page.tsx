@@ -15,6 +15,7 @@ import { AccessDurationPicker } from "@/components/commercial/access-duration-pi
 import { superAdminStudioCredits } from "@/lib/super-admin-credits.functions";
 import { StudioCreditsDialog } from "@/components/commercial/studio-credits-dialog";
 import { Coins } from "lucide-react";
+import { PhoneCell } from "@/components/commercial/phone-cell";
 
 type MembersResult = Awaited<ReturnType<typeof commercialMembers>>;
 type Member = MembersResult["members"][number];
@@ -76,13 +77,14 @@ export function MembersPage({ full = false }: { full?: boolean }) {
       ? <>{nf(results.matched)} {results.matched === 1 ? "resultado" : "resultados"} de {nf(results.total)} para “{results.term}”{results.matched > members.length ? ` · a mostrar os primeiros ${members.length}` : ""} · <button type="button" className="underline" onClick={()=>{ setResults(null); setSearch(""); }}>Limpar</button></>
       : <>{nf(current.total)} {current.total === 1 ? "utilizador" : "utilizadores"}{current.total > members.length ? ` · a mostrar os ${members.length} mais recentes; usa a pesquisa para encontrar os outros` : ""}</>}</p>
     <div className="overflow-x-auto rounded-lg border border-admin-border">
-      <table className="w-full text-left text-sm"><thead className="bg-admin-panel text-admin-muted"><tr><th className="p-4">Utilizador</th><th className="p-4">Acesso ao clube</th>{showCredits && <th className="p-4">Créditos Studio</th>}<th className="p-4">Ações</th></tr></thead>
+      <table className="w-full text-left text-sm"><thead className="bg-admin-panel text-admin-muted"><tr><th className="p-4">Utilizador</th><th className="p-4">Telefone</th><th className="p-4">Acesso ao clube</th>{showCredits && <th className="p-4">Créditos Studio</th>}<th className="p-4">Ações</th></tr></thead>
       <tbody>{members.map(member=><tr key={member.id} className="border-t border-admin-border">
         <td className="p-4"><p className="font-medium">{member.display_name || "Membro MM"}</p><p className="mt-1 text-xs text-admin-muted">{member.email || "—"}</p></td>
+        <td className="p-4"><PhoneCell phone={member.phone} /></td>
         <td className="p-4"><p className={member.hasAccess ? "text-primary" : "text-admin-muted"}>{member.hasAccess ? "Ativo" : "Sem acesso"}</p>{member.hasAccess && <p className="mt-1 text-xs text-admin-muted">{member.expiresAt ? `Até ${date(member.expiresAt)}` : "Sem data de fim"}</p>}</td>
         {showCredits && <td className="p-4"><button type="button" onClick={()=>setCreditsFor(member)} title="Ver e adicionar créditos" className="inline-flex items-center gap-1.5 rounded-md border border-admin-border px-2.5 py-1.5 tabular-nums hover:bg-admin-panel"><Coins className="h-4 w-4 text-primary"/>{(credits.data?.balances[member.id] ?? 0).toLocaleString("pt-PT")}</button></td>}
         <td className="p-4"><div className="flex items-center gap-2">{full && <Button variant="outline" onClick={()=>{setSelected(member);setReason("");}}><KeyRound/>Dar acesso</Button>}<ChangeEmailButton target={{ userId: member.id, buyer: member.display_name, email: member.email }} onChanged={refreshAfterEmail} /><ResendAccessButton sale={{ userId: member.id, buyer: member.display_name, email: member.email }} showLabel />{full && <><Button variant="ghost" size="icon" title="Corrigir nome ou email" aria-label={`Corrigir ${member.display_name || member.id}`} onClick={()=>setAccountDialog({mode:"edit",member})}><Pencil /></Button><Button variant="ghost" size="icon" className="text-destructive" title="Eliminar utilizador" aria-label={`Eliminar ${member.display_name || member.id}`} onClick={()=>setAccountDialog({mode:"delete",member})}><Trash2 /></Button></>}</div></td>
-      </tr>)}{!members.length && <tr><td colSpan={showCredits ? 4 : 3} className="p-8 text-center text-admin-muted">Nenhum utilizador encontrado.</td></tr>}</tbody></table>
+      </tr>)}{!members.length && <tr><td colSpan={showCredits ? 5 : 4} className="p-8 text-center text-admin-muted">Nenhum utilizador encontrado.</td></tr>}</tbody></table>
     </div>
     {creditsFor && <StudioCreditsDialog member={creditsFor} onClose={()=>setCreditsFor(null)} onSaved={()=>qc.invalidateQueries({queryKey:["super-admin-credits"]})} />}
     {accountDialog && <MemberAccountDialog state={accountDialog} onClose={()=>setAccountDialog(null)} onSaved={refreshMembers} />}
