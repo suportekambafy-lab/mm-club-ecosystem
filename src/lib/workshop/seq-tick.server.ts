@@ -2,13 +2,15 @@
  * Sequência automática de emails do Workshop Marca Milionária (pedido do victor, 13/12/2026).
  * Corre de 5 em 5 minutos (Vercel Cron). Para cada inscrição vê que email está "na hora"
  * e envia-o uma única vez (email_log kind workshop_seq_N). Sessões de 13/12 ou antes ficam de fora
- * (essas tiveram envio manual). Para desligar: WORKSHOP_SEQ_DISABLED=1 na Vercel.
+ * (essas tiveram envio manual); a de 13/12 recebe só os emails 7 a 10. Para desligar: WORKSHOP_SEQ_DISABLED=1 na Vercel.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { WORKSHOP_SEQ_EMAILS } from "./seq-emails";
 
 const FROM = "Victor Muabi <geral@mmclub.pt>";
 const FIRST_SESSION = "2026-12-14";
+/** Sessão de 13/12 (envio manual dos emails 4–6): entra só nos emails 7 a 10 (sim do victor, 13/12 20:54). */
+const OFFER_ONLY_SESSION = "2026-12-13";
 const CHECKOUT_CODE = "8hdsbqe6";
 const MIN = 60_000;
 const H = 60 * MIN;
@@ -56,7 +58,7 @@ export async function runWorkshopSeqTick(opts: { dryRun?: boolean } = {}) {
   const { data: rows, error } = await supabaseAdmin
     .from("workshop_reservations" as never)
     .select("email, full_name, session_date, session_time, session_at, created_at")
-    .gte("session_date", FIRST_SESSION)
+    .gte("session_date", OFFER_ONLY_SESSION)
     .gte("session_at", new Date(now - 5 * 24 * H).toISOString())
     .lte("created_at", new Date(now).toISOString())
     .order("created_at", { ascending: true })
@@ -88,6 +90,7 @@ export async function runWorkshopSeqTick(opts: { dryRun?: boolean } = {}) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) continue;
     const group = groups.get(r.session_date) ?? null;
     for (const n of dueEmail(r, now, !!group)) {
+      if (r.session_date < FIRST_SESSION && !OFFER.has(n)) continue;
       if (OFFER.has(n) && buyers.has(to)) continue;
       const kind = `workshop_seq_${n === "1b" ? "1" : n}`;
       const ref = ["8", "9", "10"].includes(n) ? "oferta" : r.session_date;
