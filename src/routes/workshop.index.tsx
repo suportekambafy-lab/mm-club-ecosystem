@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Bell, CalendarCheck, CreditCard, Globe2, MonitorPlay, PackageOpen, Play, Search, ShoppingBag, Store, Users } from "lucide-react";
+import { ArrowRight, Bell, CalendarCheck, CreditCard, Globe2, MonitorPlay, PackageOpen, Play, Search, ShoppingBag, Store } from "lucide-react";
 import { LiveBadge, WorkshopRibbons, WorkshopStyles, WsLogo, useDarkChrome } from "@/components/workshop/workshop-ui";
 import { WorkshopReserveModal, captureWorkshopAttribution } from "@/components/workshop/reserve-modal";
-import { getWorkshopSeats } from "@/lib/workshop/workshop.functions";
 import { loadTikTokPixel } from "@/lib/workshop/tracking";
 import { sessionLabel, workshopSessionFor } from "@/lib/workshop/session";
 import victorPhoto from "@/assets/mentores/victor.jpg";
@@ -89,22 +87,6 @@ function NextSessionLabel() {
   if (!now) return <>Ao vivo às 20:30 (Lisboa)</>;
   const s = workshopSessionFor(now);
   return <>{sessionLabel(s.date, s.time, now)} (Lisboa)</>;
-}
-
-function SeatsBar() {
-  const { data } = useQuery({ queryKey: ["workshop-seats"], queryFn: () => getWorkshopSeats(), staleTime: 60_000, refetchInterval: 120_000 });
-  const pct = data ? Math.round((data.taken / Math.max(1, data.total)) * 100) : 0;
-  return (
-    <div className="mx-auto mt-7 w-full max-w-md">
-      <div className="flex items-center justify-between text-[12px] font-semibold">
-        <span className="flex items-center gap-1.5 text-white/80"><Users className="h-3.5 w-3.5 text-[#C5A059]" /> Vagas do workshop</span>
-        <span className="tabular-nums text-[#C5A059]">{data ? `${pct}% preenchidas` : "…"}</span>
-      </div>
-      <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-white/10">
-        <div className="h-full rounded-full transition-[width] duration-1000" style={{ width: `${Math.max(pct, data ? 3 : 0)}%`, background: "linear-gradient(90deg,#a9843f,#C5A059,#f0d9a3)" }} />
-      </div>
-    </div>
-  );
 }
 
 function StoreShowcase() {
@@ -212,7 +194,6 @@ function WorkshopPage() {
             <span className="flex items-center gap-1.5"><MonitorPlay className="h-4 w-4 text-[#C5A059]" /> Ao vivo com Victor Muabi</span>
           </div>
           <div ref={heroCta} className="w-full"><CTA onClick={openModal} className="mt-8 w-full" /></div>
-          <SeatsBar />
         </div>
       </section>
 
