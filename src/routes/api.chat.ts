@@ -1,7 +1,7 @@
 import { createMMOpenAIProvider, MM_CHAT_MODEL, MM_EMBEDDING_MODEL, OPENAI_BASE_URL } from "@/lib/mm-inteligence-openai.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { convertToModelMessages, streamText, type UIMessage } from "ai";
-import { parseChatMessages } from "@/lib/security/chat-input";
+import { parseChatMessages, trimForModel } from "@/lib/security/chat-input";
 
 type ChatRequestBody = { messages?: unknown; threadId?: unknown };
 
@@ -261,7 +261,8 @@ export const Route = createFileRoute("/api/chat")({
         const result = streamText({
           model,
           system,
-          messages: await convertToModelMessages(messages as UIMessage[]),
+          // A conversa fica guardada inteira; ao modelo vão só as mensagens mais recentes.
+          messages: await convertToModelMessages(trimForModel(messages as UIMessage[])),
           maxRetries: 0,
           onError: () => { console.error("[api.chat] OpenAI request failed"); },
         });
