@@ -171,7 +171,7 @@ export const startMmpayCheckout = createServerFn({ method: "POST" })
       emergency: "block",
     }),
   ])
-  .inputValidator((input: unknown) => startMmpayCheckoutSchema.parse(input))
+  .inputValidator((input: unknown) => parseCheckoutInput(startMmpayCheckoutSchema, input))
   .handler(async ({ data }) => {
     const { startMmpayCheckout: start } = await import("@/lib/billing/mmpay.server");
     return start({
@@ -195,7 +195,7 @@ export const startKlarnaMmpayPayment = createServerFn({ method: "POST" })
       emergency: "block",
     }),
   ])
-  .inputValidator((input: unknown) => startKlarnaPaymentSchema.parse(input))
+  .inputValidator((input: unknown) => parseCheckoutInput(startKlarnaPaymentSchema, input))
   .handler(async ({ data }) => {
     const { startKlarnaMmpayPayment: start } = await import("@/lib/billing/mmpay.server");
     return start({ code: data.code, email: data.email, name: data.name, phone: data.phone, ref: data.ref });
@@ -371,3 +371,10 @@ export const cancelMmpaySubscription = createServerFn({ method: "POST" })
     });
     return { ok: true };
   });
+
+/** Valida o formulário do checkout e devolve a 1.ª mensagem em português (ex.: telemóvel inválido). */
+function parseCheckoutInput<T extends z.ZodTypeAny>(schema: T, input: unknown): z.infer<T> {
+  const res = schema.safeParse(input);
+  if (res.success) return res.data;
+  throw new Error(res.error.issues[0]?.message || "Confirma os teus dados e tenta novamente.");
+}

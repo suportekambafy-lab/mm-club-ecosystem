@@ -37,3 +37,25 @@ describe("countryFromPhone", () => {
   it("indicativo 1 = EUA", () => expect(countryFromPhone("+1 2025550123")?.code).toBe("US"));
   it("sem indicativo não sabe", () => expect(countryFromPhone("912345678")).toBeUndefined());
 });
+
+describe("telemóvel obrigatório no checkout", () => {
+  it("aceita números certos", async () => {
+    const { phoneProblem } = await import("./countries");
+    expect(phoneProblem(buildInternationalPhone("PT", "912 345 678"))).toBeNull();
+    expect(phoneProblem(buildInternationalPhone("BR", "11 98765 4321"))).toBeNull();
+    expect(phoneProblem(buildInternationalPhone("AO", "923 456 789"))).toBeNull();
+    expect(phoneProblem(buildInternationalPhone("FR", "06 12 34 56 78"))).toBeNull();
+    expect(phoneProblem("+41 791234567")).toBeNull();
+    expect(phoneProblem(buildInternationalPhone("JP", "90 1234 5678"))).toBeNull();
+  });
+  it("recusa vazio, incompleto, sem indicativo ou com algarismos a mais", async () => {
+    const { phoneProblem } = await import("./countries");
+    expect(phoneProblem("")).toMatch(/telemóvel/);
+    expect(phoneProblem(buildInternationalPhone("PT", "91234"))).toMatch(/incompleto/);
+    expect(phoneProblem(buildInternationalPhone("PT", "9123456789"))).toMatch(/a mais/);
+    expect(phoneProblem(buildInternationalPhone("PT", "512345678"))).toMatch(/não parece/);
+    expect(phoneProblem("912345678")).toMatch(/indicativo/);
+    expect(phoneProblem("+999 123456")).toMatch(/indicativo/);
+    expect(phoneProblem("+351 abc")).not.toBeNull();
+  });
+});

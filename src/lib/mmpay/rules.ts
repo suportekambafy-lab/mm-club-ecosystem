@@ -3,6 +3,7 @@
  * Módulo puro: seguro para importar no cliente e no servidor.
  */
 import { z } from "zod";
+import { phoneProblem } from "./countries";
 
 /** Mínimo de 1 € por venda. */
 export const MIN_CUSTOM_AMOUNT_CENTS = 100;
@@ -87,10 +88,15 @@ export const updateMmpayLinkSchema = createMmpayLinkSchema.extend({ id: z.string
 const codeSchema = z.string().min(CODE_LENGTH).max(CODE_LENGTH).regex(/^[a-z2-9]+$/);
 
 const nameSchema = z.string().trim().min(2, "O nome é obrigatório.").max(120);
+/** Telemóvel obrigatório, com indicativo válido e o número certo de algarismos. */
 const phoneSchema = z
-  .string()
+  .string({ required_error: "Indica o teu telemóvel para continuar." })
   .trim()
-  .regex(/^\+?[0-9\s().-]{7,20}$/, "Indica um número de telefone válido.");
+  .max(30)
+  .superRefine((v, ctx) => {
+    const problem = phoneProblem(v);
+    if (problem) ctx.addIssue({ code: z.ZodIssueCode.custom, message: problem });
+  });
 
 /** Referência de lead (?ref=) acrescentada a um link MMpay pelo closer. */
 export const leadRefSchema = z.string().regex(/^[A-Za-z0-9]{10}$/);

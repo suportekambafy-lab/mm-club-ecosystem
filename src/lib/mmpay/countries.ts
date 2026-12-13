@@ -315,3 +315,50 @@ export function countryFromPhone(phone: string | null | undefined): Country | un
   }
   return undefined;
 }
+
+/** Algarismos do número nacional (sem indicativo) para os países mais comuns. */
+const NATIONAL_LENGTH: Record<string, { min: number; max: number; start?: RegExp }> = {
+  PT: { min: 9, max: 9, start: /^[29]/ },
+  BR: { min: 10, max: 11, start: /^[1-9]{2}/ },
+  AO: { min: 9, max: 9, start: /^9/ },
+  MZ: { min: 9, max: 9, start: /^8/ },
+  CV: { min: 7, max: 7 },
+  ES: { min: 9, max: 9, start: /^[6-9]/ },
+  FR: { min: 9, max: 9, start: /^[1-9]/ },
+  GB: { min: 10, max: 10, start: /^[1-9]/ },
+  CH: { min: 9, max: 9 },
+  LU: { min: 8, max: 11 },
+  BE: { min: 8, max: 9 },
+  NL: { min: 9, max: 9 },
+  DE: { min: 7, max: 12 },
+  IE: { min: 7, max: 9 },
+  US: { min: 10, max: 10, start: /^[2-9]/ },
+};
+
+/**
+ * Valida um telefone com indicativo ("+351 912345678"). Exige um indicativo que existe
+ * e o número certo de algarismos para esse país (para os outros, 6 a 13 algarismos).
+ * Devolve uma mensagem em português ou null se estiver bem.
+ */
+export function phoneProblem(phone: string | null | undefined): string | null {
+  const raw = (phone ?? "").trim();
+  if (!raw) return "Indica o teu telemóvel para continuar.";
+  if (!/^(\+|00)[0-9\s().-]+$/.test(raw)) return "Indica um telemóvel válido, com o indicativo do país.";
+  const country = countryFromPhone(raw);
+  if (!country) return "O indicativo do país não é válido.";
+  const digits = raw.replace(/^00/, "").replace(/\D/g, "");
+  if (digits.length > 15) return "O número de telemóvel é demasiado longo.";
+  const spaced = raw.match(/^\+?(\d{1,4})\s/)?.[1];
+  const national = digits.slice((spaced ?? country.dial).length);
+  const rule = NATIONAL_LENGTH[country.code];
+  const min = rule?.min ?? 6;
+  const max = rule?.max ?? 13;
+  if (national.length < min) return `O número está incompleto para ${country.name} (+${country.dial}).`;
+  if (national.length > max) return `O número tem algarismos a mais para ${country.name} (+${country.dial}).`;
+  if (rule?.start && !rule.start.test(national)) return `Confirma o número: não parece de ${country.name} (+${country.dial}).`;
+  return null;
+}
+
+export function isValidInternationalPhone(phone: string | null | undefined): boolean {
+  return phoneProblem(phone) === null;
+}

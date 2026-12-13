@@ -19,7 +19,7 @@ import { useTrackCheckoutPresence } from "@/lib/mmpay/checkout-live";
 import { MMLogo } from "@/components/mm/logo";
 import { CardBrandsLogo, KlarnaLogo, MbWayLogo } from "@/components/mmpay/payment-logos";
 import { CountryPhoneInput } from "@/components/mmpay/country-phone-input";
-import { buildInternationalPhone, DEFAULT_COUNTRY, findCountry } from "@/lib/mmpay/countries";
+import { buildInternationalPhone, DEFAULT_COUNTRY, findCountry, phoneProblem } from "@/lib/mmpay/countries";
 
 export const Route = createFileRoute("/pagar/$code")({
   validateSearch: z.object({ session_id: z.string().optional(), ref: z.string().regex(/^[A-Za-z0-9]{10}$/).optional().catch(undefined) }),
@@ -72,6 +72,9 @@ function MmpayPage() {
   const [country, setCountry] = useState(DEFAULT_COUNTRY);
   const [countryTouched, setCountryTouched] = useState(false);
   const fullPhone = buildInternationalPhone(country, phone);
+  // Telemóvel obrigatório: com indicativo válido e o número certo de algarismos para o país.
+  const phoneError = phoneProblem(fullPhone);
+  const [phoneBlurred, setPhoneBlurred] = useState(false);
   const [method, setMethod] = useState<PayMethod>("card");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -129,6 +132,11 @@ function MmpayPage() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (phoneError) {
+      setPhoneBlurred(true);
+      setError(phoneError);
+      return;
+    }
     if (!acceptedTerms) {
       setError("Para continuar, aceita os termos e o acesso imediato ao conteúdo digital.");
       return;
@@ -341,8 +349,18 @@ function MmpayPage() {
                   setCountryTouched(true);
                 }}
                 value={phone}
-                onChange={setPhone}
+                onChange={(v) => {
+                  setPhone(v);
+                  if (error) setError(null);
+                }}
+                onBlur={() => setPhoneBlurred(true)}
+                invalid={Boolean(phoneError && phoneBlurred)}
               />
+              {phoneError && phoneBlurred ? (
+                <p className="mt-1.5 px-4 text-left text-[11px] text-destructive">{phoneError}</p>
+              ) : (
+                <p className="mt-1.5 px-4 text-left text-[11px] text-muted-foreground">Obrigatório, para te enviarmos o acesso.</p>
+              )}
 
               <p className="mt-4 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                 Método de pagamento
@@ -455,7 +473,8 @@ function MmpayPage() {
               {(
                 <button
                   type="submit"
-                  disabled={pending}
+                  disabled={pending || Boolean(phoneError)}
+                  title={phoneError ?? undefined}
                   className="group mt-4 flex w-full items-center gap-2 rounded-full bg-foreground py-1.5 pl-6 pr-1.5 text-sm font-semibold text-background shadow-[var(--shadow-soft)] transition hover:-translate-y-0.5 disabled:opacity-60"
                 >
                   <span className="flex flex-1 items-center gap-2">

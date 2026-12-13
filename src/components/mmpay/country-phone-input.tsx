@@ -22,6 +22,8 @@ export function CountryPhoneInput(props: {
   onCountryChange: (code: string) => void;
   value: string;
   onChange: (value: string) => void;
+  onBlur?: () => void;
+  invalid?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const current = findCountry(props.country) ?? findCountry(DEFAULT_COUNTRY)!;
@@ -36,7 +38,7 @@ export function CountryPhoneInput(props: {
   );
 
   return (
-    <div className="mt-2 flex w-full items-stretch rounded-full border border-border bg-background focus-within:border-primary">
+    <div className={`mt-2 flex w-full items-stretch rounded-full border bg-background focus-within:border-primary ${props.invalid ? "border-destructive" : "border-border"}`}>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <button
@@ -85,6 +87,8 @@ export function CountryPhoneInput(props: {
         inputMode="tel"
         value={props.value}
         onChange={(e) => props.onChange(e.target.value)}
+        onBlur={props.onBlur}
+        aria-invalid={props.invalid || undefined}
         placeholder={current.code === "PT" ? "912 345 678" : "Número de telemóvel"}
         className="min-w-0 flex-1 rounded-r-full bg-transparent px-4 py-3 text-sm text-foreground outline-none"
       />
