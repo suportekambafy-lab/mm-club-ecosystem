@@ -1,0 +1,134 @@
+/**
+ * Regras puras da ferramenta da Jade (agente de voz ElevenLabs) que envia o replay do workshop
+ * Marca Milionária por email durante a chamada (pedido do victor, 14/12/2026).
+ * Sem dependências do servidor, para testes. A autenticação e o email reutilizam voice-access-rules.
+ */
+export { bearerFrom, normalizeVoiceEmail, tokenMatches } from "./voice-access-rules";
+
+export type ReplayStatus = "enviado" | "email_invalido" | "limite" | "erro";
+
+/** Máximo de emails enviados para o mesmo endereço em 24 h. */
+export const REPLAY_PER_EMAIL_PER_DAY = 3;
+/** Máximo de pedidos à ferramenta (todos os emails) por hora. */
+export const REPLAY_ALL_PER_HOUR = 60;
+/** Um segundo pedido para o mesmo email dentro deste tempo não envia outra vez. */
+export const REPLAY_IDEMPOTENCY_MS = 5 * 60 * 1000;
+
+export const REPLAY_SUBJECT = "Replay do workshop Marca Milionária";
+
+/** Resposta da ferramenta: { estado } e, só quando o replay não está configurado, { detalhe }. */
+export function replayBody(estado: ReplayStatus, detalhe?: string): { estado: ReplayStatus; detalhe?: string } {
+  return detalhe ? { estado, detalhe } : { estado };
+}
+
+/** "sabilasampaio@gmail.com" -> "s***o@gmail.com". Nunca devolve o email inteiro. */
+export function maskEmail(email: string | null | undefined): string {
+  if (!email) return "-";
+  const at = email.lastIndexOf("@");
+  if (at < 1) return "***";
+  const user = email.slice(0, at);
+  const domain = email.slice(at + 1);
+  const shown = user.length <= 2 ? `${user[0]}***` : `${user[0]}***${user[user.length - 1]}`;
+  return `${shown}@${domain}`;
+}
+
+/** Primeiro nome limpo (sem caracteres de controlo nem HTML), até 60 caracteres. Pode ficar vazio. */
+export function cleanName(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  return raw
+    .replace(/[\u0000-\u001f\u007f<>]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 60)
+    .trim();
+}
+
+/** O link do replay só é aceite se for um endereço https válido. */
+export function replayUrlFrom(raw: string | undefined): string | null {
+  const value = raw?.trim();
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+export type ReplayCounts = {
+  /** Pedidos à ferramenta na última hora (todos os emails). */
+  requestsLastHour: number;
+  /** Emails do replay enviados para este endereço nas últimas 24 h. */
+  sentToEmailLastDay: number;
+  /** Data/hora (ms) do último envio para este endereço, ou null. */
+  lastSentAt: number | null;
+};
+
+/**
+ * Decide o que fazer antes de enviar:
+ * - "limite": mais de 60 pedidos na última hora, ou já 3 envios para este email nas últimas 24 h;
+ * - "ja_enviado": o mesmo email recebeu o replay há menos de 5 minutos (não envia outra vez,
+ *   mas a Jade pode dizer que já enviou);
+ * - "enviar": pode enviar.
+ */
+export function replayDecision(c: ReplayCounts, now = Date.now()): "enviar" | "ja_enviado" | "limite" {
+  if (c.requestsLastHour >= REPLAY_ALL_PER_HOUR) return "limite";
+  if (c.lastSentAt !== null && now - c.lastSentAt < REPLAY_IDEMPOTENCY_MS) return "ja_enviado";
+  if (c.sentToEmailLastDay >= REPLAY_PER_EMAIL_PER_DAY) return "limite";
+  return "enviar";
+}
+
+function esc(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/** Email do replay: assunto, HTML simples com botão e texto alternativo. */
+export function buildReplayEmail(name: string, replayUrl: string): { subject: string; html: string; text: string } {
+  const hello = name ? `Olá ${name},` : "Olá,";
+  const text = [
+    hello,
+    "",
+    "Como falámos ao telefone, aqui está o replay do workshop Marca Milionária:",
+    replayUrl,
+    "",
+    "Vê com calma. Se quiseres, a nossa equipa fala contigo para ver o melhor caminho.",
+    "",
+    "Um abraço,",
+    "Equipa MM Club",
+  ].join("\n");
+
+  const url = esc(replayUrl);
+  const html = `<!doctype html>
+<html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(REPLAY_SUBJECT)}</title></head>
+<body style="margin:0;background:#f4f1ea;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#1a1a1a;">
+<div style="display:none;overflow:hidden;height:0;max-height:0;opacity:0;">Aqui está o replay do workshop Marca Milionária.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f1ea;padding:32px 16px;">
+<tr><td align="center">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#ffffff;border-radius:16px;overflow:hidden;">
+<tr><td style="background:#072135;padding:22px 32px;">
+<div style="font-size:11px;letter-spacing:0.28em;color:#b9915b;text-transform:uppercase;font-weight:700;">MM · Club</div>
+</td></tr>
+<tr><td style="padding:32px 32px 8px;font-size:16px;line-height:1.6;">
+<p style="margin:0 0 16px;">${esc(hello)}</p>
+<p style="margin:0 0 24px;">Como falámos ao telefone, aqui está o replay do workshop <strong>Marca Milionária</strong>.</p>
+<p style="margin:0 0 24px;text-align:center;">
+<a href="${url}" style="display:inline-block;background:#b9915b;color:#072135;padding:16px 32px;border-radius:999px;text-decoration:none;font-weight:700;font-size:16px;">Ver o replay do workshop</a>
+</p>
+<p style="margin:0 0 24px;font-size:13px;color:#666;">Se o botão não abrir, copia este link: <a href="${url}" style="color:#072135;word-break:break-all;">${url}</a></p>
+<p style="margin:0 0 16px;">Vê com calma. Se quiseres, a nossa equipa fala contigo para ver o melhor caminho.</p>
+<p style="margin:0 0 24px;">Um abraço,<br><strong>Equipa MM Club</strong></p>
+</td></tr>
+<tr><td style="padding:16px 32px 24px;border-top:1px solid #eee;font-size:12px;color:#999;text-align:center;">
+MM Club · <a href="https://mmclub.pt" style="color:#b9915b;text-decoration:none;">mmclub.pt</a>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body></html>`;
+  return { subject: REPLAY_SUBJECT, html, text };
+}

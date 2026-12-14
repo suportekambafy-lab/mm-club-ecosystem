@@ -37,12 +37,15 @@ export type EmailKind =
   | "payment_method_update"
   | "support_contact"
   | "closer_application"
-  | "ai_alert";
+  | "ai_alert"
+  | "voice_replay";
 
 type SendOpts = {
   to: string;
   subject: string;
   html: string;
+  /** Texto alternativo (versão sem HTML). */
+  text?: string;
   userId?: string | null;
   kind: EmailKind;
   ref?: string | null; // idempotency key
@@ -67,7 +70,7 @@ export async function sendEmail(opts: SendOpts): Promise<{
   id?: string | null;
   error?: string;
 }> {
-  const { to, subject, html, userId, kind, ref, replyTo, attachments, deliverInSafeMode } = opts;
+  const { to, subject, html, text, userId, kind, ref, replyTo, attachments, deliverInSafeMode } = opts;
 
   if (isCardUpdateEmailDisabled(kind)) return { sent: false, skipped: true };
 
@@ -102,6 +105,7 @@ export async function sendEmail(opts: SendOpts): Promise<{
     subject,
     html,
   };
+  if (text) payload.text = text;
   if (replyTo) payload.reply_to = replyTo;
   if (attachments?.length) payload.attachments = attachments;
 

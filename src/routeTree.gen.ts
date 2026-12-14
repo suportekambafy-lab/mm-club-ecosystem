@@ -139,6 +139,7 @@ import { Route as AdminLivesIndexRouteImport } from './routes/admin.lives.index'
 import { Route as ApiKnowledgeSearchRouteImport } from './routes/api.knowledge.search'
 import { Route as ApiPublicStudioThumbRouteImport } from './routes/api/public/studio-thumb'
 import { Route as ApiRealtimeSessionRouteImport } from './routes/api.realtime.session'
+import { Route as ApiVoiceEnviarReplayRouteImport } from './routes/api/voice/enviar-replay'
 import { Route as ApiVoiceReenviarAcessoRouteImport } from './routes/api/voice/reenviar-acesso'
 import { Route as AppAcademiaCourseIdIndexRouteImport } from './routes/_app.academia.$courseId.index'
 import { Route as AppAcademiaCourseIdLessonIdRouteImport } from './routes/_app.academia.$courseId.$lessonId'
@@ -176,6 +177,7 @@ import { Route as ApiPublicHooksLivesEgressGuardRouteImport } from './routes/api
 import { Route as ApiPublicHooksLivesRecordingCheckRouteImport } from './routes/api/public/hooks/lives-recording-check'
 import { Route as ApiPublicHooksMmpaySubscriptionsRouteImport } from './routes/api/public/hooks/mmpay-subscriptions'
 import { Route as ApiPublicHooksModerationSweepRouteImport } from './routes/api/public/hooks/moderation-sweep'
+import { Route as ApiPublicHooksNovawebinarPresencasRouteImport } from './routes/api/public/hooks/novawebinar-presencas'
 import { Route as ApiPublicHooksNovidadesEmailRouteImport } from './routes/api/public/hooks/novidades-email'
 import { Route as ApiPublicHooksPushNotificationsRouteImport } from './routes/api/public/hooks/push-notifications'
 import { Route as ApiPublicHooksRecordingSelftestRouteImport } from './routes/api/public/hooks/recording-selftest'
@@ -189,6 +191,9 @@ import { Route as ApiPublicHooksUpcomingCoursesRouteImport } from './routes/api/
 import { Route as ApiPublicHooksWaitlistBroadcastRouteImport } from './routes/api/public/hooks/waitlist-broadcast'
 import { Route as ApiPublicHooksWeeklySummaryRouteImport } from './routes/api/public/hooks/weekly-summary'
 import { Route as ApiPublicHooksWinbackIntelligenceRouteImport } from './routes/api/public/hooks/winback-intelligence'
+import { Route as ApiPublicHooksWorkshopLiveEmailsRouteImport } from './routes/api/public/hooks/workshop-live-emails'
+import { Route as ApiPublicHooksWorkshopSeqTickRouteImport } from './routes/api/public/hooks/workshop-seq-tick'
+import { Route as ApiPublicHooksWorkshopTestEmailsRouteImport } from './routes/api/public/hooks/workshop-test-emails'
 import { Route as ApiPublicPartnersClickRouteImport } from './routes/api/public/partners/click'
 import { Route as ApiPublicPaymentsGatewayWebhookRouteImport } from './routes/api/public/payments/gateway-webhook'
 import { Route as ApiPublicPaymentsStripeWebhookRouteImport } from './routes/api/public/payments/stripe-webhook'
@@ -880,6 +885,11 @@ const ApiRealtimeSessionRoute = ApiRealtimeSessionRouteImport.update({
   path: '/api/realtime/session',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiVoiceEnviarReplayRoute = ApiVoiceEnviarReplayRouteImport.update({
+  id: '/api/voice/enviar-replay',
+  path: '/api/voice/enviar-replay',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiVoiceReenviarAcessoRoute = ApiVoiceReenviarAcessoRouteImport.update({
   id: '/api/voice/reenviar-acesso',
   path: '/api/voice/reenviar-acesso',
@@ -1098,6 +1108,12 @@ const ApiPublicHooksModerationSweepRoute =
     path: '/api/public/hooks/moderation-sweep',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksNovawebinarPresencasRoute =
+  ApiPublicHooksNovawebinarPresencasRouteImport.update({
+    id: '/api/public/hooks/novawebinar-presencas',
+    path: '/api/public/hooks/novawebinar-presencas',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksNovidadesEmailRoute =
   ApiPublicHooksNovidadesEmailRouteImport.update({
     id: '/api/public/hooks/novidades-email',
@@ -1174,6 +1190,24 @@ const ApiPublicHooksWinbackIntelligenceRoute =
   ApiPublicHooksWinbackIntelligenceRouteImport.update({
     id: '/api/public/hooks/winback-intelligence',
     path: '/api/public/hooks/winback-intelligence',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksWorkshopLiveEmailsRoute =
+  ApiPublicHooksWorkshopLiveEmailsRouteImport.update({
+    id: '/api/public/hooks/workshop-live-emails',
+    path: '/api/public/hooks/workshop-live-emails',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksWorkshopSeqTickRoute =
+  ApiPublicHooksWorkshopSeqTickRouteImport.update({
+    id: '/api/public/hooks/workshop-seq-tick',
+    path: '/api/public/hooks/workshop-seq-tick',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksWorkshopTestEmailsRoute =
+  ApiPublicHooksWorkshopTestEmailsRouteImport.update({
+    id: '/api/public/hooks/workshop-test-emails',
+    path: '/api/public/hooks/workshop-test-emails',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicPartnersClickRoute = ApiPublicPartnersClickRouteImport.update({
@@ -1361,6 +1395,7 @@ export interface FileRoutesByFullPath {
   '/api/knowledge/search': typeof ApiKnowledgeSearchRoute
   '/api/public/studio-thumb': typeof ApiPublicStudioThumbRoute
   '/api/realtime/session': typeof ApiRealtimeSessionRoute
+  '/api/voice/enviar-replay': typeof ApiVoiceEnviarReplayRoute
   '/api/voice/reenviar-acesso': typeof ApiVoiceReenviarAcessoRoute
   '/academia/': typeof AppAcademiaIndexRoute
   '/ajuda/': typeof AppAjudaIndexRoute
@@ -1403,6 +1438,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/lives-recording-check': typeof ApiPublicHooksLivesRecordingCheckRoute
   '/api/public/hooks/mmpay-subscriptions': typeof ApiPublicHooksMmpaySubscriptionsRoute
   '/api/public/hooks/moderation-sweep': typeof ApiPublicHooksModerationSweepRoute
+  '/api/public/hooks/novawebinar-presencas': typeof ApiPublicHooksNovawebinarPresencasRoute
   '/api/public/hooks/novidades-email': typeof ApiPublicHooksNovidadesEmailRoute
   '/api/public/hooks/push-notifications': typeof ApiPublicHooksPushNotificationsRoute
   '/api/public/hooks/recording-selftest': typeof ApiPublicHooksRecordingSelftestRoute
@@ -1416,6 +1452,9 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/waitlist-broadcast': typeof ApiPublicHooksWaitlistBroadcastRoute
   '/api/public/hooks/weekly-summary': typeof ApiPublicHooksWeeklySummaryRoute
   '/api/public/hooks/winback-intelligence': typeof ApiPublicHooksWinbackIntelligenceRoute
+  '/api/public/hooks/workshop-live-emails': typeof ApiPublicHooksWorkshopLiveEmailsRoute
+  '/api/public/hooks/workshop-seq-tick': typeof ApiPublicHooksWorkshopSeqTickRoute
+  '/api/public/hooks/workshop-test-emails': typeof ApiPublicHooksWorkshopTestEmailsRoute
   '/api/public/partners/click': typeof ApiPublicPartnersClickRoute
   '/api/public/payments/gateway-webhook': typeof ApiPublicPaymentsGatewayWebhookRoute
   '/api/public/payments/stripe-webhook': typeof ApiPublicPaymentsStripeWebhookRoute
@@ -1542,6 +1581,7 @@ export interface FileRoutesByTo {
   '/api/knowledge/search': typeof ApiKnowledgeSearchRoute
   '/api/public/studio-thumb': typeof ApiPublicStudioThumbRoute
   '/api/realtime/session': typeof ApiRealtimeSessionRoute
+  '/api/voice/enviar-replay': typeof ApiVoiceEnviarReplayRoute
   '/api/voice/reenviar-acesso': typeof ApiVoiceReenviarAcessoRoute
   '/academia': typeof AppAcademiaIndexRoute
   '/ajuda': typeof AppAjudaIndexRoute
@@ -1584,6 +1624,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/lives-recording-check': typeof ApiPublicHooksLivesRecordingCheckRoute
   '/api/public/hooks/mmpay-subscriptions': typeof ApiPublicHooksMmpaySubscriptionsRoute
   '/api/public/hooks/moderation-sweep': typeof ApiPublicHooksModerationSweepRoute
+  '/api/public/hooks/novawebinar-presencas': typeof ApiPublicHooksNovawebinarPresencasRoute
   '/api/public/hooks/novidades-email': typeof ApiPublicHooksNovidadesEmailRoute
   '/api/public/hooks/push-notifications': typeof ApiPublicHooksPushNotificationsRoute
   '/api/public/hooks/recording-selftest': typeof ApiPublicHooksRecordingSelftestRoute
@@ -1597,6 +1638,9 @@ export interface FileRoutesByTo {
   '/api/public/hooks/waitlist-broadcast': typeof ApiPublicHooksWaitlistBroadcastRoute
   '/api/public/hooks/weekly-summary': typeof ApiPublicHooksWeeklySummaryRoute
   '/api/public/hooks/winback-intelligence': typeof ApiPublicHooksWinbackIntelligenceRoute
+  '/api/public/hooks/workshop-live-emails': typeof ApiPublicHooksWorkshopLiveEmailsRoute
+  '/api/public/hooks/workshop-seq-tick': typeof ApiPublicHooksWorkshopSeqTickRoute
+  '/api/public/hooks/workshop-test-emails': typeof ApiPublicHooksWorkshopTestEmailsRoute
   '/api/public/partners/click': typeof ApiPublicPartnersClickRoute
   '/api/public/payments/gateway-webhook': typeof ApiPublicPaymentsGatewayWebhookRoute
   '/api/public/payments/stripe-webhook': typeof ApiPublicPaymentsStripeWebhookRoute
@@ -1736,6 +1780,7 @@ export interface FileRoutesById {
   '/api/knowledge/search': typeof ApiKnowledgeSearchRoute
   '/api/public/studio-thumb': typeof ApiPublicStudioThumbRoute
   '/api/realtime/session': typeof ApiRealtimeSessionRoute
+  '/api/voice/enviar-replay': typeof ApiVoiceEnviarReplayRoute
   '/api/voice/reenviar-acesso': typeof ApiVoiceReenviarAcessoRoute
   '/_app/academia/': typeof AppAcademiaIndexRoute
   '/_app/ajuda/': typeof AppAjudaIndexRoute
@@ -1778,6 +1823,7 @@ export interface FileRoutesById {
   '/api/public/hooks/lives-recording-check': typeof ApiPublicHooksLivesRecordingCheckRoute
   '/api/public/hooks/mmpay-subscriptions': typeof ApiPublicHooksMmpaySubscriptionsRoute
   '/api/public/hooks/moderation-sweep': typeof ApiPublicHooksModerationSweepRoute
+  '/api/public/hooks/novawebinar-presencas': typeof ApiPublicHooksNovawebinarPresencasRoute
   '/api/public/hooks/novidades-email': typeof ApiPublicHooksNovidadesEmailRoute
   '/api/public/hooks/push-notifications': typeof ApiPublicHooksPushNotificationsRoute
   '/api/public/hooks/recording-selftest': typeof ApiPublicHooksRecordingSelftestRoute
@@ -1791,6 +1837,9 @@ export interface FileRoutesById {
   '/api/public/hooks/waitlist-broadcast': typeof ApiPublicHooksWaitlistBroadcastRoute
   '/api/public/hooks/weekly-summary': typeof ApiPublicHooksWeeklySummaryRoute
   '/api/public/hooks/winback-intelligence': typeof ApiPublicHooksWinbackIntelligenceRoute
+  '/api/public/hooks/workshop-live-emails': typeof ApiPublicHooksWorkshopLiveEmailsRoute
+  '/api/public/hooks/workshop-seq-tick': typeof ApiPublicHooksWorkshopSeqTickRoute
+  '/api/public/hooks/workshop-test-emails': typeof ApiPublicHooksWorkshopTestEmailsRoute
   '/api/public/partners/click': typeof ApiPublicPartnersClickRoute
   '/api/public/payments/gateway-webhook': typeof ApiPublicPaymentsGatewayWebhookRoute
   '/api/public/payments/stripe-webhook': typeof ApiPublicPaymentsStripeWebhookRoute
@@ -1929,6 +1978,7 @@ export interface FileRouteTypes {
     | '/api/knowledge/search'
     | '/api/public/studio-thumb'
     | '/api/realtime/session'
+    | '/api/voice/enviar-replay'
     | '/api/voice/reenviar-acesso'
     | '/academia/'
     | '/ajuda/'
@@ -1971,6 +2021,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/lives-recording-check'
     | '/api/public/hooks/mmpay-subscriptions'
     | '/api/public/hooks/moderation-sweep'
+    | '/api/public/hooks/novawebinar-presencas'
     | '/api/public/hooks/novidades-email'
     | '/api/public/hooks/push-notifications'
     | '/api/public/hooks/recording-selftest'
@@ -1984,6 +2035,9 @@ export interface FileRouteTypes {
     | '/api/public/hooks/waitlist-broadcast'
     | '/api/public/hooks/weekly-summary'
     | '/api/public/hooks/winback-intelligence'
+    | '/api/public/hooks/workshop-live-emails'
+    | '/api/public/hooks/workshop-seq-tick'
+    | '/api/public/hooks/workshop-test-emails'
     | '/api/public/partners/click'
     | '/api/public/payments/gateway-webhook'
     | '/api/public/payments/stripe-webhook'
@@ -2110,6 +2164,7 @@ export interface FileRouteTypes {
     | '/api/knowledge/search'
     | '/api/public/studio-thumb'
     | '/api/realtime/session'
+    | '/api/voice/enviar-replay'
     | '/api/voice/reenviar-acesso'
     | '/academia'
     | '/ajuda'
@@ -2152,6 +2207,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/lives-recording-check'
     | '/api/public/hooks/mmpay-subscriptions'
     | '/api/public/hooks/moderation-sweep'
+    | '/api/public/hooks/novawebinar-presencas'
     | '/api/public/hooks/novidades-email'
     | '/api/public/hooks/push-notifications'
     | '/api/public/hooks/recording-selftest'
@@ -2165,6 +2221,9 @@ export interface FileRouteTypes {
     | '/api/public/hooks/waitlist-broadcast'
     | '/api/public/hooks/weekly-summary'
     | '/api/public/hooks/winback-intelligence'
+    | '/api/public/hooks/workshop-live-emails'
+    | '/api/public/hooks/workshop-seq-tick'
+    | '/api/public/hooks/workshop-test-emails'
     | '/api/public/partners/click'
     | '/api/public/payments/gateway-webhook'
     | '/api/public/payments/stripe-webhook'
@@ -2303,6 +2362,7 @@ export interface FileRouteTypes {
     | '/api/knowledge/search'
     | '/api/public/studio-thumb'
     | '/api/realtime/session'
+    | '/api/voice/enviar-replay'
     | '/api/voice/reenviar-acesso'
     | '/_app/academia/'
     | '/_app/ajuda/'
@@ -2345,6 +2405,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/lives-recording-check'
     | '/api/public/hooks/mmpay-subscriptions'
     | '/api/public/hooks/moderation-sweep'
+    | '/api/public/hooks/novawebinar-presencas'
     | '/api/public/hooks/novidades-email'
     | '/api/public/hooks/push-notifications'
     | '/api/public/hooks/recording-selftest'
@@ -2358,6 +2419,9 @@ export interface FileRouteTypes {
     | '/api/public/hooks/waitlist-broadcast'
     | '/api/public/hooks/weekly-summary'
     | '/api/public/hooks/winback-intelligence'
+    | '/api/public/hooks/workshop-live-emails'
+    | '/api/public/hooks/workshop-seq-tick'
+    | '/api/public/hooks/workshop-test-emails'
     | '/api/public/partners/click'
     | '/api/public/payments/gateway-webhook'
     | '/api/public/payments/stripe-webhook'
@@ -2412,6 +2476,7 @@ export interface RootRouteChildren {
   ApiKnowledgeSearchRoute: typeof ApiKnowledgeSearchRoute
   ApiPublicStudioThumbRoute: typeof ApiPublicStudioThumbRoute
   ApiRealtimeSessionRoute: typeof ApiRealtimeSessionRoute
+  ApiVoiceEnviarReplayRoute: typeof ApiVoiceEnviarReplayRoute
   ApiVoiceReenviarAcessoRoute: typeof ApiVoiceReenviarAcessoRoute
   ApiPublicCloudflareStreamWebhookRoute: typeof ApiPublicCloudflareStreamWebhookRoute
   ApiPublicCronCallRemindersRoute: typeof ApiPublicCronCallRemindersRoute
@@ -2431,6 +2496,7 @@ export interface RootRouteChildren {
   ApiPublicHooksLivesRecordingCheckRoute: typeof ApiPublicHooksLivesRecordingCheckRoute
   ApiPublicHooksMmpaySubscriptionsRoute: typeof ApiPublicHooksMmpaySubscriptionsRoute
   ApiPublicHooksModerationSweepRoute: typeof ApiPublicHooksModerationSweepRoute
+  ApiPublicHooksNovawebinarPresencasRoute: typeof ApiPublicHooksNovawebinarPresencasRoute
   ApiPublicHooksNovidadesEmailRoute: typeof ApiPublicHooksNovidadesEmailRoute
   ApiPublicHooksPushNotificationsRoute: typeof ApiPublicHooksPushNotificationsRoute
   ApiPublicHooksRecordingSelftestRoute: typeof ApiPublicHooksRecordingSelftestRoute
@@ -2444,6 +2510,9 @@ export interface RootRouteChildren {
   ApiPublicHooksWaitlistBroadcastRoute: typeof ApiPublicHooksWaitlistBroadcastRoute
   ApiPublicHooksWeeklySummaryRoute: typeof ApiPublicHooksWeeklySummaryRoute
   ApiPublicHooksWinbackIntelligenceRoute: typeof ApiPublicHooksWinbackIntelligenceRoute
+  ApiPublicHooksWorkshopLiveEmailsRoute: typeof ApiPublicHooksWorkshopLiveEmailsRoute
+  ApiPublicHooksWorkshopSeqTickRoute: typeof ApiPublicHooksWorkshopSeqTickRoute
+  ApiPublicHooksWorkshopTestEmailsRoute: typeof ApiPublicHooksWorkshopTestEmailsRoute
   ApiPublicPartnersClickRoute: typeof ApiPublicPartnersClickRoute
   ApiPublicPaymentsGatewayWebhookRoute: typeof ApiPublicPaymentsGatewayWebhookRoute
   ApiPublicPaymentsStripeWebhookRoute: typeof ApiPublicPaymentsStripeWebhookRoute
@@ -3368,6 +3437,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRealtimeSessionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/voice/enviar-replay': {
+      id: '/api/voice/enviar-replay'
+      path: '/api/voice/enviar-replay'
+      fullPath: '/api/voice/enviar-replay'
+      preLoaderRoute: typeof ApiVoiceEnviarReplayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/voice/reenviar-acesso': {
       id: '/api/voice/reenviar-acesso'
       path: '/api/voice/reenviar-acesso'
@@ -3627,6 +3703,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksModerationSweepRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/novawebinar-presencas': {
+      id: '/api/public/hooks/novawebinar-presencas'
+      path: '/api/public/hooks/novawebinar-presencas'
+      fullPath: '/api/public/hooks/novawebinar-presencas'
+      preLoaderRoute: typeof ApiPublicHooksNovawebinarPresencasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/novidades-email': {
       id: '/api/public/hooks/novidades-email'
       path: '/api/public/hooks/novidades-email'
@@ -3716,6 +3799,27 @@ declare module '@tanstack/react-router' {
       path: '/api/public/hooks/winback-intelligence'
       fullPath: '/api/public/hooks/winback-intelligence'
       preLoaderRoute: typeof ApiPublicHooksWinbackIntelligenceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/workshop-live-emails': {
+      id: '/api/public/hooks/workshop-live-emails'
+      path: '/api/public/hooks/workshop-live-emails'
+      fullPath: '/api/public/hooks/workshop-live-emails'
+      preLoaderRoute: typeof ApiPublicHooksWorkshopLiveEmailsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/workshop-seq-tick': {
+      id: '/api/public/hooks/workshop-seq-tick'
+      path: '/api/public/hooks/workshop-seq-tick'
+      fullPath: '/api/public/hooks/workshop-seq-tick'
+      preLoaderRoute: typeof ApiPublicHooksWorkshopSeqTickRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/workshop-test-emails': {
+      id: '/api/public/hooks/workshop-test-emails'
+      path: '/api/public/hooks/workshop-test-emails'
+      fullPath: '/api/public/hooks/workshop-test-emails'
+      preLoaderRoute: typeof ApiPublicHooksWorkshopTestEmailsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/partners/click': {
@@ -4193,6 +4297,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiKnowledgeSearchRoute: ApiKnowledgeSearchRoute,
   ApiPublicStudioThumbRoute: ApiPublicStudioThumbRoute,
   ApiRealtimeSessionRoute: ApiRealtimeSessionRoute,
+  ApiVoiceEnviarReplayRoute: ApiVoiceEnviarReplayRoute,
   ApiVoiceReenviarAcessoRoute: ApiVoiceReenviarAcessoRoute,
   ApiPublicCloudflareStreamWebhookRoute: ApiPublicCloudflareStreamWebhookRoute,
   ApiPublicCronCallRemindersRoute: ApiPublicCronCallRemindersRoute,
@@ -4214,6 +4319,8 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicHooksLivesRecordingCheckRoute,
   ApiPublicHooksMmpaySubscriptionsRoute: ApiPublicHooksMmpaySubscriptionsRoute,
   ApiPublicHooksModerationSweepRoute: ApiPublicHooksModerationSweepRoute,
+  ApiPublicHooksNovawebinarPresencasRoute:
+    ApiPublicHooksNovawebinarPresencasRoute,
   ApiPublicHooksNovidadesEmailRoute: ApiPublicHooksNovidadesEmailRoute,
   ApiPublicHooksPushNotificationsRoute: ApiPublicHooksPushNotificationsRoute,
   ApiPublicHooksRecordingSelftestRoute: ApiPublicHooksRecordingSelftestRoute,
@@ -4228,6 +4335,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksWeeklySummaryRoute: ApiPublicHooksWeeklySummaryRoute,
   ApiPublicHooksWinbackIntelligenceRoute:
     ApiPublicHooksWinbackIntelligenceRoute,
+  ApiPublicHooksWorkshopLiveEmailsRoute: ApiPublicHooksWorkshopLiveEmailsRoute,
+  ApiPublicHooksWorkshopSeqTickRoute: ApiPublicHooksWorkshopSeqTickRoute,
+  ApiPublicHooksWorkshopTestEmailsRoute: ApiPublicHooksWorkshopTestEmailsRoute,
   ApiPublicPartnersClickRoute: ApiPublicPartnersClickRoute,
   ApiPublicPaymentsGatewayWebhookRoute: ApiPublicPaymentsGatewayWebhookRoute,
   ApiPublicPaymentsStripeWebhookRoute: ApiPublicPaymentsStripeWebhookRoute,
