@@ -46,7 +46,7 @@ function SupportSales({ withOwn, canOpenLead }: { withOwn: boolean; canOpenLead:
   const [tab, setTab] = useState<Tab>("geral");
   const tabs = TABS.filter(([k]) => k === "geral" || k === "registo" || k === "sinais" || (withOwn && k === "minhas"));
   return <div className="commercial-enter space-y-5">
-    <section><h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Vendas</h1><p className="mt-1 text-sm text-muted-foreground">As vendas do Comercial: quem comprou, o que pagou e o que falta receber. Carrega numa venda para corrigir o closer ou o SDR.</p></section>
+    <section><h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Vendas</h1><p className="mt-1 text-sm text-muted-foreground">As vendas do Comercial. Carrega numa venda para corrigir o closer ou o SDR.</p></section>
     <div role="tablist" aria-label="Vendas" className="flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-border bg-card p-1">
       {tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={chip(tab === k)}>{l}</button>)}
     </div>
@@ -63,7 +63,7 @@ function AdminSales() {
     <section className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Vendas</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Só as vendas do Comercial: leads fechados no Kanban e pagamentos que marcaste como do Comercial. Lives e links diretos ficam de fora.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Só as vendas do Comercial. Lives e links diretos ficam de fora.</p>
       </div>
       <RegisterSaleButton />
     </section>

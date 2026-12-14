@@ -48,9 +48,18 @@ const KIND_DOT: Record<PayKind, string> = { avista: "bg-[oklch(0.62_0.14_160)]",
 function Pill({ className, children }: { className: string; children: ReactNode }) {
   return <span className={cn("inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium", className)}>{children}</span>;
 }
-function Person({ id, name, empty }: { id: string | null | undefined; name: string | null | undefined; empty: string }) {
-  if (!name) return <span className="text-muted-foreground">{empty}</span>;
-  return <span className="flex min-w-0 items-center gap-2"><StaffAvatar id={id ?? undefined} name={name} size={22} /><span className="truncate">{name}</span></span>;
+function Person({ id, name, empty, full = false }: { id: string | null | undefined; name: string | null | undefined; empty: string; full?: boolean }) {
+  if (!name) return <span className="text-[13px] text-muted-foreground/80">{empty}</span>;
+  // Nas tabelas mostra só o primeiro nome, como no CRM de referência; o nome completo fica ao passar o rato.
+  return <span className="flex min-w-0 items-center gap-2" title={name}><StaffAvatar id={id ?? undefined} name={name} size={24} /><span className="truncate">{full ? name : name.trim().split(/\s+/)[0]}</span></span>;
+}
+/** Nome do cliente com o telefone por baixo (uma coluna em vez de duas). */
+function Buyer({ sale, extra }: { sale: Sale; extra?: string | null }) {
+  return <div className="min-w-0">
+    <p className="truncate font-semibold">{sale.buyer || sale.email || "Cliente"}</p>
+    {extra && <p className="truncate text-xs text-muted-foreground">{extra}</p>}
+    {sale.phone && <PhoneCell phone={sale.phone} className="-mb-1 text-xs text-muted-foreground" />}
+  </div>;
 }
 
 /** Período como no CRM de referência: atalhos, escolher um mês e datas de/a. */
@@ -61,7 +70,8 @@ function usePeriod() {
   const pick = (p: SalesPeriod) => { setPeriod(p); if (p !== "custom") setDays(periodDays(p)); };
   const range = useMemo(() => daysToRange(days.from, days.to), [days]);
   const monthKey = months.find(m => m.from === days.from && m.to === days.to)?.key ?? "";
-  const control = <div className="flex flex-wrap items-center gap-2">
+  const control = <div className="space-y-2.5">
+    <div className="flex flex-wrap items-center gap-2">
     <div role="tablist" aria-label="Período" className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-border bg-card p-1">
       {SALES_PERIODS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={period === k} onClick={() => pick(k)} className={chip(period === k)}>{l}</button>)}
     </div>
@@ -69,10 +79,13 @@ function usePeriod() {
       <option value="">Escolher mês…</option>
       {months.map(m => <option key={m.key} value={m.key}>{m.label}</option>)}
     </select>
+    </div>
+    <div className="flex flex-wrap items-center gap-2">
     <label className="flex items-center gap-2 text-sm text-muted-foreground"><CalendarDays className="h-4 w-4" />De
       <input type="date" value={days.from} max={days.to || undefined} onChange={e => { setPeriod("custom"); setDays(d => ({ ...d, from: e.target.value })); }} className={FIELD} /></label>
     <label className="flex items-center gap-2 text-sm text-muted-foreground">a
       <input type="date" value={days.to} min={days.from || undefined} onChange={e => { setPeriod("custom"); setDays(d => ({ ...d, to: e.target.value })); }} className={FIELD} /></label>
+    </div>
   </div>;
   return { range, control };
 }
@@ -109,14 +122,15 @@ function useFilters(rows: Sale[]) {
 }
 
 /** Quadro de números do topo (um cartão com quatro células), partilhado por Vendas e Recorrentes. */
-export function Tiles({ items }: { items: [string, string, string][] }) {
+export type TileItem = [label: string, value: string, sub: string, hint?: string];
+export function Tiles({ items }: { items: TileItem[] }) {
   const cols = items.length >= 5 ? "lg:grid-cols-5" : "lg:grid-cols-4";
   return <section aria-label="Resumo" className="overflow-hidden rounded-2xl border border-border bg-card">
     <div className={cn("-ml-px -mt-px grid grid-cols-2", cols)}>
-      {items.map(([label, value, sub]) => <div key={label} className="min-w-0 border-l border-t border-border p-5">
+      {items.map(([label, value, sub, hint]) => <div key={label} title={hint} className="min-w-0 border-l border-t border-border px-5 py-[18px]">
         <p className="truncate text-[13px] text-muted-foreground">{label}</p>
         <p className="mt-1.5 truncate text-[26px] font-bold leading-tight tabular-nums">{value}</p>
-        <p className="mt-1.5 min-h-4 truncate text-xs text-muted-foreground" title={sub}>{sub}</p>
+        <p className="mt-1 min-h-4 truncate text-xs text-muted-foreground" title={hint ?? sub}>{sub}</p>
       </div>)}
     </div>
   </section>;
@@ -143,12 +157,14 @@ export function SalesBoard({ tab, readOnly = false, canOpenLead = !readOnly }: {
   const toCome = f ? f.pendingOlderCents + f.overdueOlderCents + f.pendingSameCents : 0;
   const due = f ? f.items.filter(i => i.kind !== "recebida").length : 0;
   // Uma só linha, só deste período (pedido do Victor, 11/12): bruto, líquido, recorrentes antigos recebidos, recorrentes por receber e vendas.
-  const tiles: [string, string, string][] = [
-    ["Faturamento bruto", q.data ? formatSaleAmount(t.grossCents) : "…", "valor das vendas fechadas neste período"],
-    ["Líquido (já recebido)", q.data ? formatSaleAmount(t.receivedCents) : "…", t.pendingCents > 0 ? `entradas e prestações pagas · faltam ${formatSaleAmount(t.pendingCents)}` : "entradas e prestações pagas destas vendas"],
-    ["Recebido de recorrentes", f ? formatSaleAmount(f.receivedSameCents + f.receivedOlderCents) : flow.isError ? "Erro" : "…", f ? `${formatSaleAmount(f.receivedSameCents)} de vendas deste período · ${formatSaleAmount(f.receivedOlderCents)} de meses anteriores` : ""],
-    ["Por receber dos recorrentes", f ? formatSaleAmount(toCome) : flow.isError ? "Erro" : "…", f ? (f.overdueOlderCents > 0 ? `${formatSaleAmount(f.overdueOlderCents)} em atraso` : due ? `${due} ${due === 1 ? "prestação" : "prestações"} com data neste período` : "nada por cobrar neste período") : ""],
-    ["Vendas", q.data ? String(t.count) : "…", q.data ? `${t.avista} à vista · ${t.recorrente} ${t.recorrente === 1 ? "recorrente" : "recorrentes"}${t.manual ? ` · ${t.manual} à mão` : ""}` : ""],
+  const paidItems = f ? f.items.filter(i => i.kind === "recebida").length : 0;
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const tiles: TileItem[] = [
+    ["Faturamento bruto", q.data ? formatSaleAmount(t.grossCents) : "…", "valor contratado"],
+    ["Líquido (já recebido)", q.data ? formatSaleAmount(t.receivedCents) : "…", t.pendingCents > 0 ? `faltam ${formatSaleAmount(t.pendingCents)}` : "tudo recebido", "Entradas e prestações já pagas das vendas deste período"],
+    ["Recebido de recorrentes", f ? formatSaleAmount(f.receivedSameCents + f.receivedOlderCents) : flow.isError ? "Erro" : "…", f ? plural(paidItems, "prestação paga", "prestações pagas") : "", f ? `${formatSaleAmount(f.receivedSameCents)} de vendas deste período · ${formatSaleAmount(f.receivedOlderCents)} de meses anteriores` : undefined],
+    ["Por receber dos recorrentes", f ? formatSaleAmount(toCome) : flow.isError ? "Erro" : "…", f ? (f.overdueOlderCents > 0 ? `${formatSaleAmount(f.overdueOlderCents)} em atraso` : due ? plural(due, "prestação por cobrar", "prestações por cobrar") : "nada por cobrar") : "", "Prestações com data neste período"],
+    ["Vendas", q.data ? String(t.count) : "…", q.data ? `${t.avista} à vista · ${plural(t.recorrente, "recorrente", "recorrentes")}` : "", t.manual ? `${t.manual} fechada(s) à mão no Kanban, sem pagamento MMpay` : undefined],
   ];
   const groups = useMemo(() => {
     const m = new Map<string, { label: string; rows: Sale[] }>();
@@ -160,9 +176,9 @@ export function SalesBoard({ tab, readOnly = false, canOpenLead = !readOnly }: {
     {control}
     {tab === "geral" && <Tiles items={tiles} />}
     {tab === "geral" && range && <section aria-label="Prestações de recorrentes neste período">
-      {f && f.items.length > 0 && <details className="rounded-2xl border border-border bg-card">
-        <summary className="cursor-pointer px-5 py-3 text-sm font-medium">Ver as {f.items.length} prestações de recorrentes deste período (recebidas e por receber)</summary>
-        <div className="overflow-x-auto border-t border-border"><table className="w-full min-w-[720px] text-sm">
+      {f && f.items.length > 0 && <details className="group">
+        <summary className="w-fit cursor-pointer list-none rounded-lg px-1 text-[13px] text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden"><span className="mr-1.5 inline-block transition-transform group-open:rotate-90">›</span>Ver as {f.items.length} prestações de recorrentes deste período</summary>
+        <div className="mt-2.5 overflow-x-auto rounded-2xl border border-border bg-card"><table className="w-full min-w-[720px] text-sm">
           <thead className="bg-muted/40"><tr>{["Data", "Cliente", "Produto", "Prestação", "Venda de", "Responsável", "Estado"].map(h => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Valor</th></tr></thead>
           <tbody>{f.items.map(i => <tr key={`${i.subscriptionId}-${i.kind}-${i.cycle}`} className="border-t border-border">
             <td className="px-4 py-3 tabular-nums text-muted-foreground">{i.at ? day(i.at) : "—"}</td>
@@ -170,7 +186,7 @@ export function SalesBoard({ tab, readOnly = false, canOpenLead = !readOnly }: {
             <td className="max-w-[170px] truncate px-4 py-3 text-muted-foreground">{i.product ?? "—"}</td>
             <td className="px-4 py-3 tabular-nums">{i.cycle}{i.cycles ? `/${i.cycles}` : ""}</td>
             <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{i.older ? "mês anterior" : "este período"}</td>
-            <td className="max-w-[180px] px-4 py-3"><Person id={i.sellerId} name={i.seller} empty="Sem responsável" /></td>
+            <td className="max-w-[180px] px-4 py-3"><Person full id={i.sellerId} name={i.seller} empty="Sem responsável" /></td>
             <td className="px-4 py-3"><Pill className={i.kind === "recebida" ? STATE_CLS.pago : i.kind === "atraso" ? STATE_CLS.atraso : STATE_CLS.parcial}>{i.kind === "recebida" ? "Recebida" : i.kind === "atraso" ? "Em atraso" : "Por cobrar"}</Pill></td>
             <td className="px-4 py-3 text-right font-semibold tabular-nums">{formatSaleAmount(i.cents)}</td>
           </tr>)}</tbody>
@@ -179,26 +195,22 @@ export function SalesBoard({ tab, readOnly = false, canOpenLead = !readOnly }: {
     </section>}
     {tab === "registo" && <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
       {(["avista", "recorrente", "manual"] as PayKind[]).map(k => <span key={k} className="flex items-center gap-1.5"><span className={cn("h-2 w-2 rounded-full", KIND_DOT[k])} />{PAY_KIND_LABEL[k]} <b className="font-semibold text-foreground">{t[k]}</b></span>)}
-      <span>Verde: pago à vista · Azul: recorrente · Cinzento: fechada no Kanban sem pagamento MMpay</span>
     </div>}
     {bar}
     {!range && <Empty loading={false} error={false} text="Escolhe as datas." />}
     {range && tab === "geral" && <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-      <table className="w-full min-w-[1240px] text-sm">
-        <thead className="bg-muted/40"><tr>{["Lead", "Telefone", "Produto", "Closer", "SDR", "Pagamento", "Data", "Estado"].map(h => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Recebido</th><th className={cn(TH, "text-right")}>Valor</th>{!readOnly && <th className={TH}><span className="sr-only">Acesso</span></th>}</tr></thead>
+      <table className="w-full min-w-[820px] text-sm">
+        <thead className="bg-muted/40"><tr>{["Lead", "Produto", "Closer", "SDR", "Data", "Estado"].map(h => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Recebido</th><th className={cn(TH, "text-right")}>Valor</th></tr></thead>
         <tbody>
-          {filtered.map(s => { const st = saleState(s); const kind = payKind(s); return <tr key={`${s.kind}:${s.id}`} onClick={() => setOpen(s)} className="cursor-pointer border-t border-border hover:bg-muted/40">
-            <td className="max-w-[240px] px-4 py-3.5"><p className="truncate font-semibold">{s.buyer || s.email || "Cliente"}</p></td>
-            <td className="px-4 py-3.5"><PhoneCell phone={s.phone} /></td>
-            <td className="max-w-[180px] truncate px-4 py-3.5 text-muted-foreground">{s.product ?? "—"}</td>
-            <td className="max-w-[190px] px-4 py-3.5"><Person id={s.sellerId} name={s.seller} empty="Sem closer" /></td>
-            <td className="max-w-[190px] px-4 py-3.5"><Person id={s.sdrId} name={s.sdr} empty="Sem SDR" /></td>
-            <td className="px-4 py-3.5"><Pill className={KIND_CLS[kind]}>{payLabel(s)}</Pill></td>
-            <td className="px-4 py-3.5 tabular-nums text-muted-foreground" title={fullWhen(s.at)}>{day(s.at)}</td>
-            <td className="px-4 py-3.5"><Pill className={STATE_CLS[st]}>{SALE_STATE_LABEL[st]}</Pill></td>
-            <td className="px-4 py-3.5 text-right tabular-nums">{formatSaleAmount(Math.min(s.cents, s.grossCents))}</td>
-            <td className="px-4 py-3.5 text-right font-bold tabular-nums">{formatSaleAmount(s.grossCents)}</td>
-            {!readOnly && <td className="px-3 py-2 text-right"><div className="flex items-center justify-end gap-1.5">{s.email && <ChangeEmailButton target={s} />}<ResendAccessButton sale={s} /></div></td>}
+          {filtered.map(s => { const st = saleState(s); return <tr key={`${s.kind}:${s.id}`} onClick={() => setOpen(s)} className="cursor-pointer border-t border-border hover:bg-muted/40">
+            <td className="max-w-[230px] px-4 py-3"><Buyer sale={s} /></td>
+            <td className="max-w-[190px] px-4 py-3"><p className="truncate">{s.product ?? "—"}</p><p className="truncate text-xs text-muted-foreground">{payLabel(s)}</p></td>
+            <td className="max-w-[130px] px-4 py-3"><Person id={s.sellerId} name={s.seller} empty="Sem closer" /></td>
+            <td className="max-w-[130px] px-4 py-3"><Person id={s.sdrId} name={s.sdr} empty="Sem SDR" /></td>
+            <td className="px-4 py-3 tabular-nums text-muted-foreground" title={fullWhen(s.at)}>{day(s.at)}</td>
+            <td className="px-4 py-3"><Pill className={STATE_CLS[st]}>{SALE_STATE_LABEL[st]}</Pill></td>
+            <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{formatSaleAmount(Math.min(s.cents, s.grossCents))}</td>
+            <td className="whitespace-nowrap px-4 py-3 text-right font-bold tabular-nums">{formatSaleAmount(s.grossCents)}</td>
           </tr>; })}
         </tbody>
       </table>
@@ -211,21 +223,18 @@ export function SalesBoard({ tab, readOnly = false, canOpenLead = !readOnly }: {
           <span>{gt.count} {gt.count === 1 ? "venda" : "vendas"}</span><span>valor <b className="text-foreground">{formatSaleAmount(gt.grossCents)}</b></span><span>pago <b className="text-foreground">{formatSaleAmount(gt.receivedCents)}</b></span>
           {gt.pendingCents > 0 && <span>por receber {formatSaleAmount(gt.pendingCents)}</span>}
         </header>
-        <table className="w-full min-w-[1220px] text-sm">
-          <thead><tr>{["Data", "Lead", "E-mail", "Telefone", "Produto", "Closer", "SDR", "Pagamento"].map(h => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Pago</th><th className={cn(TH, "text-right")}>Valor</th>{!readOnly && <th className={TH}><span className="sr-only">Acesso</span></th>}</tr></thead>
+        <table className="w-full min-w-[820px] text-sm">
+          <thead><tr>{["Data", "Lead", "Produto", "Closer", "SDR", "Pagamento"].map(h => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Pago</th><th className={cn(TH, "text-right")}>Valor</th></tr></thead>
           <tbody>
             {g.rows.map(s => { const kind = payKind(s); return <tr key={`${s.kind}:${s.id}`} onClick={() => setOpen(s)} className="cursor-pointer border-t border-border hover:bg-muted/40">
-              <td className="px-4 py-3 tabular-nums text-muted-foreground" title={fullWhen(s.at)}>{day(s.at)}</td>
-              <td className="max-w-[220px] px-4 py-3"><Pill className={cn(KIND_CLS[kind], "max-w-full truncate align-middle font-semibold")}>{s.buyer || "Cliente"}</Pill></td>
-              <td className="max-w-[200px] truncate px-4 py-3 text-muted-foreground">{s.email ?? "—"}</td>
-              <td className="px-4 py-3"><PhoneCell phone={s.phone} /></td>
-              <td className="max-w-[160px] truncate px-4 py-3">{s.product ?? "—"}</td>
-              <td className="max-w-[170px] px-4 py-3"><Person id={s.sellerId} name={s.seller} empty="Sem closer" /></td>
-              <td className="max-w-[170px] px-4 py-3"><Person id={s.sdrId} name={s.sdr} empty="—" /></td>
-              <td className="whitespace-nowrap px-4 py-3">{payLabel(s)}</td>
-              <td className="px-4 py-3 text-right tabular-nums">{formatSaleAmount(Math.min(s.cents, s.grossCents))}</td>
-              <td className="px-4 py-3 text-right font-bold tabular-nums">{formatSaleAmount(s.grossCents)}</td>
-              {!readOnly && <td className="px-3 py-2 text-right"><div className="flex items-center justify-end gap-1.5">{s.email && <ChangeEmailButton target={s} />}<ResendAccessButton sale={s} /></div></td>}
+              <td className="px-4 py-3 align-top tabular-nums text-muted-foreground" title={fullWhen(s.at)}>{day(s.at)}</td>
+              <td className="max-w-[250px] px-4 py-3"><Buyer sale={s} extra={s.buyer ? s.email : null} /></td>
+              <td className="max-w-[170px] truncate px-4 py-3">{s.product ?? "—"}</td>
+              <td className="max-w-[130px] px-4 py-3"><Person id={s.sellerId} name={s.seller} empty="Sem closer" /></td>
+              <td className="max-w-[130px] px-4 py-3"><Person id={s.sdrId} name={s.sdr} empty="Sem SDR" /></td>
+              <td className="px-4 py-3"><Pill className={KIND_CLS[kind]}>{payLabel(s)}</Pill></td>
+              <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{formatSaleAmount(Math.min(s.cents, s.grossCents))}</td>
+              <td className="whitespace-nowrap px-4 py-3 text-right font-bold tabular-nums">{formatSaleAmount(s.grossCents)}</td>
             </tr>; })}
           </tbody>
         </table>
@@ -249,7 +258,7 @@ export function SalesSignals({ readOnly = false, canOpenLead = !readOnly }: { re
   const left = filtered.reduce((t, s) => t + (s.grossCents - s.cents), 0);
   const late = filtered.filter(s => saleState(s) === "atraso").length;
   return <div className="space-y-4">
-    <p className="max-w-3xl text-sm text-muted-foreground">Quem já pagou uma parte e ainda tem valor por receber, nos últimos 12 meses. A venda conta inteira no mês em que foi fechada; aqui acompanhas o que falta entrar.{readOnly ? "" : " Para marcar uma prestação como paga, vai a Recorrentes."}</p>
+    <p className="text-sm text-muted-foreground">Vendas com uma parte paga e o resto por receber, nos últimos 12 meses.{readOnly ? "" : " As prestações marcam-se como pagas em Recorrentes."}</p>
     <Tiles items={[
       ["Em aberto", q.data ? String(filtered.length) : "…", "vendas com valor por receber"],
       ["Já recebido", q.data ? formatSaleAmount(received) : "…", "destas vendas"],
@@ -258,20 +267,19 @@ export function SalesSignals({ readOnly = false, canOpenLead = !readOnly }: { re
     ]} />
     {bar}
     <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-      <table className="w-full min-w-[1020px] text-sm">
-        <thead className="bg-muted/40"><tr>{["Venda em", "Cliente", "Produto", "Closer", "SDR"].map(h => <th key={h} className={TH}>{h}</th>)}{["Recebido", "Total", "Falta"].map(h => <th key={h} className={cn(TH, "text-right")}>{h}</th>)}<th className={TH}>Próxima prestação</th><th className={TH}>Estado</th></tr></thead>
+      <table className="w-full min-w-[820px] text-sm">
+        <thead className="bg-muted/40"><tr>{["Cliente", "Produto", "Closer", "SDR", "Venda em"].map(h => <th key={h} className={TH}>{h}</th>)}{["Recebido", "Falta"].map(h => <th key={h} className={cn(TH, "text-right")}>{h}</th>)}<th className={TH}>Próxima</th><th className={TH}>Estado</th></tr></thead>
         <tbody>
           {filtered.map(s => { const st = saleState(s); return <tr key={`${s.kind}:${s.id}`} onClick={() => setOpen(s)} className="cursor-pointer border-t border-border hover:bg-muted/40">
-            <td className="px-4 py-3.5 tabular-nums text-muted-foreground" title={fullWhen(s.at)}>{dayYear(s.at)}</td>
-            <td className="max-w-[220px] truncate px-4 py-3.5 font-semibold">{s.buyer || s.email || "Cliente"}</td>
-            <td className="max-w-[170px] truncate px-4 py-3.5 text-muted-foreground">{s.product ?? "—"}</td>
-            <td className="max-w-[170px] px-4 py-3.5"><Person id={s.sellerId} name={s.seller} empty="Sem closer" /></td>
-            <td className="max-w-[170px] px-4 py-3.5"><Person id={s.sdrId} name={s.sdr} empty="—" /></td>
-            <td className="px-4 py-3.5 text-right tabular-nums">{formatSaleAmount(s.cents)}</td>
-            <td className="px-4 py-3.5 text-right tabular-nums">{formatSaleAmount(s.grossCents)}</td>
-            <td className="px-4 py-3.5 text-right font-bold tabular-nums">{formatSaleAmount(s.grossCents - s.cents)}</td>
-            <td className="px-4 py-3.5 tabular-nums">{s.plan?.nextAt ? dayYear(s.plan.nextAt) : "—"}{s.plan ? <span className="ml-1.5 text-xs text-muted-foreground">{s.plan.paid}/{s.plan.cycles ?? "…"} pagas</span> : null}</td>
-            <td className="px-4 py-3.5"><Pill className={STATE_CLS[st]}>{SALE_STATE_LABEL[st]}</Pill></td>
+            <td className="max-w-[220px] px-4 py-3"><Buyer sale={s} /></td>
+            <td className="max-w-[170px] px-4 py-3"><p className="truncate">{s.product ?? "—"}</p><p className="truncate text-xs text-muted-foreground">total {formatSaleAmount(s.grossCents)}</p></td>
+            <td className="max-w-[130px] px-4 py-3"><Person id={s.sellerId} name={s.seller} empty="Sem closer" /></td>
+            <td className="max-w-[130px] px-4 py-3"><Person id={s.sdrId} name={s.sdr} empty="Sem SDR" /></td>
+            <td className="px-4 py-3 tabular-nums text-muted-foreground" title={fullWhen(s.at)}>{dayYear(s.at)}</td>
+            <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{formatSaleAmount(s.cents)}</td>
+            <td className="whitespace-nowrap px-4 py-3 text-right font-bold tabular-nums">{formatSaleAmount(s.grossCents - s.cents)}</td>
+            <td className="px-4 py-3 tabular-nums">{s.plan?.nextAt ? day(s.plan.nextAt) : "—"}{s.plan ? <p className="text-xs text-muted-foreground">{s.plan.paid}/{s.plan.cycles ?? "…"} pagas</p> : null}</td>
+            <td className="px-4 py-3"><Pill className={STATE_CLS[st]}>{SALE_STATE_LABEL[st]}</Pill></td>
           </tr>; })}
         </tbody>
       </table>
