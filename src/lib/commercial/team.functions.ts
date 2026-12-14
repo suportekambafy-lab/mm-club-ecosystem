@@ -12,11 +12,25 @@ async function assertAdmin(ctx: Ctx) {
   await assertCommercialFounder(ctx, "Só o fundador pode gerir a equipa.");
 }
 
+import { teamPasswordProblem } from "./team-password-rules";
 import { TEAM_ROLES, commercialBaseRole, hasFullAccessTitle, isManagerOnly, shownTeamRoles, type TeamRole } from "./team-roles";
 export type { TeamRole };
 const ROLES = z.array(z.enum(TEAM_ROLES)).min(1, "Escolhe pelo menos um cargo.")
   .refine(r => !(r.includes("sdr") && r.includes("closer")), "Escolhe SDR ou Closer, não os dois.");
 /** source_id é uuid: um valor fixo identifica as concessões da equipa. */
+/** Palavra-passe escrita pelo fundador: nunca vai para logs nem volta na resposta. */
+const PASSWORD = z.string().max(200).superRefine((v, ctx) => { const p = teamPasswordProblem(v); if (p) ctx.addIssue({ code: z.ZodIssueCode.custom, message: p }); });
+/** Erro do Supabase ao gravar a palavra-passe, em português (a mensagem original nunca traz a palavra-passe, mas não a mostramos). */
+function passwordSaveError(err: { message?: string; code?: string } | null): string {
+  const m = `${err?.code ?? ""} ${err?.message ?? ""}`.toLowerCase();
+  if (m.includes("weak") || m.includes("pwned") || m.includes("characters")) return "O Supabase achou esta palavra-passe fraca. Usa uma mais longa, com letras e números.";
+  if (m.includes("same")) return "Essa já é a palavra-passe atual desta conta.";
+  return GENERIC_PASSWORD_ERROR;
+}
+const GENERIC_PASSWORD_ERROR = "Não foi possível guardar a palavra-passe.";
+async function logPasswordSet(db: any, actorId: string, targetId: string, created: boolean) {
+  await db.from("admin_action_log").insert({ actor_id: actorId, action: created ? "commercial.team_account_created_with_password" : "commercial.team_password_set", entity_type: "auth_user", entity_id: targetId } as never).then(() => null, () => null);
+}
 const TEAM_ACCESS_SOURCE_ID = "6c3a1f00-0000-4000-8000-7e4a00000001";
 
 /** Acesso de aluno ao MM Club para quem está na equipa (as mesmas funcionalidades de uma assinatura, sem fim). Idempotente. */
@@ -161,7 +175,7 @@ export const commercialStaffPhotos = createServerFn({ method: "GET" }).middlewar
 });
 
 export const addCommercialTeamMember = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ email: z.string().trim().email(), roles: ROLES, name: z.string().trim().max(80).optional() }).parse(i))
+  .inputValidator((i: unknown) => z.object({ email: z.string().trim().email(), roles: ROLES, name: z.string().trim().max(80).optional(), password: PASSWORD.optional() }).parse(i))
   .handler(async ({ context, data }) => {
     await assertAdmin(context as Ctx);
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
@@ -173,21 +187,66 @@ export const addCommercialTeamMember = createServerFn({ method: "POST" }).middle
       userId = list.users.find(u => u.email?.toLowerCase() === email)?.id ?? null;
       if (list.users.length < 1000) break;
     }
-    let invited = false;
+    let invited = false; let created = false; let passwordSet = false;
     if (!userId) {
-      // Conta nova sem palavra-passe: a pessoa recebe um email para escolher a sua.
+      // Conta nova (email já confirmado). Com palavra-passe definida pelo fundador entra logo;
+      // sem ela, a pessoa recebe um email para escolher a sua.
       const name = data.name && data.name.length >= 2 ? data.name : email.split("@")[0];
-      const created = await db.auth.admin.createUser({ email, email_confirm: true, user_metadata: { display_name: name } });
-      if (created.error || !created.data.user) throw new Error("Não foi possível criar a conta.");
-      userId = created.data.user.id;
+      const made = await db.auth.admin.createUser({ email, email_confirm: true, user_metadata: { display_name: name }, ...(data.password ? { password: data.password } : {}) });
+      if (made.error || !made.data.user) {
+        const why = data.password ? passwordSaveError(made.error) : null;
+        throw new Error(why && why !== GENERIC_PASSWORD_ERROR ? why : "Não foi possível criar a conta.");
+      }
+      userId = made.data.user.id;
+      created = true;
       if (data.name && data.name.length >= 2) await db.from("profiles").update({ display_name: data.name }).eq("id", userId);
-      const next = data.roles.includes("sdr") || data.roles.includes("closer") ? "/comercial" : "/atendimento";
-      const { error: mailErr } = await db.auth.resetPasswordForEmail(email, { redirectTo: `${SITE}/reset-password?next=${encodeURIComponent(next)}` });
-      if (mailErr) throw new Error("A conta foi criada, mas o email de acesso falhou. Usa \"Esqueci a palavra-passe\" com este email.");
-      invited = true;
+      if (data.password) {
+        passwordSet = true;
+        await logPasswordSet(db, context.userId, userId, true);
+      } else {
+        const next = data.roles.includes("sdr") || data.roles.includes("closer") ? "/comercial" : "/atendimento";
+        const { error: mailErr } = await db.auth.resetPasswordForEmail(email, { redirectTo: `${SITE}/reset-password?next=${encodeURIComponent(next)}` });
+        if (mailErr) throw new Error("A conta foi criada, mas o email de acesso falhou. Usa \"Esqueci a palavra-passe\" com este email.");
+        invited = true;
+      }
+    } else if (data.password) {
+      await assertNotAdminTarget(context as Ctx, userId);
+      const { error } = await db.auth.admin.updateUserById(userId, { password: data.password });
+      if (error) throw new Error(passwordSaveError(error));
+      passwordSet = true;
+      await logPasswordSet(db, context.userId, userId, false);
     }
     await applyRoles(context as Ctx, db, userId, data.roles);
-    return { ok: true, invited };
+    return { ok: true, invited, created, passwordSet };
+  });
+
+/** Contas de administrador não mudam de palavra-passe por aqui (nem a do próprio fundador). */
+async function assertNotAdminTarget(ctx: Ctx, userId: string) {
+  if (userId === ctx.userId) throw new Error("A tua palavra-passe muda-se no teu perfil, não aqui.");
+  const { data: targetAdmin } = await ctx.supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+  if (targetAdmin === true) throw new Error("Não é possível mudar a palavra-passe de um administrador aqui.");
+}
+
+/**
+ * "Definir palavra-passe" num colaborador (pedido do victor a 14/12/2026): só o fundador, só para quem está
+ * na equipa (SDR, Closer ou Atendente) e nunca para administradores. A palavra-passe não é guardada em lado
+ * nenhum além do Supabase Auth, não aparece em logs e não volta na resposta; o registo diz só quem mudou e a quem.
+ */
+export const setTeamMemberPassword = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ userId: z.string().uuid(), password: PASSWORD }).parse(i))
+  .handler(async ({ context, data }) => {
+    await assertAdmin(context as Ctx);
+    await assertNotAdminTarget(context as Ctx, data.userId);
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const [{ data: roles }, agents] = await Promise.all([
+      db.from("user_roles").select("role").eq("user_id", data.userId).in("role", ["sdr", "closer"]),
+      supportAgentIds(db),
+    ]);
+    if (!(roles ?? []).length && !agents.includes(data.userId)) throw new Error("Esta pessoa não está na equipa.");
+    const { error } = await db.auth.admin.updateUserById(data.userId, { password: data.password });
+    if (error) throw new Error(passwordSaveError(error));
+    await logPasswordSet(db, context.userId, data.userId, false);
+    return { ok: true };
   });
 
 export const updateCommercialTeamMember = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
