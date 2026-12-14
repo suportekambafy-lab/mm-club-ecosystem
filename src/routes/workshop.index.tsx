@@ -50,8 +50,9 @@ const STORES = [
 ];
 
 const TESTIMONIALS = [
-  { name: "Carla M.", id: "-bQOzQ-RZ1o" },
-  { name: "Ricardo S.", id: "M3LaE_ata1E" },
+  // Nomes conferidos com quem aparece em cada vídeo (14/12/2026): 1.º e 4.º homem, 2.º e 3.º mulher.
+  { name: "Ricardo S.", id: "-bQOzQ-RZ1o" },
+  { name: "Carla M.", id: "M3LaE_ata1E" },
   { name: "Ana P.", id: "mQR4PPzSH_s" },
   { name: "João L.", id: "_NMZ5Q_xL7M" },
 ];
@@ -187,7 +188,7 @@ function WorkshopPage() {
             3 Segredos para criar uma <span className="ws-gold-text">loja online lucrativa</span> sem investir <span className="ws-gold-text">1€ em stock</span>
           </h1>
           <p className="mt-5 max-w-xl text-[16px] leading-relaxed text-white/70 sm:text-lg">
-            Aprenda a criar a sua loja online sem stock, armazém ou logística própria.
+            Aprende a criar a tua loja online sem stock, armazém ou logística própria.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[13px] text-white/70">
             <span className="flex items-center gap-1.5"><CalendarCheck className="h-4 w-4 text-[#C5A059]" /> <NextSessionLabel /></span>
