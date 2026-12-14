@@ -48,16 +48,28 @@ export function cleanName(raw: unknown): string {
     .trim();
 }
 
-/** O link do replay só é aceite se for um endereço https válido. */
+/**
+ * Lê o link do replay da variável. Tolerante a quem a cria à mão: tira espaços e aspas, e se
+ * faltar "https://" acrescenta-o. Só aceita http(s) com um domínio a sério (com ponto).
+ */
 export function replayUrlFrom(raw: string | undefined): string | null {
-  const value = raw?.trim();
+  let value = raw?.trim().replace(/^["'<\s]+|["'>\s]+$/g, "");
   if (!value) return null;
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) value = `https://${value.replace(/^\/+/, "")}`;
   try {
     const url = new URL(value);
-    return url.protocol === "https:" ? url.toString() : null;
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    if (!url.hostname.includes(".")) return null;
+    return url.toString();
   } catch {
     return null;
   }
+}
+
+/** Porque é que o link não serve (para o registo; nunca inclui o valor). */
+export function replayUrlProblem(raw: string | undefined): "em_falta" | "invalido" | null {
+  if (!raw?.trim()) return "em_falta";
+  return replayUrlFrom(raw) ? null : "invalido";
 }
 
 export type ReplayCounts = {

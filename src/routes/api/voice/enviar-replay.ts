@@ -4,7 +4,7 @@
 // conseguir ler o estado; só um token em falta ou errado dá 401, sem corpo. Regras em src/lib/voice/.
 import { createFileRoute } from "@tanstack/react-router";
 import {
-  bearerFrom, cleanName, normalizeVoiceEmail, replayBody, replayUrlFrom, tokenMatches, type ReplayStatus,
+  bearerFrom, cleanName, normalizeVoiceEmail, replayBody, replayUrlFrom, replayUrlProblem, tokenMatches, type ReplayStatus,
 } from "@/lib/voice/voice-replay-rules";
 
 function reply(estado: ReplayStatus, detalhe?: string): Response {
@@ -34,6 +34,7 @@ export const Route = createFileRoute("/api/voice/enviar-replay")({
           else if (!replayUrl) {
             estado = "erro";
             detalhe = "replay_nao_configurado";
+            console.error(`[voice.enviar-replay] REPLAY_WORKSHOP_URL ${replayUrlProblem(process.env.REPLAY_WORKSHOP_URL)} (tamanho ${process.env.REPLAY_WORKSHOP_URL?.length ?? 0})`);
           } else {
             estado = await voice.sendReplayForVoice({ email, name: cleanName(body?.nome), replayUrl });
           }

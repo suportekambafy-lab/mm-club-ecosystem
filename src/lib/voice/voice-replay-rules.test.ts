@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   REPLAY_ALL_PER_HOUR, REPLAY_PER_EMAIL_PER_DAY, REPLAY_SUBJECT, bearerFrom, buildReplayEmail, cleanName, maskEmail,
-  normalizeVoiceEmail, replayBody, replayDecision, replayUrlFrom, tokenMatches,
+  normalizeVoiceEmail, replayBody, replayDecision, replayUrlFrom, replayUrlProblem, tokenMatches,
 } from "./voice-replay-rules";
 
 describe("Jade: enviar replay do workshop", () => {
@@ -26,9 +26,15 @@ describe("Jade: enviar replay do workshop", () => {
   it("o link do replay vem da variável e tem de ser https", () => {
     expect(replayUrlFrom(undefined)).toBeNull();
     expect(replayUrlFrom("   ")).toBeNull();
-    expect(replayUrlFrom("http://exemplo.com/replay")).toBeNull();
     expect(replayUrlFrom("não é um link")).toBeNull();
+    expect(replayUrlFrom("ftp://exemplo.com/x")).toBeNull();
     expect(replayUrlFrom(" https://mmclub.pt/replay ")).toBe("https://mmclub.pt/replay");
+    expect(replayUrlFrom("http://exemplo.com/replay")).toBe("http://exemplo.com/replay");
+    expect(replayUrlFrom("www.youtube.com/watch?v=abc")).toBe("https://www.youtube.com/watch?v=abc");
+    expect(replayUrlFrom('"https://mmclub.pt/replay"')).toBe("https://mmclub.pt/replay");
+    expect(replayUrlProblem(undefined)).toBe("em_falta");
+    expect(replayUrlProblem("abc")).toBe("invalido");
+    expect(replayUrlProblem("mmclub.pt/replay")).toBeNull();
   });
 
   it("limpa o nome", () => {
