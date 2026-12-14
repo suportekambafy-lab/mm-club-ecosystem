@@ -28,7 +28,9 @@ export type SalesBoardTab = "geral" | "registo" | "sinais";
 const SALES_KEYS = ["commercial-sales-list", "commercial-monthly-goal", "commercial-revenue-daily", "commercial-revenue-range", "commercial-sales-by-channel", "commercial-students", "commercial-finance", "commercial-goals-records"];
 const chip = (on: boolean) => cn("whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors", on ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground");
 const FIELD = "h-10 rounded-xl border border-border bg-card px-3 text-sm outline-none focus:border-primary";
-const TH = "px-4 py-3 text-left text-xs font-medium text-muted-foreground";
+const TH = "whitespace-nowrap px-3.5 py-3 text-left text-xs font-medium text-muted-foreground first:pl-5 last:pr-5";
+const TD = "px-3.5 py-3 first:pl-5 last:pr-5";
+const shortDay = (iso: string) => new Date(iso).toLocaleDateString("pt-PT", { day: "2-digit", month: "2-digit", year: "2-digit", timeZone: "Europe/Lisbon" });
 const day = (iso: string) => new Date(iso).toLocaleDateString("pt-PT", { day: "2-digit", month: "2-digit", timeZone: "Europe/Lisbon" });
 const dayYear = (iso: string) => new Date(iso).toLocaleDateString("pt-PT", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Europe/Lisbon" });
 const fullWhen = (iso: string) => new Date(iso).toLocaleString("pt-PT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Lisbon" });
@@ -48,10 +50,18 @@ const KIND_DOT: Record<PayKind, string> = { avista: "bg-[oklch(0.62_0.14_160)]",
 function Pill({ className, children }: { className: string; children: ReactNode }) {
   return <span className={cn("inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium", className)}>{children}</span>;
 }
+const firstName = (name: string) => name.trim().split(/\s+/)[0];
 function Person({ id, name, empty, full = false }: { id: string | null | undefined; name: string | null | undefined; empty: string; full?: boolean }) {
   if (!name) return <span className="text-[13px] text-muted-foreground/80">{empty}</span>;
   // Nas tabelas mostra só o primeiro nome, como no CRM de referência; o nome completo fica ao passar o rato.
-  return <span className="flex min-w-0 items-center gap-2" title={name}><StaffAvatar id={id ?? undefined} name={name} size={24} /><span className="truncate">{full ? name : name.trim().split(/\s+/)[0]}</span></span>;
+  return <span className="flex min-w-0 items-center gap-2" title={name}><StaffAvatar id={id ?? undefined} name={name} size={24} /><span className="truncate">{full ? name : firstName(name)}</span></span>;
+}
+/** Closer com o SDR por baixo (uma coluna em vez de duas, para a tabela caber sem arrastar). */
+function Team({ sale }: { sale: Sale }) {
+  return <div className="min-w-0">
+    <Person id={sale.sellerId} name={sale.seller} empty="Sem closer" />
+    <p className={cn("truncate text-xs text-muted-foreground", sale.seller && "pl-8")} title={sale.sdr ?? undefined}>{sale.sdr ? `SDR ${firstName(sale.sdr)}` : "Sem SDR"}</p>
+  </div>;
 }
 /** Nome do cliente com o telefone por baixo (uma coluna em vez de duas). */
 function Buyer({ sale, extra }: { sale: Sale; extra?: string | null }) {
@@ -75,12 +85,12 @@ function usePeriod() {
     <div role="tablist" aria-label="Período" className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-border bg-card p-1">
       {SALES_PERIODS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={period === k} onClick={() => pick(k)} className={chip(period === k)}>{l}</button>)}
     </div>
+    </div>
+    <div className="flex flex-wrap items-center gap-2">
     <select aria-label="Escolher mês" value={monthKey} onChange={e => { const m = months.find(x => x.key === e.target.value); if (m) { setPeriod("custom"); setDays({ from: m.from, to: m.to }); } }} className={cn(FIELD, "min-w-[150px]")}>
       <option value="">Escolher mês…</option>
       {months.map(m => <option key={m.key} value={m.key}>{m.label}</option>)}
     </select>
-    </div>
-    <div className="flex flex-wrap items-center gap-2">
     <label className="flex items-center gap-2 text-sm text-muted-foreground"><CalendarDays className="h-4 w-4" />De
       <input type="date" value={days.from} max={days.to || undefined} onChange={e => { setPeriod("custom"); setDays(d => ({ ...d, from: e.target.value })); }} className={FIELD} /></label>
     <label className="flex items-center gap-2 text-sm text-muted-foreground">a
@@ -111,11 +121,11 @@ function useFilters(rows: Sale[]) {
     && (!product || s.product === product)
     && (!state || saleState(s) === state));
   const bar = <div className="flex flex-wrap items-center gap-2">
-    <label className="relative min-w-[220px] flex-1 sm:max-w-[290px]"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+    <label className="relative min-w-[170px] flex-1 sm:max-w-[280px]"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
       <input value={q} onChange={e => setQ(e.target.value)} type="search" aria-label="Procurar venda" placeholder="Procurar por nome, email ou telefone" className={cn(FIELD, "w-full pl-9")} /></label>
     <select aria-label="Closer" value={closer} onChange={e => setCloser(e.target.value)} className={FIELD}><option value="">Todos os closers</option>{closers.map(([id, n]) => <option key={id} value={id}>{n}</option>)}<option value="none">Sem closer</option></select>
     <select aria-label="SDR" value={sdr} onChange={e => setSdr(e.target.value)} className={FIELD}><option value="">Todos os SDRs</option>{sdrs.map(([id, n]) => <option key={id} value={id}>{n}</option>)}<option value="none">Sem SDR</option></select>
-    <select aria-label="Produto" value={product} onChange={e => setProduct(e.target.value)} className={cn(FIELD, "max-w-[220px]")}><option value="">Todos os produtos</option>{products.map(p => <option key={p} value={p}>{p}</option>)}</select>
+    <select aria-label="Produto" value={product} onChange={e => setProduct(e.target.value)} className={cn(FIELD, "max-w-[180px]")}><option value="">Todos os produtos</option>{products.map(p => <option key={p} value={p}>{p}</option>)}</select>
     <select aria-label="Estado" value={state} onChange={e => setState(e.target.value as "" | SaleState)} className={FIELD}><option value="">Todos os estados</option>{(Object.keys(SALE_STATE_LABEL) as SaleState[]).map(k => <option key={k} value={k}>{SALE_STATE_LABEL[k]}</option>)}</select>
   </div>;
   return { filtered, bar };
@@ -127,7 +137,7 @@ export function Tiles({ items }: { items: TileItem[] }) {
   const cols = items.length >= 5 ? "lg:grid-cols-5" : "lg:grid-cols-4";
   return <section aria-label="Resumo" className="overflow-hidden rounded-2xl border border-border bg-card">
     <div className={cn("-ml-px -mt-px grid grid-cols-2", cols)}>
-      {items.map(([label, value, sub, hint]) => <div key={label} title={hint} className="min-w-0 border-l border-t border-border px-5 py-[18px]">
+      {items.map(([label, value, sub, hint]) => <div key={label} title={hint} className="min-w-0 border-l border-t border-border px-4 py-[18px] xl:px-5">
         <p className="truncate text-[13px] text-muted-foreground">{label}</p>
         <p className="mt-1.5 truncate text-[26px] font-bold leading-tight tabular-nums">{value}</p>
         <p className="mt-1 min-h-4 truncate text-xs text-muted-foreground" title={hint ?? sub}>{sub}</p>
@@ -162,8 +172,8 @@ export function SalesBoard({ tab, readOnly = false, canOpenLead = !readOnly }: {
   const tiles: TileItem[] = [
     ["Faturamento bruto", q.data ? formatSaleAmount(t.grossCents) : "…", "valor contratado"],
     ["Líquido (já recebido)", q.data ? formatSaleAmount(t.receivedCents) : "…", t.pendingCents > 0 ? `faltam ${formatSaleAmount(t.pendingCents)}` : "tudo recebido", "Entradas e prestações já pagas das vendas deste período"],
-    ["Recebido de recorrentes", f ? formatSaleAmount(f.receivedSameCents + f.receivedOlderCents) : flow.isError ? "Erro" : "…", f ? plural(paidItems, "prestação paga", "prestações pagas") : "", f ? `${formatSaleAmount(f.receivedSameCents)} de vendas deste período · ${formatSaleAmount(f.receivedOlderCents)} de meses anteriores` : undefined],
-    ["Por receber dos recorrentes", f ? formatSaleAmount(toCome) : flow.isError ? "Erro" : "…", f ? (f.overdueOlderCents > 0 ? `${formatSaleAmount(f.overdueOlderCents)} em atraso` : due ? plural(due, "prestação por cobrar", "prestações por cobrar") : "nada por cobrar") : "", "Prestações com data neste período"],
+    ["Recorrentes recebidos", f ? formatSaleAmount(f.receivedSameCents + f.receivedOlderCents) : flow.isError ? "Erro" : "…", f ? plural(paidItems, "prestação paga", "prestações pagas") : "", f ? `${formatSaleAmount(f.receivedSameCents)} de vendas deste período · ${formatSaleAmount(f.receivedOlderCents)} de meses anteriores` : undefined],
+    ["Recorrentes a receber", f ? formatSaleAmount(toCome) : flow.isError ? "Erro" : "…", f ? (f.overdueOlderCents > 0 ? `${formatSaleAmount(f.overdueOlderCents)} em atraso` : due ? `${due} por cobrar` : "nada por cobrar") : "", "Prestações com data neste período"],
     ["Vendas", q.data ? String(t.count) : "…", q.data ? `${t.avista} à vista · ${plural(t.recorrente, "recorrente", "recorrentes")}` : "", t.manual ? `${t.manual} fechada(s) à mão no Kanban, sem pagamento MMpay` : undefined],
   ];
   const groups = useMemo(() => {
@@ -199,18 +209,17 @@ export function SalesBoard({ tab, readOnly = false, canOpenLead = !readOnly }: {
     {bar}
     {!range && <Empty loading={false} error={false} text="Escolhe as datas." />}
     {range && tab === "geral" && <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-      <table className="w-full min-w-[820px] text-sm">
-        <thead className="bg-muted/40"><tr>{["Lead", "Produto", "Closer", "SDR", "Data", "Estado"].map(h => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Recebido</th><th className={cn(TH, "text-right")}>Valor</th></tr></thead>
+      <table className="w-full min-w-[760px] text-sm">
+        <thead className="bg-muted/40"><tr>{["Lead", "Produto", "Closer / SDR", "Data", "Estado"].map(h => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Recebido</th><th className={cn(TH, "text-right")}>Valor</th></tr></thead>
         <tbody>
           {filtered.map(s => { const st = saleState(s); return <tr key={`${s.kind}:${s.id}`} onClick={() => setOpen(s)} className="cursor-pointer border-t border-border hover:bg-muted/40">
-            <td className="max-w-[230px] px-4 py-3"><Buyer sale={s} /></td>
-            <td className="max-w-[190px] px-4 py-3"><p className="truncate">{s.product ?? "—"}</p><p className="truncate text-xs text-muted-foreground">{payLabel(s)}</p></td>
-            <td className="max-w-[130px] px-4 py-3"><Person id={s.sellerId} name={s.seller} empty="Sem closer" /></td>
-            <td className="max-w-[130px] px-4 py-3"><Person id={s.sdrId} name={s.sdr} empty="Sem SDR" /></td>
-            <td className="px-4 py-3 tabular-nums text-muted-foreground" title={fullWhen(s.at)}>{day(s.at)}</td>
-            <td className="px-4 py-3"><Pill className={STATE_CLS[st]}>{SALE_STATE_LABEL[st]}</Pill></td>
-            <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{formatSaleAmount(Math.min(s.cents, s.grossCents))}</td>
-            <td className="whitespace-nowrap px-4 py-3 text-right font-bold tabular-nums">{formatSaleAmount(s.grossCents)}</td>
+            <td className={cn(TD, "max-w-[210px]")}><Buyer sale={s} /></td>
+            <td className={cn(TD, "max-w-[170px]")}><p className="truncate">{s.product ?? "—"}</p><p className="truncate text-xs text-muted-foreground">{payLabel(s)}</p></td>
+            <td className={cn(TD, "max-w-[140px]")}><Team sale={s} /></td>
+            <td className={cn(TD, "tabular-nums text-muted-foreground")} title={fullWhen(s.at)}>{day(s.at)}</td>
+            <td className={TD}><Pill className={STATE_CLS[st]}>{SALE_STATE_LABEL[st]}</Pill></td>
+            <td className={cn(TD, "whitespace-nowrap text-right tabular-nums")}>{formatSaleAmount(Math.min(s.cents, s.grossCents))}</td>
+            <td className={cn(TD, "whitespace-nowrap text-right font-bold tabular-nums")}>{formatSaleAmount(s.grossCents)}</td>
           </tr>; })}
         </tbody>
       </table>
@@ -223,18 +232,17 @@ export function SalesBoard({ tab, readOnly = false, canOpenLead = !readOnly }: {
           <span>{gt.count} {gt.count === 1 ? "venda" : "vendas"}</span><span>valor <b className="text-foreground">{formatSaleAmount(gt.grossCents)}</b></span><span>pago <b className="text-foreground">{formatSaleAmount(gt.receivedCents)}</b></span>
           {gt.pendingCents > 0 && <span>por receber {formatSaleAmount(gt.pendingCents)}</span>}
         </header>
-        <table className="w-full min-w-[820px] text-sm">
-          <thead><tr>{["Data", "Lead", "Produto", "Closer", "SDR", "Pagamento"].map(h => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Pago</th><th className={cn(TH, "text-right")}>Valor</th></tr></thead>
+        <table className="w-full min-w-[760px] text-sm">
+          <thead><tr>{["Data", "Lead", "Produto", "Closer / SDR", "Pagamento"].map(h => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Pago</th><th className={cn(TH, "text-right")}>Valor</th></tr></thead>
           <tbody>
             {g.rows.map(s => { const kind = payKind(s); return <tr key={`${s.kind}:${s.id}`} onClick={() => setOpen(s)} className="cursor-pointer border-t border-border hover:bg-muted/40">
-              <td className="px-4 py-3 align-top tabular-nums text-muted-foreground" title={fullWhen(s.at)}>{day(s.at)}</td>
-              <td className="max-w-[250px] px-4 py-3"><Buyer sale={s} extra={s.buyer ? s.email : null} /></td>
-              <td className="max-w-[170px] truncate px-4 py-3">{s.product ?? "—"}</td>
-              <td className="max-w-[130px] px-4 py-3"><Person id={s.sellerId} name={s.seller} empty="Sem closer" /></td>
-              <td className="max-w-[130px] px-4 py-3"><Person id={s.sdrId} name={s.sdr} empty="Sem SDR" /></td>
-              <td className="px-4 py-3"><Pill className={KIND_CLS[kind]}>{payLabel(s)}</Pill></td>
-              <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{formatSaleAmount(Math.min(s.cents, s.grossCents))}</td>
-              <td className="whitespace-nowrap px-4 py-3 text-right font-bold tabular-nums">{formatSaleAmount(s.grossCents)}</td>
+              <td className={cn(TD, "tabular-nums text-muted-foreground")} title={fullWhen(s.at)}>{day(s.at)}</td>
+              <td className={cn(TD, "max-w-[230px]")}><Buyer sale={s} extra={s.buyer ? s.email : null} /></td>
+              <td className={cn(TD, "max-w-[160px] truncate")}>{s.product ?? "—"}</td>
+              <td className={cn(TD, "max-w-[140px]")}><Team sale={s} /></td>
+              <td className={TD}><Pill className={KIND_CLS[kind]}>{payLabel(s)}</Pill></td>
+              <td className={cn(TD, "whitespace-nowrap text-right tabular-nums")}>{formatSaleAmount(Math.min(s.cents, s.grossCents))}</td>
+              <td className={cn(TD, "whitespace-nowrap text-right font-bold tabular-nums")}>{formatSaleAmount(s.grossCents)}</td>
             </tr>; })}
           </tbody>
         </table>
@@ -267,19 +275,17 @@ export function SalesSignals({ readOnly = false, canOpenLead = !readOnly }: { re
     ]} />
     {bar}
     <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-      <table className="w-full min-w-[820px] text-sm">
-        <thead className="bg-muted/40"><tr>{["Cliente", "Produto", "Closer", "SDR", "Venda em"].map(h => <th key={h} className={TH}>{h}</th>)}{["Recebido", "Falta"].map(h => <th key={h} className={cn(TH, "text-right")}>{h}</th>)}<th className={TH}>Próxima</th><th className={TH}>Estado</th></tr></thead>
+      <table className="w-full min-w-[760px] text-sm">
+        <thead className="bg-muted/40"><tr>{["Cliente", "Produto", "Closer / SDR"].map(h => <th key={h} className={TH}>{h}</th>)}{["Recebido", "Falta"].map(h => <th key={h} className={cn(TH, "text-right")}>{h}</th>)}<th className={TH}>Próxima</th><th className={TH}>Estado</th></tr></thead>
         <tbody>
           {filtered.map(s => { const st = saleState(s); return <tr key={`${s.kind}:${s.id}`} onClick={() => setOpen(s)} className="cursor-pointer border-t border-border hover:bg-muted/40">
-            <td className="max-w-[220px] px-4 py-3"><Buyer sale={s} /></td>
-            <td className="max-w-[170px] px-4 py-3"><p className="truncate">{s.product ?? "—"}</p><p className="truncate text-xs text-muted-foreground">total {formatSaleAmount(s.grossCents)}</p></td>
-            <td className="max-w-[130px] px-4 py-3"><Person id={s.sellerId} name={s.seller} empty="Sem closer" /></td>
-            <td className="max-w-[130px] px-4 py-3"><Person id={s.sdrId} name={s.sdr} empty="Sem SDR" /></td>
-            <td className="px-4 py-3 tabular-nums text-muted-foreground" title={fullWhen(s.at)}>{dayYear(s.at)}</td>
-            <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{formatSaleAmount(s.cents)}</td>
-            <td className="whitespace-nowrap px-4 py-3 text-right font-bold tabular-nums">{formatSaleAmount(s.grossCents - s.cents)}</td>
-            <td className="px-4 py-3 tabular-nums">{s.plan?.nextAt ? day(s.plan.nextAt) : "—"}{s.plan ? <p className="text-xs text-muted-foreground">{s.plan.paid}/{s.plan.cycles ?? "…"} pagas</p> : null}</td>
-            <td className="px-4 py-3"><Pill className={STATE_CLS[st]}>{SALE_STATE_LABEL[st]}</Pill></td>
+            <td className={cn(TD, "max-w-[210px]")}><Buyer sale={s} /></td>
+            <td className={cn(TD, "max-w-[180px]")} title={fullWhen(s.at)}><p className="truncate">{s.product ?? "—"}</p><p className="truncate text-xs text-muted-foreground">{shortDay(s.at)} · total {formatSaleAmount(s.grossCents)}</p></td>
+            <td className={cn(TD, "max-w-[140px]")}><Team sale={s} /></td>
+            <td className={cn(TD, "whitespace-nowrap text-right tabular-nums")}>{formatSaleAmount(s.cents)}</td>
+            <td className={cn(TD, "whitespace-nowrap text-right font-bold tabular-nums")}>{formatSaleAmount(s.grossCents - s.cents)}</td>
+            <td className={cn(TD, "whitespace-nowrap tabular-nums")}>{s.plan?.nextAt ? shortDay(s.plan.nextAt) : "—"}{s.plan ? <p className="text-xs text-muted-foreground">{s.plan.paid}/{s.plan.cycles ?? "…"} pagas</p> : null}</td>
+            <td className={TD}><Pill className={STATE_CLS[st]}>{SALE_STATE_LABEL[st]}</Pill></td>
           </tr>; })}
         </tbody>
       </table>
