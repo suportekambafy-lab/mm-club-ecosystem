@@ -127,7 +127,7 @@ function Empty({ loading, error, text }: { loading: boolean; error: boolean; tex
 }
 
 /** Visão geral e Registo de vendas: o mesmo período e os mesmos filtros, duas formas de ler. */
-export function SalesBoard({ tab, readOnly = false }: { tab: "geral" | "registo"; readOnly?: boolean }) {
+export function SalesBoard({ tab, readOnly = false, hideRegisterHint = false }: { tab: "geral" | "registo"; readOnly?: boolean; hideRegisterHint?: boolean }) {
   const { range, control } = usePeriod();
   const listFn = useServerFn(listCommercialSales);
   const q = useQuery({ queryKey: ["commercial-sales-list", range?.fromIso, range?.toIso], queryFn: () => listFn({ data: range! }), enabled: Boolean(range), refetchInterval: 60_000 });
@@ -232,7 +232,7 @@ export function SalesBoard({ tab, readOnly = false }: { tab: "geral" | "registo"
       </section>; })}
       {!groups.length && <div className="rounded-2xl border border-border bg-card"><Empty loading={q.isLoading} error={q.isError} text={commercial.length ? "Nenhuma venda com estes filtros." : "Ainda sem vendas do Comercial neste período."} /></div>}
     </>}
-    {tab === "geral" && outside && outside.outsideCount > 0 && <p className="text-xs text-muted-foreground">Fora do Comercial neste período: {outside.outsideCount} {outside.outsideCount === 1 ? "venda" : "vendas"}, {formatSaleAmount(outside.outsideCents)} (lives, links diretos, suporte e prestações soltas).{readOnly ? "" : ' Se alguma for do Comercial, usa "Registar venda".'}</p>}
+    {tab === "geral" && outside && outside.outsideCount > 0 && <p className="text-xs text-muted-foreground">Fora do Comercial neste período: {outside.outsideCount} {outside.outsideCount === 1 ? "venda" : "vendas"}, {formatSaleAmount(outside.outsideCents)} (lives, links diretos, suporte e prestações soltas).{readOnly || hideRegisterHint ? "" : ' Se alguma for do Comercial, usa "Registar venda".'}</p>}
     <SaleDetail readOnly={readOnly} sale={open} staff={q.data?.staff ?? []} onClose={() => setOpen(null)} />
   </div>;
 }
@@ -305,8 +305,9 @@ function SaleDetail({ sale, staff, onClose, readOnly = false }: { sale: Sale | n
   const [closerPick, setCloserPick] = useState<string | null>(null);
   const [sdrPick, setSdrPick] = useState<string | null>(null);
   // O closer muda-se em qualquer venda; o SDR precisa de um lead no Kanban onde ficar guardado.
-  const editable = Boolean(!readOnly && sale && (sale.kind === "lead" || sale.kind === "mmpay"));
-  const canSdr = Boolean(sale?.leadId);
+  // Toda a equipa pode corrigir o closer e o SDR de qualquer venda (Victor, 14/12/2026). `readOnly` só esconde o atalho para o lead.
+  const editable = Boolean(sale && (sale.kind === "lead" || sale.kind === "mmpay"));
+  const canSdr = editable;
   const closer = closerPick ?? sale?.sellerId ?? "";
   const sdr = sdrPick ?? sale?.sdrId ?? "";
   const changed = Boolean(sale) && (closer !== (sale!.sellerId ?? "") || sdr !== (sale!.sdrId ?? ""));
@@ -349,7 +350,6 @@ function SaleDetail({ sale, staff, onClose, readOnly = false }: { sale: Sale | n
             <label className="space-y-1"><span className="text-xs text-muted-foreground">SDR</span>
               <select aria-label="SDR" value={sdr} disabled={!canSdr} onChange={e => setSdrPick(e.target.value)} className={cn(pickClass, !canSdr && "opacity-60")}><option value="">Sem SDR</option>{staff.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
           </div>
-          {!canSdr && <p className="text-xs text-muted-foreground">Esta venda não veio de um lead do Kanban (por exemplo, recuperação de vendas), por isso fica sem SDR.</p>}
           <p className="text-xs text-muted-foreground">Ao guardar, a venda, o ranking e as comissões passam para as pessoas escolhidas.</p>
           <Button disabled={busy || !changed} onClick={save}>{busy ? "A guardar…" : "Guardar closer e SDR"}</Button>
         </div>}

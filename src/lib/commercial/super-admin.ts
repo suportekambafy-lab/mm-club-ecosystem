@@ -49,9 +49,9 @@ export async function isActiveSupportAgent(userId: string): Promise<boolean> {
  * Nada do que altera dinheiro ou vendas usa esta verificação.
  */
 export async function assertSalesReader(ctx: Ctx, message = "Sem permissão para ver isto.") {
-  if (hasFullAccessClaims(ctx.claims)) {
-    const { data } = await ctx.supabase.rpc("has_commercial_access", { _user_id: ctx.userId });
-    if (data === true) return;
-  }
+  // Desde 14/12/2026 (Victor): enquanto a operação é pequena, toda a equipa do Comercial (SDR, closers,
+  // suporte e quem tem acesso total) vê a lista de vendas e pode corrigir o closer e o SDR de cada uma.
+  const { data } = await ctx.supabase.rpc("has_commercial_access", { _user_id: ctx.userId });
+  if (data === true) return;
   if (!(await isActiveSupportAgent(ctx.userId))) throw new Error(message);
 }

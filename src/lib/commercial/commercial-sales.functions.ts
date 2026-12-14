@@ -84,8 +84,9 @@ export const setSalePeople = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ kind: z.enum(["lead", "mmpay"]), id: z.string().uuid(), closerId: z.string().uuid().nullable(), sdrId: z.string().uuid().nullable() }).parse(d))
   .handler(async ({ context, data }) => {
-    const { assertCommercialSuperAdmin } = await import("./super-admin");
-    await assertCommercialSuperAdmin(context, "Sem permissão para corrigir vendas.");
+    // Toda a equipa do Comercial pode corrigir o closer e o SDR (Victor, 14/12/2026); cada alteração fica registada com quem a fez.
+    const { assertSalesReader } = await import("./super-admin");
+    await assertSalesReader(context, "Sem permissão para corrigir vendas.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const db = supabaseAdmin as any;
     for (const person of [data.closerId, data.sdrId]) if (person && !(await canOwnSales(db, person))) throw new Error("Essa pessoa não é da equipa.");
@@ -111,7 +112,15 @@ export const setSalePeople = createServerFn({ method: "POST" })
         if (email) { const { data: byEmail } = await db.from("leads").select(cols).neq("status", "incompleto").ilike("email", email).order("created_at", { ascending: false }).limit(1); lead = byEmail?.[0] ?? null; }
       }
     }
-    if (data.sdrId !== (lead?.call_scheduled_by ?? null) && !lead) throw new Error("Esta venda não tem lead no Kanban, por isso não há onde guardar o SDR. Fica sem SDR.");
+    if (!lead && payment) {
+      // Venda sem lead no Kanban: o SDR fica no registo de ações (vale a última escolha).
+      const { loadSdrOverrides, SALE_SDR_ACTION } = await import("./commercial-sales.server");
+      const current = (await loadSdrOverrides([payment.id])).get(payment.id) ?? null;
+      if (current !== data.sdrId) {
+        const { error } = await db.from("admin_action_log").insert({ actor_id: context.userId, action: SALE_SDR_ACTION, entity_type: "mmpay_payment", entity_id: payment.id, before: { sdr_id: current }, after: { sdr_id: data.sdrId } });
+        if (error) throw new Error("Não foi possível guardar o SDR.");
+      }
+    }
     const closedLead = lead?.status === "fechou" ? lead : null;
     if (lead) {
       const patch: Record<string, unknown> = { call_scheduled_by: data.sdrId };

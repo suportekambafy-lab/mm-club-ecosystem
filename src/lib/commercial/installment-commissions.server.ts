@@ -28,6 +28,8 @@ export async function resolveSubscriptionOwners(subs: SubRef[]): Promise<Map<str
   const codes = [...new Set(subs.map(codeOf).filter((v): v is string => Boolean(v)))];
   const payments = await byChunks<any>(codes.map(c => `vvo_${c}`), chunk => db.from("mmpay_payments").select("id, sale_channel, seller_id, stripe_session_id").in("stripe_session_id", chunk));
   const paymentByCode = new Map<string, any>(payments.map(p => [String(p.stripe_session_id).slice(4), p]));
+  const { loadSdrOverrides } = await import("./commercial-sales.server");
+  const pickedSdr = await loadSdrOverrides(payments.map(p => p.id as string));
   const closedLeads = await byChunks<any>(payments.map(p => p.id), chunk => db.from("leads").select("sale_payment_id, status, sale_closed_by, call_scheduled_by").eq("status", "fechou").in("sale_payment_id", chunk));
   const closedByPayment = new Map<string, any>(closedLeads.map(l => [l.sale_payment_id, l]));
   // Lead com o mesmo email: fechado primeiro, senão o mais recente.
@@ -49,7 +51,11 @@ export async function resolveSubscriptionOwners(subs: SubRef[]): Promise<Map<str
     // Assinatura MMpay cujo primeiro pagamento não se encontra: não se adivinha de quem é.
     if (code && !payment) { out.set(s.id, { commercial: false, closerId: null, sdrId: null, byLead: false, hasPayment: false }); continue; }
     const closedLead = payment ? closedByPayment.get(payment.id) ?? null : null;
-    out.set(s.id, { ...subscriptionOwners({ payment, closedLead, emailLead: emailLeads.get(normalizeEmail(s.customer_email)) ?? null }), byLead: Boolean(closedLead), hasPayment: Boolean(payment) });
+    const emailLead = emailLeads.get(normalizeEmail(s.customer_email)) ?? null;
+    const owners = subscriptionOwners({ payment, closedLead, emailLead });
+    // Sem lead, o SDR é o que foi escolhido à mão na venda (se houver).
+    const sdrId = !closedLead && !emailLead && payment && owners.commercial && pickedSdr.has(payment.id) ? pickedSdr.get(payment.id) ?? null : owners.sdrId;
+    out.set(s.id, { ...owners, sdrId, byLead: Boolean(closedLead), hasPayment: Boolean(payment) });
   }
   return out;
 }

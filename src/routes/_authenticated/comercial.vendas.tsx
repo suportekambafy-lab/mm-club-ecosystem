@@ -37,21 +37,21 @@ const chip = (on: boolean) => cn("whitespace-nowrap rounded-lg px-3 py-1.5 text-
 function Sales() {
   const access = useAccess(Route.useRouteContext() as SessionAccess);
   if (access.full) return <AdminSales />;
-  // Suporte: as vendas do Comercial só para ler; se também for SDR ou closer, junta as suas.
-  if (access.support) return <SupportSales withOwn={access.team} />;
-  return <MySales />;
+  // SDR, closers e suporte veem todas as vendas do Comercial e podem corrigir o closer e o SDR (Victor, 14/12/2026).
+  // Registar vendas e Transações continuam só para quem tem acesso total. Quem é SDR ou closer tem também as suas vendas.
+  return <SupportSales withOwn={access.team} canOpenLead={access.team} />;
 }
 
-function SupportSales({ withOwn }: { withOwn: boolean }) {
+function SupportSales({ withOwn, canOpenLead }: { withOwn: boolean; canOpenLead: boolean }) {
   const [tab, setTab] = useState<Tab>("geral");
   const tabs = TABS.filter(([k]) => k === "geral" || k === "registo" || k === "sinais" || (withOwn && k === "minhas"));
   return <div className="commercial-enter space-y-5">
-    <section><h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Vendas</h1><p className="mt-1 text-sm text-muted-foreground">As vendas do Comercial, para consulta: quem comprou, o que pagou e o que falta receber.</p></section>
+    <section><h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Vendas</h1><p className="mt-1 text-sm text-muted-foreground">As vendas do Comercial: quem comprou, o que pagou e o que falta receber. Carrega numa venda para corrigir o closer ou o SDR.</p></section>
     <div role="tablist" aria-label="Vendas" className="flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-border bg-card p-1">
       {tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={chip(tab === k)}>{l}</button>)}
     </div>
-    {(tab === "geral" || tab === "registo") && <SalesBoard tab={tab} readOnly />}
-    {tab === "sinais" && <SalesSignals readOnly />}
+    {(tab === "geral" || tab === "registo") && <SalesBoard tab={tab} readOnly={!canOpenLead} hideRegisterHint />}
+    {tab === "sinais" && <SalesSignals readOnly={!canOpenLead} />}
     {tab === "minhas" && <Suspense fallback={<p className="py-10 text-center text-sm text-muted-foreground">A carregar…</p>}><MySales embedded /></Suspense>}
   </div>;
 }

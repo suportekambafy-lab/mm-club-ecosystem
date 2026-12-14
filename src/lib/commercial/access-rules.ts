@@ -1,9 +1,11 @@
 /**
  * Quem vê o quê no Comercial (pedido do Victor, 11/12/2026): cada cargo só com o que precisa.
  * - Acesso total: fundador, gestor comercial e sócio. Veem tudo.
- * - SDR: Início, Leads, Agenda, Serviços, Vendas (as suas) e Materiais.
+ * - SDR: Início, Leads, Agenda, Serviços, Vendas e Materiais.
  * - Closer: o mesmo e ainda Pagamentos (os links MMpay que envia).
  * - Suporte: Início, Vendas, Alunos e Recorrentes, só para ler.
+ * - Vendas (14/12/2026): enquanto a operação é pequena, toda a equipa vê a lista de vendas do Comercial e pode
+ *   corrigir o closer e o SDR de qualquer venda. Registar vendas, Transações e o dinheiro continuam com o acesso total.
  * Quem acumula cargos (ex.: SDR e suporte) vê a soma. O servidor confirma cada pedido; isto decide o menu e as páginas.
  */
 export type AccessFlags = { full: boolean; team: boolean; sdr: boolean; closer: boolean; support: boolean };

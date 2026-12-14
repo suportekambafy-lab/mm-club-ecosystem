@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { contractCents, normalizeEmail, paymentOrigin, recoveryFor, saleCountsAt, type RecoveryContact, type SaleOrigin } from "./commercial-scope-rules";
+import { isCommercial, contractCents, normalizeEmail, paymentOrigin, recoveryFor, saleCountsAt, type RecoveryContact, type SaleOrigin } from "./commercial-scope-rules";
 
 /** Uma venda, com a origem que decide se conta para o Comercial. */
 export type SaleRow = {
@@ -78,6 +78,22 @@ export async function loadReceived(from: string, to: string): Promise<{ at: stri
  * - Prestações seguintes pagas no intervalo: ficam de fora como venda; as de uma venda do Comercial
  *   entram no que já foi recebido dessa venda.
  */
+export const SALE_SDR_ACTION = "commercial.sale_sdr";
+/**
+ * SDR escolhido à mão para vendas que não têm lead (não há onde o guardar na venda): fica no registo de ações,
+ * uma linha por alteração, e vale a mais recente. Devolve pagamento → SDR (null = sem SDR).
+ */
+export async function loadSdrOverrides(paymentIds: string[]): Promise<Map<string, string | null>> {
+  const out = new Map<string, string | null>();
+  const ids = [...new Set(paymentIds)];
+  for (let i = 0; i < ids.length; i += 150) {
+    const { data, error } = await (supabaseAdmin as any).from("admin_action_log").select("entity_id, after, created_at").eq("action", SALE_SDR_ACTION).in("entity_id", ids.slice(i, i + 150)).order("created_at", { ascending: true }).limit(5000);
+    if (error) throw new Error("Não foi possível carregar os SDR das vendas.");
+    for (const row of (data ?? []) as { entity_id: string; after: { sdr_id?: string | null } | null }[]) out.set(row.entity_id, row.after?.sdr_id ?? null);
+  }
+  return out;
+}
+
 export async function loadSales(from: string, to: string): Promise<SaleRow[]> {
   const db = supabaseAdmin as any;
   const [paidInRange, closedLeads, charges] = await Promise.all([
@@ -186,6 +202,13 @@ export async function loadSales(from: string, to: string): Promise<SaleRow[]> {
       if (!lead) continue;
       r.leadId ??= lead.id; r.sdrId ??= lead.call_scheduled_by ?? null;
     }
+  }
+
+  // Venda sem lead no Kanban (recuperação, venda direta registada): o SDR escolhido à mão vem do registo de ações.
+  const noLead = rows.filter(r => r.kind === "mmpay" && isCommercial(r.origin) && !r.leadId);
+  if (noLead.length) {
+    const picked = await loadSdrOverrides(noLead.map(r => r.id));
+    for (const r of noLead) if (picked.has(r.id)) r.sdrId = picked.get(r.id) ?? null;
   }
 
   // Pagamento sem nome (ex.: link externo): usa o nome do lead com o mesmo email.
