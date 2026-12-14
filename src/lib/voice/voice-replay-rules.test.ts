@@ -57,13 +57,15 @@ describe("Jade: enviar replay do workshop", () => {
   it("email com assunto, nome, link, botão e texto alternativo", () => {
     const url = "https://mmclub.pt/replay?a=1&b=2";
     const e = buildReplayEmail("Sabila", url);
-    expect(e.subject).toBe(REPLAY_SUBJECT);
-    expect(e.subject).toBe("Replay do workshop Marca Milionária");
+    expect(e.subject).toBe("Sabila, aqui está a gravação do workshop Marca Milionária");
+    expect(buildReplayEmail("", url).subject).toBe(REPLAY_SUBJECT);
+    expect(e.text).toContain("Tal como falámos ao telefone");
+    expect(e.text).toContain("só fica disponível durante alguns dias");
     expect(e.text).toContain("Olá Sabila,");
     expect(e.text).toContain(url);
     expect(e.text).toContain("Equipa MM Club");
     expect(e.html).toContain('href="https://mmclub.pt/replay?a=1&amp;b=2"');
-    expect(e.html).toContain("Ver o replay do workshop");
+    expect(e.html).toContain("Ver a gravação agora");
     expect(buildReplayEmail("", url).text.startsWith("Olá,")).toBe(true);
   });
 });
