@@ -172,7 +172,7 @@ export function SalesBoard({ tab, readOnly = false, canOpenLead = !readOnly }: {
   const tiles: TileItem[] = [
     ["Faturamento bruto", q.data ? formatSaleAmount(t.grossCents) : "…", "valor contratado"],
     ["Líquido (já recebido)", q.data ? formatSaleAmount(t.receivedCents) : "…", t.pendingCents > 0 ? `faltam ${formatSaleAmount(t.pendingCents)}` : "tudo recebido", "Entradas e prestações já pagas das vendas deste período"],
-    ["Recorrentes recebidos", f ? formatSaleAmount(f.receivedSameCents + f.receivedOlderCents) : flow.isError ? "Erro" : "…", f ? plural(paidItems, "prestação paga", "prestações pagas") : "", f ? `${formatSaleAmount(f.receivedSameCents)} de vendas deste período · ${formatSaleAmount(f.receivedOlderCents)} de meses anteriores` : undefined],
+    ["Recorrentes pagos", f ? formatSaleAmount(f.receivedSameCents + f.receivedOlderCents) : flow.isError ? "Erro" : "…", f ? plural(paidItems, "prestação paga", "prestações pagas") : "", f ? `${formatSaleAmount(f.receivedSameCents)} de vendas deste período · ${formatSaleAmount(f.receivedOlderCents)} de meses anteriores` : undefined],
     ["Recorrentes a receber", f ? formatSaleAmount(toCome) : flow.isError ? "Erro" : "…", f ? (f.overdueOlderCents > 0 ? `${formatSaleAmount(f.overdueOlderCents)} em atraso` : due ? `${due} por cobrar` : "nada por cobrar") : "", "Prestações com data neste período"],
     ["Vendas", q.data ? String(t.count) : "…", q.data ? `${t.avista} à vista · ${plural(t.recorrente, "recorrente", "recorrentes")}` : "", t.manual ? `${t.manual} fechada(s) à mão no Kanban, sem pagamento MMpay` : undefined],
   ];
@@ -213,8 +213,8 @@ export function SalesBoard({ tab, readOnly = false, canOpenLead = !readOnly }: {
         <thead className="bg-muted/40"><tr>{["Lead", "Produto", "Closer / SDR", "Data", "Estado"].map(h => <th key={h} className={TH}>{h}</th>)}<th className={cn(TH, "text-right")}>Recebido</th><th className={cn(TH, "text-right")}>Valor</th></tr></thead>
         <tbody>
           {filtered.map(s => { const st = saleState(s); return <tr key={`${s.kind}:${s.id}`} onClick={() => setOpen(s)} className="cursor-pointer border-t border-border hover:bg-muted/40">
-            <td className={cn(TD, "max-w-[210px]")}><Buyer sale={s} /></td>
-            <td className={cn(TD, "max-w-[170px]")}><p className="truncate">{s.product ?? "—"}</p><p className="truncate text-xs text-muted-foreground">{payLabel(s)}</p></td>
+            <td className={cn(TD, "max-w-[190px]")}><Buyer sale={s} /></td>
+            <td className={cn(TD, "max-w-[160px]")}><p className="truncate" title={s.product ?? undefined}>{s.product ?? "—"}</p><p className="truncate text-xs text-muted-foreground">{payLabel(s)}</p></td>
             <td className={cn(TD, "max-w-[140px]")}><Team sale={s} /></td>
             <td className={cn(TD, "tabular-nums text-muted-foreground")} title={fullWhen(s.at)}>{day(s.at)}</td>
             <td className={TD}><Pill className={STATE_CLS[st]}>{SALE_STATE_LABEL[st]}</Pill></td>
@@ -237,8 +237,8 @@ export function SalesBoard({ tab, readOnly = false, canOpenLead = !readOnly }: {
           <tbody>
             {g.rows.map(s => { const kind = payKind(s); return <tr key={`${s.kind}:${s.id}`} onClick={() => setOpen(s)} className="cursor-pointer border-t border-border hover:bg-muted/40">
               <td className={cn(TD, "tabular-nums text-muted-foreground")} title={fullWhen(s.at)}>{day(s.at)}</td>
-              <td className={cn(TD, "max-w-[230px]")}><Buyer sale={s} extra={s.buyer ? s.email : null} /></td>
-              <td className={cn(TD, "max-w-[160px] truncate")}>{s.product ?? "—"}</td>
+              <td className={cn(TD, "max-w-[200px]")}><Buyer sale={s} extra={s.buyer ? s.email : null} /></td>
+              <td className={cn(TD, "max-w-[150px] truncate")} title={s.product ?? undefined}>{s.product ?? "—"}</td>
               <td className={cn(TD, "max-w-[140px]")}><Team sale={s} /></td>
               <td className={TD}><Pill className={KIND_CLS[kind]}>{payLabel(s)}</Pill></td>
               <td className={cn(TD, "whitespace-nowrap text-right tabular-nums")}>{formatSaleAmount(Math.min(s.cents, s.grossCents))}</td>
@@ -279,8 +279,8 @@ export function SalesSignals({ readOnly = false, canOpenLead = !readOnly }: { re
         <thead className="bg-muted/40"><tr>{["Cliente", "Produto", "Closer / SDR"].map(h => <th key={h} className={TH}>{h}</th>)}{["Recebido", "Falta"].map(h => <th key={h} className={cn(TH, "text-right")}>{h}</th>)}<th className={TH}>Próxima</th><th className={TH}>Estado</th></tr></thead>
         <tbody>
           {filtered.map(s => { const st = saleState(s); return <tr key={`${s.kind}:${s.id}`} onClick={() => setOpen(s)} className="cursor-pointer border-t border-border hover:bg-muted/40">
-            <td className={cn(TD, "max-w-[210px]")}><Buyer sale={s} /></td>
-            <td className={cn(TD, "max-w-[180px]")} title={fullWhen(s.at)}><p className="truncate">{s.product ?? "—"}</p><p className="truncate text-xs text-muted-foreground">{shortDay(s.at)} · total {formatSaleAmount(s.grossCents)}</p></td>
+            <td className={cn(TD, "max-w-[190px]")}><Buyer sale={s} /></td>
+            <td className={cn(TD, "max-w-[160px]")} title={fullWhen(s.at)}><p className="truncate">{s.product ?? "—"}</p><p className="truncate text-xs text-muted-foreground">{shortDay(s.at)} · total {formatSaleAmount(s.grossCents)}</p></td>
             <td className={cn(TD, "max-w-[140px]")}><Team sale={s} /></td>
             <td className={cn(TD, "whitespace-nowrap text-right tabular-nums")}>{formatSaleAmount(s.cents)}</td>
             <td className={cn(TD, "whitespace-nowrap text-right font-bold tabular-nums")}>{formatSaleAmount(s.grossCents - s.cents)}</td>
