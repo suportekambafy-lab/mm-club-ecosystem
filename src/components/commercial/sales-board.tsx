@@ -127,7 +127,7 @@ function Empty({ loading, error, text }: { loading: boolean; error: boolean; tex
 }
 
 /** Visão geral e Registo de vendas: o mesmo período e os mesmos filtros, duas formas de ler. */
-export function SalesBoard({ tab, readOnly = false, hideRegisterHint = false }: { tab: "geral" | "registo"; readOnly?: boolean; hideRegisterHint?: boolean }) {
+export function SalesBoard({ tab, readOnly = false, canOpenLead = !readOnly }: { tab: "geral" | "registo"; readOnly?: boolean; canOpenLead?: boolean }) {
   const { range, control } = usePeriod();
   const listFn = useServerFn(listCommercialSales);
   const q = useQuery({ queryKey: ["commercial-sales-list", range?.fromIso, range?.toIso], queryFn: () => listFn({ data: range! }), enabled: Boolean(range), refetchInterval: 60_000 });
@@ -232,13 +232,13 @@ export function SalesBoard({ tab, readOnly = false, hideRegisterHint = false }: 
       </section>; })}
       {!groups.length && <div className="rounded-2xl border border-border bg-card"><Empty loading={q.isLoading} error={q.isError} text={commercial.length ? "Nenhuma venda com estes filtros." : "Ainda sem vendas do Comercial neste período."} /></div>}
     </>}
-    {tab === "geral" && outside && outside.outsideCount > 0 && <p className="text-xs text-muted-foreground">Fora do Comercial neste período: {outside.outsideCount} {outside.outsideCount === 1 ? "venda" : "vendas"}, {formatSaleAmount(outside.outsideCents)} (lives, links diretos, suporte e prestações soltas).{readOnly || hideRegisterHint ? "" : ' Se alguma for do Comercial, usa "Registar venda".'}</p>}
-    <SaleDetail readOnly={readOnly} sale={open} staff={q.data?.staff ?? []} onClose={() => setOpen(null)} />
+    {tab === "geral" && outside && outside.outsideCount > 0 && <p className="text-xs text-muted-foreground">Fora do Comercial neste período: {outside.outsideCount} {outside.outsideCount === 1 ? "venda" : "vendas"}, {formatSaleAmount(outside.outsideCents)} (lives, links diretos, suporte e prestações soltas).{readOnly ? "" : ' Se alguma for do Comercial, usa "Registar venda".'}</p>}
+    <SaleDetail readOnly={readOnly} canOpenLead={canOpenLead} sale={open} staff={q.data?.staff ?? []} onClose={() => setOpen(null)} />
   </div>;
 }
 
 /** Sinais: vendas com uma parte paga e o resto por receber, de qualquer mês do último ano. */
-export function SalesSignals({ readOnly = false }: { readOnly?: boolean } = {}) {
+export function SalesSignals({ readOnly = false, canOpenLead = !readOnly }: { readOnly?: boolean; canOpenLead?: boolean } = {}) {
   const range = useMemo(() => { const months = monthChoices(new Date(), 12); return daysToRange(months[months.length - 1].from, months[0].to); }, []);
   const listFn = useServerFn(listCommercialSales);
   const q = useQuery({ queryKey: ["commercial-sales-list", range?.fromIso, range?.toIso], queryFn: () => listFn({ data: range! }), enabled: Boolean(range), refetchInterval: 120_000 });
@@ -277,7 +277,7 @@ export function SalesSignals({ readOnly = false }: { readOnly?: boolean } = {}) 
       </table>
       {!filtered.length && <Empty loading={q.isLoading} error={q.isError} text={pending.length ? "Nenhuma venda com estes filtros." : "Não há vendas com valor por receber."} />}
     </div>
-    <SaleDetail readOnly={readOnly} sale={open} staff={q.data?.staff ?? []} onClose={() => setOpen(null)} />
+    <SaleDetail readOnly={readOnly} canOpenLead={canOpenLead} sale={open} staff={q.data?.staff ?? []} onClose={() => setOpen(null)} />
   </div>;
 }
 
@@ -298,14 +298,14 @@ function useSaleChange(done?: () => void) {
 }
 
 /** Ficha de uma venda: tudo o que se sabe dela e, no que foi marcado no pagamento, quem vendeu. */
-function SaleDetail({ sale, staff, onClose, readOnly = false }: { sale: Sale | null; staff: SalesData["staff"]; onClose: () => void; readOnly?: boolean }) {
+function SaleDetail({ sale, staff, onClose, readOnly = false, canOpenLead = !readOnly }: { sale: Sale | null; staff: SalesData["staff"]; onClose: () => void; readOnly?: boolean; canOpenLead?: boolean }) {
   const qc = useQueryClient();
   const saveFn = useServerFn(setSalePeople);
   const [busy, setBusy] = useState(false);
   const [closerPick, setCloserPick] = useState<string | null>(null);
   const [sdrPick, setSdrPick] = useState<string | null>(null);
   // O closer muda-se em qualquer venda; o SDR precisa de um lead no Kanban onde ficar guardado.
-  // Toda a equipa pode corrigir o closer e o SDR de qualquer venda (Victor, 14/12/2026). `readOnly` só esconde o atalho para o lead.
+  // Toda a equipa pode corrigir o closer e o SDR de qualquer venda (Victor, 14/12/2026). `readOnly` esconde o que é só do acesso total (reenviar acesso, mudar email).
   const editable = Boolean(sale && (sale.kind === "lead" || sale.kind === "mmpay"));
   const canSdr = editable;
   const closer = closerPick ?? sale?.sellerId ?? "";
@@ -354,7 +354,7 @@ function SaleDetail({ sale, staff, onClose, readOnly = false }: { sale: Sale | n
           <Button disabled={busy || !changed} onClick={save}>{busy ? "A guardar…" : "Guardar closer e SDR"}</Button>
         </div>}
         {!readOnly && <div className="flex items-center gap-2"><ResendAccessButton sale={sale} variant="full" />{sale.email && <ChangeEmailButton target={sale} className="h-10 w-10" onChanged={onClose} />}</div>}
-        {sale.leadId && !readOnly && <Button asChild variant="outline" className="w-full"><Link to="/comercial/aplicacoes" search={{ lead: sale.leadId }}>Abrir lead</Link></Button>}
+        {sale.leadId && canOpenLead && <Button asChild variant="outline" className="w-full"><Link to="/comercial/aplicacoes" search={{ lead: sale.leadId }}>Abrir lead</Link></Button>}
       </div>}
     </DialogContent>
   </Dialog>;

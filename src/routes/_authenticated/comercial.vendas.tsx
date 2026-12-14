@@ -50,8 +50,8 @@ function SupportSales({ withOwn, canOpenLead }: { withOwn: boolean; canOpenLead:
     <div role="tablist" aria-label="Vendas" className="flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-border bg-card p-1">
       {tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={chip(tab === k)}>{l}</button>)}
     </div>
-    {(tab === "geral" || tab === "registo") && <SalesBoard tab={tab} readOnly={!canOpenLead} hideRegisterHint />}
-    {tab === "sinais" && <SalesSignals readOnly={!canOpenLead} />}
+    {(tab === "geral" || tab === "registo") && <SalesBoard tab={tab} readOnly canOpenLead={canOpenLead} />}
+    {tab === "sinais" && <SalesSignals readOnly canOpenLead={canOpenLead} />}
     {tab === "minhas" && <Suspense fallback={<p className="py-10 text-center text-sm text-muted-foreground">A carregar…</p>}><MySales embedded /></Suspense>}
   </div>;
 }
