@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { webinarSales } from "@/lib/commercial/webinar.functions";
+import { webinarMonthTotals } from "@/lib/commercial/webinar.functions";
 import { monthlyWindow } from "@/lib/commercial/goal-rules";
 import { monthlyGoalOptions } from "@/lib/commercial/queries";
 import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
@@ -9,7 +9,7 @@ import { MetaHero } from "@/components/commercial/meta-hero";
 /** Faturamento do mês de TODAS as vendas (Comercial + Webinar) e a meta do mês, para o banner e a pílula do /webinar. */
 export function useWebinarMonth() {
   const w = monthlyWindow(new Date());
-  const month = useQuery({ queryKey: ["webinar-sales", "v2", w.startIso, w.endIso], queryFn: () => webinarSales({ data: { fromIso: w.startIso, toIso: w.endIso } }), refetchInterval: 60_000, retry: 1 });
+  const month = useQuery({ queryKey: ["webinar-month-totals", w.startIso, w.endIso], queryFn: () => webinarMonthTotals({ data: { fromIso: w.startIso, toIso: w.endIso } }), refetchInterval: 60_000, retry: 1 });
   const goal = useQuery({ ...monthlyGoalOptions, retry: 1 });
   return { revenueCents: month.data?.totalCents ?? null, sales: month.data?.sales ?? null, goalCents: goal.data?.goalCents ?? 0 };
 }
