@@ -14,6 +14,20 @@ function authHeader(): string {
   return `Basic ${btoa(`${uid}:${pwd}`)}`;
 }
 
+/** Erro devolvido pela API da Klarna, com o error_code (BAD_VALUE, REJECTED, NOT_FOUND, …). */
+export class KlarnaApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly errorCode: string | null,
+    readonly errorMessages: string[],
+    readonly correlationId: string | null,
+  ) {
+    super(message);
+    this.name = "KlarnaApiError";
+  }
+}
+
 async function klarnaRequest<T = any>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
   const res = await fetch(`${baseUrl()}${path}`, {
     method,
@@ -28,8 +42,9 @@ async function klarnaRequest<T = any>(method: "GET" | "POST", path: string, body
     /* resposta sem JSON */
   }
   if (!res.ok) {
-    const msg = json?.error_messages?.join?.("; ") ?? json?.message ?? `Klarna ${res.status}`;
-    throw new Error(msg);
+    const messages: string[] = Array.isArray(json?.error_messages) ? json.error_messages.map(String) : [];
+    const msg = messages.join("; ") || json?.message || `Klarna ${res.status}`;
+    throw new KlarnaApiError(msg, res.status, typeof json?.error_code === "string" ? json.error_code : null, messages, json?.correlation_id ?? null);
   }
   return json as T;
 }

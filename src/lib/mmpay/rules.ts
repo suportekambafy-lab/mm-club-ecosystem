@@ -3,6 +3,7 @@
  * Módulo puro: seguro para importar no cliente e no servidor.
  */
 import { z } from "zod";
+import { KLARNA_CLIENT_OUTCOMES } from "./klarna-failure";
 
 /** Mínimo de 1 € por venda. */
 export const MIN_CUSTOM_AMOUNT_CENTS = 100;
@@ -122,6 +123,15 @@ export const confirmKlarnaOrderSchema = z
     code: codeSchema,
     sessionRef: z.string().regex(/^kps_[A-Za-z0-9-]+$/).max(200),
     authorizationToken: z.string().min(10).max(200),
+  })
+  .strict();
+
+export const reportKlarnaOutcomeSchema = z
+  .object({
+    code: codeSchema,
+    sessionRef: z.string().regex(/^kps_[A-Za-z0-9-]+$/).max(200),
+    outcome: z.enum(KLARNA_CLIENT_OUTCOMES),
+    fields: z.array(z.string().regex(/^[A-Za-z0-9_.\[\]-]{1,80}$/)).max(10).optional(),
   })
   .strict();
 

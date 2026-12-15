@@ -273,7 +273,43 @@ async function insertPendingPayment(row: Record<string, unknown>): Promise<void>
     if (!/buyer_/.test(`${error.message ?? ""} ${(error as { details?: string }).details ?? ""}`)) { console.error("mmpay_payments insert failed", error.message); return; }
   }
   const { error } = await supabaseAdmin.from("mmpay_payments").insert(row as never);
-  if (error) console.error("mmpay_payments insert failed", error.message);
+  if (!error) return;
+  // Base ainda sem as colunas do motivo da falha (migração 0052): guarda a tentativa sem o motivo.
+  if (/failure_/.test(`${error.message ?? ""}`) && ("failure_code" in row || "failure_reason" in row)) {
+    const { failure_code: _c, failure_reason: _r, ...rest } = row;
+    const retry = await supabaseAdmin.from("mmpay_payments").insert(rest as never);
+    if (!retry.error) return;
+  }
+  console.error("mmpay_payments insert failed", error.message);
+}
+
+/**
+ * Marca uma tentativa Klarna como falhada/cancelada com o motivo em português.
+ * Só mexe em tentativas ainda pendentes; sem a migração 0052 muda só o estado.
+ */
+async function markKlarnaFailure(paymentId: string, failure: import("@/lib/mmpay/klarna-failure").KlarnaFailure): Promise<void> {
+  const base = { status: failure.status };
+  const { error } = await supabaseAdmin
+    .from("mmpay_payments")
+    .update({ ...base, failure_code: failure.code, failure_reason: failure.reason } as never)
+    .eq("id", paymentId)
+    .eq("status", "pending");
+  if (!error) return;
+  if (/failure_/.test(error.message ?? "")) {
+    await supabaseAdmin.from("mmpay_payments").update(base as never).eq("id", paymentId).eq("status", "pending");
+    return;
+  }
+  console.error("mmpay klarna failure not saved", error.message);
+}
+
+/** Lê o erro da Klarna (API) num motivo em português. */
+async function klarnaFailureFromError(stage: "session" | "order", err: unknown) {
+  const { KlarnaApiError } = await import("./klarna.server");
+  const { klarnaApiFailure } = await import("@/lib/mmpay/klarna-failure");
+  if (err instanceof KlarnaApiError) return klarnaApiFailure(stage, err.errorCode, err.errorMessages);
+  const msg = err instanceof Error ? err.message : String(err);
+  if (/não está configurada/.test(msg)) return klarnaApiFailure(stage, "NOT_CONFIGURED", []);
+  return klarnaApiFailure(stage, null, [msg]);
 }
 
 type SaleAttribution = { lead_id: string | null; seller_id: string | null; sale_channel: "direta" | "closer" | "suporte"; support_thread_id?: string | null };
@@ -580,13 +616,34 @@ export async function startKlarnaMmpayPayment(input: {
   if (view.amountCents < 100) throw new Error("Este link não tem preço válido.");
 
   const { createKlarnaSession } = await import("./klarna.server");
-  const session = await createKlarnaSession({
-    amountCents: view.amountCents,
-    title: link.title,
-    email,
-    phone: input.phone ?? undefined,
-    reference: link.code,
-  });
+  let session: { sessionId: string; clientToken: string };
+  try {
+    session = await createKlarnaSession({
+      amountCents: view.amountCents,
+      title: link.title,
+      email,
+      phone: input.phone ?? undefined,
+      reference: link.code,
+    });
+  } catch (err) {
+    // A Klarna nem abriu: fica registada a tentativa com o motivo, para a equipa ver nas transações.
+    const failure = await klarnaFailureFromError("session", err);
+    console.error("klarna session failed", failure.code);
+    await insertPendingPayment({
+      link_id: link.id,
+      stripe_session_id: `kpf_${crypto.randomUUID()}`,
+      email,
+      name: input.name ?? null,
+      phone: input.phone ?? null,
+      amount_cents: view.amountCents,
+      status: failure.status,
+      payment_method: "klarna",
+      failure_code: failure.code,
+      failure_reason: failure.reason,
+      ...(await attributionFor(link.id, input.ref)),
+    });
+    throw new Error("O Klarna não está disponível para este pagamento. Experimenta cartão ou MB WAY.");
+  }
   const sessionRef = `kps_${session.sessionId}`;
   await insertPendingPayment({
     link_id: link.id,
@@ -620,13 +677,21 @@ export async function confirmKlarnaMmpayOrder(input: {
   if (payment.status === "paid") return { paid: true, paymentId: payment.id };
 
   const { placeKlarnaOrder } = await import("./klarna.server");
-  const order = await placeKlarnaOrder(input.authorizationToken, {
-    amountCents: payment.amount_cents,
-    title: link.title,
-    email: payment.email,
-    phone: payment.phone ?? undefined,
-    reference: link.code,
-  });
+  let order: { orderId: string };
+  try {
+    order = await placeKlarnaOrder(input.authorizationToken, {
+      amountCents: payment.amount_cents,
+      title: link.title,
+      email: payment.email,
+      phone: payment.phone ?? undefined,
+      reference: link.code,
+    });
+  } catch (err) {
+    const failure = await klarnaFailureFromError("order", err);
+    console.error("klarna order failed", failure.code);
+    await markKlarnaFailure(payment.id, failure);
+    throw new Error("A Klarna não concluiu o pagamento. Experimenta outra vez ou usa cartão ou MB WAY.");
+  }
   const { data: klarnaPaid } = await supabaseAdmin
     .from("mmpay_payments")
     .update({
@@ -641,6 +706,30 @@ export async function confirmKlarnaMmpayOrder(input: {
   await notifyStaffOfPaid(klarnaPaid);
   await grantMmpayClubAccess(`klo_${order.orderId}`);
   return { paid: true, paymentId: payment.id };
+}
+
+/**
+ * O navegador conta o que a Klarna respondeu na janela (não disponível, recusado, fechado, dados a corrigir).
+ * Só altera a tentativa pendente desta sessão e deste link; o motivo vem de uma lista fechada.
+ */
+export async function reportKlarnaClientOutcome(input: {
+  code: string;
+  sessionRef: string;
+  outcome: import("@/lib/mmpay/klarna-failure").KlarnaClientOutcome;
+  fields?: string[];
+}): Promise<{ ok: boolean }> {
+  const link = await getRow(input.code);
+  if (!link) return { ok: false };
+  const { data: payment } = await supabaseAdmin
+    .from("mmpay_payments")
+    .select("id,status")
+    .eq("stripe_session_id", input.sessionRef)
+    .eq("link_id", link.id)
+    .maybeSingle();
+  if (!payment || payment.status !== "pending") return { ok: false };
+  const { klarnaClientFailure } = await import("@/lib/mmpay/klarna-failure");
+  await markKlarnaFailure(payment.id, klarnaClientFailure(input.outcome, input.fields ?? []));
+  return { ok: true };
 }
 
 /** Link escondido onde ficam as vendas feitas por links de pagamento criados diretamente no Stripe. */

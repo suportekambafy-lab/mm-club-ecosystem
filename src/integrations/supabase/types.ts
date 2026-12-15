@@ -3727,6 +3727,8 @@ export type Database = {
           created_at: string
           currency: string
           email: string | null
+          failure_code: string | null
+          failure_reason: string | null
           id: string
           lead_id: string | null
           link_id: string
@@ -3744,6 +3746,8 @@ export type Database = {
           created_at?: string
           currency?: string
           email?: string | null
+          failure_code?: string | null
+          failure_reason?: string | null
           id?: string
           lead_id?: string | null
           link_id: string
@@ -3761,6 +3765,8 @@ export type Database = {
           created_at?: string
           currency?: string
           email?: string | null
+          failure_code?: string | null
+          failure_reason?: string | null
           id?: string
           lead_id?: string | null
           link_id?: string

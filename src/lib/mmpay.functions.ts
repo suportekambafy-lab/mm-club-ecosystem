@@ -10,6 +10,7 @@ import {
   confirmKlarnaOrderSchema,
   confirmMmpayPaymentSchema,
   createMmpayLinkSchema,
+  reportKlarnaOutcomeSchema,
   startKlarnaPaymentSchema,
   startMmpayCheckoutSchema,
   uploadMmpayCoverSchema,
@@ -207,6 +208,22 @@ export const confirmKlarnaMmpayOrder = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { confirmKlarnaMmpayOrder: confirm } = await import("@/lib/billing/mmpay.server");
     return confirm(data);
+  });
+
+/** Regista porque é que a Klarna não avançou (resposta da janela da Klarna no navegador). */
+export const reportKlarnaOutcome = createServerFn({ method: "POST" })
+  .middleware([
+    ...secured({
+      name: "mmpay.reportKlarna",
+      write: true,
+      auth: false,
+      emergency: "block",
+    }),
+  ])
+  .inputValidator((input: unknown) => reportKlarnaOutcomeSchema.parse(input))
+  .handler(async ({ data }) => {
+    const { reportKlarnaClientOutcome } = await import("@/lib/billing/mmpay.server");
+    return reportKlarnaClientOutcome(data);
   });
 
 /** Confirma o pagamento quando o cliente regressa do Stripe. */

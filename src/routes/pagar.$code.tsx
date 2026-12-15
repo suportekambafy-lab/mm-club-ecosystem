@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { z } from "zod";
 import {
   confirmKlarnaMmpayOrder,
+  reportKlarnaOutcome,
   confirmMmpayPayment,
   getMmpayLink,
   getVisitorCountry,
@@ -144,7 +145,13 @@ function MmpayPage() {
         const res = await startKlarnaMmpayPayment({
           data: { code, email: email.trim(), name: name.trim(), phone: fullPhone, ref },
         });
-        const Klarna = await loadKlarnaSdk();
+        let Klarna: any;
+        try {
+          Klarna = await loadKlarnaSdk();
+        } catch (err) {
+          reportKlarna(res.sessionRef, "sdk_error");
+          throw err;
+        }
         Klarna.Payments.init({ client_token: res.clientToken });
         setKlarna(res);
         Klarna.Payments.load(
@@ -152,6 +159,7 @@ function MmpayPage() {
           {},
           (r: { show_form?: boolean }) => {
             if (r && r.show_form === false) {
+              reportKlarna(res.sessionRef, "not_available");
               setError("O Klarna não está disponível para este pagamento. Experimenta cartão ou MB WAY.");
               setPending(false);
               return;
@@ -171,13 +179,22 @@ function MmpayPage() {
     }
   };
 
+  /** Conta ao servidor o que a Klarna respondeu, para a equipa ver o motivo nas transações. Nunca bloqueia o cliente. */
+  const reportKlarna = (sessionRef: string, outcome: "not_available" | "declined" | "closed" | "invalid_fields" | "sdk_error", fields?: string[]) => {
+    void reportKlarnaOutcome({ data: { code, sessionRef, outcome, ...(fields?.length ? { fields: fields.slice(0, 10) } : {}) } }).catch(() => {});
+  };
+
   const authorizeKlarna = (klarna: { clientToken: string; sessionRef: string }) => {
     const Klarna = (window as any).Klarna;
     Klarna.Payments.authorize(
       { payment_method_category: "pay_later" },
       {},
-      async (res: { approved?: boolean; authorization_token?: string }) => {
+      async (res: { approved?: boolean; show_form?: boolean; authorization_token?: string; error?: { invalid_fields?: string[] } }) => {
         if (!res.approved || !res.authorization_token) {
+          const invalid = res.error?.invalid_fields ?? [];
+          if (invalid.length) reportKlarna(klarna.sessionRef, "invalid_fields", invalid);
+          else if (res.show_form === false) reportKlarna(klarna.sessionRef, "declined");
+          else reportKlarna(klarna.sessionRef, "closed");
           setError("O Klarna não aprovou este pagamento. Experimenta outro método.");
           setPending(false);
           return;

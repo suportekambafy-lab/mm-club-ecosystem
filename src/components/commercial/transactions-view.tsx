@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import { listCommercialTransactions, type CommercialTransaction } from "@/lib/commercial/transactions.functions";
 import { countryFlag, countryFromPhone, findCountry } from "@/lib/mmpay/countries";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Copy, Mail, MessageCircle, Phone } from "lucide-react";
+import { AlertCircle, Copy, Mail, MessageCircle, Phone } from "lucide-react";
+import { klarnaCountryNote } from "@/lib/mmpay/klarna-failure";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -54,7 +55,7 @@ export function TransactionsView({ embedded }: { embedded?: boolean }) {
         <td className="px-4 py-3">{r.source}</td>
         <td className="px-4 py-3 capitalize">{r.method || "—"}</td>
         <td className="whitespace-nowrap px-4 py-3 font-medium">{fmt(r.amountCents, r.currency)}</td>
-        <td className="px-4 py-3"><Badge variant={r.status === "paid" ? "default" : "secondary"}>{STATUS[r.status] ?? r.status}</Badge></td>
+        <td className="px-4 py-3"><Badge variant={r.status === "paid" ? "default" : "secondary"}>{STATUS[r.status] ?? r.status}</Badge>{r.failureReason && <p className="mt-1 max-w-[220px] truncate text-xs text-muted-foreground" title={r.failureReason}>{shortReason(r.failureCode)}</p>}</td>
       </tr>)}</tbody></table>
       {!rows.length && <p className="p-8 text-center text-sm text-muted-foreground">Sem transações.</p>}
     </div>
@@ -89,6 +90,8 @@ function TransactionDetails({ r, fmt }: { r: CommercialTransaction; fmt: (c: num
       <Badge variant={r.status === "paid" ? "default" : "secondary"}>{STATUS[r.status] ?? r.status}</Badge>
     </div>
 
+    {r.failureReason && <FailureBox r={r} />}
+
     <h3 className="mt-6 text-xs font-medium uppercase tracking-wide text-muted-foreground">Contacto</h3>
     <dl className="mt-2 divide-y divide-border rounded-lg border border-border">
       <Row label="Nome" value={r.buyer} />
@@ -117,6 +120,33 @@ function TransactionDetails({ r, fmt }: { r: CommercialTransaction; fmt: (c: num
       {r.reference && <Row label="Referência" value={r.reference} copyLabel="Referência" mono />}
     </dl>
   </>;
+}
+
+/** Etiqueta curta do motivo na tabela; o texto completo aparece ao abrir a transação. */
+function shortReason(code: string | null): string {
+  if (!code) return "Ver motivo";
+  if (code === "klarna_closed") return "Fechou a Klarna";
+  if (code === "klarna_declined" || code.endsWith("_rejected")) return "Recusado pela Klarna";
+  if (code === "klarna_not_available") return "Klarna não disponível";
+  if (code === "klarna_invalid_fields") return "Dados a corrigir";
+  if (code === "klarna_no_answer") return "Saiu da página";
+  if (code === "klarna_sdk_error") return "Klarna não abriu";
+  if (code.endsWith("_not_found")) return "Autorização expirou";
+  if (code.endsWith("_unauthorized") || code.endsWith("_not_configured") || code.endsWith("_merchant_inactive")) return "Problema na conta Klarna";
+  return "Erro da Klarna";
+}
+
+function FailureBox({ r }: { r: CommercialTransaction }) {
+  const phoneCountry = countryFromPhone(r.phone);
+  const note = r.failureCode === "klarna_closed" ? null : klarnaCountryNote(phoneCountry?.code, phoneCountry?.name);
+  return <div className="mt-4 flex gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm">
+    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+    <div>
+      <p className="font-medium">Porque não foi pago</p>
+      <p className="mt-1 text-muted-foreground">{r.failureReason}</p>
+      {note && <p className="mt-2 text-muted-foreground">{note}</p>}
+    </div>
+  </div>;
 }
 
 function Row({ label, value, copyLabel, copyValue, mono }: { label: string; value: string | null; copyLabel?: string; copyValue?: string; mono?: boolean }) {

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertCommercialSuperAdmin } from "./super-admin";
+import { KLARNA_NO_ANSWER } from "@/lib/mmpay/klarna-failure";
 
 export type CommercialTransaction = {
   id: string; source: "MMpay" | "Prestação MMpay" | "Assinatura"; amountCents: number; currency: string; status: string; date: string; buyer: string | null; email: string | null; method: string | null; product: string | null;
@@ -9,7 +10,17 @@ export type CommercialTransaction = {
   phone: string | null; country: string | null; city: string | null; createdAt: string; paidAt: string | null; channel: string | null; seller: string | null; reference: string | null; linkCode: string | null; installment: string | null;
   /** Lead do pipeline com o mesmo email, para ver se o lead comprou ou só tentou. */
   leadId: string | null; leadStatus: string | null;
+  /** Porque é que o pagamento não aconteceu (Klarna), em português; null quando não se sabe. */
+  failureReason: string | null; failureCode: string | null;
 };
+
+/** Motivo de uma tentativa Klarna que não foi paga: o guardado, ou "sem resposta" quando ficou pendente mais de 30 min. */
+function mmpayFailure(r: any): { failureReason: string | null; failureCode: string | null } {
+  if (r.status === "paid" || r.payment_method !== "klarna") return { failureReason: null, failureCode: null };
+  if (r.failure_reason) return { failureReason: r.failure_reason, failureCode: r.failure_code ?? null };
+  if (r.status === "pending" && Date.now() - Date.parse(r.created_at) > 30 * 60_000) return { failureReason: KLARNA_NO_ANSWER, failureCode: "klarna_no_answer" };
+  return { failureReason: null, failureCode: null };
+}
 
 export const listCommercialTransactions = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   await assertCommercialSuperAdmin(context);
@@ -18,8 +29,11 @@ export const listCommercialTransactions = createServerFn({ method: "GET" }).midd
     (async () => {
       const base = "id, amount_cents, currency, status, created_at, paid_at, name, email, phone, payment_method, sale_channel, seller_id, stripe_session_id, mmpay_links(title, code)";
       const q = (cols: string) => db.from("mmpay_payments").select(cols).order("created_at", { ascending: false }).limit(1000);
+      // Tenta com as colunas mais recentes (motivo da falha, cidade) e cai para as antigas se a base ainda não as tiver.
+      const full: any = await q(`${base}, buyer_city, buyer_country, failure_code, failure_reason`);
+      if (!full.error) return full;
       const withGeo: any = await q(`${base}, buyer_city, buyer_country`);
-      return withGeo.error ? ((await q(base)) as any) : withGeo; // base ainda sem as colunas da cidade
+      return withGeo.error ? ((await q(base)) as any) : withGeo;
     })(),
     db.from("mmpay_subscription_charges").select("id, amount_cents, status, created_at, finished_at, cycle_number, mmpay_subscriptions(customer_name, customer_email, customer_phone, product_title, total_cycles, viva_initial_order_code)").gt("cycle_number", 1).order("created_at", { ascending: false }).limit(1000),
     db.from("billing_payments").select("id, amount_cents, currency, status, created_at, paid_at, method, gateway, user_id").order("created_at", { ascending: false }).limit(1000),
@@ -31,9 +45,9 @@ export const listCommercialTransactions = createServerFn({ method: "GET" }).midd
   const nameOf = (id: string | null) => (id ? profiles?.find(p => p.id === id)?.display_name ?? null : null);
   const { data: customers } = userIds.length ? await db.from("billing_customers").select("user_id, email").in("user_id", userIds) : { data: [] };
   const rows: CommercialTransaction[] = [
-    ...((mm.data ?? []) as any[]).map(r => ({ id: `mmpay:${r.id}`, source: "MMpay" as const, amountCents: r.amount_cents, currency: r.currency, status: r.status, date: r.paid_at ?? r.created_at, buyer: r.name, email: r.email, method: r.payment_method, product: r.mmpay_links?.title ?? null, phone: r.phone ?? null, country: r.buyer_country ?? null, city: r.buyer_city ?? null, createdAt: r.created_at, paidAt: r.paid_at ?? null, channel: r.sale_channel ?? null, seller: nameOf(r.seller_id), reference: r.stripe_session_id ?? null, linkCode: r.mmpay_links?.code ?? null, installment: null, leadId: null, leadStatus: null })),
-    ...(charges.data ?? []).map((r: any) => ({ id: `charge:${r.id}`, source: "Prestação MMpay" as const, amountCents: r.amount_cents, currency: "EUR", status: r.status, date: r.finished_at ?? r.created_at, buyer: r.mmpay_subscriptions?.customer_name ?? null, email: r.mmpay_subscriptions?.customer_email ?? null, method: null, product: `${r.mmpay_subscriptions?.product_title ?? "Assinatura"} · prestação ${r.cycle_number}`, phone: r.mmpay_subscriptions?.customer_phone ?? null, country: null, city: null, createdAt: r.created_at, paidAt: r.finished_at ?? null, channel: null, seller: null, reference: r.mmpay_subscriptions?.viva_initial_order_code ?? null, linkCode: null, installment: `${r.cycle_number}${r.mmpay_subscriptions?.total_cycles ? ` de ${r.mmpay_subscriptions.total_cycles}` : ""}`, leadId: null, leadStatus: null })),
-    ...(billing.data ?? []).map(r => ({ id: `billing:${r.id}`, source: "Assinatura" as const, amountCents: r.amount_cents, currency: r.currency, status: String(r.status), date: r.paid_at ?? r.created_at, buyer: nameOf(r.user_id), email: customers?.find(c => c.user_id === r.user_id)?.email ?? null, method: r.method ?? r.gateway, product: null, phone: null, country: null, city: null, createdAt: r.created_at, paidAt: r.paid_at ?? null, channel: null, seller: null, reference: null, linkCode: null, installment: null, leadId: null, leadStatus: null })),
+    ...((mm.data ?? []) as any[]).map(r => ({ id: `mmpay:${r.id}`, source: "MMpay" as const, amountCents: r.amount_cents, currency: r.currency, status: r.status, date: r.paid_at ?? r.created_at, buyer: r.name, email: r.email, method: r.payment_method, product: r.mmpay_links?.title ?? null, phone: r.phone ?? null, country: r.buyer_country ?? null, city: r.buyer_city ?? null, createdAt: r.created_at, paidAt: r.paid_at ?? null, channel: r.sale_channel ?? null, seller: nameOf(r.seller_id), reference: r.stripe_session_id ?? null, linkCode: r.mmpay_links?.code ?? null, installment: null, leadId: null, leadStatus: null, ...mmpayFailure(r) })),
+    ...(charges.data ?? []).map((r: any) => ({ id: `charge:${r.id}`, source: "Prestação MMpay" as const, amountCents: r.amount_cents, currency: "EUR", status: r.status, date: r.finished_at ?? r.created_at, buyer: r.mmpay_subscriptions?.customer_name ?? null, email: r.mmpay_subscriptions?.customer_email ?? null, method: null, product: `${r.mmpay_subscriptions?.product_title ?? "Assinatura"} · prestação ${r.cycle_number}`, phone: r.mmpay_subscriptions?.customer_phone ?? null, country: null, city: null, createdAt: r.created_at, paidAt: r.finished_at ?? null, channel: null, seller: null, reference: r.mmpay_subscriptions?.viva_initial_order_code ?? null, linkCode: null, installment: `${r.cycle_number}${r.mmpay_subscriptions?.total_cycles ? ` de ${r.mmpay_subscriptions.total_cycles}` : ""}`, leadId: null, leadStatus: null, failureReason: null, failureCode: null })),
+    ...(billing.data ?? []).map(r => ({ id: `billing:${r.id}`, source: "Assinatura" as const, amountCents: r.amount_cents, currency: r.currency, status: String(r.status), date: r.paid_at ?? r.created_at, buyer: nameOf(r.user_id), email: customers?.find(c => c.user_id === r.user_id)?.email ?? null, method: r.method ?? r.gateway, product: null, phone: null, country: null, city: null, createdAt: r.created_at, paidAt: r.paid_at ?? null, channel: null, seller: null, reference: null, linkCode: null, installment: null, leadId: null, leadStatus: null, failureReason: null, failureCode: null })),
   ];
   // Liga cada transação ao lead com o mesmo email (prefere o lead completo).
   const { data: leads } = await db.from("leads").select("id, email, status").not("email", "is", null).limit(10000);
