@@ -2,7 +2,7 @@ import { z } from "zod";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertCommercialSuperAdmin } from "./super-admin";
-import { KLARNA_NO_ANSWER } from "@/lib/mmpay/klarna-failure";
+import { KLARNA_NO_ANSWER, KLARNA_REASONS_SINCE } from "@/lib/mmpay/klarna-failure";
 
 export type CommercialTransaction = {
   id: string; source: "MMpay" | "Prestação MMpay" | "Assinatura"; amountCents: number; currency: string; status: string; date: string; buyer: string | null; email: string | null; method: string | null; product: string | null;
@@ -18,7 +18,8 @@ export type CommercialTransaction = {
 function mmpayFailure(r: any): { failureReason: string | null; failureCode: string | null } {
   if (r.status === "paid" || r.payment_method !== "klarna") return { failureReason: null, failureCode: null };
   if (r.failure_reason) return { failureReason: r.failure_reason, failureCode: r.failure_code ?? null };
-  if (r.status === "pending" && Date.now() - Date.parse(r.created_at) > 30 * 60_000) return { failureReason: KLARNA_NO_ANSWER, failureCode: "klarna_no_answer" };
+  // Antes de 15/12/2026 o site não guardava a resposta da Klarna: nessas tentativas não se sabe o motivo.
+  if (r.status === "pending" && Date.parse(r.created_at) >= KLARNA_REASONS_SINCE && Date.now() - Date.parse(r.created_at) > 30 * 60_000) return { failureReason: KLARNA_NO_ANSWER, failureCode: "klarna_no_answer" };
   return { failureReason: null, failureCode: null };
 }
 

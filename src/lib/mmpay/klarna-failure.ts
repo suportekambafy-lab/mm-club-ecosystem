@@ -85,6 +85,9 @@ export function klarnaApiFailure(stage: "session" | "order", errorCode: string |
 /** Mostrado quando uma tentativa Klarna ficou pendente sem resposta (a pessoa saiu da página). */
 export const KLARNA_NO_ANSWER = "Sem resposta da Klarna: a pessoa saiu da página antes de terminar.";
 
+/** Desde quando o site guarda a resposta da Klarna (tentativas mais antigas ficam sem motivo). */
+export const KLARNA_REASONS_SINCE = Date.parse("2026-12-15T16:00:00Z");
+
 /** Nota extra: a Klarna do MM Club só funciona para Portugal (purchase_country PT). */
 export function klarnaCountryNote(phoneCountryCode: string | null | undefined, phoneCountryName?: string | null): string | null {
   if (!phoneCountryCode || phoneCountryCode === "PT") return null;
