@@ -19,6 +19,7 @@ import { broadcastSale } from "./sale-broadcast";
 import { parseCallDateTime } from "@/lib/aplicacao/call-rules";
 import { CALL_OUTCOME_LABEL, LOST_REASONS, formatSaleAmount, parseSaleAmount, type CallOutcome, type ContactOutcome } from "@/lib/aplicacao/sale-rules";
 import { canScheduleCall, isLeadLocked, leadAttribution } from "@/lib/aplicacao/lead-presentation";
+import { statusChangeProblem } from "@/lib/commercial/closer-rules";
 import { supabase } from "@/integrations/supabase/client";
 import { csvCell } from "@/lib/security/input-boundaries";
 import { LeadPaymentLinks } from "@/components/commercial/lead-payment-links";
@@ -191,7 +192,7 @@ export function AplicacoesPage({ commercial = false, ownNumbers = false }: { com
 
       </>}
 
-      {commercial && <div className="flex justify-end"><NewLeadButton onCreated={refresh} /></div>}
+      {commercial && !(data as any)?.restrictedCloser && <div className="flex justify-end"><NewLeadButton onCreated={refresh} /></div>}
       {commercial && <TeamNumbers own={ownNumbers} leads={leads} followUps={leads.filter(l => boardStage(l as PipelineLead, proposals[l.id], payments[l.id]) === "follow_up").length} />}
 
       <div className="space-y-3">
@@ -209,7 +210,7 @@ export function AplicacoesPage({ commercial = false, ownNumbers = false }: { com
       </div>
       </div>
 
-      {view === "kanban" ? <Kanban leads={filtered} dupIds={dupIds} names={actorNames} proposals={proposals} payments={payments} onOpen={(l, action) => { setOpenAction(action ?? null); setOpen(l); }} onMoved={() => { refresh(); qc.invalidateQueries({queryKey:["commercial-home-applications"]}); }} /> :
+      {view === "kanban" ? <Kanban restrictedCloser={!!(data as any)?.restrictedCloser} leads={filtered} dupIds={dupIds} names={actorNames} proposals={proposals} payments={payments} onOpen={(l, action) => { setOpenAction(action ?? null); setOpen(l); }} onMoved={() => { refresh(); qc.invalidateQueries({queryKey:["commercial-home-applications"]}); }} /> :
       <div className="overflow-x-auto rounded-xl ring-1 ring-border">
         <table className="w-full text-sm">
           <thead className="bg-surface-1 text-left text-xs text-muted-foreground">
@@ -229,7 +230,7 @@ export function AplicacoesPage({ commercial = false, ownNumbers = false }: { com
         </table>
       </div>}
       </>}
-      {open && <Detail commercial={commercial} lead={open} actorNames={actorNames} me={data?.me ?? ""} canSchedule={canScheduleCall((data as any)?.myRoles ?? [])} isAdmin={((data as any)?.myRoles ?? []).includes("admin")} closers={((data as any)?.closers ?? []) as { id: string; name: string }[]} agenda={agByLead.get(open.id) as string | undefined} proposal={proposals[open.id]} startAction={openAction} onActionStarted={() => setOpenAction(null)} onClose={closeDetail} onChanged={(l) => { setOpen(l); refresh(); qc.invalidateQueries({queryKey:["commercial-home-applications"]}); }} />}
+      {open && <Detail commercial={commercial} restrictedCloser={!!(data as any)?.restrictedCloser} lead={open} actorNames={actorNames} me={data?.me ?? ""} canSchedule={canScheduleCall((data as any)?.myRoles ?? [])} isAdmin={((data as any)?.myRoles ?? []).includes("admin")} closers={((data as any)?.closers ?? []) as { id: string; name: string }[]} agenda={agByLead.get(open.id) as string | undefined} proposal={proposals[open.id]} startAction={openAction} onActionStarted={() => setOpenAction(null)} onClose={closeDetail} onChanged={(l) => { setOpen(l); refresh(); qc.invalidateQueries({queryKey:["commercial-home-applications"]}); }} />}
     </div>
   );
 }
@@ -261,7 +262,7 @@ function Attribution({ lead, names }: { lead: Lead; names: Record<string, string
   return <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">{attribution.kind === "sale" ? "Fechado por" : "Marcado por"}: <StaffAvatar name={attribution.name} size={16} />{attribution.name}</p>;
 }
 
-function Detail({ lead, actorNames, me, canSchedule, isAdmin = false, closers, agenda, proposal, startAction, onActionStarted, onClose, onChanged, commercial }: { lead: Lead; actorNames: Record<string, string>; me: string; canSchedule: boolean; isAdmin?: boolean; closers: { id: string; name: string }[]; agenda?: string; proposal?: LeadProposal; startAction?: "fechou" | "perdido" | "call_marcada" | null; onActionStarted?: () => void; onClose: () => void; onChanged: (l: Lead) => void; commercial: boolean }) {
+function Detail({ restrictedCloser = false, lead, actorNames, me, canSchedule, isAdmin = false, closers, agenda, proposal, startAction, onActionStarted, onClose, onChanged, commercial }: { lead: Lead; actorNames: Record<string, string>; me: string; canSchedule: boolean; isAdmin?: boolean; closers: { id: string; name: string }[]; agenda?: string; proposal?: LeadProposal; startAction?: "fechou" | "perdido" | "call_marcada" | null; onActionStarted?: () => void; onClose: () => void; onChanged: (l: Lead) => void; commercial: boolean; restrictedCloser?: boolean }) {
   const upd = useServerFn(updateLead);
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -357,7 +358,7 @@ function Detail({ lead, actorNames, me, canSchedule, isAdmin = false, closers, a
                 <Button asChild><a href={wa} target="_blank" rel="noreferrer"><MessageCircle /> WhatsApp</a></Button>
                 <Button variant="outline" asChild><a href={`tel:${lead.whatsapp}`}><Phone /> Ligar</a></Button>
               </>}
-              {!lead.responsavel_id && <Button variant="outline" disabled={busy} onClick={() => run({ assumir: true })}>Assumir lead</Button>}
+              {!lead.responsavel_id && !restrictedCloser && <Button variant="outline" disabled={busy} onClick={() => run({ assumir: true })}>Assumir lead</Button>}
               {!locked && <Button variant="outline" disabled={busy} onClick={openClosing}>{lead.status === "fechou" ? "Alterar valor da venda" : "Fechar venda"}</Button>}
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -369,9 +370,10 @@ function Detail({ lead, actorNames, me, canSchedule, isAdmin = false, closers, a
             {lead.contact_outcome && <p className="mt-2 text-xs text-muted-foreground">Último contacto: {OUTCOME[lead.contact_outcome] ?? lead.contact_outcome} · {lead.last_contact_at ? new Date(lead.last_contact_at).toLocaleString("pt-PT") : "—"}</p>}
             <label className="mt-4 block text-xs text-muted-foreground">Estado
               <select key={`${lead.status}-${closing}-${scheduling}-${busy}`} aria-label="Estado" disabled={busy || locked} value={lead.status} onChange={(e) => { const status = e.target.value as Parameters<typeof run>[0]["status"]; if (status === "call_marcada") { setCallTime(""); setCloserId(""); setScheduling(true); } else if (status === "fechou") openClosing(); else if (status === "perdido") { setLostReason(""); setLostOther(""); setLosing(true); } else void run({status}); }} className="mt-1 block w-full rounded-lg bg-surface-1 px-3 py-2 text-sm text-foreground ring-1 ring-border disabled:cursor-not-allowed disabled:opacity-50">
-                {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k} disabled={k === "call_marcada" && !canSchedule && lead.status !== "call_marcada"}>{v}{k === "call_marcada" && !canSchedule ? " (só SDR)" : ""}</option>)}
+                {Object.entries(STATUS).map(([k, v]) => { const blocked = k !== "call_marcada" && !!statusChangeProblem(lead, k, { restrictedCloser }); return <option key={k} value={k} disabled={blocked || (k === "call_marcada" && (!canSchedule || restrictedCloser) && lead.status !== "call_marcada")}>{v}{k === "call_marcada" && !canSchedule ? " (só SDR)" : ""}</option>; })}
               </select>
             </label>
+            {(() => { const hint = statusChangeProblem(lead, lead.status === "fechou" ? "perdido" : "em_contato", { restrictedCloser }); return hint && lead.status !== "fechou" ? <p className="mt-1 text-xs text-muted-foreground">{hint}</p> : null; })()}
             {lead.call_booked_at && <div className="mt-4 rounded-xl p-4 ring-1 ring-border">
               <p className="text-sm font-semibold">Resultado da call</p>
               <div className="mt-2 flex flex-wrap gap-2">{(Object.keys(CALL_OUTCOME_LABEL) as CallOutcome[]).map(o => <Button key={o} size="sm" variant={lead.call_outcome === o ? "default" : "outline"} disabled={busy || (locked && !isAdmin)} onClick={() => recordOutcome(o)}>{CALL_OUTCOME_LABEL[o]}</Button>)}</div>
@@ -568,7 +570,7 @@ function TeamNumbers({ leads, followUps, own = false }: { leads: Lead[]; followU
   </section>;
 }
 
-function Kanban({ leads, dupIds, names, proposals, payments, onOpen, onMoved }: { leads: Lead[]; dupIds: Set<string>; names: Record<string, string>; proposals: Record<string, LeadProposal>; payments: Record<string, LeadPayment>; onOpen: (l: Lead, action?: "fechou" | "perdido" | "call_marcada") => void; onMoved: () => void }) {
+function Kanban({ restrictedCloser = false, leads, dupIds, names, proposals, payments, onOpen, onMoved }: { restrictedCloser?: boolean; leads: Lead[]; dupIds: Set<string>; names: Record<string, string>; proposals: Record<string, LeadProposal>; payments: Record<string, LeadPayment>; onOpen: (l: Lead, action?: "fechou" | "perdido" | "call_marcada") => void; onMoved: () => void }) {
   const upd = useServerFn(updateLead);
   const outcomeFn = useServerFn(setCallOutcome);
   const [over, setOver] = useState<string | null>(null);
@@ -595,6 +597,10 @@ function Kanban({ leads, dupIds, names, proposals, payments, onOpen, onMoved }: 
     setOver(null);
     const lead = leads.find(l => l.id === id);
     if (!lead || stageOf(lead) === stage) return;
+    // Mesmas regras do servidor: closer só regista a call e fecha a venda; sair de "Call marcada" pede o resultado da call.
+    const target = stage === "venda" ? "fechou" : stage === "call_realizada" || stage === "no_show" || stage === "sinal" || stage === "follow_up" ? null : stage;
+    const problem = target ? statusChangeProblem(lead, target, { restrictedCloser }) : null;
+    if (problem && !(target === "call_marcada" && !restrictedCloser)) { toast.error(problem); return; }
     // Call, venda e perda precisam de dados: abrem logo a janela certa (data da call, valor ou motivo).
     if (stage === "call_marcada") return onOpen(lead, "call_marcada");
     if (stage === "venda") return onOpen(lead, "fechou");

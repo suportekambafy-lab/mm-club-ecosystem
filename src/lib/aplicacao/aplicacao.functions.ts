@@ -151,7 +151,9 @@ export const listLeads = createServerFn({ method: "GET" })
         if (hit) payments[l.id] = hit;
       }
     }
-    return { leads: visibleLeads, agendamentos: (ag ?? []).filter(a => !closerOnly || visibleIds.has(a.lead_id)), settings: cfg, me: context.userId, myRoles, closers, proposals, payments };
+    const { isRestrictedCloser } = await import("@/lib/commercial/closer-rules");
+    const restrictedCloser = isRestrictedCloser(myRoles, superAdmin);
+    return { leads: visibleLeads, agendamentos: (ag ?? []).filter(a => !closerOnly || visibleIds.has(a.lead_id)), settings: cfg, me: context.userId, myRoles, restrictedCloser, closers, proposals, payments };
   });
 
 /**
@@ -172,6 +174,8 @@ export const createManualLead = createServerFn({ method: "POST" })
     const { hasFullAccessClaims } = await import("@/lib/commercial/super-admin");
     const { data: roleRows } = await db.from("user_roles").select("role").eq("user_id", context.userId);
     const roles = ((roleRows ?? []) as { role: string }[]).map(r => String(r.role));
+    const { isRestrictedCloser, CLOSER_ONLY_MESSAGE } = await import("@/lib/commercial/closer-rules");
+    if (isRestrictedCloser(roles, hasFullAccessClaims((context as { claims?: unknown }).claims))) throw new Error(CLOSER_ONLY_MESSAGE);
     const keep = !hasFullAccessClaims((context as { claims?: unknown }).claims) && !roles.includes("sdr");
     const row: Record<string, unknown> = { nome: data.nome, whatsapp: data.whatsapp, email: data.email, instagram: data.instagram, status: "novo", utm_source: "manual" };
     if (keep) {
@@ -190,10 +194,18 @@ export const updateLead = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     await assertCommercial(context);
     const db = await admin();
-    const { data: lead } = await db.from("leads").select("responsavel_id, status, sale_closed_by, sale_closed_at, call_scheduled_by, call_booked_at, call_outcome, sale_payment_id, sale_amount_cents").eq("id", data.id).maybeSingle();
+    const { data: lead } = await db.from("leads").select("responsavel_id, status, sale_closed_by, sale_closed_at, call_scheduled_by, call_scheduled_at, call_booked_at, call_outcome, sale_payment_id, sale_amount_cents").eq("id", data.id).maybeSingle();
     if (!lead) throw new Error("Lead não encontrado.");
+    // Closer só regista a call e fecha a venda; ninguém tira um lead de "Call marcada" sem o resultado da call (victor, 15/12).
+    const { isRestrictedCloser, statusChangeProblem, CLOSER_ONLY_MESSAGE } = await import("@/lib/commercial/closer-rules");
+    const { hasFullAccessClaims: fullAccess } = await import("@/lib/commercial/super-admin");
+    const { data: myRoleRows } = await db.from("user_roles").select("role").eq("user_id", context.userId);
+    const restrictedCloser = isRestrictedCloser(((myRoleRows ?? []) as { role: string }[]).map(r => String(r.role)), fullAccess((context as { claims?: unknown }).claims));
+    if (restrictedCloser && data.assumir) throw new Error(CLOSER_ONLY_MESSAGE);
     // Quem assume um lead novo passa-o logo para "Em contacto" (pedido do victor, 11/12).
     const effectiveStatus = data.status ?? contactOutcomeStatusPatch(lead.status, data.contactOutcome) ?? (data.assumir && lead.status === "novo" ? "em_contato" : undefined);
+    const statusProblem = statusChangeProblem(lead, effectiveStatus, { restrictedCloser });
+    if (statusProblem) throw new Error(statusProblem);
     const reschedulingOwnCall = data.status === "call_marcada" && lead.status === "call_marcada" && lead.call_scheduled_by === context.userId;
     if (lead.responsavel_id && lead.responsavel_id !== context.userId && !reschedulingOwnCall)
       throw new Error("Este lead já foi assumido por outra pessoa.");
@@ -250,6 +262,12 @@ export const updateLead = createServerFn({ method: "POST" })
     const { data: updated, error } = await q.select("*").maybeSingle();
     if (error) throw new Error("Não foi possível atualizar.");
     if (!updated) throw new Error("O lead não foi atualizado. Volta a abrir a aplicação.");
+    if (effectiveStatus && (effectiveStatus !== lead.status || patch.call_scheduled_at !== undefined)) {
+      // Quem mudou o estado (e a data da call que havia antes) fica registado. Falhar aqui não trava o lead.
+      await db.from("admin_action_log").insert({ actor_id: context.userId, action: "commercial.status_change", entity_type: "lead", entity_id: data.id,
+        before: { status: lead.status, call_scheduled_at: lead.call_scheduled_at ?? null, responsavel_id: lead.responsavel_id ?? null },
+        after: { status: effectiveStatus, call_scheduled_at: (patch.call_scheduled_at as string | null | undefined) ?? null, responsavel_id: (patch.responsavel_id as string | undefined) ?? lead.responsavel_id ?? null } } as never).then(() => null, () => null);
+    }
     if (data.contactOutcome) {
       // Cada contacto registado fica no histórico, para contar ligações por pessoa e por dia. Falhar aqui não trava o lead.
       await db.from("admin_action_log").insert({ actor_id: context.userId, action: "commercial.contact", entity_type: "lead", entity_id: data.id, after: { outcome: data.contactOutcome } } as never).then(() => null, () => null);
