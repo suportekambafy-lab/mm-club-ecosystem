@@ -13,7 +13,7 @@ import { StaffAvatar } from "@/components/commercial/staff-avatar";
 import { CommercialAppSetup } from "@/components/commercial/commercial-app-setup";
 import mmIconGold from "@/assets/mm-icon-gold.png";
 import { useNavyChrome } from "@/components/landing/navy-chrome";
-import { LogOut, Users, UsersRound, UserPlus, LayoutGrid, PanelLeftClose, PanelLeftOpen, Receipt, Store, BarChart3, ShoppingCart, CalendarDays, CreditCard, GraduationCap, Repeat, Trophy, BookOpen, Landmark, Settings2 } from "lucide-react";
+import { ArrowLeftRight, LogOut, Users, UsersRound, UserPlus, LayoutGrid, PanelLeftClose, PanelLeftOpen, Receipt, Store, BarChart3, ShoppingCart, CalendarDays, CreditCard, GraduationCap, Repeat, Trophy, BookOpen, Landmark, Settings2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { blockedForSupport, canSee, VIEW_AS_LABEL, type NavKey, type ViewAs } from "@/lib/commercial/access-rules";
 import { sessionFlags, setViewAs, useAccess, useViewAs } from "@/lib/commercial/use-access";
@@ -76,6 +76,7 @@ function CommercialLayout() {
       ...item("agenda", "/comercial/agenda", "Agenda", CalendarDays),
       ...item("servicos", "/comercial/servicos", "Serviços", Store),
       ...item("vendas", "/comercial/vendas", "Vendas", Receipt),
+      ...item("transacoes", "/comercial/transacoes", "Transações", ArrowLeftRight),
       ...item("pagamentos", "/comercial/mmpay", "Pagamentos", CreditCard),
       ...item("alunos", "/comercial/alunos", "Alunos", GraduationCap),
       ...item("recorrentes", "/comercial/recorrentes", "Recorrentes", Repeat),

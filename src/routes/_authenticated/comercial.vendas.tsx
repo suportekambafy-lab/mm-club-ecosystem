@@ -9,14 +9,13 @@ import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
 import { Button } from "@/components/ui/button";
 import { SalesSkeleton } from "@/components/ui/page-skeleton";
 import { RegisterSaleButton, SalesBoard, SalesSignals } from "@/components/commercial/sales-board";
-import { TransactionsView } from "@/components/commercial/transactions-view";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/comercial/vendas")({
   loader: ({ context }) => { void context.queryClient.prefetchQuery(mySalesOptions); },
   head: () => ({ meta: [
     { title: "Comercial MM Club" },
-    { name: "description", content: "Vendas do Comercial, transações e comissões pessoais." },
+    { name: "description", content: "Vendas do Comercial e comissões pessoais." },
     { property: "og:title", content: "Comercial MM Club" },
     { property: "og:description", content: "Resultados e comissões das tuas vendas no MM Club." },
     { property: "og:type", content: "website" },
@@ -27,18 +26,19 @@ export const Route = createFileRoute("/_authenticated/comercial/vendas")({
   pendingComponent: SalesSkeleton,
 });
 
-type Tab = "geral" | "registo" | "sinais" | "transacoes" | "minhas";
-// As três primeiras abas são as do CRM de referência; Transações e As minhas vendas são do MM Club.
-const TABS: [Tab, string][] = [["geral", "Visão geral"], ["registo", "Registo de vendas"], ["sinais", "Sinais"], ["transacoes", "Transações"], ["minhas", "As minhas vendas"]];
+type Tab = "geral" | "registo" | "sinais" | "minhas";
+// As três primeiras abas são as do CRM de referência; As minhas vendas é do MM Club.
+// As Transações têm página própria no menu, logo abaixo de Vendas (pedido do Victor, 15/12/2026).
+const TABS: [Tab, string][] = [["geral", "Visão geral"], ["registo", "Registo de vendas"], ["sinais", "Sinais"], ["minhas", "As minhas vendas"]];
 
 const chip = (on: boolean) => cn("whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors", on ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground");
 
-/** Super admin: todas as vendas do Comercial, as transações e as suas próprias vendas. A equipa vê só as suas. */
+/** Acesso total: todas as vendas do Comercial e as suas próprias vendas. As transações estão em /comercial/transacoes. */
 function Sales() {
   const access = useAccess(Route.useRouteContext() as SessionAccess);
   if (access.full) return <AdminSales />;
   // SDR, closers e suporte veem todas as vendas do Comercial e podem corrigir o closer e o SDR (Victor, 14/12/2026).
-  // Registar vendas e Transações continuam só para quem tem acesso total. Quem é SDR ou closer tem também as suas vendas.
+  // Registar vendas continua só para quem tem acesso total. Quem é SDR ou closer tem também as suas vendas.
   return <SupportSales withOwn={access.team} canOpenLead={access.team} />;
 }
 
@@ -72,7 +72,6 @@ function AdminSales() {
     </div>
     {(tab === "geral" || tab === "registo") && <SalesBoard tab={tab} />}
     {tab === "sinais" && <SalesSignals />}
-    {tab === "transacoes" && <Suspense fallback={loading}><TransactionsView embedded /></Suspense>}
     {tab === "minhas" && <Suspense fallback={loading}><MySales embedded /></Suspense>}
   </div>;
 }

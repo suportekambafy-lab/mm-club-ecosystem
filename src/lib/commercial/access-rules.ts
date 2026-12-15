@@ -6,10 +6,11 @@
  * - Suporte: Início, Vendas, Alunos e Recorrentes, só para ler.
  * - Vendas (14/12/2026): enquanto a operação é pequena, toda a equipa vê a lista de vendas do Comercial e pode
  *   corrigir o closer e o SDR de qualquer venda. Registar vendas, Transações e o dinheiro continuam com o acesso total.
+ * - Transações (15/12/2026): saíram de dentro de Vendas e têm botão próprio no menu, logo abaixo de Vendas, só para o acesso total.
  * Quem acumula cargos (ex.: SDR e suporte) vê a soma. O servidor confirma cada pedido; isto decide o menu e as páginas.
  */
 export type AccessFlags = { full: boolean; team: boolean; sdr: boolean; closer: boolean; support: boolean };
-export type NavKey = "inicio" | "visao" | "leads" | "agenda" | "servicos" | "vendas" | "pagamentos" | "alunos" | "recorrentes" | "equipa" | "metas" | "materiais" | "financeiro" | "configuracoes" | "candidaturas" | "recuperacao";
+export type NavKey = "inicio" | "visao" | "leads" | "agenda" | "servicos" | "vendas" | "transacoes" | "pagamentos" | "alunos" | "recorrentes" | "equipa" | "metas" | "materiais" | "financeiro" | "configuracoes" | "candidaturas" | "recuperacao";
 
 export function canSee(key: NavKey, f: AccessFlags): boolean {
   switch (key) {
