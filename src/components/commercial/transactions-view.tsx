@@ -19,8 +19,8 @@ type PayFilter = "all" | "paid" | "unpaid";
 const PAY_FILTERS: [PayFilter, string][] = [["all", "Todas"], ["paid", "Pagas"], ["unpaid", "Não pagas"]];
 
 /**
- * Transações MMpay e assinaturas: quem pagou e quem tentou pagar. `embedded` tira o cabeçalho
- * da página, para caber dentro de Vendas.
+ * Transações MMpay e assinaturas: quem pagou e quem tentou pagar. Página própria em /comercial/transacoes
+ * (botão no menu, abaixo de Vendas). `embedded` tira o cabeçalho, para caber dentro de outra página (Webinar).
  */
 export function TransactionsView({ embedded }: { embedded?: boolean }) {
   const { data } = useSuspenseQuery(txOptions);
@@ -34,8 +34,8 @@ export function TransactionsView({ embedded }: { embedded?: boolean }) {
   const fmt = (c: number, cur = "EUR") => new Intl.NumberFormat("pt-PT", { style: "currency", currency: cur }).format(c / 100);
   return <div className={embedded ? "" : "commercial-enter"}>
     {!embedded && <>
-      <div className="mb-8 flex items-center justify-between border-b border-border pb-4 text-xs text-muted-foreground"><span>Comercial / Transações</span><span>MM Club</span></div>
-      <h1 className="commercial-page-heading">Transações</h1>
+      <h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Transações</h1>
+      <p className="mt-1 text-sm text-muted-foreground">Todos os pagamentos e tentativas de pagamento, para confirmares se uma venda aconteceu.</p>
     </>}
     <p className="mt-2 text-sm text-muted-foreground">{rows.length} transações · {fmt(paid)} pagos</p>
     <div className="my-6 flex flex-wrap items-center gap-3">

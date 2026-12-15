@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { accessTitle, blockedForSupport, canSee, viewFlags, type AccessFlags, type NavKey } from "./access-rules";
 
 const none: AccessFlags = { full: false, team: false, sdr: false, closer: false, support: false };
-const ALL: NavKey[] = ["inicio", "visao", "leads", "agenda", "servicos", "vendas", "pagamentos", "alunos", "recorrentes", "equipa", "metas", "materiais", "financeiro", "configuracoes", "candidaturas", "recuperacao"];
+const ALL: NavKey[] = ["inicio", "visao", "leads", "agenda", "servicos", "vendas", "transacoes", "pagamentos", "alunos", "recorrentes", "equipa", "metas", "materiais", "financeiro", "configuracoes", "candidaturas", "recuperacao"];
 const menu = (f: AccessFlags) => ALL.filter(k => canSee(k, f));
 
 describe("quem vê o quê no Comercial", () => {
