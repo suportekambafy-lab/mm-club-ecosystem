@@ -11,7 +11,8 @@ const FROM = "Victor Muabi <geral@mmclub.pt>";
 const FIRST_SESSION = "2026-12-14";
 /** Sessão de 13/12 (envio manual dos emails 4–6): entra só nos emails 7 a 10 (sim do victor, 13/12 20:54). */
 const OFFER_ONLY_SESSION = "2026-12-13";
-const CHECKOUT_CODE = "8hdsbqe6";
+/** Links MMpay da oferta: 4q9e2a65 = 297 € (atual), 8hdsbqe6 = 497 € (antigo). Quem pagou qualquer um sai da oferta. */
+const CHECKOUT_CODES = ["4q9e2a65", "8hdsbqe6"];
 const MIN = 60_000;
 const H = 60 * MIN;
 
@@ -76,9 +77,10 @@ export async function runWorkshopSeqTick(opts: { dryRun?: boolean } = {}) {
 
   // Quem já comprou (link MMpay da oferta)
   const buyers = new Set<string>();
-  const { data: link } = await supabaseAdmin.from("mmpay_links").select("id").eq("code", CHECKOUT_CODE).maybeSingle();
-  if (link?.id) {
-    const { data: paid } = await supabaseAdmin.from("mmpay_payments").select("email").eq("link_id", link.id).eq("status", "paid").limit(10000);
+  const { data: links } = await supabaseAdmin.from("mmpay_links").select("id").in("code", CHECKOUT_CODES);
+  const linkIds = ((links ?? []) as Array<{ id: string }>).map((l) => l.id);
+  if (linkIds.length) {
+    const { data: paid } = await supabaseAdmin.from("mmpay_payments").select("email").in("link_id", linkIds).eq("status", "paid").limit(10000);
     for (const p of (paid ?? []) as Array<{ email: string | null }>) if (p.email) buyers.add(p.email.trim().toLowerCase());
   }
 
