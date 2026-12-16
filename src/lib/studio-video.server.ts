@@ -60,7 +60,10 @@ export async function startVideoJob(opts: {
   });
   if (!res.ok) {
     const text = await res.text().catch(() => "");
-    if (res.status === 402) throw new Error("Sem saldo de IA disponível para gerar vídeo agora.");
+    if (res.status === 402 || /insufficient_quota|billing|exceeded your current quota|no credits/i.test(text)) {
+      console.error("[studio] video: conta de IA sem saldo", res.status, text.slice(0, 300));
+      throw new Error("O serviço de IA está sem saldo de momento. Já estamos a resolver; tenta mais tarde (não gastaste créditos).");
+    }
     if (res.status === 429) throw new Error("Demasiados vídeos em geração — tenta novamente em instantes.");
     throw new Error(`Geração de vídeo falhou (${res.status}): ${text.slice(0, 220)}`);
   }

@@ -242,6 +242,7 @@ function isBillingError(status: number, body: string): boolean {
       b.includes("billing hard limit") ||
       b.includes("billing_limit") ||
       b.includes("insufficient_quota") ||
+      b.includes("no credits") ||
       b.includes("quota"))
   );
 }
@@ -293,8 +294,11 @@ async function callGeminiImageModel(
   });
   if (!res.ok) {
     const text = await res.text().catch(() => "");
+    if (res.status === 402 || isBillingError(res.status, text)) {
+      console.error("[studio] image fallback: conta de IA sem saldo", res.status, text.slice(0, 300));
+      throw new Error("O serviço de IA está sem saldo de momento. Já estamos a resolver; tenta mais tarde (não gastaste créditos).");
+    }
     if (res.status === 429) throw new Error("Limite de pedidos atingido no gerador alternativo. Tenta daqui a pouco.");
-    if (res.status === 402) throw new Error("Créditos de IA esgotados no gerador alternativo.");
     throw new Error(`Gerador alternativo falhou (${res.status}): ${text.slice(0, 200)}`);
   }
   const json = (await res.json()) as { data?: { b64_json?: string }[] };
@@ -357,7 +361,10 @@ export async function callImageModel(
     return callGeminiImageModel(prompt, refs, { size });
   }
   const text = await res.text().catch(() => "");
-  if (res.status === 402) throw new Error("Créditos de IA esgotados de momento. Tenta mais tarde.");
+  if (res.status === 402 || isBillingError(res.status, text)) {
+    console.error("[studio] image gen: conta de IA sem saldo", res.status, text.slice(0, 300));
+    throw new Error("O serviço de IA está sem saldo de momento. Já estamos a resolver; tenta mais tarde (não gastaste créditos).");
+  }
   if (res.status === 429) throw new Error("Muitos pedidos ao mesmo tempo. Tenta daqui a pouco.");
   console.error("[studio] image gen failed", res.status, text.slice(0, 300));
   // Moderação ou outra falha: motor alternativo.
