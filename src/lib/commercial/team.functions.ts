@@ -158,11 +158,17 @@ export const listCommercialTeam = createServerFn({ method: "GET" }).middleware([
 
 /** Fotos da equipa comercial (admin, SDR e closer) para mostrar ao lado dos nomes. */
 export const commercialStaffPhotos = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
-  await assertAccess(context as Ctx);
+  // Quem vê as vendas vê as fotos de quem vendeu: equipa do Comercial, suporte e quem tem o cargo Webinar.
+  const { assertSalesReader, hasWebinarClaims } = await import("./super-admin");
+  if (!hasWebinarClaims((context as Ctx).claims)) await assertSalesReader(context as Ctx, "Sem permissão.");
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-  const { data: roles, error } = await db.from("user_roles").select("user_id").in("role", ["admin", "sdr", "closer"]);
+  const [{ data: roles, error }, { data: agents }] = await Promise.all([
+    db.from("user_roles").select("user_id").in("role", ["admin", "sdr", "closer"]),
+    // O suporte ativo também vende (recuperação de vendas): sem isto a foto dele não aparecia nas vendas.
+    (db as any).from("support_agents").select("user_id").eq("active", true),
+  ]);
   if (error) throw new Error("Não foi possível carregar a equipa.");
-  const ids = [...new Set((roles ?? []).map(r => r.user_id))];
+  const ids = [...new Set([...(roles ?? []), ...((agents ?? []) as { user_id: string }[])].map(r => r.user_id))];
   if (!ids.length) return [] as { id: string; name: string | null; photo: string | null }[];
   const { data: profiles } = await db.from("profiles").select("id, display_name, avatar_url").in("id", ids);
   return Promise.all((profiles ?? []).map(async p => {

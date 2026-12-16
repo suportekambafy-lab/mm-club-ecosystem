@@ -6,8 +6,9 @@ import { groupAbandoned, type Attempt, type Paid } from "./recovery-rules";
 type Ctx = { supabase: any; userId: string; claims?: unknown };
 /** Recuperar checkouts mostra compradores e valores: só o super admin. */
 async function assertCommercial(ctx: Ctx) {
-  const { assertCommercialSuperAdmin } = await import("./super-admin");
-  await assertCommercialSuperAdmin(ctx);
+  // Acesso total ao Comercial, ou o cargo Webinar: a página também está no CRM do Webinar (Victor, 16/12/2026).
+  const { assertWebinarAccess } = await import("./super-admin");
+  await assertWebinarAccess(ctx);
 }
 
 /**
