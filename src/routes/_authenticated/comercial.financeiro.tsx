@@ -54,7 +54,7 @@ function Finance() {
     ["Faturamento bruto", formatSaleAmount(m.grossCents), `${m.sales} ${m.sales === 1 ? "venda" : "vendas"}`],
     ["Cash collect", formatSaleAmount(m.cashCents), "O que já entrou destas vendas"],
     ["A receber", formatSaleAmount(m.grossCents - m.cashCents), "Prestações por cobrar"],
-    ["Comissões", money(m.commissions), "Leads fechados e prestações pagas"],
+    ["Comissões", money(m.commissions), "Vendas fechadas, recuperação e prestações pagas"],
     ["Custos fixos", formatSaleAmount(fixed), d?.fixedCostsReady ? "Por mês" : "Por ativar"],
     ["Resultado (EUR)", formatSaleAmount(m.cashCents - eurCommission - fixed), Object.keys(otherCommission).length ? `Sem contar ${money(otherCommission)} de comissões` : "Cash collect − comissões − custos fixos"],
   ] : [];
@@ -78,7 +78,7 @@ function Finance() {
 
     {d && tab === "comissoes" && <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
       <h2 className="text-[15px] font-semibold">Comissões de {year}</h2>
-      <p className="mt-1 text-xs text-muted-foreground">Somam-se as comissões gravadas em cada lead fechado (closer e SDR). As regras de comissão definem-se em Equipa.</p>
+      <p className="mt-1 text-xs text-muted-foreground">Somam-se as comissões de cada venda (closer, SDR e recuperação de vendas) e das prestações pagas. As regras de comissão definem-se em Equipa.</p>
       <ul className="mt-3 divide-y divide-border text-sm">
         {d.commissionsByPerson.map(p => <li key={p.id} className="flex items-center justify-between gap-3 py-2.5"><span>{p.name}</span><span className="font-semibold tabular-nums">{money(p.totals)}</span></li>)}
         {!d.commissionsByPerson.length && <li className="py-6 text-center text-muted-foreground">Ainda sem comissões neste ano.</li>}
