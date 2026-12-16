@@ -380,7 +380,7 @@ function SaleDetail({ sale, staff, onClose, readOnly = false, canOpenLead = !rea
   const who = sale?.seller ? (isRecovery(staff, sale.sellerId) ? `Recuperação: ${firstName(sale.seller)}` : `Closer: ${firstName(sale.seller)}`) : "Sem closer";
   const partial = Boolean(sale) && sale!.cents < sale!.grossCents;
   return <Dialog open={Boolean(sale)} onOpenChange={o => { if (!o) close(); }}>
-    <DialogContent className="flex max-h-[92vh] w-[calc(100vw-1.5rem)] max-w-2xl flex-col gap-0 p-0">
+    <DialogContent onOpenAutoFocus={e => e.preventDefault()} className="flex max-h-[92vh] w-[calc(100vw-1.5rem)] max-w-2xl flex-col gap-0 p-0">
       <DialogHeader className="border-b border-border px-6 py-5">
         <DialogTitle>{sale?.buyer || sale?.email || "Venda"}</DialogTitle>
         <DialogDescription>{sale ? [sale.product ?? "Venda do Comercial", formatSaleAmount(sale.grossCents), day(sale.at)].join(", ") : ""}</DialogDescription>
