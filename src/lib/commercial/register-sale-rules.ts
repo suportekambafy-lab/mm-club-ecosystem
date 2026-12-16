@@ -100,3 +100,12 @@ export function saleDateIso(day: string, now: Date = new Date()): string | null 
   if (at.getTime() < Date.UTC(2024, 0, 1) || at.getTime() > now.getTime() + 36 * 3600_000) return null;
   return at.toISOString();
 }
+
+/**
+ * O registo de ações (admin_action_log) é enorme e só tem índice pela data. Procurar nele por ação e venda sem
+ * dizer a data obrigava a base a lê-lo todo: 3 a 8 segundos por pedido (medido a 16/12/2026), e era isto que
+ * deixava Vendas, Recorrentes e o Início lentos. As ações do Comercial lidas assim (SDR escolhido à mão, registo
+ * de venda, observações) só existem desde 14/12/2026, por isso todas as leituras pedem "desde esta data" e a
+ * base usa o índice da data.
+ */
+export const SALES_LOG_SINCE = "2026-12-14T00:00:00.000Z";

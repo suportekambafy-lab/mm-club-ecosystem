@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { PAY_METHODS, foldName, installmentPlan, manualLeadCode, nameSearchPatterns, phoneKey, pickLead, saleDateIso, type Buyer, type LeadCandidate, type LeadPick } from "./register-sale-rules";
+import { PAY_METHODS, SALES_LOG_SINCE, foldName, installmentPlan, manualLeadCode, nameSearchPatterns, phoneKey, pickLead, saleDateIso, type Buyer, type LeadCandidate, type LeadPick } from "./register-sale-rules";
 
 /**
  * "Registar venda" para toda a equipa do Comercial (pedido do Victor, 16/12/2026): SDR, closers e suporte
@@ -220,7 +220,7 @@ export const saleNote = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => saleRef.parse(d))
   .handler(async ({ context, data }): Promise<{ note: string }> => {
     const db = await prepare(context as Ctx, []);
-    const { data: rows } = await db.from("admin_action_log").select("after, created_at").eq("action", SALE_NOTE_ACTION).eq("entity_id", data.id).order("created_at", { ascending: false }).limit(1);
+    const { data: rows } = await db.from("admin_action_log").select("after, created_at").eq("action", SALE_NOTE_ACTION).gte("created_at", SALES_LOG_SINCE).eq("entity_id", data.id).order("created_at", { ascending: false }).limit(1);
     const note = (rows?.[0]?.after as { note?: unknown } | undefined)?.note;
     return { note: typeof note === "string" ? note : "" };
   });
@@ -316,7 +316,7 @@ export const removeSale = createServerFn({ method: "POST" })
     if (sub && (sub.charges_count ?? 0) > 1) throw new Error("Esta venda já tem prestações seguintes pagas. Trata primeiro das prestações em Recorrentes.");
     if (sub) await dropSubscription(db, sub.id);
     // O lead foi criado só para esta venda? (o registo de "Registar venda" diz created: true)
-    const { data: logs } = await db.from("admin_action_log").select("after").eq("action", REGISTER_SALE_ACTION).eq("entity_id", lead.id).limit(50);
+    const { data: logs } = await db.from("admin_action_log").select("after").eq("action", REGISTER_SALE_ACTION).gte("created_at", SALES_LOG_SINCE).eq("entity_id", lead.id).limit(50);
     const createdForSale = ((logs ?? []) as { after: { created?: unknown } | null }[]).some(l => l.after?.created === true);
     if (createdForSale) {
       const { error } = await db.from("leads").delete().eq("id", lead.id).eq("status", "fechou");

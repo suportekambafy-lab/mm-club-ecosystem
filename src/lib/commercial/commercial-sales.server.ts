@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { stopwatch } from "@/lib/perf.server";
-import { leadOfManualCode, manualLeadCode } from "./register-sale-rules";
+import { leadOfManualCode, manualLeadCode, SALES_LOG_SINCE } from "./register-sale-rules";
 import { isCommercial, contractCents, normalizeEmail, paymentOrigin, recoveryFor, saleCountsAt, type RecoveryContact, type SaleOrigin } from "./commercial-scope-rules";
 
 /** Uma venda, com a origem que decide se conta para o Comercial. */
@@ -89,7 +89,7 @@ export async function loadSdrOverrides(paymentIds: string[]): Promise<Map<string
   const out = new Map<string, string | null>();
   const ids = [...new Set(paymentIds)];
   for (let i = 0; i < ids.length; i += 150) {
-    const { data, error } = await (supabaseAdmin as any).from("admin_action_log").select("entity_id, after, created_at").eq("action", SALE_SDR_ACTION).in("entity_id", ids.slice(i, i + 150)).order("created_at", { ascending: true }).limit(5000);
+    const { data, error } = await (supabaseAdmin as any).from("admin_action_log").select("entity_id, after, created_at").eq("action", SALE_SDR_ACTION).gte("created_at", SALES_LOG_SINCE).in("entity_id", ids.slice(i, i + 150)).order("created_at", { ascending: true }).limit(5000);
     if (error) throw new Error("Não foi possível carregar os SDR das vendas.");
     for (const row of (data ?? []) as { entity_id: string; after: { sdr_id?: string | null } | null }[]) out.set(row.entity_id, row.after?.sdr_id ?? null);
   }
@@ -104,7 +104,7 @@ export const REGISTER_SALE_ACTION = "commercial.register_sale";
 async function loadManualSaleDetails(leadIds: string[]): Promise<Map<string, { product: string | null; method: string | null }>> {
   const out = new Map<string, { product: string | null; method: string | null }>();
   for (let i = 0; i < leadIds.length; i += 150) {
-    const { data, error } = await (supabaseAdmin as any).from("admin_action_log").select("entity_id, after, created_at").eq("action", REGISTER_SALE_ACTION).in("entity_id", leadIds.slice(i, i + 150)).order("created_at", { ascending: true }).limit(2000);
+    const { data, error } = await (supabaseAdmin as any).from("admin_action_log").select("entity_id, after, created_at").eq("action", REGISTER_SALE_ACTION).gte("created_at", SALES_LOG_SINCE).in("entity_id", leadIds.slice(i, i + 150)).order("created_at", { ascending: true }).limit(2000);
     if (error) return out; // é só um detalhe de leitura: a venda aparece na mesma, sem o produto
     for (const row of (data ?? []) as { entity_id: string; after: { product?: unknown; method?: unknown } | null }[])
       out.set(row.entity_id, { product: typeof row.after?.product === "string" ? row.after.product : null, method: typeof row.after?.method === "string" ? row.after.method : null });

@@ -12,28 +12,36 @@ export const listMySales = createServerFn({ method: "GET" })
     const sw = stopwatch("listMySales");
     const { data: allowed, error: permissionError } = await sw.time("permission", context.supabase.rpc("has_commercial_access", { _user_id: context.userId }));
     if (permissionError || !allowed) throw new Error("Sem permissão para consultar vendas.");
-    const rows: any[] = [];
-    const batchSize = 500;
-    for (let offset = 0; ; offset += batchSize) {
-      const { data, error } = await sw.time("leads", context.supabase.from("leads")
-        .select(COLS)
-        .eq("status", "fechou").or(`sale_closed_by.eq.${context.userId},call_scheduled_by.eq.${context.userId}`)
-        .order("sale_closed_at", { ascending: false }).order("id")
-        .range(offset, offset + batchSize - 1));
-      if (error) throw new Error("Não foi possível consultar as tuas vendas.");
-      rows.push(...(data ?? []));
-      if (!data || data.length < batchSize) break;
-    }
+    const { loadInstallmentCharges, loadCommissionRules } = await import("./installment-commissions.server");
+    const { installmentCommissions } = await import("./installment-commission-rules");
+    // Os leads e as prestações não dependem uns dos outros: carregam ao mesmo tempo.
+    const loadRows = async () => {
+      const rows: any[] = [];
+      const batchSize = 500;
+      for (let offset = 0; ; offset += batchSize) {
+        const { data, error } = await sw.time("leads", context.supabase.from("leads")
+          .select(COLS)
+          .eq("status", "fechou").or(`sale_closed_by.eq.${context.userId},call_scheduled_by.eq.${context.userId}`)
+          .order("sale_closed_at", { ascending: false }).order("id")
+          .range(offset, offset + batchSize - 1));
+        if (error) throw new Error("Não foi possível consultar as tuas vendas.");
+        rows.push(...(data ?? []));
+        if (!data || data.length < batchSize) break;
+      }
+      return rows;
+    };
+    const [rows, charges, commission] = await Promise.all([
+      loadRows(),
+      sw.time("charges", loadInstallmentCharges("2020-01-01T00:00:00.000Z", new Date(Date.now() + 86_400_000).toISOString())),
+      sw.time("rules", loadCommissionRules()),
+    ]);
+    sw.done();
     const sales: OwnSale[] = rows.flatMap((r): OwnSale[] => {
       if (r.sale_closed_by === context.userId) return [{ id: r.id, nome: r.nome, sale_amount_cents: r.sale_amount_cents, sale_closed_at: r.sale_closed_at, role: "closer", commission_cents: r.sale_commission_cents, commission_currency: r.sale_commission_currency }];
       if (r.call_scheduled_by === context.userId) return [{ id: r.id, nome: r.nome, sale_amount_cents: r.sale_amount_cents, sale_closed_at: r.sale_closed_at, role: "sdr", commission_cents: r.sdr_commission_cents, commission_currency: r.sdr_commission_currency }];
       return [];
     });
     // Prestações pagas depois da primeira, das vendas em que fui closer ou SDR (só as minhas saem do servidor).
-    const { loadInstallmentCharges, loadCommissionRules } = await import("./installment-commissions.server");
-    const { installmentCommissions } = await import("./installment-commission-rules");
-    const [charges, commission] = await Promise.all([sw.time("charges", loadInstallmentCharges("2020-01-01T00:00:00.000Z", new Date(Date.now() + 86_400_000).toISOString())), sw.time("rules", loadCommissionRules())]);
-    sw.done();
     const mine = installmentCommissions(charges, commission.rules, commission.eurBrlRate).filter(c => c.personId === context.userId);
     const installments: OwnSale[] = mine.map(c => ({ id: `prestacao-${c.chargeId}`, nome: c.buyer, sale_amount_cents: c.chargeCents, sale_closed_at: c.at, role: c.role, commission_cents: c.cents, commission_currency: c.currency, installment: c.cycle }));
     const all = [...sales, ...installments].sort((a, b) => (b.sale_closed_at ?? "").localeCompare(a.sale_closed_at ?? ""));

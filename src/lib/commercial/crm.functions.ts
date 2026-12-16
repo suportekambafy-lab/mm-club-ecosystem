@@ -181,7 +181,8 @@ export const goalsAndRecords = createServerFn({ method: "GET" })
     const { bestPeriod, biggest, rankMonth, periodKey } = await import("./records-rules");
     const { goalTiers, monthlyGoalEurCents } = await import("./goal-rules");
     const [rows, leads, goal] = await Promise.all([
-      loadSales("2020-01-01T00:00:00.000Z", new Date(Date.now() + 86_400_000).toISOString()),
+      // Recordes: só data, valor e quem vendeu; não precisa dos detalhes de cada venda.
+      loadSales("2020-01-01T00:00:00.000Z", new Date(Date.now() + 86_400_000).toISOString(), { detail: "totals" }),
       db.from("leads").select("call_booked_at, call_scheduled_by, status, sale_closed_at, sale_amount_cents").or("call_booked_at.not.is.null,status.eq.fechou").limit(10000),
       db.from("commercial_goals").select("revenue_goal_cents").eq("month_key", monthKey).maybeSingle(),
     ]);

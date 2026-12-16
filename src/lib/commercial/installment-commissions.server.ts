@@ -31,26 +31,34 @@ export async function resolveSubscriptionOwners(subs: SubRef[]): Promise<Map<str
   const payments = await sw.time("payments", byChunks<any>(codes.map(c => `vvo_${c}`), chunk => db.from("mmpay_payments").select("id, sale_channel, seller_id, stripe_session_id").in("stripe_session_id", chunk)));
   const paymentByCode = new Map<string, any>(payments.map(p => [String(p.stripe_session_id).slice(4), p]));
   const { loadSdrOverrides } = await import("./commercial-sales.server");
-  const pickedSdr = await sw.time("sdrOverrides", loadSdrOverrides(payments.map(p => p.id as string)));
-  const closedLeads = await sw.time("closedLeads", byChunks<any>(payments.map(p => p.id), chunk => db.from("leads").select("sale_payment_id, status, sale_closed_by, call_scheduled_by").eq("status", "fechou").in("sale_payment_id", chunk)));
-  const closedByPayment = new Map<string, any>(closedLeads.map(l => [l.sale_payment_id, l]));
+  const { leadOfManualCode } = await import("./register-sale-rules");
   // Lead com o mesmo email: fechado primeiro, senão o mais recente.
   const emails = [...new Set(subs.map(s => normalizeEmail(s.customer_email).replace(/[,()%*]/g, "")).filter(Boolean))];
-  const emailLeads = new Map<string, any>();
-  for (let i = 0; i < emails.length; i += 40) {
-    const { data, error } = await sw.time<any>("emailLeads", db.from("leads").select("email, status, sale_closed_by, call_scheduled_by, created_at").neq("status", "incompleto")
-      .or(emails.slice(i, i + 40).map(e => `email.ilike.${e}`).join(",")).order("created_at", { ascending: false }).limit(1000));
-    if (error) throw new Error("Não foi possível consultar as comissões das prestações.");
-    for (const l of (data ?? []) as any[]) {
-      const e = normalizeEmail(l.email);
-      const have = emailLeads.get(e);
-      if (!have || (have.status !== "fechou" && l.status === "fechou")) emailLeads.set(e, l);
-    }
-  }
+  const emailBatches: string[][] = [];
+  for (let i = 0; i < emails.length; i += 40) emailBatches.push(emails.slice(i, i + 40));
   // Assinatura criada por uma venda registada à mão (manual-lead-<lead>): o dono é quem fechou esse lead.
-  const { leadOfManualCode } = await import("./register-sale-rules");
   const saleLeadIds = [...new Set(subs.map(s => leadOfManualCode(s.viva_initial_order_code)).filter((v): v is string => Boolean(v)))];
-  const saleLeads = new Map<string, any>((await byChunks<any>(saleLeadIds, chunk => db.from("leads").select("id, status, sale_closed_by, call_scheduled_by").in("id", chunk))).map(l => [l.id, l]));
+  // Nenhuma destas consultas depende das outras: correm ao mesmo tempo (antes era uma depois da outra).
+  const [pickedSdr, closedLeads, emailRows, saleLeadRows] = await Promise.all([
+    sw.time("sdrOverrides", loadSdrOverrides(payments.map(p => p.id as string))),
+    sw.time("closedLeads", byChunks<any>(payments.map(p => p.id), chunk => db.from("leads").select("sale_payment_id, status, sale_closed_by, call_scheduled_by").eq("status", "fechou").in("sale_payment_id", chunk))),
+    sw.time(`emailLeads(${emailBatches.length})`, Promise.all(emailBatches.map(async batch => {
+      const { data, error } = await db.from("leads").select("email, status, sale_closed_by, call_scheduled_by, created_at").neq("status", "incompleto")
+        .or(batch.map(e => `email.ilike.${e}`).join(",")).order("created_at", { ascending: false }).limit(1000);
+      if (error) throw new Error("Não foi possível consultar as comissões das prestações.");
+      return (data ?? []) as any[];
+    }))),
+    sw.time("saleLeads", byChunks<any>(saleLeadIds, chunk => db.from("leads").select("id, status, sale_closed_by, call_scheduled_by").in("id", chunk))),
+  ]);
+  const closedByPayment = new Map<string, any>(closedLeads.map(l => [l.sale_payment_id, l]));
+  const emailLeads = new Map<string, any>();
+  // Cada lote vem do mais recente para o mais antigo; fica o fechado, senão o mais recente (como antes).
+  for (const l of emailRows.flat().sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)))) {
+    const e = normalizeEmail(l.email);
+    const have = emailLeads.get(e);
+    if (!have || (have.status !== "fechou" && l.status === "fechou")) emailLeads.set(e, l);
+  }
+  const saleLeads = new Map<string, any>(saleLeadRows.map(l => [l.id, l]));
   for (const s of subs) {
     const code = codeOf(s);
     const saleLead = saleLeads.get(leadOfManualCode(s.viva_initial_order_code) ?? "") ?? null;
