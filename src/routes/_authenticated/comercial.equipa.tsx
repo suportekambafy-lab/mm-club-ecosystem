@@ -83,7 +83,7 @@ function RolePicker({ value, onChange }: { value: TeamRole[]; onChange: (v: Team
     { id: "sdr", label: "SDR", hint: "Comercial: marca as calls dos leads." },
     { id: "closer", label: "Closer", hint: "Comercial: fecha as vendas." },
     { id: "atendente", label: "Atendente (suporte)", hint: "Portal de atendimento e app MM Atendimento." },
-    { id: "webinar", label: "Webinar", hint: "CRM do Webinar por inteiro (mmclub.pt/webinar): vendas, utilizadores, MMpay, Live View e Workshop. Não muda o que a pessoa vê no Comercial. Junta-se a outro cargo." },
+    { id: "webinar", label: "Webinar", hint: "CRM do Webinar por inteiro (mmclub.pt/webinar). Não muda o que vê no Comercial." },
   ];
   function toggle(id: TeamRole) {
     if (value.includes(id)) return onChange(value.filter(r => r !== id));
@@ -91,9 +91,9 @@ function RolePicker({ value, onChange }: { value: TeamRole[]; onChange: (v: Team
     onChange([...value.filter(r => r !== other), id]);
   }
   return <div className="space-y-2">{opts.map(o => <label key={o.id} className="flex cursor-pointer items-start gap-3 rounded-md border border-input px-3 py-2 text-sm">
-    <input type="checkbox" className="mt-1" checked={value.includes(o.id)} onChange={() => toggle(o.id)} />
+    <input type="checkbox" className="mt-1 shrink-0" checked={value.includes(o.id)} onChange={() => toggle(o.id)} />
     <span><span className="font-medium">{o.label}</span><span className="block text-xs text-muted-foreground">{o.hint}</span></span>
-  </label>)}<p className="text-xs text-muted-foreground">Podes escolher mais de um. SDR e Closer não vão juntos, nem Sócio e Gestor comercial.</p></div>;
+  </label>)}<p className="text-xs text-muted-foreground">Podes escolher mais de um. SDR e Closer não vão juntos, nem Sócio e Gestor comercial. O Webinar junta-se sempre a outro cargo.</p></div>;
 }
 
 function AddDialog({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {
