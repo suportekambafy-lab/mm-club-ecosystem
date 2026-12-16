@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { assertCommercialSuperAdmin } from "./super-admin";
+import { assertWebinarAccess } from "./super-admin";
 import { KLARNA_NO_ANSWER, KLARNA_REASONS_SINCE } from "@/lib/mmpay/klarna-failure";
 
 export type CommercialTransaction = {
@@ -24,7 +24,7 @@ function mmpayFailure(r: any): { failureReason: string | null; failureCode: stri
 }
 
 export const listCommercialTransactions = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
-  await assertCommercialSuperAdmin(context);
+  await assertWebinarAccess(context);
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const [mm, charges, billing] = await Promise.all([
     (async () => {
@@ -77,7 +77,7 @@ export type LiveSale = { id: string; amountCents: number; currency: string; at: 
 export const listLiveSales = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ scope: z.enum(["comercial", "all"]).default("comercial") }).parse(d ?? {}))
   .handler(async ({ context, data: { scope } }) => {
-  await assertCommercialSuperAdmin(context);
+  await assertWebinarAccess(context);
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const { monthlyWindow } = await import("./goal-rules");
   const { loadSales } = await import("./commercial-sales.server");

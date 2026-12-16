@@ -177,8 +177,8 @@ export const getWorkshopSeats = createServerFn({ method: "GET" }).handler(async 
 /* ───────────────────────── Área de gestão (/webinar/workshop) ───────────────────────── */
 
 async function assertAdmin(context: { supabase: any; userId: string; claims?: unknown }) {
-  const { assertCommercialSuperAdmin } = await import("@/lib/commercial/super-admin");
-  await assertCommercialSuperAdmin(context);
+  const { assertWebinarAccess } = await import("@/lib/commercial/super-admin");
+  await assertWebinarAccess(context);
 }
 
 export const adminWorkshopOverview = createServerFn({ method: "GET" })

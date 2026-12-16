@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { commercialRole, manualAccessSchema } from "./rules";
-import { assertCommercialSuperAdmin, hasFullAccessClaims, isActiveSupportAgent, isSuperAdminClaims } from "./super-admin";
+import { assertCommercialSuperAdmin, assertWebinarAccess, hasFullAccessClaims, hasWebinarClaims, isActiveSupportAgent, isSuperAdminClaims } from "./super-admin";
 
 export const commercialSession = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const [{ data, error }, isSupport] = await Promise.all([
@@ -11,8 +11,10 @@ export const commercialSession = createServerFn({ method: "GET" }).middleware([r
   ]);
   const commercial = !error && data === true;
   // O suporte entra só para ler Início, Vendas, Alunos e Recorrentes.
-  if (!commercial && !isSupport) throw new Error("Sem permissão para a área comercial.");
   const claims = (context as { claims?: unknown }).claims;
+  // O cargo Webinar entra no CRM do Webinar mesmo sem cargo no Comercial (os dois acessos são separados).
+  const webinar = hasWebinarClaims(claims);
+  if (!commercial && !isSupport && !webinar) throw new Error("Sem permissão para a área comercial.");
   // "isAdmin" no Comercial = acesso total (fundador, gestor comercial ou sócio). Outros admins veem como a equipa.
   const isAdmin = commercial && hasFullAccessClaims(claims);
   const isFounder = commercial && isSuperAdminClaims(claims);
@@ -27,6 +29,8 @@ export const commercialSession = createServerFn({ method: "GET" }).middleware([r
   return {
     title: accessTitle({ founder: isFounder, partner: isManager && partner, manager: isManager, closer: commercial && roles.includes("closer"), sdr: commercial && roles.includes("sdr"), support: isSupport }),
     isAdmin: Boolean(isAdmin), isFounder, isManager, isSupport,
+    // CRM do Webinar: quem tem o cargo Webinar, ou acesso total ao Comercial (como sempre foi).
+    isWebinar: webinar || Boolean(isAdmin),
     isCloser: commercial && roles.includes("closer"), isSdr: commercial && roles.includes("sdr"), isTeam: commercial,
     userId: context.userId, displayName: (profile?.display_name as string | null | undefined) ?? null,
   };
@@ -40,7 +44,7 @@ export const commercialSession = createServerFn({ method: "GET" }).middleware([r
 export const commercialMembers = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ search: z.string().max(120).default("") }).parse(input))
   .handler(async ({ context, data }) => {
-    await assertCommercialSuperAdmin(context);
+    await assertWebinarAccess(context);
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const PAGE = 1000;
     async function all<T>(fetch: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>): Promise<T[]> {
@@ -133,10 +137,11 @@ export const commercialMembers = createServerFn({ method: "GET" }).middleware([r
 
 export const giveCommercialAccess = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => manualAccessSchema.parse(input)).handler(async ({ context, data }) => {
-    await assertCommercialSuperAdmin(context);
-    const { data: expiresAt, error } = await context.supabase.rpc("grant_commercial_club_access", { _user_id: data.userId, _months: data.months === "lifetime" ? 0 : data.months, _reason: data.reason });
-    if (error) throw new Error("Não foi possível atribuir o acesso. Confirma a tua permissão e tenta novamente.");
-    return { expiresAt: data.months === "lifetime" ? null : expiresAt };
+    await assertWebinarAccess(context);
+    const { grantClubAccess } = await import("./club-access.server");
+    const granted = await grantClubAccess(context, data.userId, data.months === "lifetime" ? 0 : data.months, data.reason).catch(() => null);
+    if (!granted) throw new Error("Não foi possível atribuir o acesso. Confirma a tua permissão e tenta novamente.");
+    return { expiresAt: data.months === "lifetime" ? null : granted.expiresAt };
   });
 
 export const changeCommercialRole = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])

@@ -83,6 +83,7 @@ function RolePicker({ value, onChange }: { value: TeamRole[]; onChange: (v: Team
     { id: "sdr", label: "SDR", hint: "Comercial: marca as calls dos leads." },
     { id: "closer", label: "Closer", hint: "Comercial: fecha as vendas." },
     { id: "atendente", label: "Atendente (suporte)", hint: "Portal de atendimento e app MM Atendimento." },
+    { id: "webinar", label: "Webinar", hint: "CRM do Webinar por inteiro (mmclub.pt/webinar): vendas, utilizadores, MMpay, Live View e Workshop. Não muda o que a pessoa vê no Comercial. Junta-se a outro cargo." },
   ];
   function toggle(id: TeamRole) {
     if (value.includes(id)) return onChange(value.filter(r => r !== id));

@@ -7,8 +7,12 @@ export const listPaidSaleNotifications = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ since: z.string().datetime().optional() }).parse(input))
   .handler(async ({ context, data }) => {
-    const { data: allowed, error } = await context.supabase.rpc("has_commercial_access", { _user_id: context.userId });
-    if (error || !allowed) throw new Error("Sem permissão.");
+    // Equipa do Comercial, ou quem tem o cargo Webinar (o aviso de venda também toca no /webinar).
+    const { hasWebinarClaims } = await import("./super-admin");
+    if (!hasWebinarClaims((context as { claims?: unknown }).claims)) {
+      const { data: allowed, error } = await context.supabase.rpc("has_commercial_access", { _user_id: context.userId });
+      if (error || !allowed) throw new Error("Sem permissão.");
+    }
     // Cross-team payment summaries are privileged; never expose the billing tables themselves.
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const checkedAt = new Date().toISOString();

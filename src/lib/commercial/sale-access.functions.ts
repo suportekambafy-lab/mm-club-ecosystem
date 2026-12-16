@@ -17,8 +17,8 @@ export const resendSaleAccess = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => schema.parse(d))
   .handler(async ({ context, data }) => {
     // Só acesso total (fundador, gestor, sócio): o suporte só lê vendas (AGENTS.md) e isto muda a palavra-passe.
-    const { assertCommercialSuperAdmin } = await import("./super-admin");
-    await assertCommercialSuperAdmin(context, "Sem permissão para reenviar acessos.");
+    const { assertWebinarAccess } = await import("./super-admin");
+    await assertWebinarAccess(context, "Sem permissão para reenviar acessos.");
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
 
     // 1. O email e o nome do aluno, a partir da venda.

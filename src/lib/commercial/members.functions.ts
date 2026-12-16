@@ -1,18 +1,20 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { assertCommercialSuperAdmin } from "./super-admin";
+import { assertWebinarAccess } from "./super-admin";
 import { canDeleteMemberAccount, deleteMemberSchema, createMemberSchema, updateMemberSchema, resendAccessSchema } from "./member-rules";
 
 export const createPlatformMember = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => createMemberSchema.parse(input)).handler(async ({ context, data }) => {
-  await assertCommercialSuperAdmin(context, "Só o super admin pode gerir contas.");
+  await assertWebinarAccess(context, "Só o super admin pode gerir contas.");
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const { createMemberWithPassword, sendNewMemberAccess } = await import("@/lib/member-onboarding.server");
   const account = await createMemberWithPassword(db, data.email, data.name).catch(() => { throw new Error("Não foi possível criar o utilizador. Verifica se o email já está registado."); });
   const id = account.id;
   const profile = await db.from("profiles").update({ display_name: data.name }).eq("id", id);
   if (profile.error) throw new Error("A conta foi criada, mas não foi possível atualizar o nome.");
-  const { data: expiresAt, error: accessError } = await context.supabase.rpc("grant_commercial_club_access", { _user_id: id, _months: data.months === "lifetime" ? 0 : data.months, _reason: "Acesso atribuído na criação da conta" });
-  if (accessError) throw new Error("A conta foi criada, mas o acesso não foi atribuído. Procura o utilizador e usa Dar acesso; não voltes a criar a conta.");
+  const { grantClubAccess } = await import("./club-access.server");
+  const granted = await grantClubAccess(context, id, data.months === "lifetime" ? 0 : data.months, "Acesso atribuído na criação da conta").catch(() => null);
+  const expiresAt = granted?.expiresAt ?? null;
+  if (!granted) throw new Error("A conta foi criada, mas o acesso não foi atribuído. Procura o utilizador e usa Dar acesso; não voltes a criar a conta.");
   await db.from("admin_action_log").insert({ actor_id: context.userId, action: "member.create", entity_type: "user", entity_id: id, after: { name: data.name, email: data.email, months: data.months, expires_at: expiresAt } });
   let emailSent = false;
   try {
@@ -23,7 +25,7 @@ export const createPlatformMember = createServerFn({ method: "POST" }).middlewar
 });
 
 export const updatePlatformMember = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => updateMemberSchema.parse(input)).handler(async ({ context, data }) => {
-  await assertCommercialSuperAdmin(context, "Só o super admin pode gerir contas.");
+  await assertWebinarAccess(context, "Só o super admin pode gerir contas.");
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const original = await db.auth.admin.getUserById(data.userId);
   if (original.error || !original.data.user) throw new Error("Utilizador não encontrado.");
@@ -38,7 +40,7 @@ export const updatePlatformMember = createServerFn({ method: "POST" }).middlewar
 });
 
 export const deletePlatformMember = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => deleteMemberSchema.parse(input)).handler(async ({ context, data }) => {
-  await assertCommercialSuperAdmin(context, "Só o super admin pode gerir contas.");
+  await assertWebinarAccess(context, "Só o super admin pode gerir contas.");
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const [roles, subscriptions, payments] = await Promise.all([
     db.from("user_roles").select("role").eq("user_id", data.userId),
@@ -54,7 +56,7 @@ export const deletePlatformMember = createServerFn({ method: "POST" }).middlewar
 });
 
 export const resendAccessEmail = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => resendAccessSchema.parse(input)).handler(async ({ context, data }) => {
-  await assertCommercialSuperAdmin(context, "Só o super admin pode gerir contas.");
+  await assertWebinarAccess(context, "Só o super admin pode gerir contas.");
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const user = await db.auth.admin.getUserById(data.userId);
   if (user.error || !user.data.user?.email) throw new Error("Utilizador não encontrado ou sem email.");

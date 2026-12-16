@@ -21,8 +21,8 @@ export const changeStudentEmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => schema.parse(d))
   .handler(async ({ context, data }) => {
-    const { assertCommercialSuperAdmin } = await import("./super-admin");
-    await assertCommercialSuperAdmin(context, "Sem permissão para alterar emails.");
+    const { assertWebinarAccess } = await import("./super-admin");
+    await assertWebinarAccess(context, "Sem permissão para alterar emails.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const db = supabaseAdmin as any;
     const { findUserIdByEmail } = await import("@/lib/billing/guest.server");

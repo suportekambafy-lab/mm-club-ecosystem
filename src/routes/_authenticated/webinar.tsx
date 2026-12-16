@@ -14,15 +14,19 @@ import { WebinarPill } from "@/components/webinar/webinar-month";
 
 /**
  * Área /webinar (pedido do victor, 10/12/2026): o mesmo aspeto e as mesmas ferramentas do Comercial,
- * mas sobre TODAS as vendas (Comercial + vendas diretas). Só o super admin; o servidor também recusa.
+ * mas sobre TODAS as vendas (Comercial + vendas diretas). O servidor também recusa quem não pode entrar.
+ * Acesso separado do Comercial (victor, 16/12/2026): entra quem tem o cargo "Webinar" na Equipa, ou acesso
+ * total ao Comercial. Quem entra pelo cargo Webinar vê esta área por inteiro, igual a toda a gente.
  */
 export const Route = createFileRoute("/_authenticated/webinar")({
   beforeLoad: async ({ context }) => {
-    let session: { isAdmin?: boolean } | null = null;
+    let session: { isAdmin?: boolean; isWebinar?: boolean; isTeam?: boolean; isSupport?: boolean } | null = null;
     try { session = await context.queryClient.ensureQueryData({ queryKey: ["commercial-session"], queryFn: () => commercialSession(), staleTime: 5 * 60_000, revalidateIfStale: true }); }
     catch { throw redirect({ to: "/", replace: true }); }
-    if (!session?.isAdmin) throw redirect({ to: "/", replace: true });
-    return session;
+    if (!session?.isWebinar) throw redirect({ to: "/", replace: true });
+    // Dentro do /webinar, "isAdmin" no contexto quer dizer "gere tudo nesta área": é o que as páginas e os
+    // componentes partilhados com o Comercial leem. Fora daqui, o Comercial continua a usar a sessão real.
+    return session.isAdmin ? session : { ...session, isAdmin: true, webinarOnly: true };
   },
   head: () => ({ meta: [{ title: "Webinar — MM Club" }, { name: "robots", content: "noindex,nofollow" }] }),
   component: WebinarLayout,
@@ -45,6 +49,9 @@ function WebinarLayout() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: s => s.location.pathname });
+  // A ligação ao Comercial só aparece a quem lá entra (equipa, suporte ou acesso total).
+  const ctx = Route.useRouteContext() as { webinarOnly?: boolean; isTeam?: boolean; isSupport?: boolean };
+  const hasComercial = !ctx.webinarOnly || Boolean(ctx.isTeam) || Boolean(ctx.isSupport);
   async function handleSignOut() {
     if (signingOut) return;
     setSigningOut(true);
@@ -71,8 +78,10 @@ function WebinarLayout() {
       <nav aria-label="Área webinar" className="commercial-nav mt-4 flex gap-1 md:flex-col">
         <p className="crm-nav-group commercial-nav-label hidden md:block">VENDAS</p>
         {ITEMS.map(({ to, label, icon: Icon }) => <Button key={to} asChild variant="ghost" className="commercial-nav-item w-full justify-start"><Link to={to} title={label} activeOptions={{ exact: true }} activeProps={{ "data-active": true }}><Icon className="shrink-0" /><span className="commercial-nav-label">{label}</span></Link></Button>)}
-        <p className="crm-nav-group commercial-nav-label hidden md:block">OUTRAS ÁREAS</p>
-        <Button asChild variant="ghost" className="commercial-nav-item w-full justify-start"><Link to="/comercial" title="Comercial"><ArrowLeftRight className="shrink-0" /><span className="commercial-nav-label">Comercial</span></Link></Button>
+        {hasComercial && <>
+          <p className="crm-nav-group commercial-nav-label hidden md:block">OUTRAS ÁREAS</p>
+          <Button asChild variant="ghost" className="commercial-nav-item w-full justify-start"><Link to="/comercial" title="Comercial"><ArrowLeftRight className="shrink-0" /><span className="commercial-nav-label">Comercial</span></Link></Button>
+        </>}
       </nav>
       <div className="commercial-sidebar-bottom"><Button variant="ghost" className="w-full justify-start text-muted-foreground" title="Sair da conta" aria-label="Sair da conta" disabled={signingOut} onClick={handleSignOut}><LogOut /><span className="commercial-nav-label">{signingOut ? "A sair…" : "Sair"}</span></Button></div>
     </aside>

@@ -20,10 +20,10 @@ import {
 
 type MmpayCtx = { supabase: any; userId: string; claims?: unknown };
 
-/** Prestações e gestão total do MMpay: só o super admin. */
+/** Prestações e gestão total do MMpay: acesso total ao Comercial ou o cargo Webinar (o MMpay também está no /webinar). */
 async function requireCommercial(context: MmpayCtx) {
-  const { assertCommercialSuperAdmin } = await import("@/lib/commercial/super-admin");
-  await assertCommercialSuperAdmin(context, "Sem permissão para gerir links de pagamento.");
+  const { assertWebinarAccess } = await import("@/lib/commercial/super-admin");
+  await assertWebinarAccess(context, "Sem permissão para gerir links de pagamento.");
 }
 
 /**
@@ -31,7 +31,8 @@ async function requireCommercial(context: MmpayCtx) {
  * para enviar, cria os seus e só altera ou apaga os que criou. As vendas dos links dos outros não lhe chegam.
  */
 async function mmpayAccess(context: MmpayCtx): Promise<{ superAdmin: boolean }> {
-  const { hasFullAccessClaims } = await import("@/lib/commercial/super-admin");
+  const { hasFullAccessClaims, hasWebinarClaims } = await import("@/lib/commercial/super-admin");
+  if (hasWebinarClaims(context.claims)) return { superAdmin: true };
   const { data: allowed } = await context.supabase.rpc("has_commercial_access", { _user_id: context.userId });
   if (allowed === true && hasFullAccessClaims(context.claims)) return { superAdmin: true };
   const { data: closer } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "closer" });
@@ -245,7 +246,7 @@ export const resolveVivaReturn = createServerFn({ method: "POST" })
 export const listMmpaySubscriptions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    { const { assertSalesReader } = await import("@/lib/commercial/super-admin"); await assertSalesReader(context); }
+    { const { assertSalesReader, hasWebinarClaims } = await import("@/lib/commercial/super-admin"); if (!hasWebinarClaims((context as MmpayCtx).claims)) await assertSalesReader(context); }
     const { listSubscriptions } = await import("@/lib/billing/mmpay-subscriptions.server");
     return listSubscriptions();
   });
@@ -254,7 +255,7 @@ export const listMmpaySubscriptionCharges = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ context, data }) => {
-    { const { assertSalesReader } = await import("@/lib/commercial/super-admin"); await assertSalesReader(context); }
+    { const { assertSalesReader, hasWebinarClaims } = await import("@/lib/commercial/super-admin"); if (!hasWebinarClaims((context as MmpayCtx).claims)) await assertSalesReader(context); }
     const { listSubscriptionCharges } = await import("@/lib/billing/mmpay-subscriptions.server");
     return listSubscriptionCharges(data.id);
   });
@@ -292,8 +293,8 @@ export const markMmpaySubscriptionChargePaid = createServerFn({ method: "POST" }
     z.object({ id: z.string().uuid(), amountCents: z.number().int().min(100).max(10_000_000).nullable() }).parse(input),
   )
   .handler(async ({ context, data }) => {
-    const { assertCommercialSuperAdmin } = await import("@/lib/commercial/super-admin");
-    await assertCommercialSuperAdmin(context, "Só o super admin pode marcar prestações como pagas.");
+    const { assertWebinarAccess } = await import("@/lib/commercial/super-admin");
+    await assertWebinarAccess(context, "Só o super admin pode marcar prestações como pagas.");
     const { markNextChargePaid } = await import("@/lib/billing/mmpay-subscriptions.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const result = await markNextChargePaid(data.id, data.amountCents ?? undefined);
@@ -312,8 +313,8 @@ export const deleteMmpaySubscription = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ context, data }) => {
-    const { assertCommercialSuperAdmin } = await import("@/lib/commercial/super-admin");
-    await assertCommercialSuperAdmin(context, "Só o super admin pode apagar assinaturas.");
+    const { assertWebinarAccess } = await import("@/lib/commercial/super-admin");
+    await assertWebinarAccess(context, "Só o super admin pode apagar assinaturas.");
     const { deleteSubscription } = await import("@/lib/billing/mmpay-subscriptions.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const sub = await deleteSubscription(data.id);
@@ -346,8 +347,8 @@ export const createManualMmpaySubscription = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ context, data }) => {
-    const { assertCommercialSuperAdmin } = await import("@/lib/commercial/super-admin");
-    await assertCommercialSuperAdmin(context, "Só o super admin pode adicionar assinaturas à mão.");
+    const { assertWebinarAccess } = await import("@/lib/commercial/super-admin");
+    await assertWebinarAccess(context, "Só o super admin pode adicionar assinaturas à mão.");
     // Meio-dia UTC: o dia fica o mesmo em Lisboa, no inverno e no verão.
     const startedAt = new Date(`${data.startDate}T12:00:00.000Z`);
     const now = Date.now();

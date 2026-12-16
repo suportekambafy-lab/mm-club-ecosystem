@@ -26,6 +26,8 @@ export const Route = createFileRoute("/_authenticated/comercial")({
     let session: Awaited<ReturnType<typeof commercialSession>>;
     try { session = await context.queryClient.ensureQueryData({ queryKey: ["commercial-session"], queryFn: () => commercialSession(), staleTime: 5 * 60_000, revalidateIfStale: true }); }
     catch { throw redirect({ to: "/", replace: true }); }
+    // Quem só tem o cargo Webinar (sem cargo no Comercial nem suporte) não entra aqui: vai para o seu CRM.
+    if (!session.isTeam && !session.isSupport && !session.isAdmin) throw redirect({ to: session.isWebinar ? "/webinar" : "/", replace: true });
     // O suporte só abre Início, Vendas, Alunos e Recorrentes, mesmo que escreva outro endereço.
     if (blockedForSupport(location.pathname, sessionFlags(session))) throw redirect({ to: "/comercial", replace: true });
     return session;

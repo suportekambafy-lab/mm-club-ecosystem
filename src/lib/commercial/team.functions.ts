@@ -13,10 +13,11 @@ async function assertAdmin(ctx: Ctx) {
 }
 
 import { teamPasswordProblem } from "./team-password-rules";
-import { TEAM_ROLES, commercialBaseRole, hasFullAccessTitle, isManagerOnly, shownTeamRoles, type TeamRole } from "./team-roles";
+import { TEAM_ROLES, commercialBaseRole, hasBaseTeamRole, hasFullAccessTitle, isManagerOnly, shownTeamRoles, type TeamRole } from "./team-roles";
 export type { TeamRole };
 const ROLES = z.array(z.enum(TEAM_ROLES)).min(1, "Escolhe pelo menos um cargo.")
-  .refine(r => !(r.includes("sdr") && r.includes("closer")), "Escolhe SDR ou Closer, não os dois.");
+  .refine(r => !(r.includes("sdr") && r.includes("closer")), "Escolhe SDR ou Closer, não os dois.")
+  .refine(hasBaseTeamRole, "O Webinar junta-se a outro cargo: escolhe também SDR, Closer, Atendente, Gestor ou Sócio.");
 /** source_id é uuid: um valor fixo identifica as concessões da equipa. */
 /** Palavra-passe escrita pelo fundador: nunca vai para logs nem volta na resposta. */
 const PASSWORD = z.string().max(200).superRefine((v, ctx) => { const p = teamPasswordProblem(v); if (p) ctx.addIssue({ code: z.ZodIssueCode.custom, message: p }); });
@@ -58,19 +59,19 @@ async function grantTeamAccess(db: any, userIds: string[]): Promise<number> {
   return new Set([...rows.map(r => r.user_id), ...(existing ?? []).filter((g: { revoked_at: string | null }) => g.revoked_at).map((g: { user_id: string }) => g.user_id)]).size;
 }
 
-type ManagerMeta = { commercial_manager?: unknown; commercial_manager_solo?: unknown; commercial_partner?: unknown };
-const managerOf = (meta: unknown) => ({ is: (meta as ManagerMeta | null)?.commercial_manager === true, solo: (meta as ManagerMeta | null)?.commercial_manager_solo === true, partner: (meta as ManagerMeta | null)?.commercial_partner === true });
+type ManagerMeta = { commercial_manager?: unknown; commercial_manager_solo?: unknown; commercial_partner?: unknown; webinar_access?: unknown };
+const managerOf = (meta: unknown) => ({ is: (meta as ManagerMeta | null)?.commercial_manager === true, solo: (meta as ManagerMeta | null)?.commercial_manager_solo === true, partner: (meta as ManagerMeta | null)?.commercial_partner === true, webinar: (meta as ManagerMeta | null)?.webinar_access === true });
 
 /**
  * "Gestor comercial" é um título guardado na própria conta (app_metadata, que só o servidor escreve).
  * Não muda permissões: o acesso vem do papel SDR/Closer. Só escreve quando o valor muda.
  */
-async function setManagerTitle(db: any, userId: string, manager: boolean, solo: boolean, partner = false) {
+async function setManagerTitle(db: any, userId: string, manager: boolean, solo: boolean, partner = false, webinar = false) {
   const { data, error } = await db.auth.admin.getUserById(userId);
   if (error || !data?.user) throw new Error("Não foi possível ler a conta.");
   const current = managerOf(data.user.app_metadata);
-  if (current.is === manager && current.solo === (manager && solo) && current.partner === (manager && partner)) return;
-  const { error: failed } = await db.auth.admin.updateUserById(userId, { app_metadata: { ...(data.user.app_metadata ?? {}), commercial_manager: manager, commercial_manager_solo: manager && solo, commercial_partner: manager && partner } });
+  if (current.is === manager && current.solo === (manager && solo) && current.partner === (manager && partner) && current.webinar === webinar) return;
+  const { error: failed } = await db.auth.admin.updateUserById(userId, { app_metadata: { ...(data.user.app_metadata ?? {}), commercial_manager: manager, commercial_manager_solo: manager && solo, commercial_partner: manager && partner, webinar_access: webinar } });
   if (failed) throw new Error("Não foi possível guardar o cargo de gestor comercial.");
 }
 
@@ -78,7 +79,7 @@ async function setManagerTitle(db: any, userId: string, manager: boolean, solo: 
 async function applyRoles(ctx: Ctx, db: any, userId: string, roles: TeamRole[]) {
   const { error } = await ctx.supabase.rpc("set_commercial_role", { _user_id: userId, _role: commercialBaseRole(roles) });
   if (error) throw new Error("Não foi possível alterar o cargo.");
-  await setManagerTitle(db, userId, hasFullAccessTitle(roles), isManagerOnly(roles), roles.includes("socio"));
+  await setManagerTitle(db, userId, hasFullAccessTitle(roles), isManagerOnly(roles), roles.includes("socio"), roles.includes("webinar"));
   await setSupportAgent(db, userId, roles.includes("atendente"), ctx.userId);
   // Toda a equipa tem também acesso de aluno ao MM Club.
   await grantTeamAccess(db, [userId]);

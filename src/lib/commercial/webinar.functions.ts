@@ -32,8 +32,8 @@ export const webinarSales = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ fromIso: z.string().datetime(), toIso: z.string().datetime() }).parse(d))
   .handler(async ({ context, data: range }) => {
-    const { assertCommercialSuperAdmin } = await import("./super-admin");
-    await assertCommercialSuperAdmin(context);
+    const { assertWebinarAccess } = await import("./super-admin");
+    await assertWebinarAccess(context);
     const { bucketByDay, previousRange } = await import("./dashboard-rules");
     const prev = previousRange(range);
     // Período anterior: só para comparar totais. Período atual: sem SDR nem contactos de recuperação (não aparecem aqui).
@@ -65,8 +65,8 @@ export const webinarMonthTotals = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ fromIso: z.string().datetime(), toIso: z.string().datetime() }).parse(d))
   .handler(async ({ context, data: range }) => {
-    const { assertCommercialSuperAdmin } = await import("./super-admin");
-    await assertCommercialSuperAdmin(context);
+    const { assertWebinarAccess } = await import("./super-admin");
+    await assertWebinarAccess(context);
     const t = totalsByOrigin(await cachedSales(range.fromIso, range.toIso, "totals"));
     return { totalCents: t.commercialCents + t.outsideCents, sales: t.commercialCount + t.outsideCount };
   });

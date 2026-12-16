@@ -34,4 +34,12 @@ describe("cargos da equipa comercial", () => {
     expect(teamRoleLabel(["socio"])).toBe("Sócio");
     expect(validTeamRoles(["gestor", "socio"])).toBe(false);
   });
+  it("Webinar é um título à parte: junta-se a outro cargo e não mexe no acesso do Comercial", () => {
+    expect(validTeamRoles(["webinar"])).toBe(false);
+    expect(validTeamRoles(["atendente", "webinar"])).toBe(true);
+    expect(commercialBaseRole(["atendente", "webinar"])).toBe("none");
+    expect(shownTeamRoles(["atendente"], { is: false, solo: false, webinar: true })).toEqual(["atendente", "webinar"]);
+    expect(shownTeamRoles(["closer"], { is: true, solo: true, webinar: true })).toEqual(["gestor", "webinar"]);
+    expect(teamRoleLabel(["webinar", "atendente"])).toBe("Atendente · Webinar");
+  });
 });

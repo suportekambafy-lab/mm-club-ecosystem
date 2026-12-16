@@ -162,7 +162,7 @@ export const revenueDaily = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ fromIso: z.string().datetime(), toIso: z.string().datetime(), scope: z.enum(["comercial", "all"]).optional() }).parse(d))
   .handler(async ({ context, data: { scope, ...range } }) => {
-    await assertSuper(context);
+    { const { assertWebinarAccess } = await import("./super-admin"); await assertWebinarAccess(context); } // também é o gráfico do Live View no /webinar
     const { bucketByDay, previousRange } = await import("./dashboard-rules");
     const { loadSales, loadReceived } = await import("./commercial-sales.server");
     const prev = previousRange(range);

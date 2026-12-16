@@ -21,7 +21,25 @@ export function hasFullAccessClaims(claims: unknown): boolean {
   return (claims as { app_metadata?: { commercial_manager?: unknown } } | null)?.app_metadata?.commercial_manager === true;
 }
 
+/**
+ * CRM do Webinar (/webinar), separado do Comercial (pedido do Victor, 16/12/2026). O fundador marca na Equipa
+ * quem entra, com o cargo "Webinar" (app_metadata.webinar_access, que só o servidor escreve e vem no token).
+ * Quem tem este cargo usa o /webinar por inteiro e, no Comercial, continua só com o que o seu outro cargo dá.
+ */
+export function hasWebinarClaims(claims: unknown): boolean {
+  return (claims as { app_metadata?: { webinar_access?: unknown } } | null)?.app_metadata?.webinar_access === true;
+}
+
 type Ctx = { supabase: any; userId: string; claims?: unknown };
+
+/**
+ * Para tudo o que as páginas do /webinar usam: o cargo Webinar, ou o acesso total ao Comercial (como antes).
+ * O que é só do Comercial (Financeiro, Equipa, metas, registar vendas, leads) continua em assertCommercialSuperAdmin.
+ */
+export async function assertWebinarAccess(ctx: Ctx, message = "Sem permissão para ver isto.") {
+  if (hasWebinarClaims(ctx.claims)) return;
+  await assertCommercialSuperAdmin(ctx, message);
+}
 
 /** Acesso total (fundador, gestor comercial ou sócio) e da equipa comercial; senão recusa. */
 export async function assertCommercialSuperAdmin(ctx: Ctx, message = "Sem permissão para ver isto.") {
