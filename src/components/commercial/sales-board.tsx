@@ -349,7 +349,7 @@ function SaleDetail({ sale, staff, onClose, readOnly = false, canOpenLead = !rea
   const saleChanged = manual && Boolean(f && initial) && (f!.name !== initial!.name || f!.email !== initial!.email || f!.phone !== initial!.phone || f!.date !== initial!.date || f!.amount !== initial!.amount || f!.product !== initial!.product || f!.plan !== initial!.plan || (f!.plan === "recorrente" && f!.cycles !== initial!.cycles) || f!.method !== initial!.method);
   const noteChanged = noteText.trim() !== savedNote.trim();
   // Só se exige o formulário completo quando a venda em si muda; trocar quem vendeu ou a nota não precisa dele.
-  const missing = !manual || !f || !saleChanged ? null : f.plan === "recorrente" && !f.email.trim() ? "Uma venda recorrente precisa do email do cliente." : f.name.trim().length < 3 ? "Escreve o nome do cliente." : f.product.trim().length < 2 ? "Escolhe o produto." : !amountCents ? "Escreve o valor total." : !f.date ? "Escolhe a data." : null;
+  const missing = !manual || !f || !saleChanged ? null : f.name.trim().length < 3 ? "Escreve o nome do cliente." : f.product.trim().length < 2 ? "Escolhe o produto." : !amountCents ? "Escreve o valor total." : !f.date ? "Escolhe a data." : null;
   const close = () => { if (!busy) onClose(); };
   // Não se espera pelo recarregamento das listas (demora segundos): a ficha fecha logo e os números atualizam por trás.
   function refresh() { for (const k of DETAIL_KEYS) void qc.invalidateQueries({ queryKey: [k] }); void qc.invalidateQueries({ queryKey: ["commercial-sale-note", saleKey] }); }
@@ -504,8 +504,7 @@ export function RegisterSaleButton({ me }: { me: SaleRegistrant }) {
   const plan = amountCents ? installmentPlan(amountCents, cycles) : null;
   const product = f.product === "__other" ? f.other.trim() : f.product;
   const recovery = isRecovery(staff, f.closerId);
-  const missing = f.name.trim().length < 3 ? "Escreve o nome do cliente." : product.length < 2 ? "Escolhe o produto." : !amountCents ? "Escreve o valor da venda." : !f.date ? "Escolhe a data da venda."
-    : f.plan === "parcelado" && !f.email.trim() ? "Numa venda parcelada é preciso o email do cliente." : null;
+  const missing = f.name.trim().length < 3 ? "Escreve o nome do cliente." : product.length < 2 ? "Escolhe o produto." : !amountCents ? "Escreve o valor da venda." : !f.date ? "Escolhe a data da venda." : null;
   async function registerManual() {
     if (missing || !amountCents) return;
     setBusy("manual");

@@ -155,7 +155,6 @@ export const registerManualSale = createServerFn({ method: "POST" })
     const closedAt = saleDateIso(data.saleDate);
     if (!closedAt) throw new Error("A data da venda tem de ser entre 2024 e hoje.");
     const plan = installmentPlan(data.amountCents, data.cycles);
-    if (data.cycles > 1 && !data.email) throw new Error("Numa venda parcelada preciso do email do cliente, para a assinatura ficar em Recorrentes.");
     // A mesma venda registada duas vezes (dois cliques, ou duas pessoas): trava no mesmo dia.
     const dayAgo = new Date(Date.now() - 86400_000).toISOString();
     const { data: recent } = await db.from("leads").select("nome").eq("status", "fechou").is("sale_payment_id", null).eq("sale_amount_cents", plan.perCents).gte("updated_at", dayAgo).limit(50);
@@ -181,7 +180,8 @@ export const registerManualSale = createServerFn({ method: "POST" })
     if (data.cycles > 1) {
       const { createManualSubscription } = await import("@/lib/billing/mmpay-subscriptions.server");
       subscriptionId = (await createManualSubscription({
-        name: data.name, email: data.email!, phone: data.phone, productTitle: data.product, amountCents: plan.perCents,
+        // Sem email (ex.: transferência de um cliente que só deu o nome): a assinatura fica na mesma em Recorrentes, com o email em branco.
+        name: data.name, email: data.email ?? "", phone: data.phone, productTitle: data.product, amountCents: plan.perCents,
         interval: "month", totalCycles: data.cycles, paidCycles: 1, startedAt: new Date(closedAt), code: manualLeadCode(leadId),
       })).id;
     }
@@ -274,7 +274,6 @@ export const updateManualSale = createServerFn({ method: "POST" })
     const planChanged = (data.cycles > 1) !== Boolean(sub) || Boolean(sub && (sub.total_cycles !== data.cycles || sub.amount_cents !== plan.perCents));
     if (planChanged && sub && (sub.charges_count ?? 0) > 1) throw new Error("Esta venda já tem prestações seguintes pagas. Para mudar o plano, trata primeiro das prestações em Recorrentes.");
     const email = data.email ?? lead.email ?? null;
-    if (planChanged && data.cycles > 1 && !email) throw new Error("Uma venda recorrente precisa do email do cliente.");
     const { error } = await db.from("leads").update({
       nome: data.name, email, whatsapp: data.phone ?? lead.whatsapp ?? null, sale_amount_cents: plan.perCents, sale_closed_at: closedAt, sale_closed_by: data.closerId, call_scheduled_by: data.sdrId, updated_at: new Date().toISOString(),
     } as never).eq("id", lead.id).eq("status", "fechou");
@@ -283,7 +282,7 @@ export const updateManualSale = createServerFn({ method: "POST" })
       if (sub) await dropSubscription(db, sub.id);
       if (data.cycles > 1) {
         const { createManualSubscription } = await import("@/lib/billing/mmpay-subscriptions.server");
-        await createManualSubscription({ name: data.name, email: email!, phone: data.phone ?? lead.whatsapp ?? null, productTitle: data.product, amountCents: plan.perCents, interval: "month", totalCycles: data.cycles, paidCycles: 1, startedAt: new Date(closedAt), code: manualLeadCode(lead.id) });
+        await createManualSubscription({ name: data.name, email: email ?? "", phone: data.phone ?? lead.whatsapp ?? null, productTitle: data.product, amountCents: plan.perCents, interval: "month", totalCycles: data.cycles, paidCycles: 1, startedAt: new Date(closedAt), code: manualLeadCode(lead.id) });
       }
     } else if (sub && (sub.product_title !== data.product || lead.nome !== data.name)) {
       await db.from("mmpay_subscriptions").update({ product_title: data.product, customer_name: data.name } as never).eq("id", sub.id);

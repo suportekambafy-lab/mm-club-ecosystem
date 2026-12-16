@@ -278,7 +278,7 @@ export function MmpaySubscriptions({ canManage = false, heading = true, readOnly
           {open ? (
             <div className="space-y-5 text-sm">
               <div className="grid grid-cols-2 gap-3 text-muted-foreground">
-                <p>Cliente: <span className="text-foreground">{open.customer_name ?? "—"} · {open.customer_email}{open.customer_phone ? ` · ${open.customer_phone}` : ""}</span></p>
+                <p>Cliente: <span className="text-foreground">{[open.customer_name ?? "—", open.customer_email].filter(Boolean).join(" · ")}{open.customer_phone ? ` · ${open.customer_phone}` : ""}</span></p>
                 <p>Início: <span className="text-foreground">{date(open.started_at)}</span></p>
                 {canManage && openWho ? <div className="col-span-2 space-y-1.5 rounded-lg bg-muted/60 px-3 py-2.5">
                   <p className="text-xs font-semibold text-foreground">Responsável pela venda</p>
