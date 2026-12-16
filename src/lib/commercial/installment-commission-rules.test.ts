@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { installmentCommissions, subscriptionOwners, type InstallmentCharge } from "./installment-commission-rules";
+import { installmentCommissions, paymentSaleCommissions, type PaymentSale, subscriptionOwners, type InstallmentCharge } from "./installment-commission-rules";
 import type { CommissionRule } from "./commission-rules";
 
 const pct = (bp: number, currency: "EUR" | "BRL" = "EUR"): CommissionRule => ({ kind: "percent", percentBp: bp, fixedCents: null, currency });
@@ -50,5 +50,20 @@ describe("de quem é a assinatura", () => {
     expect(subscriptionOwners({ payment: null, closedLead: null, emailLead: lead() })).toEqual({ commercial: true, closerId: "closer", sdrId: "sdr" });
     expect(subscriptionOwners({ payment: null, closedLead: null, emailLead: lead({ status: "em_contato" }) })).toEqual({ commercial: false, closerId: null, sdrId: null });
     expect(subscriptionOwners({ payment: null, closedLead: null, emailLead: null }).commercial).toBe(false);
+  });
+});
+
+describe("comissão das vendas sem lead (recuperação de vendas)", () => {
+  const rules = { daniel: { kind: "percent" as const, percentBp: 500, fixedCents: null, currency: "EUR" as const }, sdr: { kind: "percent" as const, percentBp: 200, fixedCents: null, currency: "EUR" as const } };
+  const sale = (over: Partial<PaymentSale>): PaymentSale => ({ id: "p1", kind: "mmpay", at: "2026-12-10T10:00:00Z", commercial: true, byLead: false, firstCents: 49700, sellerId: "daniel", sdrId: null, ...over });
+  it("5% sobre o que entrou na venda, para quem vendeu", () => {
+    expect(paymentSaleCommissions([sale({})], rules, 6)).toEqual([{ saleId: "p1", at: "2026-12-10T10:00:00Z", personId: "daniel", role: "closer", cents: 2485, currency: "EUR" }]);
+  });
+  it("o SDR também recebe, se houver e for outra pessoa", () => {
+    expect(paymentSaleCommissions([sale({ sdrId: "sdr" })], rules, 6).map(c => [c.personId, c.cents])).toEqual([["daniel", 2485], ["sdr", 994]]);
+    expect(paymentSaleCommissions([sale({ sdrId: "daniel" })], rules, 6)).toHaveLength(1);
+  });
+  it("fora ficam as vendas com lead fechado (a comissão já está no lead), as de fora do Comercial e quem não tem comissão definida", () => {
+    expect(paymentSaleCommissions([sale({ byLead: true }), sale({ commercial: false }), sale({ kind: "lead" }), sale({ sellerId: "outro" })], rules, 6)).toEqual([]);
   });
 });

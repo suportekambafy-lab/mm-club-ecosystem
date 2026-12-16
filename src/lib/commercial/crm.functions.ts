@@ -63,7 +63,7 @@ export const financeOverview = createServerFn({ method: "GET" })
     const windows = Array.from({ length: 12 }, (_, m) => monthlyWindow(new Date(Date.UTC(year, m, 15))));
     const from = windows[0].startIso, to = windows[11].endIso;
     const { loadInstallmentCharges, loadCommissionRules } = await import("./installment-commissions.server");
-    const { installmentCommissions } = await import("./installment-commission-rules");
+    const { installmentCommissions, paymentSaleCommissions } = await import("./installment-commission-rules");
     const [rows, installments, commissionRules, leads, costs] = await Promise.all([
       loadSales(from, to),
       loadInstallmentCharges(from, to),
@@ -95,6 +95,8 @@ export const financeOverview = createServerFn({ method: "GET" })
       add(m, l.sale_closed_by, l.sale_commission_cents, l.sale_commission_currency);
       add(m, l.call_scheduled_by, l.sdr_commission_cents, l.sdr_commission_currency);
     }
+    // Vendas do Comercial sem lead fechado (recuperação de vendas): comissão de quem vendeu, no mês da venda.
+    for (const c of paymentSaleCommissions(rows.map(r => ({ id: r.id, kind: r.kind, at: r.at, commercial: isCommercial(r.origin), byLead: r.byLead, firstCents: r.firstCents ?? r.cents, sellerId: r.sellerId, sdrId: r.sdrId ?? null })), commissionRules.rules, commissionRules.eurBrlRate)) add(monthOf(c.at), c.personId, c.cents, c.currency);
     // Prestações pagas depois da primeira: comissão do closer e do SDR no mês em que entraram.
     for (const c of installmentCommissions(installments, commissionRules.rules, commissionRules.eurBrlRate)) add(monthOf(c.at), c.personId, c.cents, c.currency);
     const ids = [...people.keys()];
@@ -235,23 +237,26 @@ export const goalsAndRecords = createServerFn({ method: "GET" })
 export const recurringPeople = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertSuper(context);
+    // Quem vendeu cada recorrente vê-se por toda a equipa (Victor, 16/12/2026); mudar o responsável continua com o acesso total.
+    const { assertSalesReader } = await import("./super-admin");
+    await assertSalesReader(context);
     const db = await adminDb();
     const { data: subs, error } = await db.from("mmpay_subscriptions").select("id, viva_initial_order_code, customer_email").order("created_at", { ascending: false }).limit(300);
     if (error) throw new Error("Não foi possível consultar as assinaturas.");
     const { resolveSubscriptionOwners } = await import("./installment-commissions.server");
     const owners = await resolveSubscriptionOwners((subs ?? []) as { id: string; viva_initial_order_code: string | null; customer_email: string | null }[]);
     const [{ data: roles }, { data: agents }] = await Promise.all([
-      db.from("user_roles").select("user_id").in("role", ["sdr", "closer"]),
+      db.from("user_roles").select("user_id, role").in("role", ["sdr", "closer"]),
       db.from("support_agents").select("user_id").eq("active", true),
     ]);
+    const sellers = new Set(((roles ?? []) as { user_id: string }[]).map(r => r.user_id));
     // Quem pode ser responsável por uma venda: SDR, closers e o suporte ativo (recuperação de vendas).
     const staffIds = [...new Set([...((roles ?? []) as { user_id: string }[]), ...((agents ?? []) as { user_id: string }[])].map(r => r.user_id))];
     const ids = [...new Set([...staffIds, ...[...owners.values()].flatMap(o => [o.closerId, o.sdrId]).filter((v): v is string => Boolean(v))])];
     const { data: profiles } = ids.length ? await db.from("profiles").select("id, display_name").in("id", ids) : { data: [] };
     const name = (id: string | null) => (id ? ((profiles ?? []) as { id: string; display_name: string | null }[]).find(p => p.id === id)?.display_name ?? "Membro" : null);
     return {
-      owners: Object.fromEntries([...owners].map(([id, o]) => [id, { commercial: o.commercial, closerId: o.closerId, closer: name(o.closerId), sdrId: o.sdrId, sdr: name(o.sdrId), editable: o.hasPayment && !o.byLead, byLead: o.byLead }])),
+      owners: Object.fromEntries([...owners].map(([id, o]) => [id, { commercial: o.commercial, closerId: o.closerId, closer: name(o.closerId), recovery: Boolean(o.closerId && !sellers.has(o.closerId)), sdrId: o.sdrId, sdr: name(o.sdrId), editable: o.hasPayment && !o.byLead, byLead: o.byLead }])),
       staff: staffIds.map(id => ({ id, name: name(id) ?? "Membro" })).sort((x, y) => x.name.localeCompare(y.name, "pt")),
     };
   });

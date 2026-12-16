@@ -369,6 +369,8 @@ export async function createManualSubscription(input: {
   totalCycles: number | null;
   paidCycles: number;
   startedAt: Date;
+  /** Código próprio (tem de começar por "manual-"); usado pelas vendas registadas à mão para ligar a assinatura ao lead. */
+  code?: string;
 }) {
   const now = new Date();
   const plan = manualSubscriptionPlan({ startedAt: input.startedAt, interval: input.interval, intervalCount: 1, totalCycles: input.totalCycles, paidCycles: input.paidCycles, amountCents: input.amountCents, now });
@@ -391,7 +393,7 @@ export async function createManualSubscription(input: {
       last_charge_at: plan.lastChargeAt?.toISOString() ?? null,
       next_charge_at: plan.nextChargeAt?.toISOString() ?? null,
       completed_at: plan.status === "completed" ? (plan.lastChargeAt ?? now).toISOString() : null,
-      viva_initial_order_code: `${MANUAL_SUBSCRIPTION_PREFIX}${crypto.randomUUID()}`,
+      viva_initial_order_code: input.code?.startsWith(MANUAL_SUBSCRIPTION_PREFIX) ? input.code : `${MANUAL_SUBSCRIPTION_PREFIX}${crypto.randomUUID()}`,
       viva_initial_transaction_id: null,
     } as never)
     .select("id")

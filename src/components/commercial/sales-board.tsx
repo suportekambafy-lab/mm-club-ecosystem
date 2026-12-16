@@ -20,8 +20,8 @@ import {
 import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
 import { cn } from "@/lib/utils";
 import { matchesSaleSearch } from "@/lib/commercial/sale-search";
-import { registerManualSale, registerPaidSale, type RegisterResult } from "@/lib/commercial/register-sale.functions";
-import { defaultPeople, parseEuros } from "@/lib/commercial/register-sale-rules";
+import { registerManualSale, registerPaidSale, saleProducts, type RegisterResult } from "@/lib/commercial/register-sale.functions";
+import { PAY_METHODS, defaultPeople, installmentPlan, isRecovery, parseEuros, type PayMethod } from "@/lib/commercial/register-sale-rules";
 
 type SalesData = Awaited<ReturnType<typeof listCommercialSales>>;
 type Sale = SalesData["sales"][number];
@@ -59,10 +59,13 @@ function Person({ id, name, empty, full = false }: { id: string | null | undefin
   return <span className="flex min-w-0 items-center gap-2" title={name}><StaffAvatar id={id ?? undefined} name={name} size={24} /><span className="truncate">{full ? name : firstName(name)}</span></span>;
 }
 /** Closer com o SDR por baixo (uma coluna em vez de duas, para a tabela caber sem arrastar). */
-function Team({ sale }: { sale: Sale }) {
+const personLabel = (p: SalesData["staff"][number]) => (p.kind === "suporte" ? `${p.name} · recuperação` : p.name);
+function Team({ sale, staff }: { sale: Sale; staff: SalesData["staff"] }) {
+  // Venda do suporte é recuperação de venda: não se divide em closer e SDR.
+  const second = isRecovery(staff, sale.sellerId) ? "Recuperação" : sale.sdr ? `SDR ${firstName(sale.sdr)}` : "Sem SDR";
   return <div className="min-w-0">
     <Person id={sale.sellerId} name={sale.seller} empty="Sem closer" />
-    <p className={cn("truncate text-xs text-muted-foreground", sale.seller && "pl-8")} title={sale.sdr ?? undefined}>{sale.sdr ? `SDR ${firstName(sale.sdr)}` : "Sem SDR"}</p>
+    <p className={cn("truncate text-xs text-muted-foreground", sale.seller && "pl-8")} title={sale.sdr ?? undefined}>{second}</p>
   </div>;
 }
 /** Nome do cliente com o telefone por baixo (uma coluna em vez de duas). */
@@ -217,7 +220,7 @@ export function SalesBoard({ tab, readOnly = false, canOpenLead = !readOnly }: {
           {filtered.map(s => { const st = saleState(s); return <tr key={`${s.kind}:${s.id}`} onClick={() => setOpen(s)} className="cursor-pointer border-t border-border hover:bg-muted/40">
             <td className={cn(TD, "max-w-[190px]")}><Buyer sale={s} /></td>
             <td className={cn(TD, "max-w-[160px]")}><p className="truncate" title={s.product ?? undefined}>{s.product ?? "—"}</p><p className="truncate text-xs text-muted-foreground">{payLabel(s)}</p></td>
-            <td className={cn(TD, "max-w-[140px]")}><Team sale={s} /></td>
+            <td className={cn(TD, "max-w-[140px]")}><Team sale={s} staff={q.data?.staff ?? []} /></td>
             <td className={cn(TD, "tabular-nums text-muted-foreground")} title={fullWhen(s.at)}>{day(s.at)}</td>
             <td className={TD}><Pill className={STATE_CLS[st]}>{SALE_STATE_LABEL[st]}</Pill></td>
             <td className={cn(TD, "whitespace-nowrap text-right tabular-nums")}>{formatSaleAmount(Math.min(s.cents, s.grossCents))}</td>
@@ -241,7 +244,7 @@ export function SalesBoard({ tab, readOnly = false, canOpenLead = !readOnly }: {
               <td className={cn(TD, "tabular-nums text-muted-foreground")} title={fullWhen(s.at)}>{day(s.at)}</td>
               <td className={cn(TD, "max-w-[200px]")}><Buyer sale={s} extra={s.buyer ? s.email : null} /></td>
               <td className={cn(TD, "max-w-[150px] truncate")} title={s.product ?? undefined}>{s.product ?? "—"}</td>
-              <td className={cn(TD, "max-w-[140px]")}><Team sale={s} /></td>
+              <td className={cn(TD, "max-w-[140px]")}><Team sale={s} staff={q.data?.staff ?? []} /></td>
               <td className={TD}><Pill className={KIND_CLS[kind]}>{payLabel(s)}</Pill></td>
               <td className={cn(TD, "whitespace-nowrap text-right tabular-nums")}>{formatSaleAmount(Math.min(s.cents, s.grossCents))}</td>
               <td className={cn(TD, "whitespace-nowrap text-right font-bold tabular-nums")}>{formatSaleAmount(s.grossCents)}</td>
@@ -283,7 +286,7 @@ export function SalesSignals({ readOnly = false, canOpenLead = !readOnly }: { re
           {filtered.map(s => { const st = saleState(s); return <tr key={`${s.kind}:${s.id}`} onClick={() => setOpen(s)} className="cursor-pointer border-t border-border hover:bg-muted/40">
             <td className={cn(TD, "max-w-[190px]")}><Buyer sale={s} /></td>
             <td className={cn(TD, "max-w-[160px]")} title={fullWhen(s.at)}><p className="truncate">{s.product ?? "—"}</p><p className="truncate text-xs text-muted-foreground">{shortDay(s.at)} · total {formatSaleAmount(s.grossCents)}</p></td>
-            <td className={cn(TD, "max-w-[140px]")}><Team sale={s} /></td>
+            <td className={cn(TD, "max-w-[140px]")}><Team sale={s} staff={q.data?.staff ?? []} /></td>
             <td className={cn(TD, "whitespace-nowrap text-right tabular-nums")}>{formatSaleAmount(s.cents)}</td>
             <td className={cn(TD, "whitespace-nowrap text-right font-bold tabular-nums")}>{formatSaleAmount(s.grossCents - s.cents)}</td>
             <td className={cn(TD, "whitespace-nowrap tabular-nums")}>{s.plan?.nextAt ? shortDay(s.plan.nextAt) : "—"}{s.plan ? <p className="text-xs text-muted-foreground">{s.plan.paid}/{s.plan.cycles ?? "…"} pagas</p> : null}</td>
@@ -311,15 +314,17 @@ function SaleDetail({ sale, staff, onClose, readOnly = false, canOpenLead = !rea
   const canSdr = editable;
   const closer = closerPick ?? sale?.sellerId ?? "";
   const sdr = sdrPick ?? sale?.sdrId ?? "";
-  const changed = Boolean(sale) && (closer !== (sale!.sellerId ?? "") || sdr !== (sale!.sdrId ?? ""));
+  const recovery = isRecovery(staff, closer || null);
+  const sdrToSave = recovery ? "" : sdr;
+  const changed = Boolean(sale) && (closer !== (sale!.sellerId ?? "") || sdrToSave !== (sale!.sdrId ?? ""));
   const reset = () => { setCloserPick(null); setSdrPick(null); };
   async function save() {
     if (!sale) return;
     setBusy(true);
     try {
-      await saveFn({ data: { kind: sale.kind as "lead" | "mmpay", id: sale.id, closerId: closer || null, sdrId: canSdr ? sdr || null : null } });
+      await saveFn({ data: { kind: sale.kind as "lead" | "mmpay", id: sale.id, closerId: closer || null, sdrId: canSdr ? sdrToSave || null : null } });
       await Promise.all([...SALES_KEYS, "commercial-recurring-people", "commercial-performance", "commercial-my-sales"].map(k => qc.invalidateQueries({ queryKey: [k] })));
-      toast.success("Closer e SDR guardados."); reset(); onClose();
+      toast.success("Guardado."); reset(); onClose();
     } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível guardar."); }
     finally { setBusy(false); }
   }
@@ -346,13 +351,15 @@ function SaleDetail({ sale, staff, onClose, readOnly = false, canOpenLead = !rea
         {editable && <div className="space-y-3 rounded-xl bg-muted/60 p-3.5">
           <p className="text-sm font-semibold">Quem fez esta venda</p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="space-y-1"><span className="text-xs text-muted-foreground">Closer</span>
-              <select aria-label="Closer" value={closer} onChange={e => setCloserPick(e.target.value)} className={pickClass}><option value="">Sem closer</option>{staff.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-            <label className="space-y-1"><span className="text-xs text-muted-foreground">SDR</span>
-              <select aria-label="SDR" value={sdr} disabled={!canSdr} onChange={e => setSdrPick(e.target.value)} className={cn(pickClass, !canSdr && "opacity-60")}><option value="">Sem SDR</option>{staff.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+            <label className="space-y-1"><span className="text-xs text-muted-foreground">Quem vendeu</span>
+              <select aria-label="Closer" value={closer} onChange={e => setCloserPick(e.target.value)} className={pickClass}><option value="">Sem closer</option>{staff.map(p => <option key={p.id} value={p.id}>{personLabel(p)}</option>)}</select></label>
+            {recovery
+              ? <p className="self-end rounded-xl border border-border bg-card px-3 py-2.5 text-[13px]"><b>Recuperação de venda</b><span className="block text-xs text-muted-foreground">Sem divisão entre closer e SDR.</span></p>
+              : <label className="space-y-1"><span className="text-xs text-muted-foreground">SDR</span>
+                <select aria-label="SDR" value={sdr} disabled={!canSdr} onChange={e => setSdrPick(e.target.value)} className={cn(pickClass, !canSdr && "opacity-60")}><option value="">Sem SDR</option>{staff.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
           </div>
           <p className="text-xs text-muted-foreground">Ao guardar, a venda, o ranking e as comissões passam para as pessoas escolhidas.</p>
-          <Button disabled={busy || !changed} onClick={save}>{busy ? "A guardar…" : "Guardar closer e SDR"}</Button>
+          <Button disabled={busy || !changed} onClick={save}>{busy ? "A guardar…" : "Guardar"}</Button>
         </div>}
         {!readOnly && <div className="flex items-center gap-2"><ResendAccessButton sale={sale} variant="full" />{sale.email && <ChangeEmailButton target={sale} className="h-10 w-10" onChanged={onClose} />}</div>}
         {sale.leadId && canOpenLead && <Button asChild variant="outline" className="w-full"><Link to="/comercial/aplicacoes" search={{ lead: sale.leadId }}>Abrir lead</Link></Button>}
@@ -367,9 +374,13 @@ function SaleDetail({ sale, staff, onClose, readOnly = false, canOpenLead = !rea
  */
 export type SaleRegistrant = { id: string | null; closer: boolean; sdr: boolean; support: boolean; full: boolean };
 
+const todayLisbon = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Lisbon" });
+const LABEL = "block text-[13px] font-medium text-foreground/80";
+
 /**
- * "Registar venda" para toda a equipa (Victor, 16/12/2026). O cliente pagou pelo MMpay: procura-se o nome e
- * regista-se. Pagou por fora: nome e valor. Em ambos os casos o lead do Kanban passa sozinho para "Fechou".
+ * "Registar venda" para toda a equipa (Victor, 16/12/2026): um formulário de venda nova como o do CRM de
+ * referência (nome, produto, valor, data, à vista ou parcelado, quem vendeu). Por baixo ficam os pagamentos
+ * MMpay ainda por registar, para quem pagou pelo link. O lead do Kanban passa sozinho para "Fechou".
  */
 export function RegisterSaleButton({ me }: { me: SaleRegistrant }) {
   const [open, setOpen] = useState(false);
@@ -379,79 +390,118 @@ export function RegisterSaleButton({ me }: { me: SaleRegistrant }) {
   const paidFn = useServerFn(registerPaidSale);
   const manualFn = useServerFn(registerManualSale);
   const q = useQuery({ queryKey: ["commercial-sales-list", range?.fromIso, range?.toIso], queryFn: () => listFn({ data: range! }), enabled: open && Boolean(range) });
+  const products = useQuery({ queryKey: ["commercial-sale-products"], queryFn: () => saleProducts(), enabled: open, staleTime: 5 * 60_000 });
   const mine = useMemo(() => defaultPeople(me), [me.id, me.closer, me.sdr, me.support, me.full]);
   const [closer, setCloser] = useState<Record<string, string>>({});
   const [sdr, setSdr] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [needle, setNeedle] = useState("");
-  const [manual, setManual] = useState({ name: "", amount: "", phone: "", email: "", closerId: mine.closerId, sdrId: mine.sdrId });
+  const [f, setF] = useState({ name: "", phone: "", email: "", product: "", other: "", amount: "", date: todayLisbon(), plan: "avista" as "avista" | "parcelado", cycles: "2", method: "Transferência" as PayMethod, closerId: mine.closerId, sdrId: mine.sdrId });
+  const set = <K extends keyof typeof f>(key: K, value: (typeof f)[K]) => setF(v => ({ ...v, [key]: value }));
   const staff = q.data?.staff ?? [];
   const rows = (q.data?.sales ?? []).filter(s => !s.counts && s.kind === "mmpay" && (s.origin === "direta" || s.origin === "suporte") && matchesSaleSearch(s, needle));
   const pick = (map: Record<string, string>, id: string, fallback: string) => (id in map ? map[id]! : fallback);
-  const people = (label: string, empty: string, value: string, onChange: (v: string) => void) => <select aria-label={label} value={value} onChange={e => onChange(e.target.value)} className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-2 text-xs"><option value="">{empty}</option>{staff.map(p => <option key={p.id} value={p.id}>{label}: {p.name}</option>)}</select>;
+  const seller = (value: string, onChange: (v: string) => void, cls: string) => <select aria-label="Quem vendeu" value={value} onChange={e => onChange(e.target.value)} className={cls}><option value="">Sem closer</option>{staff.map(p => <option key={p.id} value={p.id}>{personLabel(p)}</option>)}</select>;
+  const sdrPick = (value: string, onChange: (v: string) => void, cls: string) => <select aria-label="SDR" value={value} onChange={e => onChange(e.target.value)} className={cls}><option value="">Sem SDR</option>{staff.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>;
+  const SMALL = "h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-2 text-xs";
 
-  async function done(result: RegisterResult) {
-    await Promise.all([...SALES_KEYS, "aplicacao-leads", "commercial-my-sales"].map(k => qc.invalidateQueries({ queryKey: [k] })));
-    toast.success(result.leadMoved ? `Venda registada. O lead ${result.leadName ?? ""} passou para Fechou no Kanban.`.replace("  ", " ")
-      : result.ambiguous > 1 ? `Venda registada. Há ${result.ambiguous} leads com este nome no Kanban, por isso não mexi em nenhum.` : "Venda registada.");
+  async function done(result: RegisterResult, extra = "") {
+    await Promise.all([...SALES_KEYS, "aplicacao-leads", "commercial-my-sales", "mmpay-subs", "commercial-recurring-people", "commercial-recurring-cashflow"].map(k => qc.invalidateQueries({ queryKey: [k] })));
+    toast.success((result.leadMoved ? `Venda registada. O lead ${result.leadName ?? ""} passou para Fechou no Kanban.`.replace("  ", " ")
+      : result.ambiguous > 1 ? `Venda registada. Há ${result.ambiguous} leads com este nome no Kanban, por isso não mexi em nenhum.` : "Venda registada.") + extra);
   }
   async function registerPaid(id: string) {
     setBusy(id);
-    try { await done(await paidFn({ data: { paymentId: id, closerId: pick(closer, id, mine.closerId) || null, sdrId: pick(sdr, id, mine.sdrId) || null } })); }
+    const who = pick(closer, id, mine.closerId);
+    try { await done(await paidFn({ data: { paymentId: id, closerId: who || null, sdrId: isRecovery(staff, who) ? null : pick(sdr, id, mine.sdrId) || null } })); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível registar a venda."); }
     finally { setBusy(null); }
   }
-  const amountCents = parseEuros(manual.amount);
+  const amountCents = parseEuros(f.amount);
+  const cycles = f.plan === "parcelado" ? Math.min(36, Math.max(2, Math.round(Number(f.cycles) || 0))) : 1;
+  const plan = amountCents ? installmentPlan(amountCents, cycles) : null;
+  const product = f.product === "__other" ? f.other.trim() : f.product;
+  const recovery = isRecovery(staff, f.closerId);
+  const missing = f.name.trim().length < 3 ? "Escreve o nome do cliente." : product.length < 2 ? "Escolhe o produto." : !amountCents ? "Escreve o valor da venda." : !f.date ? "Escolhe a data da venda."
+    : f.plan === "parcelado" && !f.email.trim() ? "Numa venda parcelada é preciso o email do cliente." : null;
   async function registerManual() {
-    if (!amountCents) return;
+    if (missing || !amountCents) return;
     setBusy("manual");
     try {
-      await done(await manualFn({ data: { name: manual.name.trim(), amountCents, email: manual.email.trim() || null, phone: manual.phone.trim() || null, closerId: manual.closerId || null, sdrId: manual.sdrId || null } }));
-      setManual(v => ({ ...v, name: "", amount: "", phone: "", email: "" }));
+      await done(await manualFn({ data: { name: f.name.trim(), email: f.email.trim() || null, phone: f.phone.trim() || null, product, amountCents, saleDate: f.date, cycles, method: f.method, closerId: f.closerId || null, sdrId: recovery ? null : f.sdrId || null } }),
+        cycles > 1 ? " As prestações seguintes ficam em Recorrentes." : "");
+      setF(v => ({ ...v, name: "", phone: "", email: "", amount: "" }));
     } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível registar a venda."); }
     finally { setBusy(null); }
   }
+  const input = cn(FIELD, "mt-1.5 w-full");
   return <>
     <Button variant="outline" onClick={() => setOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Registar venda</Button>
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="flex max-h-[90vh] w-[calc(100vw-1.5rem)] max-w-3xl flex-col gap-4">
-        <DialogHeader><DialogTitle>Registar venda</DialogTitle><DialogDescription>Procura o cliente e regista. Se ele estiver no Kanban, o lead passa sozinho para Fechou.</DialogDescription></DialogHeader>
-        <div className="min-h-0 space-y-3 overflow-y-auto pr-1">
-          <p className="text-sm font-semibold">O cliente pagou pelo MMpay</p>
-          {control}
-          <label className="relative block"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><input aria-label="Procurar cliente" value={needle} onChange={e => setNeedle(e.target.value)} placeholder="Procurar pelo nome, email ou telefone" className={cn(FIELD, "w-full pl-9")} /></label>
-          <ul className="divide-y divide-border rounded-xl border border-border">
-            {rows.map(s => <li key={s.id} className="space-y-2 px-3.5 py-3 text-sm">
-              <div className="flex items-center gap-3">
-                <span className="w-[42px] shrink-0 text-xs tabular-nums text-muted-foreground" title={fullWhen(s.at)}>{day(s.at)}</span>
-                <span className="min-w-0 flex-1"><span className="block truncate font-medium">{s.buyer || s.email || "Cliente"}</span><span className="block truncate text-xs text-muted-foreground">{[s.product, payLabel(s), s.contacted ? `contactado por ${s.contacted}` : ""].filter(Boolean).join(" · ")}</span></span>
-                <span className="shrink-0 text-right font-semibold tabular-nums">{formatSaleAmount(s.cents)}</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 sm:pl-[54px]">
-                {people("Closer", "Sem closer", pick(closer, s.id, mine.closerId), v => setCloser(m => ({ ...m, [s.id]: v })))}
-                {people("SDR", "Sem SDR", pick(sdr, s.id, mine.sdrId), v => setSdr(m => ({ ...m, [s.id]: v })))}
-                <Button size="sm" disabled={busy !== null} onClick={() => registerPaid(s.id)}>{busy === s.id ? "A registar…" : "Registar"}</Button>
-              </div>
-            </li>)}
-            {!rows.length && <li><Empty loading={q.isLoading} error={q.isError} text={range ? (needle ? "Nenhum pagamento com esse nome neste período. Muda o período, ou regista à mão em baixo." : "Nenhum pagamento por registar neste período.") : "Escolhe as datas."} /></li>}
-          </ul>
+    <Dialog open={open} onOpenChange={o => { if (busy === null) setOpen(o); }}>
+      <DialogContent className="flex max-h-[92vh] w-[calc(100vw-1.5rem)] max-w-2xl flex-col gap-0 p-0">
+        <DialogHeader className="border-b border-border px-6 py-5"><DialogTitle>Nova venda</DialogTitle><DialogDescription>Cria a venda de uma vez. Se o cliente estiver no Kanban, o lead passa sozinho para Fechou.</DialogDescription></DialogHeader>
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
+          <label className={LABEL}>Nome<input autoFocus aria-label="Nome do cliente" value={f.name} onChange={e => set("name", e.target.value)} className={input} /></label>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className={LABEL}>WhatsApp<input aria-label="WhatsApp" inputMode="tel" placeholder="+351 9…" value={f.phone} onChange={e => set("phone", e.target.value)} className={input} /></label>
+            <label className={LABEL}>E-mail<input aria-label="E-mail" type="email" value={f.email} onChange={e => set("email", e.target.value)} className={input} /></label>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className={LABEL}>Produto
+              <select aria-label="Produto" value={f.product} onChange={e => set("product", e.target.value)} className={input}>
+                <option value="">{products.isLoading ? "A carregar…" : "Escolher produto"}</option>
+                {(products.data ?? []).map(t => <option key={t} value={t}>{t}</option>)}
+                <option value="__other">Outro…</option>
+              </select></label>
+            {f.product === "__other" && <label className={LABEL}>Nome do produto<input aria-label="Nome do produto" value={f.other} onChange={e => set("other", e.target.value)} className={input} /></label>}
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className={LABEL}>Valor da venda (€)<input aria-label="Valor da venda" inputMode="decimal" placeholder="Ex.: 500" value={f.amount} onChange={e => set("amount", e.target.value)} className={input} /></label>
+            <label className={LABEL}>Data da venda<input aria-label="Data da venda" type="date" max={todayLisbon()} value={f.date} onChange={e => set("date", e.target.value)} className={input} /></label>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className={LABEL}>Forma de pagamento
+              <select aria-label="Forma de pagamento" value={f.plan} onChange={e => set("plan", e.target.value as "avista" | "parcelado")} className={input}><option value="avista">À vista</option><option value="parcelado">Parcelado (recorrente)</option></select></label>
+            <label className={LABEL}>Pago por
+              <select aria-label="Pago por" value={f.method} onChange={e => set("method", e.target.value as PayMethod)} className={input}>{PAY_METHODS.map(m => <option key={m} value={m}>{m}</option>)}</select></label>
+          </div>
+          {f.plan === "parcelado" && <div className="grid items-end gap-4 rounded-xl bg-muted/60 p-3.5 sm:grid-cols-2">
+            <label className={LABEL}>Número de prestações<input aria-label="Número de prestações" type="number" min={2} max={36} value={f.cycles} onChange={e => set("cycles", e.target.value)} className={input} /></label>
+            <p className="pb-2 text-[13px] text-muted-foreground">{plan ? <><b className="text-foreground">{cycles} × {formatSaleAmount(plan.perCents)}</b>. A 1.ª entra agora; as outras marcam-se em Recorrentes.</> : "Escreve o valor total da venda."}</p>
+          </div>}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className={LABEL}>Quem vendeu{seller(f.closerId, v => set("closerId", v), input)}</label>
+            {recovery
+              ? <p className="self-end rounded-xl border border-border bg-card px-3 py-2 text-[13px]"><b>Recuperação de venda</b><span className="block text-xs text-muted-foreground">Sem divisão entre closer e SDR.</span></p>
+              : <label className={LABEL}>SDR{sdrPick(f.sdrId, v => set("sdrId", v), input)}</label>}
+          </div>
           <details className="group rounded-xl border border-border">
-            <summary className="cursor-pointer list-none px-3.5 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden"><span className="mr-1.5 inline-block transition-transform group-open:rotate-90">›</span>Pagou por fora (transferência, dinheiro, outro link)</summary>
-            <div className="space-y-3 border-t border-border px-3.5 py-3">
-              <div className="grid gap-2 sm:grid-cols-2">
-                <input aria-label="Nome do cliente" placeholder="Nome do cliente" value={manual.name} onChange={e => setManual(v => ({ ...v, name: e.target.value }))} className={FIELD} />
-                <input aria-label="Valor em euros" inputMode="decimal" placeholder="Valor (€), ex.: 497" value={manual.amount} onChange={e => setManual(v => ({ ...v, amount: e.target.value }))} className={FIELD} />
-                <input aria-label="Telefone" inputMode="tel" placeholder="Telefone (opcional)" value={manual.phone} onChange={e => setManual(v => ({ ...v, phone: e.target.value }))} className={FIELD} />
-                <input aria-label="Email" type="email" placeholder="Email (opcional)" value={manual.email} onChange={e => setManual(v => ({ ...v, email: e.target.value }))} className={FIELD} />
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {people("Closer", "Sem closer", manual.closerId, v => setManual(m => ({ ...m, closerId: v })))}
-                {people("SDR", "Sem SDR", manual.sdrId, v => setManual(m => ({ ...m, sdrId: v })))}
-                <Button size="sm" disabled={busy !== null || manual.name.trim().length < 3 || !amountCents} onClick={registerManual}>{busy === "manual" ? "A registar…" : "Registar venda"}</Button>
-              </div>
-              <p className="text-xs text-muted-foreground">Com o telefone ou o email, o lead do Kanban é reconhecido mesmo que o nome esteja escrito de outra forma.</p>
+            <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden"><span className="mr-1.5 inline-block transition-transform group-open:rotate-90">›</span>Pagamentos MMpay por registar{q.data ? ` · ${rows.length}` : ""}<span className="block pl-4 text-xs font-normal text-muted-foreground">O cliente pagou pelo link? Regista daqui, sem preencher nada.</span></summary>
+            <div className="space-y-3 border-t border-border px-4 py-3">
+              {control}
+              <label className="relative block"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><input aria-label="Procurar cliente" value={needle} onChange={e => setNeedle(e.target.value)} placeholder="Procurar pelo nome, email ou telefone" className={cn(FIELD, "w-full pl-9")} /></label>
+              <ul className="divide-y divide-border rounded-xl border border-border">
+                {rows.map(s => { const who = pick(closer, s.id, mine.closerId); return <li key={s.id} className="space-y-2 px-3.5 py-3 text-sm">
+                  <div className="flex items-center gap-3">
+                    <span className="w-[42px] shrink-0 text-xs tabular-nums text-muted-foreground" title={fullWhen(s.at)}>{day(s.at)}</span>
+                    <span className="min-w-0 flex-1"><span className="block truncate font-medium">{s.buyer || s.email || "Cliente"}</span><span className="block truncate text-xs text-muted-foreground">{[s.product, payLabel(s), s.contacted ? `contactado por ${s.contacted}` : ""].filter(Boolean).join(" · ")}</span></span>
+                    <span className="shrink-0 text-right font-semibold tabular-nums">{formatSaleAmount(s.cents)}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 sm:pl-[54px]">
+                    {seller(who, v => setCloser(m => ({ ...m, [s.id]: v })), SMALL)}
+                    {isRecovery(staff, who) ? <span className="flex-1 text-xs text-muted-foreground">Recuperação de venda</span> : sdrPick(pick(sdr, s.id, mine.sdrId), v => setSdr(m => ({ ...m, [s.id]: v })), SMALL)}
+                    <Button size="sm" disabled={busy !== null} onClick={() => registerPaid(s.id)}>{busy === s.id ? "A registar…" : "Registar"}</Button>
+                  </div>
+                </li>; })}
+                {!rows.length && <li><Empty loading={q.isLoading} error={q.isError} text={range ? (needle ? "Nenhum pagamento com esse nome neste período." : "Nenhum pagamento por registar neste período.") : "Escolhe as datas."} /></li>}
+              </ul>
             </div>
           </details>
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border px-6 py-4">
+          {missing && f.name ? <p className="mr-auto text-xs text-muted-foreground">{missing}</p> : null}
+          <Button variant="ghost" disabled={busy !== null} onClick={() => setOpen(false)}>Cancelar</Button>
+          <Button disabled={busy !== null || Boolean(missing)} onClick={registerManual}>{busy === "manual" ? "A registar…" : "Registar venda"}</Button>
         </div>
       </DialogContent>
     </Dialog>

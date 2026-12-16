@@ -135,7 +135,9 @@ export function MmpaySubscriptions({ canManage = false, heading = true, readOnly
   const [customAmount, setCustomAmount] = useState("");
   const [paidAmount, setPaidAmount] = useState("");
   // De quem é cada assinatura: é para estas pessoas que vai a comissão de cada prestação paga.
-  const people = useQuery({ queryKey: ["commercial-recurring-people"], queryFn: () => recurringPeople(), enabled: canManage, staleTime: 60_000 });
+  const people = useQuery({ queryKey: ["commercial-recurring-people"], queryFn: () => recurringPeople(), enabled: canManage || readOnly, staleTime: 60_000 });
+  // Quem vendeu cada recorrente vê-se por toda a equipa (Victor, 16/12/2026); só o acesso total muda o responsável e marca prestações.
+  const showPeople = canManage || readOnly;
   const chargeNow = useMutation({
     mutationFn: () => {
       const v = customAmount.trim().replace(",", ".");
@@ -221,13 +223,13 @@ export function MmpaySubscriptions({ canManage = false, heading = true, readOnly
         </div>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-          <table className={cn("w-full text-sm", canManage ? "min-w-[1240px]" : "min-w-[980px]")}>
+          <table className={cn("w-full text-sm", canManage ? "min-w-[1240px]" : showPeople ? "min-w-[1120px]" : "min-w-[980px]")}>
             <thead className="bg-muted/40">
               <tr>
                 {["Cliente", "Produto", "Plano", "Pagas"].map((h) => <th key={h} className={TH}>{h}</th>)}
                 <th className={cn(TH, "text-right")}>Recebido</th><th className={cn(TH, "text-right")}>Falta</th>
                 <th className={TH}>Próxima cobrança</th><th className={TH}>Estado</th>
-                {canManage && <><th className={TH}>Responsável</th><th className={TH}><span className="sr-only">Marcar prestação paga</span></th></>}
+                {showPeople && <th className={TH}>Quem vendeu</th>}{canManage && <th className={TH}><span className="sr-only">Marcar prestação paga</span></th>}
               </tr>
             </thead>
             <tbody>
@@ -247,18 +249,18 @@ export function MmpaySubscriptions({ canManage = false, heading = true, readOnly
                   <td className="px-4 py-3.5 text-right font-bold tabular-nums">{s.left_cents == null ? "—" : formatMoney(s.left_cents, s.currency)}</td>
                   <td className="px-4 py-3.5">{s.next_charge_at && live ? <><p className="tabular-nums">{date(s.next_charge_at)}</p><p className={cn("text-xs", late ? "font-semibold text-destructive" : "text-muted-foreground")}>{s.status === "past_due" ? `venceu ${dueInLabel(s.next_charge_at)}` : dueInLabel(s.next_charge_at)}</p></> : <span className="text-muted-foreground">—</span>}</td>
                   <td className="px-4 py-3.5"><span className={cn("inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium", STATUS[s.status]?.cls)}>{STATUS[s.status]?.label ?? s.status}</span></td>
-                  {canManage && (() => {
+                  {showPeople && (() => {
                     const who = people.data?.owners[s.id];
                     const canMark = live && (!s.total_cycles || s.charges_count < s.total_cycles);
                     const nextN = s.charges_count + 1;
                     return <>
                       <td className="max-w-[210px] px-4 py-3.5">{!people.data ? <span className="text-muted-foreground">…</span> : !who?.commercial ? <span className="text-xs text-muted-foreground">Sem responsável</span> : <>
                         {who.closer ? <span className="flex min-w-0 items-center gap-2"><StaffAvatar id={who.closerId ?? undefined} name={who.closer} size={22} /><span className="truncate">{who.closer}</span></span> : <span className="text-muted-foreground">Sem responsável</span>}
-                        {who.sdr ? <span className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"><StaffAvatar id={who.sdrId ?? undefined} name={who.sdr} size={16} /><span className="truncate">SDR {who.sdr}</span></span> : null}</>}</td>
-                      <td className="px-4 py-3.5 text-right">{canMark ? <Button size="sm" variant="outline" className="h-8 whitespace-nowrap text-xs" disabled={markPaid.isPending} onClick={(e) => {
+                        {who.recovery ? <span className="mt-0.5 block pl-[30px] text-xs text-muted-foreground">Recuperação</span> : who.sdr ? <span className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"><StaffAvatar id={who.sdrId ?? undefined} name={who.sdr} size={16} /><span className="truncate">SDR {who.sdr}</span></span> : null}</>}</td>
+                      {canManage && <td className="px-4 py-3.5 text-right">{canMark ? <Button size="sm" variant="outline" className="h-8 whitespace-nowrap text-xs" disabled={markPaid.isPending} onClick={(e) => {
                         e.stopPropagation();
                         if (window.confirm(`${s.customer_name ?? s.customer_email} pagou a ${ordinal(nextN)} prestação (${formatMoney(s.total_cycles && nextN === s.total_cycles && s.left_cents ? s.left_cents : s.amount_cents, s.currency)})?${s.manual ? "" : " Fica marcada como paga e o cartão não é cobrado por ela."}`)) markPaid.mutate(s.id);
-                      }}>Pagou a {ordinal(nextN)}</Button> : null}</td>
+                      }}>Pagou a {ordinal(nextN)}</Button> : null}</td>}
                     </>;
                   })()}
                 </tr>

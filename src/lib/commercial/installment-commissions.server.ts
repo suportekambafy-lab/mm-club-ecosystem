@@ -45,8 +45,18 @@ export async function resolveSubscriptionOwners(subs: SubRef[]): Promise<Map<str
       if (!have || (have.status !== "fechou" && l.status === "fechou")) emailLeads.set(e, l);
     }
   }
+  // Assinatura criada por uma venda registada à mão (manual-lead-<lead>): o dono é quem fechou esse lead.
+  const { leadOfManualCode } = await import("./register-sale-rules");
+  const saleLeadIds = [...new Set(subs.map(s => leadOfManualCode(s.viva_initial_order_code)).filter((v): v is string => Boolean(v)))];
+  const saleLeads = new Map<string, any>((await byChunks<any>(saleLeadIds, chunk => db.from("leads").select("id, status, sale_closed_by, call_scheduled_by").in("id", chunk))).map(l => [l.id, l]));
   for (const s of subs) {
     const code = codeOf(s);
+    const saleLead = saleLeads.get(leadOfManualCode(s.viva_initial_order_code) ?? "") ?? null;
+    if (saleLead) {
+      const owners = subscriptionOwners({ payment: null, closedLead: null, emailLead: saleLead });
+      out.set(s.id, { ...owners, byLead: owners.commercial, hasPayment: false });
+      continue;
+    }
     const payment = code ? paymentByCode.get(code) ?? null : null;
     // Assinatura MMpay cujo primeiro pagamento não se encontra: não se adivinha de quem é.
     if (code && !payment) { out.set(s.id, { commercial: false, closerId: null, sdrId: null, byLead: false, hasPayment: false }); continue; }

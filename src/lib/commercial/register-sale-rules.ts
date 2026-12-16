@@ -62,3 +62,41 @@ export function parseEuros(text: string): number | null {
   const cents = Math.round(n * 100);
   return Number.isFinite(n) && cents > 0 && cents <= 10_000_000 ? cents : null;
 }
+
+/** Formas de pagamento de uma venda paga por fora do MMpay. */
+export const PAY_METHODS = ["Transferência", "MB Way", "Cartão", "Klarna", "Dinheiro", "Outro"] as const;
+export type PayMethod = (typeof PAY_METHODS)[number];
+
+/**
+ * Venda parcelada registada à mão: o total divide-se em prestações iguais (a última acerta os cêntimos na
+ * assinatura). Ex.: Loja pronta 500 € em 2 vezes = 250 € agora, 250 € depois. `cycles` 1 é à vista.
+ */
+export function installmentPlan(totalCents: number, cycles: number): { perCents: number; totalCents: number } {
+  if (cycles <= 1) return { perCents: totalCents, totalCents };
+  const perCents = Math.round(totalCents / cycles);
+  return { perCents, totalCents: perCents * cycles };
+}
+
+/**
+ * Código da assinatura criada por uma venda registada à mão: liga a assinatura ao lead fechado, que é onde a
+ * venda fica guardada. Começa por "manual-", por isso é tratada como assinatura manual (nunca cobra cartão).
+ */
+export const MANUAL_LEAD_PREFIX = "manual-lead-";
+export const manualLeadCode = (leadId: string) => `${MANUAL_LEAD_PREFIX}${leadId}`;
+export const leadOfManualCode = (code: string | null | undefined) => (code?.startsWith(MANUAL_LEAD_PREFIX) ? code.slice(MANUAL_LEAD_PREFIX.length) : null);
+
+/**
+ * Quem vende sem ser closer nem SDR é o suporte, em recuperação de vendas (Victor, 16/12/2026): a venda é
+ * "Recuperação" dessa pessoa, sem dividir em closer e SDR.
+ */
+export type StaffKind = "closer" | "sdr" | "suporte";
+export const isRecovery = (staff: { id: string; kind?: StaffKind }[], sellerId: string | null | undefined) => Boolean(sellerId && staff.find(p => p.id === sellerId)?.kind === "suporte");
+
+/** Dia escolhido no formulário → instante ao meio-dia UTC (o dia fica o mesmo em Lisboa, no inverno e no verão). */
+export function saleDateIso(day: string, now: Date = new Date()): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const at = new Date(`${day}T12:00:00.000Z`);
+  if (Number.isNaN(at.getTime()) || at.toISOString().slice(0, 10) !== day) return null;
+  if (at.getTime() < Date.UTC(2024, 0, 1) || at.getTime() > now.getTime() + 36 * 3600_000) return null;
+  return at.toISOString();
+}

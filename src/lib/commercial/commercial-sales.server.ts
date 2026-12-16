@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { leadOfManualCode, manualLeadCode } from "./register-sale-rules";
 import { isCommercial, contractCents, normalizeEmail, paymentOrigin, recoveryFor, saleCountsAt, type RecoveryContact, type SaleOrigin } from "./commercial-scope-rules";
 
 /** Uma venda, com a origem que decide se conta para o Comercial. */
@@ -94,6 +95,22 @@ export async function loadSdrOverrides(paymentIds: string[]): Promise<Map<string
   return out;
 }
 
+export const REGISTER_SALE_ACTION = "commercial.register_sale";
+/**
+ * Produto e forma de pagamento das vendas registadas à mão (pagas por fora do MMpay): o lead não tem onde os
+ * guardar, por isso vêm do registo de ações feito no momento do registo. Devolve lead → { product, method }.
+ */
+async function loadManualSaleDetails(leadIds: string[]): Promise<Map<string, { product: string | null; method: string | null }>> {
+  const out = new Map<string, { product: string | null; method: string | null }>();
+  for (let i = 0; i < leadIds.length; i += 150) {
+    const { data, error } = await (supabaseAdmin as any).from("admin_action_log").select("entity_id, after, created_at").eq("action", REGISTER_SALE_ACTION).in("entity_id", leadIds.slice(i, i + 150)).order("created_at", { ascending: true }).limit(2000);
+    if (error) return out; // é só um detalhe de leitura: a venda aparece na mesma, sem o produto
+    for (const row of (data ?? []) as { entity_id: string; after: { product?: unknown; method?: unknown } | null }[])
+      out.set(row.entity_id, { product: typeof row.after?.product === "string" ? row.after.product : null, method: typeof row.after?.method === "string" ? row.after.method : null });
+  }
+  return out;
+}
+
 /**
  * Quanto detalhe carregar (pedido do victor, 15/12/2026: a Visão geral do /webinar demorava a mostrar números).
  * - "full": tudo (SDR, quem recuperou, nomes em falta). Por defeito.
@@ -148,15 +165,18 @@ export async function loadSales(from: string, to: string, opts: { detail?: Sales
   // Planos parcelados/recorrentes: o primeiro pagamento Viva (vvo_<orderCode>) ativa a assinatura.
   const orderCode = (p: any) => (typeof p?.stripe_session_id === "string" && p.stripe_session_id.startsWith("vvo_") ? p.stripe_session_id.slice(4) : null);
   const salePayments = [...leadSales.map(s => s.payment).filter(Boolean), ...loosePayments];
-  const codes = [...new Set([...salePayments.map(orderCode), ...charges.map(c => c.mmpay_subscriptions?.viva_initial_order_code ?? null)].filter((v): v is string => Boolean(v)))];
+  // Vendas registadas à mão (lead fechado sem pagamento MMpay): se forem parceladas, a assinatura tem o código do lead.
+  const manualLeadIds = leadSales.filter(s => !s.payment).map(s => s.lead.id as string);
+  const codes = [...new Set([...salePayments.map(orderCode), ...manualLeadIds.map(manualLeadCode), ...charges.map(c => c.mmpay_subscriptions?.viva_initial_order_code ?? null)].filter((v): v is string => Boolean(v)))];
+  const manualDetailsP = detail === "full" && manualLeadIds.length ? loadManualSaleDetails(manualLeadIds) : Promise.resolve(new Map<string, { product: string | null; method: string | null }>());
   // Contactos de recuperação: só como pista ao lado de cada pagamento (não é preciso nos totais).
   const emails = detail === "full" ? [...new Set(salePayments.map(p => normalizeEmail(p.email)).filter(Boolean))] : [];
   const contactsP = byChunks<any>(emails, chunk => db.from("checkout_recovery").select("email, outcome, contacted_by, contacted_at").in("email", chunk));
   const subsP = byChunks<any>(codes, chunk => db.from("mmpay_subscriptions")
-    .select("id, viva_initial_order_code, amount_cents, total_amount_cents, total_cycles, installment_schedule_cents, next_charge_at, status").in("viva_initial_order_code", chunk))
+    .select("id, viva_initial_order_code, amount_cents, total_amount_cents, total_cycles, installment_schedule_cents, next_charge_at, status, product_title").in("viva_initial_order_code", chunk))
     .then(async subs => ({ subs, laterCharges: await byChunks<any>(subs.map(s => s.id), chunk => db.from("mmpay_subscription_charges")
       .select("subscription_id, amount_cents").eq("status", "paid").gt("cycle_number", 1).in("subscription_id", chunk)) }));
-  const [{ subs, laterCharges }, contactRows, { fp: firstPayments, leads: firstLeads }] = await Promise.all([subsP, contactsP, firstPaymentsP]);
+  const [{ subs, laterCharges }, contactRows, { fp: firstPayments, leads: firstLeads }, manualDetails] = await Promise.all([subsP, contactsP, firstPaymentsP, manualDetailsP]);
   const subByCode = new Map<string, any>(subs.map(s => [s.viva_initial_order_code, s]));
   const later = new Map<string, { count: number; cents: number }>();
   for (const c of laterCharges) {
@@ -188,14 +208,27 @@ export async function loadSales(from: string, to: string, opts: { detail?: Sales
   // Prestações de vendas do Comercial já entram no recebido dessa venda; não aparecem outra vez.
   const linked = new Set(firstLeads.map(l => l.sale_payment_id as string));
   const commercialCodes = new Set(firstPayments.filter(p => p.sale_channel === "closer" || linked.has(p.id)).map(p => String(p.stripe_session_id).slice(4)));
+  // Prestações de uma venda parcelada registada à mão: a venda é sempre do Comercial.
+  for (const c of charges) { const code = c.mmpay_subscriptions?.viva_initial_order_code ?? null; if (leadOfManualCode(code)) commercialCodes.add(code); }
+  // Venda registada à mão: o lead guarda o que foi pago no registo; a assinatura (se for parcelada) dá o total e as prestações seguintes.
+  const fromManualLead = (l: any): SaleRow => {
+    const first = l.sale_amount_cents ?? 0;
+    const sub = subByCode.get(manualLeadCode(l.id)) ?? null;
+    const extra = sub ? later.get(sub.id) ?? { count: 0, cents: 0 } : { count: 0, cents: 0 };
+    const info = manualDetails.get(l.id) ?? null;
+    return {
+      id: l.id, kind: "lead", at: l.sale_closed_at, origin: "manual",
+      cents: first + extra.cents, firstCents: first, grossCents: sub ? contractCents({ paidCents: first, ...sub }) : first,
+      buyer: l.nome ?? null, email: l.email ?? null, phone: l.whatsapp ?? null, product: sub?.product_title ?? info?.product ?? null, method: info?.method ?? null,
+      plan: sub ? { paid: 1 + extra.count, cycles: sub.total_cycles ?? null, nextAt: sub.next_charge_at ?? null, status: sub.status ?? null } : null,
+      sellerId: l.sale_closed_by ?? null, sdrId: l.call_scheduled_by ?? null, contactedBy: null, leadId: l.id, byLead: true,
+    };
+  };
 
   const rows: SaleRow[] = [
     ...leadSales.map(({ lead: l, payment: p }): SaleRow => p
       ? { ...fromPayment(p, "closer", saleCountsAt(p.paid_at, l.sale_closed_at), l.sale_closed_by ?? p.seller_id ?? null, l.id, true, l.call_scheduled_by ?? null), phone: p.phone ?? l.whatsapp ?? null }
-      : {
-        id: l.id, kind: "lead", at: l.sale_closed_at, cents: l.sale_amount_cents ?? 0, grossCents: l.sale_amount_cents ?? 0, firstCents: l.sale_amount_cents ?? 0, origin: "manual",
-        buyer: l.nome ?? null, email: l.email ?? null, phone: l.whatsapp ?? null, product: null, method: null, plan: null, sellerId: l.sale_closed_by ?? null, sdrId: l.call_scheduled_by ?? null, contactedBy: null, leadId: l.id, byLead: true,
-      }),
+      : fromManualLead(l)),
     ...loosePayments.map(p => fromPayment(p, paymentOrigin(p), p.paid_at, p.seller_id ?? null, p.lead_id ?? null)),
     ...charges.filter(c => !commercialCodes.has(c.mmpay_subscriptions?.viva_initial_order_code ?? "")).map((c): SaleRow => ({
       id: c.id, kind: "charge", at: c.finished_at, cents: c.amount_cents, grossCents: c.amount_cents, origin: "prestacao",

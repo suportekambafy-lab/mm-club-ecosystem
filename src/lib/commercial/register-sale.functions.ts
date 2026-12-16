@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { foldName, nameSearchPatterns, phoneKey, pickLead, type Buyer, type LeadCandidate, type LeadPick } from "./register-sale-rules";
+import { PAY_METHODS, foldName, installmentPlan, manualLeadCode, nameSearchPatterns, phoneKey, pickLead, saleDateIso, type Buyer, type LeadCandidate, type LeadPick } from "./register-sale-rules";
 
 /**
  * "Registar venda" para toda a equipa do Comercial (pedido do Victor, 16/12/2026): SDR, closers e suporte
@@ -11,6 +11,8 @@ import { foldName, nameSearchPatterns, phoneKey, pickLead, type Buyer, type Lead
  * Tirar uma venda do Comercial não se faz aqui: continua só para o acesso total (setSaleCommercial).
  */
 type Ctx = { supabase: any; userId: string; claims?: unknown };
+/** O mesmo nome de ação que o loadSales lê para mostrar o produto e a forma de pagamento. */
+const REGISTER_SALE_ACTION = "commercial.register_sale";
 const person = z.string().uuid().nullable();
 const LEAD_COLS = "id, nome, email, whatsapp, status, created_at, responsavel_id, call_scheduled_by, call_booked_at, call_outcome";
 type Lead = LeadCandidate & { responsavel_id: string | null; call_scheduled_by: string | null; call_booked_at: string | null; call_outcome: string | null };
@@ -55,12 +57,14 @@ async function findLead(db: any, buyer: Buyer): Promise<LeadPick & { lead: Lead 
 const displayName = async (db: any, id: string) => ((await db.from("profiles").select("display_name").eq("id", id).maybeSingle()).data?.display_name as string | undefined) ?? "Equipa";
 
 /** Passa o lead para "Fechou" com os dados da venda, como o "Fechar venda" do Kanban. Devolve false se outro pedido o fechou primeiro. */
-async function closeLead(db: any, lead: Lead, sale: { amountCents: number; paymentId: string | null; closerId: string | null; sdrId: string | null; actorId: string }): Promise<boolean> {
+async function closeLead(db: any, lead: Lead, sale: { amountCents: number; paymentId: string | null; closerId: string | null; sdrId: string | null; actorId: string; closedAt?: string; email?: string | null; phone?: string | null }): Promise<boolean> {
   const now = new Date().toISOString();
   const patch: Record<string, unknown> = {
     status: "fechou", updated_at: now, call_scheduled_at: null, lost_reason: null,
-    sale_amount_cents: sale.amountCents, sale_closed_by: sale.closerId, sale_closed_at: now,
+    sale_amount_cents: sale.amountCents, sale_closed_by: sale.closerId, sale_closed_at: sale.closedAt ?? now,
   };
+  if (!lead.email && sale.email) patch.email = sale.email;
+  if (!lead.whatsapp && sale.phone) patch.whatsapp = sale.phone;
   if (sale.paymentId) patch.sale_payment_id = sale.paymentId;
   if (sale.sdrId) patch.call_scheduled_by = sale.sdrId;
   if (lead.call_booked_at && !lead.call_outcome) { patch.call_outcome = "realizada"; patch.call_outcome_at = now; patch.call_outcome_by = sale.actorId; }
@@ -71,7 +75,7 @@ async function closeLead(db: any, lead: Lead, sale: { amountCents: number; payme
 }
 
 const log = (db: any, actorId: string, entity: { type: string; id: string }, after: Record<string, unknown>) =>
-  db.from("admin_action_log").insert({ actor_id: actorId, action: "commercial.register_sale", entity_type: entity.type, entity_id: entity.id, after } as never).then(() => null, () => null);
+  db.from("admin_action_log").insert({ actor_id: actorId, action: REGISTER_SALE_ACTION, entity_type: entity.type, entity_id: entity.id, after } as never).then(() => null, () => null);
 
 /** Regista um pagamento MMpay já pago como venda do Comercial e fecha o lead do cliente, se existir no Kanban. */
 async function registerPayment(db: any, actorId: string, payment: { id: string; amount_cents: number; name: string | null; email: string | null; phone: string | null; lead_id: string | null }, picked: { closerId: string | null; sdrId: string | null }, knownLead?: Lead | null): Promise<RegisterResult> {
@@ -114,49 +118,95 @@ export const registerPaidSale = createServerFn({ method: "POST" })
     return registerPayment(db, context.userId, payment, { closerId: data.closerId, sdrId: data.sdrId });
   });
 
+/** Produtos para escolher no formulário: os links MMpay ativos, sem repetir nomes. */
+export const saleProducts = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<string[]> => {
+    const { assertSalesReader } = await import("./super-admin");
+    await assertSalesReader(context as Ctx);
+    const { listMmpayLinks } = await import("@/lib/billing/mmpay.server");
+    const seen = new Map<string, string>();
+    for (const l of (await listMmpayLinks()).filter(x => x.active)) { const key = foldName(l.title); if (key && !seen.has(key)) seen.set(key, l.title.trim()); }
+    return [...seen.values()].sort((a, b) => a.localeCompare(b, "pt"));
+  });
+
 /**
- * Venda paga por fora do MMpay (transferência, dinheiro, outro link): nome e valor. Se o lead estiver no Kanban
- * fecha-o; se esse lead tiver um pagamento MMpay pago, usa o pagamento (para não contar duas vezes); se não houver
- * lead, cria-o já fechado, que é onde uma venda sem pagamento MMpay fica guardada.
+ * Venda nova paga por fora do MMpay (transferência, MB Way, dinheiro, outro link), como no formulário do CRM de
+ * referência: cria o lead e a venda de uma vez. A venda fica guardada no lead fechado (o do Kanban, se o cliente
+ * lá estiver; senão um novo, já fechado), na data escolhida. Parcelada: fica o valor da 1.ª prestação no lead e
+ * cria-se uma assinatura manual ligada a ele (manual-lead-<lead>), que aparece em Recorrentes com "Pagou a 2.ª".
+ * Não cria pagamentos MMpay: esses disparam avisos automáticos para fora (GlobalStream e CRM externo).
  */
 export const registerManualSale = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({
     name: z.string().trim().min(3, "Escreve o nome do cliente.").max(120),
-    amountCents: z.number().int().min(100, "Valor inválido.").max(10_000_000),
     email: z.string().trim().toLowerCase().email("Email inválido.").max(200).nullable(),
-    phone: z.string().trim().min(6).max(30).regex(/^[+\d][\d\s().-]+$/, "Telefone inválido.").nullable(),
+    phone: z.string().trim().min(6, "Telefone inválido.").max(30).regex(/^[+\d][\d\s().-]+$/, "Telefone inválido.").nullable(),
+    product: z.string().trim().min(2, "Escolhe o produto.").max(120),
+    amountCents: z.number().int().min(100, "Valor inválido.").max(10_000_000),
+    saleDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida."),
+    cycles: z.number().int().min(1).max(36),
+    method: z.enum(PAY_METHODS),
     closerId: person, sdrId: person,
   }).strict().parse(d))
   .handler(async ({ context, data }): Promise<RegisterResult> => {
     const db = await prepare(context as Ctx, [data.closerId, data.sdrId]);
+    const closedAt = saleDateIso(data.saleDate);
+    if (!closedAt) throw new Error("A data da venda tem de ser entre 2024 e hoje.");
+    const plan = installmentPlan(data.amountCents, data.cycles);
+    if (data.cycles > 1 && !data.email) throw new Error("Numa venda parcelada preciso do email do cliente, para a assinatura ficar em Recorrentes.");
     // A mesma venda registada duas vezes (dois cliques, ou duas pessoas): trava no mesmo dia.
     const dayAgo = new Date(Date.now() - 86400_000).toISOString();
-    const { data: recent } = await db.from("leads").select("nome, sale_amount_cents").eq("status", "fechou").is("sale_payment_id", null).eq("sale_amount_cents", data.amountCents).gte("sale_closed_at", dayAgo).limit(50);
+    const { data: recent } = await db.from("leads").select("nome").eq("status", "fechou").is("sale_payment_id", null).eq("sale_amount_cents", plan.perCents).gte("updated_at", dayAgo).limit(50);
     if (((recent ?? []) as { nome: string | null }[]).some(l => foldName(l.nome) === foldName(data.name))) throw new Error("Esta venda já foi registada hoje com este nome e este valor.");
-    const found = await findLead(db, { name: data.name, email: data.email, phone: data.phone });
-    if (found.lead) {
-      const { findPaidSaleForLead } = await import("@/lib/aplicacao/lead-paid-sale");
-      const paid = await findPaidSaleForLead(db, { id: found.lead.id, email: found.lead.email, whatsapp: found.lead.whatsapp });
-      if (paid) {
-        const { data: payment } = await db.from("mmpay_payments").select(PAYMENT_COLS).eq("id", paid.id).maybeSingle();
-        if (payment?.status === "paid") return registerPayment(db, context.userId, payment, { closerId: data.closerId, sdrId: data.sdrId }, found.lead);
-      }
-      const sdrId = data.sdrId ?? found.lead.call_scheduled_by ?? null;
-      const closerId = data.closerId ?? (found.lead.call_scheduled_by && found.lead.responsavel_id ? found.lead.responsavel_id : null);
-      const moved = await closeLead(db, found.lead, { amountCents: data.amountCents, paymentId: null, closerId, sdrId: data.sdrId, actorId: context.userId });
-      if (!moved) throw new Error("Este lead acabou de ser fechado por outra pessoa. Atualiza a página.");
-      await log(db, context.userId, { type: "lead", id: found.lead.id }, { closer_id: closerId, sdr_id: sdrId, amount_cents: data.amountCents, matched_by: found.by, manual: true });
-      return { ok: true, leadName: found.lead.nome, leadMoved: true, leadCreated: false, ambiguous: 0, usedPayment: false };
+    // Se o cliente pagou pelo MMpay, a venda regista-se na lista de pagamentos, para não contar duas vezes.
+    const contact: string[] = [];
+    if (data.email) contact.push(`email.ilike.${data.email.replace(/[,()%*\\]/g, "")}`);
+    if (phoneKey(data.phone)) contact.push(`phone.ilike.%${phoneKey(data.phone)}`);
+    if (contact.length) {
+      const since = new Date(Date.now() - 60 * 86400_000).toISOString();
+      const { data: paid } = await db.from("mmpay_payments").select("amount_cents, paid_at, sale_channel").eq("status", "paid").gte("created_at", since).or(contact.join(",")).limit(20);
+      const same = ((paid ?? []) as { amount_cents: number; paid_at: string | null; sale_channel: string | null }[]).find(p => p.amount_cents === plan.perCents || p.amount_cents === data.amountCents);
+      if (same) throw new Error(same.sale_channel === "closer"
+        ? "Este cliente já tem um pagamento MMpay deste valor nas vendas do Comercial. Não registei outra vez."
+        : "Este cliente tem um pagamento MMpay deste valor. Regista-o na lista \"Pagamentos MMpay por registar\", em baixo, para a venda não contar duas vezes.");
     }
-    const now = new Date().toISOString();
-    const row: Record<string, unknown> = {
-      nome: data.name, email: data.email, whatsapp: data.phone, status: "fechou", utm_source: "manual",
-      sale_amount_cents: data.amountCents, sale_closed_by: data.closerId, sale_closed_at: now, call_scheduled_by: data.sdrId,
+    const found = await findLead(db, { name: data.name, email: data.email, phone: data.phone });
+    const leadId = found.lead?.id ?? crypto.randomUUID();
+    const sdrId = data.sdrId ?? found.lead?.call_scheduled_by ?? null;
+    const closerId = data.closerId ?? (found.lead?.call_scheduled_by && found.lead.responsavel_id ? found.lead.responsavel_id : null);
+    // Parcelada: primeiro a assinatura (1.ª prestação já paga na data da venda); se o lead falhar a seguir, desfaz-se.
+    let subscriptionId: string | null = null;
+    if (data.cycles > 1) {
+      const { createManualSubscription } = await import("@/lib/billing/mmpay-subscriptions.server");
+      subscriptionId = (await createManualSubscription({
+        name: data.name, email: data.email!, phone: data.phone, productTitle: data.product, amountCents: plan.perCents,
+        interval: "month", totalCycles: data.cycles, paidCycles: 1, startedAt: new Date(closedAt), code: manualLeadCode(leadId),
+      })).id;
+    }
+    const undo = async () => {
+      if (!subscriptionId) return;
+      await db.from("mmpay_subscription_charges").delete().eq("subscription_id", subscriptionId).then(() => null, () => null);
+      await db.from("mmpay_subscriptions").delete().eq("id", subscriptionId).then(() => null, () => null);
     };
-    if (data.closerId) { row.responsavel_id = data.closerId; row.responsavel = await displayName(db, data.closerId); }
-    const { data: created, error } = await db.from("leads").insert(row as never).select("id").single();
-    if (error || !created) throw new Error("Não foi possível registar a venda.");
-    await log(db, context.userId, { type: "lead", id: created.id }, { closer_id: data.closerId, sdr_id: data.sdrId, amount_cents: data.amountCents, manual: true, created: true });
-    return { ok: true, leadName: data.name, leadMoved: false, leadCreated: true, ambiguous: found.ambiguous, usedPayment: false };
+    try {
+      if (found.lead) {
+        const moved = await closeLead(db, found.lead, { amountCents: plan.perCents, paymentId: null, closerId, sdrId: data.sdrId, actorId: context.userId, closedAt, email: data.email, phone: data.phone });
+        if (!moved) throw new Error("Este lead acabou de ser fechado por outra pessoa. Atualiza a página.");
+      } else {
+        const row: Record<string, unknown> = {
+          id: leadId, nome: data.name, email: data.email, whatsapp: data.phone, status: "fechou", utm_source: "manual",
+          sale_amount_cents: plan.perCents, sale_closed_by: closerId, sale_closed_at: closedAt, call_scheduled_by: data.sdrId,
+        };
+        if (closerId) { row.responsavel_id = closerId; row.responsavel = await displayName(db, closerId); }
+        const { error } = await db.from("leads").insert(row as never);
+        if (error) throw new Error("Não foi possível registar a venda.");
+      }
+    } catch (e) { await undo(); throw e; }
+    await log(db, context.userId, { type: "lead", id: leadId }, {
+      closer_id: closerId, sdr_id: sdrId, product: data.product, method: data.method, amount_cents: plan.perCents, total_cents: plan.totalCents,
+      cycles: data.cycles, sale_date: data.saleDate, subscription_id: subscriptionId, matched_by: found.lead ? found.by : null, created: !found.lead, manual: true,
+    });
+    return { ok: true, leadName: found.lead?.nome ?? data.name, leadMoved: Boolean(found.lead), leadCreated: !found.lead, ambiguous: found.lead ? 0 : found.ambiguous, usedPayment: false };
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultPeople, nameSearchPatterns, parseEuros, pickLead, type LeadCandidate } from "./register-sale-rules";
+import { defaultPeople, installmentPlan, isRecovery, leadOfManualCode, manualLeadCode, nameSearchPatterns, parseEuros, pickLead, saleDateIso, type LeadCandidate } from "./register-sale-rules";
 
 const lead = (over: Partial<LeadCandidate>): LeadCandidate => ({ id: "l1", nome: "João Pedro", email: "joao@exemplo.test", whatsapp: "+351 910 000 001", status: "call_marcada", created_at: "2026-12-01T10:00:00Z", ...over });
 
@@ -52,5 +52,32 @@ describe("registar venda: quem fica escolhido e o valor", () => {
     expect(parseEuros("65.67")).toBe(6567);
     expect(parseEuros("0")).toBeNull();
     expect(parseEuros("abc")).toBeNull();
+  });
+});
+
+describe("registar venda: parcelado, recuperação e data", () => {
+  it("divide o total em prestações iguais", () => {
+    expect(installmentPlan(50000, 2)).toEqual({ perCents: 25000, totalCents: 50000 });
+    expect(installmentPlan(49700, 1)).toEqual({ perCents: 49700, totalCents: 49700 });
+    expect(installmentPlan(100000, 3)).toEqual({ perCents: 33333, totalCents: 99999 });
+  });
+  it("o código da assinatura leva ao lead da venda", () => {
+    expect(leadOfManualCode(manualLeadCode("abc"))).toBe("abc");
+    expect(leadOfManualCode("manual-123")).toBeNull();
+    expect(leadOfManualCode(null)).toBeNull();
+  });
+  it("venda de quem é só suporte é recuperação", () => {
+    const staff = [{ id: "d", kind: "suporte" as const }, { id: "c", kind: "closer" as const }, { id: "j", kind: "sdr" as const }];
+    expect(isRecovery(staff, "d")).toBe(true);
+    expect(isRecovery(staff, "c")).toBe(false);
+    expect(isRecovery(staff, null)).toBe(false);
+  });
+  it("a data da venda é um dia válido, de 2024 até hoje", () => {
+    const now = new Date("2026-12-16T12:00:00Z");
+    expect(saleDateIso("2026-12-16", now)).toBe("2026-12-16T12:00:00.000Z");
+    expect(saleDateIso("2026-11-03", now)).toBe("2026-11-03T12:00:00.000Z");
+    expect(saleDateIso("2026-12-25", now)).toBeNull();
+    expect(saleDateIso("2023-05-01", now)).toBeNull();
+    expect(saleDateIso("2026-02-30", now)).toBeNull();
   });
 });

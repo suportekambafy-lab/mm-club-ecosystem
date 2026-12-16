@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { StaffKind } from "./register-sale-rules";
 import { isCommercial, totalsByOrigin } from "./commercial-scope-rules";
 
 /**
@@ -29,9 +30,15 @@ export const listCommercialSales = createServerFn({ method: "GET" })
     return {
       totals: totalsByOrigin(rows),
       sales: rows.map(r => ({ ...r, counts: isCommercial(r.origin), seller: nameOf(r.sellerId), sdr: nameOf(r.sdrId ?? null), contacted: nameOf(r.contactedBy) })).sort((a, b) => b.at.localeCompare(a.at)),
-      staff: staffIds.map(id => ({ id, name: nameOf(id) ?? "Membro" })).sort((a, b) => a.name.localeCompare(b.name, "pt")),
+      staff: staffIds.map(id => ({ id, name: nameOf(id) ?? "Membro", kind: staffKind((roles.data ?? []) as { user_id: string; role: string }[], id) })).sort((a, b) => a.name.localeCompare(b.name, "pt")),
     };
   });
+
+/** Closer, SDR, ou suporte quando não tem cargo de vendas (faz recuperação de vendas). */
+function staffKind(roles: { user_id: string; role: string }[], id: string): StaffKind {
+  const mine = roles.filter(r => r.user_id === id).map(r => r.role);
+  return mine.includes("closer") ? "closer" : mine.includes("sdr") ? "sdr" : "suporte";
+}
 
 /**
  * O super admin corrige se um pagamento MMpay conta para o Comercial.

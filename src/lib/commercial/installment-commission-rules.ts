@@ -74,3 +74,24 @@ export function subscriptionOwners(input: { payment: { sale_channel: string | nu
     sdrId: (closedLead ?? emailLead)?.call_scheduled_by ?? null,
   };
 }
+
+/**
+ * Comissão das vendas do Comercial que ficam só no pagamento MMpay, sem lead fechado no Kanban (é o caso da
+ * recuperação de vendas do suporte: Victor, 16/12/2026). Não há lead onde a comissão fique gravada, por isso
+ * calcula-se na leitura: a regra atual de quem vendeu (e do SDR, se houver e for outra pessoa) sobre o que
+ * entrou na venda. As prestações seguintes continuam em installmentCommissions.
+ */
+export type PaymentSale = { id: string; kind: string; at: string; commercial: boolean; byLead: boolean; firstCents: number; sellerId: string | null; sdrId: string | null };
+export function paymentSaleCommissions(sales: PaymentSale[], rules: Record<string, CommissionRule>, eurBrlRate: number): { saleId: string; at: string; personId: string; role: "closer" | "sdr"; cents: number; currency: string }[] {
+  const out: { saleId: string; at: string; personId: string; role: "closer" | "sdr"; cents: number; currency: string }[] = [];
+  for (const s of sales) {
+    if (s.kind !== "mmpay" || !s.commercial || s.byLead) continue;
+    const people: [string | null, "closer" | "sdr"][] = [[s.sellerId, "closer"], [s.sdrId && s.sdrId !== s.sellerId ? s.sdrId : null, "sdr"]];
+    for (const [personId, role] of people) {
+      const rule = personId ? rules[personId] ?? null : null;
+      if (!personId || !rule) continue;
+      out.push({ saleId: s.id, at: s.at, personId, role, cents: commissionFor(rule, s.firstCents, eurBrlRate), currency: rule.currency });
+    }
+  }
+  return out;
+}

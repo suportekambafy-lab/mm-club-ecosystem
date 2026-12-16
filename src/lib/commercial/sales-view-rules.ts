@@ -57,7 +57,8 @@ type SaleLike = { kind: string; cents: number; grossCents: number; method: strin
 export type PayKind = "avista" | "recorrente" | "manual";
 /** À vista, recorrente (plano parcelado ou assinatura) ou venda registada à mão (lead fechado sem pagamento MMpay). */
 export function payKind(s: SaleLike): PayKind {
-  if (s.kind === "lead") return "manual";
+  // Venda registada à mão: com plano é recorrente, com forma de pagamento é à vista; sem nada, é um fecho antigo no Kanban.
+  if (s.kind === "lead" && !s.plan && !s.method) return "manual";
   return s.plan ? "recorrente" : "avista";
 }
 export const PAY_KIND_LABEL: Record<PayKind, string> = { avista: "À vista", recorrente: "Recorrente", manual: "Registada à mão" };
@@ -72,7 +73,7 @@ export function methodLabel(method: string | null): string {
 export function payLabel(s: SaleLike): string {
   const kind = payKind(s);
   if (kind === "manual") return PAY_KIND_LABEL.manual;
-  const method = methodLabel(s.method) || (kind === "recorrente" ? "Cartão" : "");
+  const method = methodLabel(s.method) || (kind === "recorrente" && s.kind !== "lead" ? "Cartão" : "");
   const head = kind === "recorrente" ? `Recorrente ${s.plan!.paid}/${s.plan!.cycles ?? "…"}` : "À vista";
   return method ? `${head} · ${method}` : head;
 }
