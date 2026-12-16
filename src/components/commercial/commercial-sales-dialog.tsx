@@ -41,7 +41,7 @@ export function CommercialSalesList({ range, enabled = true, intro, className }:
     setBusy(paymentId);
     try {
       await setFn({ data: { paymentId, commercial, sellerId } });
-      await Promise.all(["commercial-sales-list", "commercial-monthly-goal", "commercial-revenue-daily", "commercial-revenue-range", "commercial-sales-by-channel"].map(k => qc.invalidateQueries({ queryKey: [k] })));
+      for (const k of ["commercial-sales-list", "commercial-monthly-goal", "commercial-revenue-daily", "commercial-revenue-range", "commercial-sales-by-channel"]) void qc.invalidateQueries({ queryKey: [k] });
       toast.success(commercial ? "Venda passou a contar no Comercial." : "Venda saiu do Comercial.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível guardar.");

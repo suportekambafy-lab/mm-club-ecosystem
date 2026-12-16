@@ -269,15 +269,17 @@ export const recurringCashflowReport = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ fromIso: z.string().datetime(), toIso: z.string().datetime() }).parse(d))
   .handler(async ({ context, data }) => {
+    const { stopwatch } = await import("@/lib/perf.server");
+    const sw = stopwatch("recurringCashflowReport");
     const { assertSalesReader } = await import("./super-admin");
-    await assertSalesReader(context);
+    await sw.time("permission", assertSalesReader(context));
     const db = await adminDb();
-    const { data: subs, error } = await db.from("mmpay_subscriptions")
+    const { data: subs, error } = await sw.time<any>("subs", db.from("mmpay_subscriptions")
       .select("id, viva_initial_order_code, customer_email, customer_name, product_title, started_at, status, next_charge_at, amount_cents, total_cycles, charges_count")
-      .lt("started_at", data.toIso).order("created_at", { ascending: false }).limit(1000);
+      .lt("started_at", data.toIso).order("created_at", { ascending: false }).limit(1000));
     if (error) throw new Error("Não foi possível consultar os recorrentes.");
     const { resolveSubscriptionOwners } = await import("./installment-commissions.server");
-    const owners = await resolveSubscriptionOwners((subs ?? []) as { id: string; viva_initial_order_code: string | null; customer_email: string | null }[]);
+    const owners = await sw.time("owners", resolveSubscriptionOwners((subs ?? []) as { id: string; viva_initial_order_code: string | null; customer_email: string | null }[]));
     // Só as assinaturas do Comercial (com responsável, lead fechado ou marcadas como do Comercial).
     const commercial = ((subs ?? []) as any[]).filter(s => owners.get(s.id)?.commercial);
     const ids = commercial.map(s => s.id as string);
@@ -294,6 +296,7 @@ export const recurringCashflowReport = createServerFn({ method: "GET" })
       charges.map(c => ({ subscriptionId: c.subscription_id, at: c.finished_at, cents: c.amount_cents, cycle: c.cycle_number })),
       data.fromIso, data.toIso,
     );
+    sw.done(`subs=${(subs ?? []).length}`);
     const people = [...new Set(flow.items.map(i => owners.get(i.subscriptionId)?.closerId).filter((v): v is string => Boolean(v)))];
     const { data: profiles } = people.length ? await db.from("profiles").select("id, display_name").in("id", people) : { data: [] };
     const subById = new Map(commercial.map(s => [s.id as string, s]));

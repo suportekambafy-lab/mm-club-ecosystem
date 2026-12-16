@@ -13,20 +13,23 @@ export const listCommercialSales = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object({ fromIso: z.string().datetime(), toIso: z.string().datetime() }).parse(d))
   .handler(async ({ context, data }) => {
     // Leitura: acesso total ou suporte. Alterar vendas (setSaleCommercial) continua a pedir acesso total.
+    const { stopwatch } = await import("@/lib/perf.server");
+    const sw = stopwatch("listCommercialSales");
     const { assertSalesReader } = await import("./super-admin");
-    await assertSalesReader(context);
+    await sw.time("permission", assertSalesReader(context));
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const { loadSales } = await import("./commercial-sales.server");
     const [rows, roles, agents] = await Promise.all([
-      loadSales(data.fromIso, data.toIso),
+      sw.time("loadSales", loadSales(data.fromIso, data.toIso)),
       db.from("user_roles").select("user_id, role").in("role", ["sdr", "closer"]),
       (db as any).from("support_agents").select("user_id").eq("active", true),
     ]);
     // Quem pode ser responsável por uma venda: SDR, closers e o suporte ativo (recuperação de vendas).
     const staffIds = [...new Set([...((roles.data ?? []) as { user_id: string }[]), ...((agents.data ?? []) as { user_id: string }[])].map(r => r.user_id))];
     const ids = [...new Set([...staffIds, ...rows.flatMap(r => [r.sellerId, r.contactedBy, r.sdrId ?? null]).filter((v): v is string => Boolean(v))])];
-    const { data: profiles } = ids.length ? await db.from("profiles").select("id, display_name").in("id", ids) : { data: [] as { id: string; display_name: string | null }[] };
+    const { data: profiles } = ids.length ? await sw.time("profiles", db.from("profiles").select("id, display_name").in("id", ids)) : { data: [] as { id: string; display_name: string | null }[] };
     const nameOf = (id: string | null) => (id ? (profiles ?? []).find(p => p.id === id)?.display_name ?? "Membro" : null);
+    sw.done();
     return {
       totals: totalsByOrigin(rows),
       sales: rows.map(r => ({ ...r, counts: isCommercial(r.origin), seller: nameOf(r.sellerId), sdr: nameOf(r.sdrId ?? null), contacted: nameOf(r.contactedBy) })).sort((a, b) => b.at.localeCompare(a.at)),

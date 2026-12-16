@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { stopwatch } from "@/lib/perf.server";
 import { leadOfManualCode, manualLeadCode } from "./register-sale-rules";
 import { isCommercial, contractCents, normalizeEmail, paymentOrigin, recoveryFor, saleCountsAt, type RecoveryContact, type SaleOrigin } from "./commercial-scope-rules";
 
@@ -123,15 +124,16 @@ export type SalesDetail = "full" | "names" | "totals";
 export async function loadSales(from: string, to: string, opts: { detail?: SalesDetail } = {}): Promise<SaleRow[]> {
   const detail = opts.detail ?? "full";
   const db = supabaseAdmin as any;
+  const sw = stopwatch(`loadSales:${detail}`);
   const [paidInRange, closedLeads, charges] = await Promise.all([
-    collect<any>((o, l) => db.from("mmpay_payments").select(PAYMENT_COLS).eq("status", "paid")
-      .gte("paid_at", from).lt("paid_at", to).order("id").range(o, o + l - 1)),
-    collect<any>((o, l) => db.from("leads")
+    sw.time("payments", collect<any>((o, l) => db.from("mmpay_payments").select(PAYMENT_COLS).eq("status", "paid")
+      .gte("paid_at", from).lt("paid_at", to).order("id").range(o, o + l - 1))),
+    sw.time("closedLeads", collect<any>((o, l) => db.from("leads")
       .select("id, nome, email, whatsapp, sale_amount_cents, sale_closed_at, sale_closed_by, sale_payment_id, call_scheduled_by").eq("status", "fechou")
-      .gte("sale_closed_at", from).lt("sale_closed_at", to).order("id").range(o, o + l - 1)),
-    collect<any>((o, l) => db.from("mmpay_subscription_charges")
+      .gte("sale_closed_at", from).lt("sale_closed_at", to).order("id").range(o, o + l - 1))),
+    sw.time("charges", collect<any>((o, l) => db.from("mmpay_subscription_charges")
       .select("id, amount_cents, finished_at, cycle_number, subscription_id, mmpay_subscriptions(customer_name, customer_email, customer_phone, product_title, viva_initial_order_code)").eq("status", "paid").gt("cycle_number", 1)
-      .gte("finished_at", from).lt("finished_at", to).order("id").range(o, o + l - 1)),
+      .gte("finished_at", from).lt("finished_at", to).order("id").range(o, o + l - 1))),
   ]);
 
   // Pagamentos do intervalo que já pertencem a um lead fechado: contam como venda do Comercial.
@@ -142,12 +144,12 @@ export async function loadSales(from: string, to: string, opts: { detail?: Sales
   const missing = [...leadOfPayment.keys()].filter(id => !known.has(id));
   // Estas consultas não dependem umas das outras: correm ao mesmo tempo em vez de uma depois da outra.
   const firstCodes = [...new Set(charges.map(c => c.mmpay_subscriptions?.viva_initial_order_code).filter(Boolean).map((c: string) => `vvo_${c}`))];
-  const firstPaymentsP = byChunks<any>(firstCodes, chunk => db.from("mmpay_payments").select("id, sale_channel, stripe_session_id").in("stripe_session_id", chunk))
-    .then(async fp => ({ fp, leads: await byChunks<any>(fp.map(p => p.id), chunk => db.from("leads").select("sale_payment_id").eq("status", "fechou").in("sale_payment_id", chunk)) }));
+  const firstPaymentsP = sw.time("firstPayments", byChunks<any>(firstCodes, chunk => db.from("mmpay_payments").select("id, sale_channel, stripe_session_id").in("stripe_session_id", chunk))
+    .then(async fp => ({ fp, leads: await byChunks<any>(fp.map(p => p.id), chunk => db.from("leads").select("sale_payment_id").eq("status", "fechou").in("sale_payment_id", chunk)) })));
   const [otherLeads, missingPayments] = await Promise.all([
-    byChunks<any>(paidInRange.map(p => p.id).filter(id => !leadOfPayment.has(id)), chunk =>
-      db.from("leads").select("id, nome, email, whatsapp, sale_amount_cents, sale_closed_at, sale_closed_by, sale_payment_id, call_scheduled_by").eq("status", "fechou").not("sale_closed_at", "is", null).in("sale_payment_id", chunk)),
-    byChunks<any>(missing, chunk => db.from("mmpay_payments").select(PAYMENT_COLS).in("id", chunk)),
+    sw.time(`otherLeads(${paidInRange.length})`, byChunks<any>(paidInRange.map(p => p.id).filter(id => !leadOfPayment.has(id)), chunk =>
+      db.from("leads").select("id, nome, email, whatsapp, sale_amount_cents, sale_closed_at, sale_closed_by, sale_payment_id, call_scheduled_by").eq("status", "fechou").not("sale_closed_at", "is", null).in("sale_payment_id", chunk))),
+    sw.time("missingPayments", byChunks<any>(missing, chunk => db.from("mmpay_payments").select(PAYMENT_COLS).in("id", chunk))),
   ]);
   const closedElsewhere = new Set(otherLeads.map(l => l.sale_payment_id as string));
   for (const p of missingPayments) known.set(p.id, p);
@@ -168,14 +170,14 @@ export async function loadSales(from: string, to: string, opts: { detail?: Sales
   // Vendas registadas à mão (lead fechado sem pagamento MMpay): se forem parceladas, a assinatura tem o código do lead.
   const manualLeadIds = leadSales.filter(s => !s.payment).map(s => s.lead.id as string);
   const codes = [...new Set([...salePayments.map(orderCode), ...manualLeadIds.map(manualLeadCode), ...charges.map(c => c.mmpay_subscriptions?.viva_initial_order_code ?? null)].filter((v): v is string => Boolean(v)))];
-  const manualDetailsP = detail === "full" && manualLeadIds.length ? loadManualSaleDetails(manualLeadIds) : Promise.resolve(new Map<string, { product: string | null; method: string | null }>());
+  const manualDetailsP = detail === "full" && manualLeadIds.length ? sw.time("manualDetails", loadManualSaleDetails(manualLeadIds)) : Promise.resolve(new Map<string, { product: string | null; method: string | null }>());
   // Contactos de recuperação: só como pista ao lado de cada pagamento (não é preciso nos totais).
   const emails = detail === "full" ? [...new Set(salePayments.map(p => normalizeEmail(p.email)).filter(Boolean))] : [];
-  const contactsP = byChunks<any>(emails, chunk => db.from("checkout_recovery").select("email, outcome, contacted_by, contacted_at").in("email", chunk));
-  const subsP = byChunks<any>(codes, chunk => db.from("mmpay_subscriptions")
+  const contactsP = sw.time(`contacts(${emails.length})`, byChunks<any>(emails, chunk => db.from("checkout_recovery").select("email, outcome, contacted_by, contacted_at").in("email", chunk)));
+  const subsP = sw.time(`subs(${codes.length})`, byChunks<any>(codes, chunk => db.from("mmpay_subscriptions")
     .select("id, viva_initial_order_code, amount_cents, total_amount_cents, total_cycles, installment_schedule_cents, next_charge_at, status, product_title").in("viva_initial_order_code", chunk))
     .then(async subs => ({ subs, laterCharges: await byChunks<any>(subs.map(s => s.id), chunk => db.from("mmpay_subscription_charges")
-      .select("subscription_id, amount_cents").eq("status", "paid").gt("cycle_number", 1).in("subscription_id", chunk)) }));
+      .select("subscription_id, amount_cents").eq("status", "paid").gt("cycle_number", 1).in("subscription_id", chunk)) })));
   const [{ subs, laterCharges }, contactRows, { fp: firstPayments, leads: firstLeads }, manualDetails] = await Promise.all([subsP, contactsP, firstPaymentsP, manualDetailsP]);
   const subByCode = new Map<string, any>(subs.map(s => [s.viva_initial_order_code, s]));
   const later = new Map<string, { count: number; cents: number }>();
@@ -237,11 +239,11 @@ export async function loadSales(from: string, to: string, opts: { detail?: Sales
     })),
   ];
 
-  if (detail === "totals") return rows;
+  if (detail === "totals") { sw.done(`rows=${rows.length}`); return rows; }
   const enrich: Promise<void>[] = [];
   // Venda do Comercial marcada no pagamento (sem lead fechado): o lead com o mesmo email dá o SDR e o atalho para o abrir.
   const loose = detail === "full" ? rows.filter(r => r.kind === "mmpay" && r.origin === "closer" && !r.byLead && r.email).slice(0, 60) : [];
-  if (loose.length) enrich.push((async () => {
+  if (loose.length) enrich.push(sw.time(`looseLeads(${loose.length})`, (async () => {
     const cleaned = [...new Set(loose.map(r => normalizeEmail(r.email).replace(/[,()%*]/g, "")).filter(Boolean))];
     const { data } = await db.from("leads").select("id, email, call_scheduled_by, created_at").neq("status", "incompleto")
       .or(cleaned.map(e => `email.ilike.${e}`).join(",")).order("created_at", { ascending: false }).limit(300);
@@ -252,23 +254,24 @@ export async function loadSales(from: string, to: string, opts: { detail?: Sales
       if (!lead) continue;
       r.leadId ??= lead.id; r.sdrId ??= lead.call_scheduled_by ?? null;
     }
-  })());
+  })()));
 
   // Venda sem lead no Kanban (recuperação, venda direta registada): o SDR escolhido à mão vem do registo de ações.
   // Procura-se já (em paralelo), mas só se aplica às que continuam sem lead depois do passo acima.
   const noLeadCandidates = detail === "full" ? rows.filter(r => r.kind === "mmpay" && isCommercial(r.origin) && !r.leadId) : [];
   let picked = new Map<string, string | null>();
-  if (noLeadCandidates.length) enrich.push(loadSdrOverrides(noLeadCandidates.map(r => r.id)).then(m => { picked = m; }));
+  if (noLeadCandidates.length) enrich.push(sw.time("sdrOverrides", loadSdrOverrides(noLeadCandidates.map(r => r.id)).then(m => { picked = m; })));
 
   // Pagamento sem nome (ex.: link externo): usa o nome do lead com o mesmo email.
   const nameless = rows.filter(r => !r.buyer && r.email).slice(0, 40);
-  if (nameless.length) enrich.push((async () => {
+  if (nameless.length) enrich.push(sw.time(`nameless(${nameless.length})`, (async () => {
     const { data } = await db.from("leads").select("nome, email").not("nome", "is", null)
       .or(nameless.map(r => `email.ilike.${normalizeEmail(r.email).replace(/[,()%*]/g, "")}`).join(","));
     const names = new Map<string, string>(((data ?? []) as { nome: string; email: string | null }[]).map(l => [normalizeEmail(l.email), l.nome]));
     for (const r of nameless) r.buyer = names.get(normalizeEmail(r.email)) ?? null;
-  })());
+  })()));
   await Promise.all(enrich);
+  sw.done(`rows=${rows.length}`);
   for (const r of noLeadCandidates) if (!r.leadId && picked.has(r.id)) r.sdrId = picked.get(r.id) ?? null;
   return rows;
 }

@@ -33,12 +33,15 @@ async function goalsFor(db: any, monthKey: string) {
 export const monthlyGoalProgress = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertSuper(context);
+    const { stopwatch } = await import("@/lib/perf.server");
+    const sw = stopwatch("monthlyGoalProgress");
+    await sw.time("permission", assertSuper(context));
     const now = new Date();
     const window = monthlyWindow(now);
     const from = previousMonthWindow(now).startIso, to = window.endIso;
     const { loadSales, loadReceived } = await import("./commercial-sales.server");
-    const [rows, received, goals] = await Promise.all([loadSales(from, to), loadReceived(window.startIso, window.endIso), goalsFor(context.supabase, window.monthKey)]);
+    const [rows, received, goals] = await Promise.all([sw.time("loadSales", loadSales(from, to)), sw.time("received", loadReceived(window.startIso, window.endIso)), sw.time("goals", goalsFor(context.supabase, window.monthKey))]);
+    sw.done();
 
     const month = totalsByOrigin(rows.filter(r => r.at >= window.startIso && r.at < window.endIso));
     const revenueCents = month.commercialCents;

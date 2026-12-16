@@ -1,5 +1,6 @@
 /** Comissão das prestações: leitura das cobranças pagas e de quem é cada assinatura. Só para o servidor. */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { stopwatch } from "@/lib/perf.server";
 import { isManualSubscription } from "@/lib/mmpay/subscription-rules";
 import type { CommissionRule } from "./commission-rules";
 import { normalizeEmail } from "./commercial-scope-rules";
@@ -24,20 +25,21 @@ export async function resolveSubscriptionOwners(subs: SubRef[]): Promise<Map<str
   const db = supabaseAdmin as any;
   const out = new Map<string, SubscriptionOwners>();
   if (!subs.length) return out;
+  const sw = stopwatch(`subscriptionOwners(${subs.length})`);
   const codeOf = (s: SubRef) => (s.viva_initial_order_code && !isManualSubscription(s.viva_initial_order_code) ? s.viva_initial_order_code : null);
   const codes = [...new Set(subs.map(codeOf).filter((v): v is string => Boolean(v)))];
-  const payments = await byChunks<any>(codes.map(c => `vvo_${c}`), chunk => db.from("mmpay_payments").select("id, sale_channel, seller_id, stripe_session_id").in("stripe_session_id", chunk));
+  const payments = await sw.time("payments", byChunks<any>(codes.map(c => `vvo_${c}`), chunk => db.from("mmpay_payments").select("id, sale_channel, seller_id, stripe_session_id").in("stripe_session_id", chunk)));
   const paymentByCode = new Map<string, any>(payments.map(p => [String(p.stripe_session_id).slice(4), p]));
   const { loadSdrOverrides } = await import("./commercial-sales.server");
-  const pickedSdr = await loadSdrOverrides(payments.map(p => p.id as string));
-  const closedLeads = await byChunks<any>(payments.map(p => p.id), chunk => db.from("leads").select("sale_payment_id, status, sale_closed_by, call_scheduled_by").eq("status", "fechou").in("sale_payment_id", chunk));
+  const pickedSdr = await sw.time("sdrOverrides", loadSdrOverrides(payments.map(p => p.id as string)));
+  const closedLeads = await sw.time("closedLeads", byChunks<any>(payments.map(p => p.id), chunk => db.from("leads").select("sale_payment_id, status, sale_closed_by, call_scheduled_by").eq("status", "fechou").in("sale_payment_id", chunk)));
   const closedByPayment = new Map<string, any>(closedLeads.map(l => [l.sale_payment_id, l]));
   // Lead com o mesmo email: fechado primeiro, senão o mais recente.
   const emails = [...new Set(subs.map(s => normalizeEmail(s.customer_email).replace(/[,()%*]/g, "")).filter(Boolean))];
   const emailLeads = new Map<string, any>();
   for (let i = 0; i < emails.length; i += 40) {
-    const { data, error } = await db.from("leads").select("email, status, sale_closed_by, call_scheduled_by, created_at").neq("status", "incompleto")
-      .or(emails.slice(i, i + 40).map(e => `email.ilike.${e}`).join(",")).order("created_at", { ascending: false }).limit(1000);
+    const { data, error } = await sw.time<any>("emailLeads", db.from("leads").select("email, status, sale_closed_by, call_scheduled_by, created_at").neq("status", "incompleto")
+      .or(emails.slice(i, i + 40).map(e => `email.ilike.${e}`).join(",")).order("created_at", { ascending: false }).limit(1000));
     if (error) throw new Error("Não foi possível consultar as comissões das prestações.");
     for (const l of (data ?? []) as any[]) {
       const e = normalizeEmail(l.email);
@@ -67,6 +69,7 @@ export async function resolveSubscriptionOwners(subs: SubRef[]): Promise<Map<str
     const sdrId = !closedLead && !emailLead && payment && owners.commercial && pickedSdr.has(payment.id) ? pickedSdr.get(payment.id) ?? null : owners.sdrId;
     out.set(s.id, { ...owners, sdrId, byLead: Boolean(closedLead), hasPayment: Boolean(payment) });
   }
+  sw.done(`emails=${emails.length}`);
   return out;
 }
 

@@ -351,7 +351,8 @@ function SaleDetail({ sale, staff, onClose, readOnly = false, canOpenLead = !rea
   // Só se exige o formulário completo quando a venda em si muda; trocar quem vendeu ou a nota não precisa dele.
   const missing = !manual || !f || !saleChanged ? null : f.plan === "recorrente" && !f.email.trim() ? "Uma venda recorrente precisa do email do cliente." : f.name.trim().length < 3 ? "Escreve o nome do cliente." : f.product.trim().length < 2 ? "Escolhe o produto." : !amountCents ? "Escreve o valor total." : !f.date ? "Escolhe a data." : null;
   const close = () => { if (!busy) onClose(); };
-  async function refresh() { await Promise.all(DETAIL_KEYS.map(k => qc.invalidateQueries({ queryKey: [k] }))); await qc.invalidateQueries({ queryKey: ["commercial-sale-note", saleKey] }); }
+  // Não se espera pelo recarregamento das listas (demora segundos): a ficha fecha logo e os números atualizam por trás.
+  function refresh() { for (const k of DETAIL_KEYS) void qc.invalidateQueries({ queryKey: [k] }); void qc.invalidateQueries({ queryKey: ["commercial-sale-note", saleKey] }); }
   async function save() {
     if (!sale || !f || missing) return;
     setBusy(true);
@@ -359,7 +360,7 @@ function SaleDetail({ sale, staff, onClose, readOnly = false, canOpenLead = !rea
       if (manual && saleChanged) await updateFn({ data: { leadId: sale.id, name: f.name.trim(), email: f.email.trim() !== initial!.email ? f.email.trim() || null : null, phone: f.phone.trim() !== initial!.phone ? f.phone.trim() || null : null, product: f.product.trim(), amountCents: amountCents!, saleDate: f.date, cycles, method: f.method, closerId: f.closerId || null, sdrId: sdrToSave || null } });
       else if (peopleChanged) await peopleFn({ data: { kind: sale.kind as "lead" | "mmpay", id: sale.id, closerId: f.closerId || null, sdrId: sdrToSave || null } });
       if (noteChanged) await noteFn({ data: { kind: sale.kind as "lead" | "mmpay", id: sale.id, note: noteText.trim() } });
-      await refresh();
+      refresh();
       toast.success("Alterações guardadas."); onClose();
     } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível guardar."); }
     finally { setBusy(false); }
@@ -369,7 +370,7 @@ function SaleDetail({ sale, staff, onClose, readOnly = false, canOpenLead = !rea
     setBusy(true);
     try {
       await removeFn({ data: { leadId: sale.id } });
-      await refresh();
+      refresh();
       toast.success("Venda excluída."); onClose();
     } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível excluir a venda."); }
     finally { setBusy(false); }
@@ -486,7 +487,8 @@ export function RegisterSaleButton({ me }: { me: SaleRegistrant }) {
   const SMALL = "h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-2 text-xs";
 
   async function done(result: RegisterResult, extra = "") {
-    await Promise.all([...SALES_KEYS, "aplicacao-leads", "commercial-my-sales", "mmpay-subs", "commercial-recurring-people", "commercial-recurring-cashflow"].map(k => qc.invalidateQueries({ queryKey: [k] })));
+    // As listas atualizam por trás; não se fica à espera delas para dizer que a venda ficou registada.
+    for (const k of [...SALES_KEYS, "aplicacao-leads", "commercial-my-sales", "mmpay-subs", "commercial-recurring-people", "commercial-recurring-cashflow"]) void qc.invalidateQueries({ queryKey: [k] });
     toast.success((result.leadMoved ? `Venda registada. O lead ${result.leadName ?? ""} passou para Fechou no Kanban.`.replace("  ", " ")
       : result.ambiguous > 1 ? `Venda registada. Há ${result.ambiguous} leads com este nome no Kanban, por isso não mexi em nenhum.` : "Venda registada.") + extra);
   }
