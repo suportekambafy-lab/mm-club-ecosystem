@@ -5,8 +5,9 @@
  * - Closer: o mesmo e ainda Pagamentos (os links MMpay que envia).
  * - Suporte: Início, Vendas, Alunos e Recorrentes, só para ler.
  * - Vendas (14/12/2026): enquanto a operação é pequena, toda a equipa vê a lista de vendas do Comercial e pode
- *   corrigir o closer e o SDR de qualquer venda. Registar vendas, Transações e o dinheiro continuam com o acesso total.
+ *   corrigir o closer e o SDR de qualquer venda. Transações e o dinheiro continuam com o acesso total.
  * - Transações (15/12/2026): saíram de dentro de Vendas e têm botão próprio no menu, logo abaixo de Vendas, só para o acesso total.
+ * - Registar venda (16/12/2026): toda a equipa (SDR, closers e suporte) regista vendas em Vendas; o lead do Kanban fecha sozinho.
  * Quem acumula cargos (ex.: SDR e suporte) vê a soma. O servidor confirma cada pedido; isto decide o menu e as páginas.
  */
 export type AccessFlags = { full: boolean; team: boolean; sdr: boolean; closer: boolean; support: boolean };

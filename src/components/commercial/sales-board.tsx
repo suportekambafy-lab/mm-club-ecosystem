@@ -10,7 +10,7 @@ import { StaffAvatar } from "@/components/commercial/staff-avatar";
 import { ResendAccessButton } from "@/components/commercial/resend-access-button";
 import { PhoneCell } from "@/components/commercial/phone-cell";
 import { ChangeEmailButton } from "@/components/commercial/change-email-button";
-import { listCommercialSales, setSaleCommercial, setSalePeople } from "@/lib/commercial/commercial-sales.functions";
+import { listCommercialSales, setSalePeople } from "@/lib/commercial/commercial-sales.functions";
 import { recurringCashflowReport } from "@/lib/commercial/crm.functions";
 import { ORIGIN_LABEL } from "@/lib/commercial/commercial-scope-rules";
 import {
@@ -20,6 +20,8 @@ import {
 import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
 import { cn } from "@/lib/utils";
 import { matchesSaleSearch } from "@/lib/commercial/sale-search";
+import { registerManualSale, registerPaidSale, type RegisterResult } from "@/lib/commercial/register-sale.functions";
+import { defaultPeople, parseEuros } from "@/lib/commercial/register-sale-rules";
 
 type SalesData = Awaited<ReturnType<typeof listCommercialSales>>;
 type Sale = SalesData["sales"][number];
@@ -295,21 +297,6 @@ export function SalesSignals({ readOnly = false, canOpenLead = !readOnly }: { re
   </div>;
 }
 
-function useSaleChange(done?: () => void) {
-  const qc = useQueryClient();
-  const setFn = useServerFn(setSaleCommercial);
-  const [busy, setBusy] = useState<string | null>(null);
-  async function change(paymentId: string, commercial: boolean, sellerId: string | null, message: string) {
-    setBusy(paymentId);
-    try {
-      await setFn({ data: { paymentId, commercial, sellerId } });
-      await Promise.all(SALES_KEYS.map(k => qc.invalidateQueries({ queryKey: [k] })));
-      toast.success(message); done?.();
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível guardar."); }
-    finally { setBusy(null); }
-  }
-  return { busy, change };
-}
 
 /** Ficha de uma venda: tudo o que se sabe dela e, no que foi marcado no pagamento, quem vendeu. */
 function SaleDetail({ sale, staff, onClose, readOnly = false, canOpenLead = !readOnly }: { sale: Sale | null; staff: SalesData["staff"]; onClose: () => void; readOnly?: boolean; canOpenLead?: boolean }) {
@@ -378,41 +365,93 @@ function SaleDetail({ sale, staff, onClose, readOnly = false, canOpenLead = !rea
  * "Registar venda": as duas formas de uma venda entrar no Comercial.
  * Pagamento MMpay que ficou de fora → Contar (com o closer). Venda fechada numa call → fechar o lead no Kanban.
  */
-export function RegisterSaleButton() {
+export type SaleRegistrant = { id: string | null; closer: boolean; sdr: boolean; support: boolean; full: boolean };
+
+/**
+ * "Registar venda" para toda a equipa (Victor, 16/12/2026). O cliente pagou pelo MMpay: procura-se o nome e
+ * regista-se. Pagou por fora: nome e valor. Em ambos os casos o lead do Kanban passa sozinho para "Fechou".
+ */
+export function RegisterSaleButton({ me }: { me: SaleRegistrant }) {
   const [open, setOpen] = useState(false);
+  const qc = useQueryClient();
   const { range, control } = usePeriod();
   const listFn = useServerFn(listCommercialSales);
+  const paidFn = useServerFn(registerPaidSale);
+  const manualFn = useServerFn(registerManualSale);
   const q = useQuery({ queryKey: ["commercial-sales-list", range?.fromIso, range?.toIso], queryFn: () => listFn({ data: range! }), enabled: open && Boolean(range) });
-  const { busy, change } = useSaleChange();
-  const [seller, setSeller] = useState<Record<string, string>>({});
+  const mine = useMemo(() => defaultPeople(me), [me.id, me.closer, me.sdr, me.support, me.full]);
+  const [closer, setCloser] = useState<Record<string, string>>({});
+  const [sdr, setSdr] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<string | null>(null);
   const [needle, setNeedle] = useState("");
-  const n = needle.trim().toLocaleLowerCase();
-  const rows = (q.data?.sales ?? []).filter(s => !s.counts && s.kind === "mmpay" && (s.origin === "direta" || s.origin === "suporte") && (!n || `${s.buyer ?? ""} ${s.email ?? ""}`.toLocaleLowerCase().includes(n)));
+  const [manual, setManual] = useState({ name: "", amount: "", phone: "", email: "", closerId: mine.closerId, sdrId: mine.sdrId });
+  const staff = q.data?.staff ?? [];
+  const rows = (q.data?.sales ?? []).filter(s => !s.counts && s.kind === "mmpay" && (s.origin === "direta" || s.origin === "suporte") && matchesSaleSearch(s, needle));
+  const pick = (map: Record<string, string>, id: string, fallback: string) => (id in map ? map[id]! : fallback);
+  const people = (label: string, empty: string, value: string, onChange: (v: string) => void) => <select aria-label={label} value={value} onChange={e => onChange(e.target.value)} className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-2 text-xs"><option value="">{empty}</option>{staff.map(p => <option key={p.id} value={p.id}>{label}: {p.name}</option>)}</select>;
+
+  async function done(result: RegisterResult) {
+    await Promise.all([...SALES_KEYS, "aplicacao-leads", "commercial-my-sales"].map(k => qc.invalidateQueries({ queryKey: [k] })));
+    toast.success(result.leadMoved ? `Venda registada. O lead ${result.leadName ?? ""} passou para Fechou no Kanban.`.replace("  ", " ")
+      : result.ambiguous > 1 ? `Venda registada. Há ${result.ambiguous} leads com este nome no Kanban, por isso não mexi em nenhum.` : "Venda registada.");
+  }
+  async function registerPaid(id: string) {
+    setBusy(id);
+    try { await done(await paidFn({ data: { paymentId: id, closerId: pick(closer, id, mine.closerId) || null, sdrId: pick(sdr, id, mine.sdrId) || null } })); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível registar a venda."); }
+    finally { setBusy(null); }
+  }
+  const amountCents = parseEuros(manual.amount);
+  async function registerManual() {
+    if (!amountCents) return;
+    setBusy("manual");
+    try {
+      await done(await manualFn({ data: { name: manual.name.trim(), amountCents, email: manual.email.trim() || null, phone: manual.phone.trim() || null, closerId: manual.closerId || null, sdrId: manual.sdrId || null } }));
+      setManual(v => ({ ...v, name: "", amount: "", phone: "", email: "" }));
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível registar a venda."); }
+    finally { setBusy(null); }
+  }
   return <>
     <Button variant="outline" onClick={() => setOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Registar venda</Button>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="flex max-h-[90vh] w-[calc(100vw-1.5rem)] max-w-3xl flex-col gap-4">
-        <DialogHeader><DialogTitle>Registar venda</DialogTitle><DialogDescription>Uma venda entra no Comercial de duas formas: o cliente pagou pelo MMpay e marcas aqui quem vendeu, ou o closer fecha o lead no Kanban.</DialogDescription></DialogHeader>
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/60 px-3.5 py-3 text-sm">
-          <p className="min-w-0 flex-1"><b>Foi fechada numa call ou paga por fora?</b> <span className="text-muted-foreground">Abre o lead no Kanban e usa "Fechar venda": fica com o valor, o closer e o SDR.</span></p>
-          <Button asChild size="sm"><Link to="/comercial/aplicacoes">Abrir Kanban</Link></Button>
-        </div>
-        <div className="min-h-0 space-y-3 overflow-y-auto">
-          <p className="text-sm font-semibold">O cliente pagou pelo MMpay e não está nas vendas do Comercial</p>
+        <DialogHeader><DialogTitle>Registar venda</DialogTitle><DialogDescription>Procura o cliente e regista. Se ele estiver no Kanban, o lead passa sozinho para Fechou.</DialogDescription></DialogHeader>
+        <div className="min-h-0 space-y-3 overflow-y-auto pr-1">
+          <p className="text-sm font-semibold">O cliente pagou pelo MMpay</p>
           {control}
-          <label className="relative block"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><input value={needle} onChange={e => setNeedle(e.target.value)} placeholder="Procurar pelo nome ou email" className={cn(FIELD, "w-full pl-9")} /></label>
+          <label className="relative block"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><input aria-label="Procurar cliente" value={needle} onChange={e => setNeedle(e.target.value)} placeholder="Procurar pelo nome, email ou telefone" className={cn(FIELD, "w-full pl-9")} /></label>
           <ul className="divide-y divide-border rounded-xl border border-border">
-            {rows.map(s => <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-2.5 text-sm">
-              <span className="w-[42px] shrink-0 text-xs tabular-nums text-muted-foreground" title={fullWhen(s.at)}>{day(s.at)}</span>
-              <span className="min-w-0 flex-1 basis-40"><span className="block truncate font-medium">{s.buyer || s.email || "Cliente"}</span><span className="block truncate text-xs text-muted-foreground">{[s.product, payLabel(s), s.contacted ? `contactado por ${s.contacted}` : ""].filter(Boolean).join(" · ")}</span></span>
-              <span className="w-24 shrink-0 text-right font-semibold tabular-nums">{formatSaleAmount(s.cents)}</span>
-              <span className="flex w-full items-center gap-2 sm:w-[250px]">
-                <select aria-label="Closer" value={seller[s.id] ?? ""} onChange={e => setSeller(v => ({ ...v, [s.id]: e.target.value }))} className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-2 text-xs"><option value="">Sem closer</option>{(q.data?.staff ?? []).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-                <Button size="sm" disabled={busy === s.id} onClick={() => change(s.id, true, seller[s.id] || null, "Venda passou a contar no Comercial.")}>Contar</Button>
-              </span>
+            {rows.map(s => <li key={s.id} className="space-y-2 px-3.5 py-3 text-sm">
+              <div className="flex items-center gap-3">
+                <span className="w-[42px] shrink-0 text-xs tabular-nums text-muted-foreground" title={fullWhen(s.at)}>{day(s.at)}</span>
+                <span className="min-w-0 flex-1"><span className="block truncate font-medium">{s.buyer || s.email || "Cliente"}</span><span className="block truncate text-xs text-muted-foreground">{[s.product, payLabel(s), s.contacted ? `contactado por ${s.contacted}` : ""].filter(Boolean).join(" · ")}</span></span>
+                <span className="shrink-0 text-right font-semibold tabular-nums">{formatSaleAmount(s.cents)}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 sm:pl-[54px]">
+                {people("Closer", "Sem closer", pick(closer, s.id, mine.closerId), v => setCloser(m => ({ ...m, [s.id]: v })))}
+                {people("SDR", "Sem SDR", pick(sdr, s.id, mine.sdrId), v => setSdr(m => ({ ...m, [s.id]: v })))}
+                <Button size="sm" disabled={busy !== null} onClick={() => registerPaid(s.id)}>{busy === s.id ? "A registar…" : "Registar"}</Button>
+              </div>
             </li>)}
-            {!rows.length && <li><Empty loading={q.isLoading} error={q.isError} text={range ? "Nenhum pagamento de fora neste período." : "Escolhe as datas."} /></li>}
+            {!rows.length && <li><Empty loading={q.isLoading} error={q.isError} text={range ? (needle ? "Nenhum pagamento com esse nome neste período. Muda o período, ou regista à mão em baixo." : "Nenhum pagamento por registar neste período.") : "Escolhe as datas."} /></li>}
           </ul>
+          <details className="group rounded-xl border border-border">
+            <summary className="cursor-pointer list-none px-3.5 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden"><span className="mr-1.5 inline-block transition-transform group-open:rotate-90">›</span>Pagou por fora (transferência, dinheiro, outro link)</summary>
+            <div className="space-y-3 border-t border-border px-3.5 py-3">
+              <div className="grid gap-2 sm:grid-cols-2">
+                <input aria-label="Nome do cliente" placeholder="Nome do cliente" value={manual.name} onChange={e => setManual(v => ({ ...v, name: e.target.value }))} className={FIELD} />
+                <input aria-label="Valor em euros" inputMode="decimal" placeholder="Valor (€), ex.: 497" value={manual.amount} onChange={e => setManual(v => ({ ...v, amount: e.target.value }))} className={FIELD} />
+                <input aria-label="Telefone" inputMode="tel" placeholder="Telefone (opcional)" value={manual.phone} onChange={e => setManual(v => ({ ...v, phone: e.target.value }))} className={FIELD} />
+                <input aria-label="Email" type="email" placeholder="Email (opcional)" value={manual.email} onChange={e => setManual(v => ({ ...v, email: e.target.value }))} className={FIELD} />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {people("Closer", "Sem closer", manual.closerId, v => setManual(m => ({ ...m, closerId: v })))}
+                {people("SDR", "Sem SDR", manual.sdrId, v => setManual(m => ({ ...m, sdrId: v })))}
+                <Button size="sm" disabled={busy !== null || manual.name.trim().length < 3 || !amountCents} onClick={registerManual}>{busy === "manual" ? "A registar…" : "Registar venda"}</Button>
+              </div>
+              <p className="text-xs text-muted-foreground">Com o telefone ou o email, o lead do Kanban é reconhecido mesmo que o nome esteja escrito de outra forma.</p>
+            </div>
+          </details>
         </div>
       </DialogContent>
     </Dialog>

@@ -8,7 +8,7 @@ import { formatMoney } from "@/lib/commercial/commission-rules";
 import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
 import { Button } from "@/components/ui/button";
 import { SalesSkeleton } from "@/components/ui/page-skeleton";
-import { RegisterSaleButton, SalesBoard, SalesSignals } from "@/components/commercial/sales-board";
+import { RegisterSaleButton, SalesBoard, SalesSignals, type SaleRegistrant } from "@/components/commercial/sales-board";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/comercial/vendas")({
@@ -35,18 +35,24 @@ const chip = (on: boolean) => cn("whitespace-nowrap rounded-lg px-3 py-1.5 text-
 
 /** Acesso total: todas as vendas do Comercial e as suas próprias vendas. As transações estão em /comercial/transacoes. */
 function Sales() {
-  const access = useAccess(Route.useRouteContext() as SessionAccess);
-  if (access.full) return <AdminSales />;
+  const session = Route.useRouteContext() as SessionAccess & { userId?: string };
+  const access = useAccess(session);
+  // Toda a equipa regista vendas (Victor, 16/12/2026); quem fica escolhido por omissão depende do cargo.
+  const me: SaleRegistrant = { id: session.userId ?? null, closer: access.closer, sdr: access.sdr, support: access.support, full: access.full };
+  if (access.full) return <AdminSales me={me} />;
   // SDR, closers e suporte veem todas as vendas do Comercial e podem corrigir o closer e o SDR (Victor, 14/12/2026).
-  // Registar vendas continua só para quem tem acesso total. Quem é SDR ou closer tem também as suas vendas.
-  return <SupportSales withOwn={access.team} canOpenLead={access.team} />;
+  // Quem é SDR ou closer tem também as suas vendas.
+  return <SupportSales withOwn={access.team} canOpenLead={access.team} me={me} />;
 }
 
-function SupportSales({ withOwn, canOpenLead }: { withOwn: boolean; canOpenLead: boolean }) {
+function SupportSales({ withOwn, canOpenLead, me }: { withOwn: boolean; canOpenLead: boolean; me: SaleRegistrant }) {
   const [tab, setTab] = useState<Tab>("geral");
   const tabs = TABS.filter(([k]) => k === "geral" || k === "registo" || k === "sinais" || (withOwn && k === "minhas"));
   return <div className="commercial-enter space-y-5">
-    <section><h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Vendas</h1><p className="mt-1 text-sm text-muted-foreground">As vendas do Comercial. Carrega numa venda para corrigir o closer ou o SDR.</p></section>
+    <section className="flex flex-wrap items-start justify-between gap-3">
+      <div><h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Vendas</h1><p className="mt-1 text-sm text-muted-foreground">As vendas do Comercial. Carrega numa venda para corrigir o closer ou o SDR.</p></div>
+      <RegisterSaleButton me={me} />
+    </section>
     <div role="tablist" aria-label="Vendas" className="flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-border bg-card p-1">
       {tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={chip(tab === k)}>{l}</button>)}
     </div>
@@ -56,7 +62,7 @@ function SupportSales({ withOwn, canOpenLead }: { withOwn: boolean; canOpenLead:
   </div>;
 }
 
-function AdminSales() {
+function AdminSales({ me }: { me: SaleRegistrant }) {
   const [tab, setTab] = useState<Tab>("geral");
   const loading = <p className="py-10 text-center text-sm text-muted-foreground">A carregar…</p>;
   return <div className="commercial-enter space-y-5">
@@ -65,7 +71,7 @@ function AdminSales() {
         <h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Vendas</h1>
         <p className="mt-1 text-sm text-muted-foreground">Só as vendas do Comercial. Lives e links diretos ficam de fora.</p>
       </div>
-      <RegisterSaleButton />
+      <RegisterSaleButton me={me} />
     </section>
     <div role="tablist" aria-label="Vendas" className="flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-border bg-card p-1">
       {TABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={chip(tab === k)}>{l}</button>)}
