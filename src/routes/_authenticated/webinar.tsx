@@ -18,11 +18,20 @@ import { WebinarPill } from "@/components/webinar/webinar-month";
  * Acesso separado do Comercial (victor, 16/12/2026): entra quem tem o cargo "Webinar" na Equipa, ou acesso
  * total ao Comercial. Quem entra pelo cargo Webinar vê esta área por inteiro, igual a toda a gente.
  */
+type WebinarSession = { isAdmin?: boolean; isWebinar?: boolean; isTeam?: boolean; isSupport?: boolean };
+// O cargo Webinar vem dentro do token da conta. Quem o recebeu há pouco e já estava com a sessão aberta ainda
+// tem o token antigo: em vez de o mandar sair e voltar a entrar, renova-se o token uma vez e pergunta-se de novo.
+let refreshedAt = 0;
+
 export const Route = createFileRoute("/_authenticated/webinar")({
   beforeLoad: async ({ context }) => {
-    let session: { isAdmin?: boolean; isWebinar?: boolean; isTeam?: boolean; isSupport?: boolean } | null = null;
-    try { session = await context.queryClient.ensureQueryData({ queryKey: ["commercial-session"], queryFn: () => commercialSession(), staleTime: 5 * 60_000, revalidateIfStale: true }); }
-    catch { throw redirect({ to: "/", replace: true }); }
+    const key = ["commercial-session"];
+    let session: WebinarSession | null = await context.queryClient.ensureQueryData({ queryKey: key, queryFn: () => commercialSession(), staleTime: 5 * 60_000, revalidateIfStale: true }).catch(() => null);
+    if (!session?.isWebinar && Date.now() - refreshedAt > 60_000) {
+      refreshedAt = Date.now();
+      const { error } = await supabase.auth.refreshSession();
+      if (!error) session = await context.queryClient.fetchQuery({ queryKey: key, queryFn: () => commercialSession(), staleTime: 0 }).catch(() => null);
+    }
     if (!session?.isWebinar) throw redirect({ to: "/", replace: true });
     // Dentro do /webinar, "isAdmin" no contexto quer dizer "gere tudo nesta área": é o que as páginas e os
     // componentes partilhados com o Comercial leem. Fora daqui, o Comercial continua a usar a sessão real.
