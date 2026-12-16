@@ -13,7 +13,7 @@ import { StaffAvatar } from "@/components/commercial/staff-avatar";
 import { CommercialAppSetup } from "@/components/commercial/commercial-app-setup";
 import mmIconGold from "@/assets/mm-icon-gold.png";
 import { useNavyChrome } from "@/components/landing/navy-chrome";
-import { ArrowLeftRight, PhoneCall, LogOut, Users, UsersRound, UserPlus, LayoutGrid, PanelLeftClose, PanelLeftOpen, Receipt, Store, BarChart3, ShoppingCart, CalendarDays, CreditCard, GraduationCap, Repeat, Trophy, BookOpen, Landmark, Settings2 } from "lucide-react";
+import { ArrowLeftRight, LogOut, Users, UsersRound, UserPlus, LayoutGrid, PanelLeftClose, PanelLeftOpen, Receipt, Store, BarChart3, ShoppingCart, CalendarDays, CreditCard, GraduationCap, Repeat, Trophy, BookOpen, Landmark, Settings2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { blockedForSupport, canSee, VIEW_AS_LABEL, type NavKey, type ViewAs } from "@/lib/commercial/access-rules";
 import { sessionFlags, setViewAs, useAccess, useViewAs } from "@/lib/commercial/use-access";
@@ -26,7 +26,7 @@ export const Route = createFileRoute("/_authenticated/comercial")({
     let session: Awaited<ReturnType<typeof commercialSession>>;
     try { session = await context.queryClient.ensureQueryData({ queryKey: ["commercial-session"], queryFn: () => commercialSession(), staleTime: 5 * 60_000, revalidateIfStale: true }); }
     catch { throw redirect({ to: "/", replace: true }); }
-    // O suporte só abre Início, Vendas, Alunos, Recorrentes e Workshop, mesmo que escreva outro endereço.
+    // O suporte só abre Início, Vendas, Alunos e Recorrentes, mesmo que escreva outro endereço.
     if (blockedForSupport(location.pathname, sessionFlags(session))) throw redirect({ to: "/comercial", replace: true });
     return session;
   },
@@ -80,7 +80,6 @@ function CommercialLayout() {
       ...item("pagamentos", "/comercial/mmpay", "Pagamentos", CreditCard),
       ...item("alunos", "/comercial/alunos", "Alunos", GraduationCap),
       ...item("recorrentes", "/comercial/recorrentes", "Recorrentes", Repeat),
-      ...item("workshop", "/comercial/workshop", "Workshop", PhoneCall),
     ] },
     { title: "EQUIPA", items: [
       ...item("equipa", "/comercial/equipa", "Equipa", UsersRound),

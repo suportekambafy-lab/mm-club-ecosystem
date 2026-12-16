@@ -45,18 +45,6 @@ export async function isActiveSupportAgent(userId: string): Promise<boolean> {
 }
 
 /**
- * Lista de chamadas do workshop (Victor, 16/12/2026): acesso total ou atendente de suporte ativo. Só leitura.
- * SDR e closers não entram aqui; o resto da área /webinar continua só para o acesso total.
- */
-export async function assertWorkshopCaller(ctx: Ctx, message = "Sem permissão para ver isto.") {
-  if (hasFullAccessClaims(ctx.claims)) {
-    const { data } = await ctx.supabase.rpc("has_commercial_access", { _user_id: ctx.userId });
-    if (data === true) return;
-  }
-  if (!(await isActiveSupportAgent(ctx.userId))) throw new Error(message);
-}
-
-/**
  * Quem pode ler Vendas, Alunos e Recorrentes: acesso total, ou o suporte (só leitura).
  * Nada do que altera dinheiro ou vendas usa esta verificação.
  */

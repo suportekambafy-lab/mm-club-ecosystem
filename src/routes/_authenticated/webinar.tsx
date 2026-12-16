@@ -18,11 +18,9 @@ import { WebinarPill } from "@/components/webinar/webinar-month";
  */
 export const Route = createFileRoute("/_authenticated/webinar")({
   beforeLoad: async ({ context }) => {
-    let session: { isAdmin?: boolean; isSupport?: boolean } | null = null;
+    let session: { isAdmin?: boolean } | null = null;
     try { session = await context.queryClient.ensureQueryData({ queryKey: ["commercial-session"], queryFn: () => commercialSession(), staleTime: 5 * 60_000, revalidateIfStale: true }); }
     catch { throw redirect({ to: "/", replace: true }); }
-    // O suporte não entra em /webinar, mas tem a lista de chamadas do workshop no Comercial (Victor, 16/12/2026).
-    if (!session?.isAdmin && session?.isSupport) throw redirect({ to: "/comercial/workshop", replace: true });
     if (!session?.isAdmin) throw redirect({ to: "/", replace: true });
     return session;
   },

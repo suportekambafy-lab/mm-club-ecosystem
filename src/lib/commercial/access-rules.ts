@@ -3,16 +3,14 @@
  * - Acesso total: fundador, gestor comercial e sócio. Veem tudo.
  * - SDR: Início, Leads, Agenda, Serviços, Vendas e Materiais.
  * - Closer: o mesmo e ainda Pagamentos (os links MMpay que envia).
- * - Suporte: Início, Vendas, Alunos, Recorrentes e Workshop, só para ler.
+ * - Suporte: Início, Vendas, Alunos e Recorrentes, só para ler.
  * - Vendas (14/12/2026): enquanto a operação é pequena, toda a equipa vê a lista de vendas do Comercial e pode
  *   corrigir o closer e o SDR de qualquer venda. Registar vendas, Transações e o dinheiro continuam com o acesso total.
  * - Transações (15/12/2026): saíram de dentro de Vendas e têm botão próprio no menu, logo abaixo de Vendas, só para o acesso total.
- * - Workshop (16/12/2026): o suporte tem a lista de chamadas do workshop (quem participou e não pagou), só para ler.
- *   Quem tem acesso total usa a página completa em /webinar/workshop, por isso não tem este botão no menu.
  * Quem acumula cargos (ex.: SDR e suporte) vê a soma. O servidor confirma cada pedido; isto decide o menu e as páginas.
  */
 export type AccessFlags = { full: boolean; team: boolean; sdr: boolean; closer: boolean; support: boolean };
-export type NavKey = "inicio" | "visao" | "leads" | "agenda" | "servicos" | "vendas" | "transacoes" | "pagamentos" | "alunos" | "recorrentes" | "workshop" | "equipa" | "metas" | "materiais" | "financeiro" | "configuracoes" | "candidaturas" | "recuperacao";
+export type NavKey = "inicio" | "visao" | "leads" | "agenda" | "servicos" | "vendas" | "transacoes" | "pagamentos" | "alunos" | "recorrentes" | "equipa" | "metas" | "materiais" | "financeiro" | "configuracoes" | "candidaturas" | "recuperacao";
 
 export function canSee(key: NavKey, f: AccessFlags): boolean {
   switch (key) {
@@ -21,13 +19,12 @@ export function canSee(key: NavKey, f: AccessFlags): boolean {
     case "servicos": return f.team && !f.full;
     case "pagamentos": return f.full || f.closer;
     case "alunos": case "recorrentes": return f.full || f.support;
-    case "workshop": return f.support && !f.full;
     default: return f.full;
   }
 }
 
 /** Páginas que o suporte (sem cargo comercial) pode abrir. Tudo o resto volta ao Início. */
-export const SUPPORT_PATHS = ["/comercial", "/comercial/vendas", "/comercial/alunos", "/comercial/recorrentes", "/comercial/workshop"];
+export const SUPPORT_PATHS = ["/comercial", "/comercial/vendas", "/comercial/alunos", "/comercial/recorrentes"];
 export function blockedForSupport(pathname: string, f: AccessFlags): boolean {
   if (f.full || f.team || !f.support) return false;
   return !SUPPORT_PATHS.includes(pathname.replace(/\/+$/, "") || "/comercial");
