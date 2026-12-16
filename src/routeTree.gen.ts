@@ -119,6 +119,7 @@ import { Route as AuthenticatedComercialServicosRouteImport } from './routes/_au
 import { Route as AuthenticatedComercialTransacoesRouteImport } from './routes/_authenticated/comercial.transacoes'
 import { Route as AuthenticatedComercialUtilizadoresRouteImport } from './routes/_authenticated/comercial.utilizadores'
 import { Route as AuthenticatedComercialVendasRouteImport } from './routes/_authenticated/comercial.vendas'
+import { Route as AuthenticatedComercialWorkshopRouteImport } from './routes/_authenticated/comercial.workshop'
 import { Route as AuthenticatedWebinarIndexRouteImport } from './routes/_authenticated/webinar.index'
 import { Route as AuthenticatedWebinarAoVivoRouteImport } from './routes/_authenticated/webinar.ao-vivo'
 import { Route as AuthenticatedWebinarMmpayRouteImport } from './routes/_authenticated/webinar.mmpay'
@@ -776,6 +777,12 @@ const AuthenticatedComercialVendasRoute =
     path: '/vendas',
     getParentRoute: () => AuthenticatedComercialRoute,
   } as any)
+const AuthenticatedComercialWorkshopRoute =
+  AuthenticatedComercialWorkshopRouteImport.update({
+    id: '/workshop',
+    path: '/workshop',
+    getParentRoute: () => AuthenticatedComercialRoute,
+  } as any)
 const AuthenticatedWebinarIndexRoute =
   AuthenticatedWebinarIndexRouteImport.update({
     id: '/',
@@ -1378,6 +1385,7 @@ export interface FileRoutesByFullPath {
   '/comercial/transacoes': typeof AuthenticatedComercialTransacoesRoute
   '/comercial/utilizadores': typeof AuthenticatedComercialUtilizadoresRoute
   '/comercial/vendas': typeof AuthenticatedComercialVendasRoute
+  '/comercial/workshop': typeof AuthenticatedComercialWorkshopRoute
   '/webinar/ao-vivo': typeof AuthenticatedWebinarAoVivoRoute
   '/webinar/mmpay': typeof AuthenticatedWebinarMmpayRoute
   '/webinar/utilizadores': typeof AuthenticatedWebinarUtilizadoresRoute
@@ -1564,6 +1572,7 @@ export interface FileRoutesByTo {
   '/comercial/transacoes': typeof AuthenticatedComercialTransacoesRoute
   '/comercial/utilizadores': typeof AuthenticatedComercialUtilizadoresRoute
   '/comercial/vendas': typeof AuthenticatedComercialVendasRoute
+  '/comercial/workshop': typeof AuthenticatedComercialWorkshopRoute
   '/webinar/ao-vivo': typeof AuthenticatedWebinarAoVivoRoute
   '/webinar/mmpay': typeof AuthenticatedWebinarMmpayRoute
   '/webinar/utilizadores': typeof AuthenticatedWebinarUtilizadoresRoute
@@ -1763,6 +1772,7 @@ export interface FileRoutesById {
   '/_authenticated/comercial/transacoes': typeof AuthenticatedComercialTransacoesRoute
   '/_authenticated/comercial/utilizadores': typeof AuthenticatedComercialUtilizadoresRoute
   '/_authenticated/comercial/vendas': typeof AuthenticatedComercialVendasRoute
+  '/_authenticated/comercial/workshop': typeof AuthenticatedComercialWorkshopRoute
   '/_authenticated/webinar/ao-vivo': typeof AuthenticatedWebinarAoVivoRoute
   '/_authenticated/webinar/mmpay': typeof AuthenticatedWebinarMmpayRoute
   '/_authenticated/webinar/utilizadores': typeof AuthenticatedWebinarUtilizadoresRoute
@@ -1961,6 +1971,7 @@ export interface FileRouteTypes {
     | '/comercial/transacoes'
     | '/comercial/utilizadores'
     | '/comercial/vendas'
+    | '/comercial/workshop'
     | '/webinar/ao-vivo'
     | '/webinar/mmpay'
     | '/webinar/utilizadores'
@@ -2147,6 +2158,7 @@ export interface FileRouteTypes {
     | '/comercial/transacoes'
     | '/comercial/utilizadores'
     | '/comercial/vendas'
+    | '/comercial/workshop'
     | '/webinar/ao-vivo'
     | '/webinar/mmpay'
     | '/webinar/utilizadores'
@@ -2345,6 +2357,7 @@ export interface FileRouteTypes {
     | '/_authenticated/comercial/transacoes'
     | '/_authenticated/comercial/utilizadores'
     | '/_authenticated/comercial/vendas'
+    | '/_authenticated/comercial/workshop'
     | '/_authenticated/webinar/ao-vivo'
     | '/_authenticated/webinar/mmpay'
     | '/_authenticated/webinar/utilizadores'
@@ -3297,6 +3310,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedComercialVendasRouteImport
       parentRoute: typeof AuthenticatedComercialRoute
     }
+    '/_authenticated/comercial/workshop': {
+      id: '/_authenticated/comercial/workshop'
+      path: '/workshop'
+      fullPath: '/comercial/workshop'
+      preLoaderRoute: typeof AuthenticatedComercialWorkshopRouteImport
+      parentRoute: typeof AuthenticatedComercialRoute
+    }
     '/_authenticated/webinar/': {
       id: '/_authenticated/webinar/'
       path: '/'
@@ -3921,6 +3941,7 @@ interface AuthenticatedComercialRouteChildren {
   AuthenticatedComercialTransacoesRoute: typeof AuthenticatedComercialTransacoesRoute
   AuthenticatedComercialUtilizadoresRoute: typeof AuthenticatedComercialUtilizadoresRoute
   AuthenticatedComercialVendasRoute: typeof AuthenticatedComercialVendasRoute
+  AuthenticatedComercialWorkshopRoute: typeof AuthenticatedComercialWorkshopRoute
   AuthenticatedComercialIndexRoute: typeof AuthenticatedComercialIndexRoute
 }
 
@@ -3953,6 +3974,7 @@ const AuthenticatedComercialRouteChildren: AuthenticatedComercialRouteChildren =
     AuthenticatedComercialUtilizadoresRoute:
       AuthenticatedComercialUtilizadoresRoute,
     AuthenticatedComercialVendasRoute: AuthenticatedComercialVendasRoute,
+    AuthenticatedComercialWorkshopRoute: AuthenticatedComercialWorkshopRoute,
     AuthenticatedComercialIndexRoute: AuthenticatedComercialIndexRoute,
   }
 
