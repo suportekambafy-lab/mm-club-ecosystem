@@ -210,3 +210,121 @@ export const registerManualSale = createServerFn({ method: "POST" })
     });
     return { ok: true, leadName: found.lead?.nome ?? data.name, leadMoved: Boolean(found.lead), leadCreated: !found.lead, ambiguous: found.lead ? 0 : found.ambiguous, usedPayment: false };
   });
+
+const SALE_NOTE_ACTION = "commercial.sale_note";
+const saleRef = z.object({ kind: z.enum(["lead", "mmpay"]), id: z.string().uuid() });
+
+/** Observações de uma venda (a última escrita vale). Ficam no registo de ações: a venda não tem campo para elas. */
+export const saleNote = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => saleRef.parse(d))
+  .handler(async ({ context, data }): Promise<{ note: string }> => {
+    const db = await prepare(context as Ctx, []);
+    const { data: rows } = await db.from("admin_action_log").select("after, created_at").eq("action", SALE_NOTE_ACTION).eq("entity_id", data.id).order("created_at", { ascending: false }).limit(1);
+    const note = (rows?.[0]?.after as { note?: unknown } | undefined)?.note;
+    return { note: typeof note === "string" ? note : "" };
+  });
+
+export const saveSaleNote = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => saleRef.extend({ note: z.string().trim().max(1000) }).parse(d))
+  .handler(async ({ context, data }) => {
+    const db = await prepare(context as Ctx, []);
+    const { error } = await db.from("admin_action_log").insert({ actor_id: context.userId, action: SALE_NOTE_ACTION, entity_type: data.kind === "lead" ? "lead" : "mmpay_payment", entity_id: data.id, after: { note: data.note } } as never);
+    if (error) throw new Error("Não foi possível guardar as observações.");
+    return { ok: true };
+  });
+
+const dropSubscription = async (db: any, id: string) => {
+  const charges = await db.from("mmpay_subscription_charges").delete().eq("subscription_id", id);
+  if (charges.error) throw new Error("Não foi possível apagar as prestações desta venda.");
+  const sub = await db.from("mmpay_subscriptions").delete().eq("id", id);
+  if (sub.error) throw new Error("Não foi possível apagar a assinatura desta venda.");
+};
+
+/**
+ * Editar uma venda registada à mão (lead fechado sem pagamento MMpay), como no CRM de referência: cliente,
+ * data, valor total, produto, à vista ou parcelada, forma de pagamento, quem vendeu e SDR. Toda a equipa pode
+ * (quem regista tem de poder corrigir); fica registado quem alterou. Vendas pagas pelo MMpay não se editam
+ * aqui: o valor, a data e o produto são os do pagamento, e só muda quem vendeu (setSalePeople).
+ */
+export const updateManualSale = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({
+    leadId: z.string().uuid(),
+    name: z.string().trim().min(3, "Escreve o nome do cliente.").max(120),
+    email: z.string().trim().toLowerCase().email("Email inválido.").max(200).nullable(),
+    phone: z.string().trim().min(6, "Telefone inválido.").max(30).regex(/^[+\d(][\d\s().+-]+$/, "Telefone inválido.").nullable(),
+    product: z.string().trim().min(2, "Escolhe o produto.").max(120),
+    amountCents: z.number().int().min(100, "Valor inválido.").max(10_000_000),
+    saleDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida."),
+    cycles: z.number().int().min(1).max(36),
+    method: z.enum(PAY_METHODS),
+    closerId: person, sdrId: person,
+  }).strict().parse(d))
+  .handler(async ({ context, data }) => {
+    const db = await prepare(context as Ctx, [data.closerId, data.sdrId]);
+    const closedAt = saleDateIso(data.saleDate);
+    if (!closedAt) throw new Error("A data da venda tem de ser entre 2024 e hoje.");
+    const { data: lead } = await db.from("leads").select("id, nome, email, whatsapp, status, sale_payment_id, sale_amount_cents, sale_closed_by, call_scheduled_by").eq("id", data.leadId).maybeSingle();
+    if (!lead || lead.status !== "fechou") throw new Error("Venda não encontrada.");
+    if (lead.sale_payment_id) throw new Error("Esta venda veio de um pagamento MMpay: o valor, a data e o produto são os do pagamento.");
+    const plan = installmentPlan(data.amountCents, data.cycles);
+    const { data: sub } = await db.from("mmpay_subscriptions").select("id, total_cycles, amount_cents, charges_count, product_title").eq("viva_initial_order_code", manualLeadCode(lead.id)).maybeSingle();
+    const planChanged = (data.cycles > 1) !== Boolean(sub) || Boolean(sub && (sub.total_cycles !== data.cycles || sub.amount_cents !== plan.perCents));
+    if (planChanged && sub && (sub.charges_count ?? 0) > 1) throw new Error("Esta venda já tem prestações seguintes pagas. Para mudar o plano, trata primeiro das prestações em Recorrentes.");
+    const email = data.email ?? lead.email ?? null;
+    if (planChanged && data.cycles > 1 && !email) throw new Error("Uma venda recorrente precisa do email do cliente.");
+    const { error } = await db.from("leads").update({
+      nome: data.name, email, whatsapp: data.phone ?? lead.whatsapp ?? null, sale_amount_cents: plan.perCents, sale_closed_at: closedAt, sale_closed_by: data.closerId, call_scheduled_by: data.sdrId, updated_at: new Date().toISOString(),
+    } as never).eq("id", lead.id).eq("status", "fechou");
+    if (error) throw new Error("Não foi possível guardar a venda.");
+    if (planChanged) {
+      if (sub) await dropSubscription(db, sub.id);
+      if (data.cycles > 1) {
+        const { createManualSubscription } = await import("@/lib/billing/mmpay-subscriptions.server");
+        await createManualSubscription({ name: data.name, email: email!, phone: data.phone ?? lead.whatsapp ?? null, productTitle: data.product, amountCents: plan.perCents, interval: "month", totalCycles: data.cycles, paidCycles: 1, startedAt: new Date(closedAt), code: manualLeadCode(lead.id) });
+      }
+    } else if (sub && (sub.product_title !== data.product || lead.nome !== data.name)) {
+      await db.from("mmpay_subscriptions").update({ product_title: data.product, customer_name: data.name } as never).eq("id", sub.id);
+    }
+    await log(db, context.userId, { type: "lead", id: lead.id }, {
+      closer_id: data.closerId, sdr_id: data.sdrId, product: data.product, method: data.method, amount_cents: plan.perCents, total_cents: plan.totalCents,
+      cycles: data.cycles, sale_date: data.saleDate, manual: true, edited: true, before: { name: lead.nome, amount_cents: lead.sale_amount_cents, closer_id: lead.sale_closed_by, sdr_id: lead.call_scheduled_by },
+    });
+    return { ok: true };
+  });
+
+/**
+ * "Excluir venda", como no CRM de referência, só para vendas registadas à mão, só para o acesso total e com
+ * confirmação no ecrã. Apaga a assinatura das prestações (se houver). O lead que só foi criado para guardar esta
+ * venda é apagado; um lead que já existia no Kanban volta para "Em contacto".
+ * Vendas pagas pelo MMpay não passam por aqui: não há botão para tirar uma venda do Comercial (Victor, 11/12/2026).
+ */
+export const removeSale = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ leadId: z.string().uuid() }).strict().parse(d))
+  .handler(async ({ context, data }): Promise<{ ok: true; leadDeleted: boolean }> => {
+    const { assertCommercialSuperAdmin } = await import("./super-admin");
+    await assertCommercialSuperAdmin(context as Ctx, "Só quem tem acesso total pode excluir vendas.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as any;
+    const { data: lead } = await db.from("leads").select("id, nome, status, sale_payment_id, sale_amount_cents, sale_closed_by, sale_closed_at").eq("id", data.leadId).maybeSingle();
+    if (!lead || lead.status !== "fechou") throw new Error("Venda não encontrada.");
+    if (lead.sale_payment_id) throw new Error("Esta venda veio de um pagamento MMpay e não se exclui aqui.");
+    const { data: sub } = await db.from("mmpay_subscriptions").select("id, charges_count").eq("viva_initial_order_code", manualLeadCode(lead.id)).maybeSingle();
+    if (sub && (sub.charges_count ?? 0) > 1) throw new Error("Esta venda já tem prestações seguintes pagas. Trata primeiro das prestações em Recorrentes.");
+    if (sub) await dropSubscription(db, sub.id);
+    // O lead foi criado só para esta venda? (o registo de "Registar venda" diz created: true)
+    const { data: logs } = await db.from("admin_action_log").select("after").eq("action", REGISTER_SALE_ACTION).eq("entity_id", lead.id).limit(50);
+    const createdForSale = ((logs ?? []) as { after: { created?: unknown } | null }[]).some(l => l.after?.created === true);
+    if (createdForSale) {
+      const { error } = await db.from("leads").delete().eq("id", lead.id).eq("status", "fechou");
+      if (error) throw new Error("Não foi possível excluir a venda.");
+    } else {
+      const { error } = await db.from("leads").update({ status: "em_contato", sale_amount_cents: null, updated_at: new Date().toISOString() } as never).eq("id", lead.id).eq("status", "fechou");
+      if (error) throw new Error("Não foi possível reabrir o lead no Kanban.");
+    }
+    await db.from("admin_action_log").insert({ actor_id: context.userId, action: "commercial.remove_sale", entity_type: "lead", entity_id: lead.id, before: { name: lead.nome, amount_cents: lead.sale_amount_cents, closer_id: lead.sale_closed_by, closed_at: lead.sale_closed_at }, after: { lead_deleted: createdForSale } } as never).then(() => null, () => null);
+    return { ok: true, leadDeleted: createdForSale };
+  });
