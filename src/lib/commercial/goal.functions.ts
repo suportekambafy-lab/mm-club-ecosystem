@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { summarizeByChannel, type ChannelPayment, type ManualLeadSale } from "./sales-channel-rules";
-import { isCommercial, totalsByOrigin } from "./commercial-scope-rules";
+import { isCommercial, paidEntries, paidTotals, totalsByOrigin } from "./commercial-scope-rules";
 import { bucketRevenue, dayWindow, goalTiers, monthlyGoalEurCents, monthlyWindow, previousMonthWindow, summarizeGoal } from "./goal-rules";
 
 type Ctx = { supabase: any; userId: string; claims?: unknown };
@@ -26,9 +26,26 @@ async function goalsFor(db: any, monthKey: string) {
 }
 
 /**
+ * Vendas do intervalo e o que entrou nele, para o faturamento pelo mês pago (Victor, 16/12/2026):
+ * `rows` são as vendas (valor contratado, por origem); `entries` é o dinheiro do Comercial pela data em que
+ * entrou: o primeiro pagamento de cada venda e cada prestação seguinte paga no intervalo, mesmo de vendas antigas.
+ */
+async function loadPaid(from: string, to: string) {
+  const { loadSales } = await import("./commercial-sales.server");
+  const { loadInstallmentCharges } = await import("./installment-commissions.server");
+  const [sales, installments] = await Promise.all([loadSales(from, to, { detail: "totals" }), loadInstallmentCharges(from, to, { withSdr: false })]);
+  // Uma prestação que conta para o Comercial não aparece outra vez em "fora do Comercial".
+  const counted = new Set(installments.map(i => i.id));
+  const rows = sales.filter(r => !(r.kind === "charge" && counted.has(r.id)));
+  return { rows, entries: paidEntries(rows, installments) };
+}
+
+/**
  * Meta do mês e faturamento hoje / 7 dias / mês / mês anterior, só com vendas do Comercial
- * (leads fechados e pagamentos de closer), pelo valor contratado. `cashCents` é o que já entrou
- * dessas vendas; `companyRevenueCents` é todo o dinheiro que entrou no mês, para o Live View.
+ * (leads fechados e pagamentos de closer), pelo mês pago: `revenueCents` é o que entrou no mês
+ * (entradas das vendas do mês e prestações pagas no mês, `installmentsCents`). `contractCents` é o valor
+ * contratado das vendas do mês (faturamento bruto), `cashCents` o que já entrou dessas vendas e
+ * `companyRevenueCents` todo o dinheiro que entrou no mês, para o Live View.
  */
 export const monthlyGoalProgress = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -39,18 +56,22 @@ export const monthlyGoalProgress = createServerFn({ method: "GET" })
     const now = new Date();
     const window = monthlyWindow(now);
     const from = previousMonthWindow(now).startIso, to = window.endIso;
-    const { loadSales, loadReceived } = await import("./commercial-sales.server");
-    const [rows, received, goals] = await Promise.all([sw.time("loadSales", loadSales(from, to, { detail: "totals" })), sw.time("received", loadReceived(window.startIso, window.endIso)), sw.time("goals", goalsFor(context.supabase, window.monthKey))]);
+    const { loadReceived } = await import("./commercial-sales.server");
+    const [{ rows, entries }, received, goals] = await Promise.all([sw.time("loadPaid", loadPaid(from, to)), sw.time("received", loadReceived(window.startIso, window.endIso)), sw.time("goals", goalsFor(context.supabase, window.monthKey))]);
     sw.done();
 
     const month = totalsByOrigin(rows.filter(r => r.at >= window.startIso && r.at < window.endIso));
-    const revenueCents = month.commercialCents;
-    const periods = bucketRevenue(rows.filter(r => isCommercial(r.origin)).map(r => ({ at: r.at, cents: r.grossCents })), now);
+    const paid = paidTotals(entries, window.startIso, window.endIso);
+    const revenueCents = paid.paidCents;
+    const periods = bucketRevenue(entries, now);
     const goalCents = goals.revenueGoalCents;
     return {
       ...window, goalCents, revenueCents, periods, ...summarizeGoal(revenueCents, goalCents),
       tiers: goalTiers(goalCents),
       sales: month.commercialCount,
+      contractCents: month.commercialCents,
+      installmentsCents: paid.installmentsCents,
+      installments: paid.installments,
       cashCents: month.cashCents,
       companyRevenueCents: received.reduce((t, r) => t + r.cents, 0),
       breakdown: { closerCents: month.closer.cents, manualCents: month.manual.cents },
@@ -116,15 +137,20 @@ export const saveCommercialGoals = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Faturamento do Comercial num intervalo escolhido, por origem, e o que ficou de fora. */
+/**
+ * Faturamento do Comercial num intervalo escolhido, por origem, e o que ficou de fora.
+ * `totalCents` é o valor contratado das vendas do intervalo e `cashCents` o que já entrou dessas vendas;
+ * `paidCents` é o que entrou no intervalo (entradas das vendas e prestações pagas nele, `installmentsCents`).
+ */
 export const revenueInRange = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ fromIso: z.string().datetime(), toIso: z.string().datetime() }).parse(d))
   .handler(async ({ context, data: { fromIso: from, toIso: to } }) => {
     await assertSuper(context);
-    const { loadSales } = await import("./commercial-sales.server");
-    const t = totalsByOrigin(await loadSales(from, to, { detail: "totals" }));
+    const { rows, entries } = await loadPaid(from, to);
+    const t = totalsByOrigin(rows);
     return {
+      ...paidTotals(entries, from, to),
       totalCents: t.commercialCents, cashCents: t.cashCents, sales: t.commercialCount,
       closerCents: t.closer.cents, manualCents: t.manual.cents,
       outside: { directCents: t.direta.cents, supportCents: t.suporte.cents, installmentsCents: t.prestacao.cents, totalCents: t.outsideCents },
@@ -167,17 +193,19 @@ export const revenueDaily = createServerFn({ method: "GET" })
   .handler(async ({ context, data: { scope, ...range } }) => {
     { const { assertWebinarAccess } = await import("./super-admin"); await assertWebinarAccess(context); } // também é o gráfico do Live View no /webinar
     const { bucketByDay, previousRange } = await import("./dashboard-rules");
-    const { loadSales, loadReceived } = await import("./commercial-sales.server");
+    const { loadReceived } = await import("./commercial-sales.server");
     const prev = previousRange(range);
-    // Comercial: valor contratado na data da venda. Tudo: dinheiro que entrou, pela data do pagamento.
+    // Comercial: o que entrou no dia (entrada da venda na data da venda, prestação no dia em que foi paga).
+    // Tudo: dinheiro que entrou, pela data do pagamento.
     const load = (from: string, to: string) => scope === "all"
-      ? loadReceived(from, to)
-      : loadSales(from, to, { detail: "totals" }).then(rows => rows.filter(r => isCommercial(r.origin)).map(r => ({ at: r.at, cents: r.grossCents })));
+      ? loadReceived(from, to).then(rows => rows.map(r => ({ ...r, installment: false })))
+      : loadPaid(from, to).then(p => p.entries);
     const [cur, before] = await Promise.all([load(range.fromIso, range.toIso), load(prev.fromIso, prev.toIso)]);
     const sum = (rows: { cents: number }[]) => rows.reduce((t, r) => t + r.cents, 0);
+    const sales = (rows: { installment: boolean }[]) => rows.filter(r => !r.installment).length;
     return {
       days: bucketByDay(cur, range.fromIso, range.toIso),
-      totalCents: sum(cur), sales: cur.length,
-      previous: { totalCents: sum(before), sales: before.length },
+      totalCents: sum(cur), sales: sales(cur), installments: cur.length - sales(cur),
+      previous: { totalCents: sum(before), sales: sales(before) },
     };
   });

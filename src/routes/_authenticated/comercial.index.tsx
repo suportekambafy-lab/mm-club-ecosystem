@@ -114,9 +114,10 @@ function CommercialHome() {
 
   const tiles: { label: string; value: string; hint: string; tone?: "soft" | "solid" }[] = [
     { label: "Faturamento bruto", value: money(v?.totalCents), hint: "Valor contratado das vendas fechadas", tone: "soft" },
-    { label: "Cash collect (líquido)", value: money(v?.cashCents), hint: v && v.totalCents ? `O que já entrou no caixa · ${pct(v.cashCents, v.totalCents)} do bruto` : "O que já entrou no caixa", tone: "solid" },
+    // Pelo mês pago (Victor, 16/12/2026): entradas das vendas do período e prestações pagas nele, mesmo de vendas antigas.
+    { label: "Recebido (líquido)", value: money(v?.paidCents), hint: v && v.installments ? `Inclui ${formatSaleAmount(v.installmentsCents)} de ${v.installments} ${v.installments === 1 ? "prestação paga" : "prestações pagas"}` : "Entradas das vendas e prestações pagas no período", tone: "solid" },
     { label: "Vendas fechadas", value: v ? String(v.sales) : split.isError ? "Erro" : "…", hint: "Só vendas do Comercial" },
-    { label: "Ticket médio", value: v ? (v.sales ? formatSaleAmount(Math.round(v.totalCents / v.sales)) : "—") : split.isError ? "Erro" : "…", hint: "Faturamento ÷ vendas" },
+    { label: "Ticket médio", value: v ? (v.sales ? formatSaleAmount(Math.round(v.totalCents / v.sales)) : "—") : split.isError ? "Erro" : "…", hint: "Valor contratado ÷ vendas" },
     { label: "Calls marcadas", value: String(calls.calls), hint: `Pela data da call · ${calls.pending} sem resultado · ${calls.upcoming} por acontecer` },
     { label: "Calls realizadas", value: String(held), hint: "O lead apareceu" },
     { label: "Realizadas por dia", value: workDays ? (held / workDays).toLocaleString("pt-PT", { maximumFractionDigits: 1 }) : "—", hint: `Média em ${workDays} ${workDays === 1 ? "dia" : "dias"} (seg. a sáb.)` },
@@ -160,7 +161,7 @@ function CommercialHome() {
     </section>
     {period === "custom" && <div className="flex items-center gap-2 text-xs"><input type="date" aria-label="Desde" value={from} onChange={e => setFrom(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2" />até<input type="date" aria-label="Até" value={to} onChange={e => setTo(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2" /></div>}
 
-    <MetaHero revenueCents={goal.revenueCents} goalCents={goal.goalCents} sales={goal.sales} tiers={goal.tiers} />
+    <MetaHero revenueCents={goal.revenueCents} goalCents={goal.goalCents} sales={goal.sales} tiers={goal.tiers} paid={{ installmentsCents: goal.installmentsCents, installments: goal.installments, contractCents: goal.contractCents }} />
 
     <section aria-label="Números da operação">
       <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Números da operação</h2>
@@ -193,8 +194,8 @@ function CommercialHome() {
         </section>
 
         <section className="crm-card p-4 sm:p-5" aria-label="Faturamento por dia">
-          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-[15px] font-semibold">Faturamento por dia · {label}</h2><span className="text-xs text-muted-foreground">{r ? `${formatSaleAmount(r.totalCents)} · ${r.sales} ${r.sales === 1 ? "venda" : "vendas"}` : ""}</span></div>
-          <DayBars className="mt-4 h-40 border-b border-border" days={r?.days ?? []} max={maxDay} format={formatSaleAmount} barClass={(_, i, on) => on ? "bg-primary" : i === (r?.days.length ?? 0) - 1 ? "bg-primary" : "bg-primary/35"}>
+          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-[15px] font-semibold">Faturamento por dia · {label}</h2><span className="text-xs text-muted-foreground">{r ? `${formatSaleAmount(r.totalCents)} · ${r.sales} ${r.sales === 1 ? "venda" : "vendas"}${r.installments ? ` · ${r.installments} ${r.installments === 1 ? "prestação" : "prestações"}` : ""}` : ""}</span></div>
+          <DayBars className="mt-4 h-40 border-b border-border" days={r?.days ?? []} max={maxDay} format={formatSaleAmount} unit={["entrada", "entradas"]} barClass={(_, i, on) => on ? "bg-primary" : i === (r?.days.length ?? 0) - 1 ? "bg-primary" : "bg-primary/35"}>
             {!r && <p className="m-auto text-xs text-muted-foreground">{revenue.isError ? "Não foi possível carregar." : range ? "A carregar…" : "Escolhe as datas."}</p>}
           </DayBars>
           {r && r.days.length > 1 && <div className="mt-1.5 flex justify-between text-[11px] text-muted-foreground"><span>{shortDay(r.days[0].day)}</span><span>{shortDay(r.days[r.days.length - 1].day)}</span></div>}

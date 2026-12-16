@@ -16,7 +16,7 @@ function dayLabel(day: string): string {
  * Barras por dia com uma caixinha que mostra a data, o valor e o número de vendas.
  * Abre ao passar o rato e com um toque no telemóvel (arrastar o dedo também funciona).
  */
-export function DayBars({ days, max, barClass, minPct = 1, format, className, dark, children }: {
+export function DayBars({ days, max, barClass, minPct = 1, format, className, dark, unit = ["venda", "vendas"], children }: {
   days: DayBar[];
   max: number;
   barClass: (d: DayBar, i: number, active: boolean) => string;
@@ -24,6 +24,8 @@ export function DayBars({ days, max, barClass, minPct = 1, format, className, da
   format: (cents: number) => string;
   className?: string;
   dark?: boolean;
+  /** Como se chama cada coisa contada no dia (singular, plural). */
+  unit?: [string, string];
   children?: ReactNode;
 }) {
   const [active, setActive] = useState<number | null>(null);
@@ -75,7 +77,7 @@ export function DayBars({ days, max, barClass, minPct = 1, format, className, da
         >
           <p className={cn("text-[11px]", dark ? "text-[#a9b8c6]" : "text-muted-foreground")}>{dayLabel(d.day)}</p>
           <p className="font-semibold tabular-nums">{format(d.cents)}</p>
-          {d.n != null && <p className={cn("text-[11px]", dark ? "text-[#a9b8c6]" : "text-muted-foreground")}>{d.n} {d.n === 1 ? "venda" : "vendas"}</p>}
+          {d.n != null && <p className={cn("text-[11px]", dark ? "text-[#a9b8c6]" : "text-muted-foreground")}>{d.n} {d.n === 1 ? unit[0] : unit[1]}</p>}
         </div>
       )}
     </div>

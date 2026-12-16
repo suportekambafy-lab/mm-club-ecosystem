@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contractCents, isCommercial, paymentOrigin, recoveryFor, saleCountsAt, totalsByOrigin, type RecoveryContact } from "./commercial-scope-rules";
+import { contractCents, isCommercial, paidEntries, paidTotals, paymentOrigin, recoveryFor, saleCountsAt, totalsByOrigin, type RecoveryContact } from "./commercial-scope-rules";
 
 const contacts = new Map<string, RecoveryContact>([
   ["ana@x.pt", { outcome: "vai_comprar", contacted_at: "2026-12-02T10:00:00.000Z", contacted_by: "daniel" }],
@@ -60,5 +60,31 @@ describe("commercial scope rules", () => {
     expect(t.commercialCents).toBe(119700);
     expect(t.cashCents).toBe(84700);
     expect(t.outsideCents).toBe(19700);
+  });
+
+  it("fatura pelo mês pago: a venda parcelada conta só a prestação que entrou em cada mês", () => {
+    const nov = ["2026-11-01T00:00:00.000Z", "2026-12-01T00:00:00.000Z"] as const;
+    const dez = ["2026-12-01T00:00:00.000Z", "2027-01-01T00:00:00.000Z"] as const;
+    const entries = paidEntries(
+      [
+        // 900 € em 3 × 300 €, vendida em novembro: já entraram duas prestações.
+        { at: "2026-11-10T10:00:00.000Z", origin: "closer", cents: 60000, firstCents: 30000 },
+        // À vista em dezembro.
+        { at: "2026-12-05T10:00:00.000Z", origin: "closer", cents: 99700, firstCents: 99700 },
+        // Registada à mão, parcelada, em dezembro: só a primeira prestação.
+        { at: "2026-12-06T10:00:00.000Z", origin: "manual", cents: 25000, firstCents: 25000 },
+        // Venda direta (lives): fica de fora.
+        { at: "2026-12-07T10:00:00.000Z", origin: "direta", cents: 19700, firstCents: 19700 },
+      ],
+      // A 2.ª prestação da venda de novembro entrou em dezembro.
+      [{ at: "2026-12-10T09:00:00.000Z", cents: 30000 }],
+    );
+    expect(paidTotals(entries, ...nov)).toEqual({ paidCents: 30000, installmentsCents: 0, installments: 0 });
+    expect(paidTotals(entries, ...dez)).toEqual({ paidCents: 99700 + 25000 + 30000, installmentsCents: 30000, installments: 1 });
+  });
+
+  it("sem o valor do primeiro pagamento, a venda conta pelo que entrou", () => {
+    const entries = paidEntries([{ at: "2026-12-05T10:00:00.000Z", origin: "manual", cents: 50000 }], []);
+    expect(entries).toEqual([{ at: "2026-12-05T10:00:00.000Z", cents: 50000, installment: false }]);
   });
 });

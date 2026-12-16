@@ -21,7 +21,7 @@ async function byChunks<T>(values: string[], fetch: (chunk: string[]) => Promise
 }
 
 /** Closer e SDR de cada assinatura, pela venda que lhe deu origem. */
-export async function resolveSubscriptionOwners(subs: SubRef[]): Promise<Map<string, SubscriptionOwners>> {
+export async function resolveSubscriptionOwners(subs: SubRef[], opts: { withSdr?: boolean } = {}): Promise<Map<string, SubscriptionOwners>> {
   const db = supabaseAdmin as any;
   const out = new Map<string, SubscriptionOwners>();
   if (!subs.length) return out;
@@ -40,7 +40,8 @@ export async function resolveSubscriptionOwners(subs: SubRef[]): Promise<Map<str
   const saleLeadIds = [...new Set(subs.map(s => leadOfManualCode(s.viva_initial_order_code)).filter((v): v is string => Boolean(v)))];
   // Nenhuma destas consultas depende das outras: correm ao mesmo tempo (antes era uma depois da outra).
   const [pickedSdr, closedLeads, emailRows, saleLeadRows] = await Promise.all([
-    sw.time("sdrOverrides", loadSdrOverrides(payments.map(p => p.id as string))),
+    // O SDR escolhido à mão só interessa às comissões; os totais de faturamento dispensam esta leitura.
+    opts.withSdr === false ? Promise.resolve(new Map<string, string | null>()) : sw.time("sdrOverrides", loadSdrOverrides(payments.map(p => p.id as string))),
     sw.time("closedLeads", byChunks<any>(payments.map(p => p.id), chunk => db.from("leads").select("sale_payment_id, status, sale_closed_by, call_scheduled_by").eq("status", "fechou").in("sale_payment_id", chunk))),
     sw.time(`emailLeads(${emailBatches.length})`, Promise.all(emailBatches.map(async batch => {
       const { data, error } = await db.from("leads").select("email, status, sale_closed_by, call_scheduled_by, created_at").neq("status", "incompleto")
@@ -82,7 +83,7 @@ export async function resolveSubscriptionOwners(subs: SubRef[]): Promise<Map<str
 }
 
 /** Prestações pagas no intervalo (da segunda em diante) das assinaturas do Comercial, com o closer e o SDR. */
-export async function loadInstallmentCharges(from: string, to: string): Promise<InstallmentCharge[]> {
+export async function loadInstallmentCharges(from: string, to: string, opts: { withSdr?: boolean } = {}): Promise<InstallmentCharge[]> {
   const db = supabaseAdmin as any;
   const rows: any[] = [];
   for (let offset = 0; ; offset += 500) {
@@ -95,7 +96,7 @@ export async function loadInstallmentCharges(from: string, to: string): Promise<
   }
   const subs = new Map<string, SubRef>();
   for (const r of rows) if (r.mmpay_subscriptions) subs.set(r.subscription_id, r.mmpay_subscriptions);
-  const owners = await resolveSubscriptionOwners([...subs.values()]);
+  const owners = await resolveSubscriptionOwners([...subs.values()], opts);
   return rows.flatMap((r): InstallmentCharge[] => {
     const who = owners.get(r.subscription_id);
     if (!who?.commercial) return [];

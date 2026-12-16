@@ -108,3 +108,35 @@ export function totalsByOrigin(rows: { origin: SaleOrigin; cents: number; grossC
   }
   return out;
 }
+
+/**
+ * Faturamento pelo mês pago (pedido do Victor, 16/12/2026): numa venda parcelada ou por assinatura só se
+ * recebe a prestação, por isso o faturamento da meta conta o dinheiro no mês em que entrou.
+ * - Cada venda do Comercial conta, na data em que conta (saleCountsAt), o que entrou no momento da venda:
+ *   o valor todo se foi à vista, ou a primeira prestação se foi parcelada.
+ * - Cada prestação seguinte conta no dia em que foi paga, mesmo que a venda seja de um mês anterior.
+ * Ex.: 900 € em 3 × 300 €: 300 € no mês da venda, 300 € no mês em que entra a 2.ª e 300 € no da 3.ª.
+ * O valor contratado (900 €) continua a ser o "faturamento bruto".
+ */
+export type PaidEntry = { at: string; cents: number; installment: boolean };
+
+export function paidEntries(
+  sales: { at: string; origin: SaleOrigin; cents: number; firstCents?: number }[],
+  installments: { at: string; cents: number }[],
+): PaidEntry[] {
+  return [
+    ...sales.filter(s => isCommercial(s.origin)).map(s => ({ at: s.at, cents: s.firstCents ?? s.cents, installment: false })),
+    ...installments.map(i => ({ at: i.at, cents: i.cents, installment: true })),
+  ];
+}
+
+/** O que entrou num intervalo [início, fim): total, quanto veio de prestações e quantas foram. */
+export function paidTotals(entries: PaidEntry[], fromIso: string, toIso: string): { paidCents: number; installmentsCents: number; installments: number } {
+  const out = { paidCents: 0, installmentsCents: 0, installments: 0 };
+  for (const e of entries) {
+    if (e.at < fromIso || e.at >= toIso) continue;
+    out.paidCents += e.cents;
+    if (e.installment) { out.installmentsCents += e.cents; out.installments += 1; }
+  }
+  return out;
+}

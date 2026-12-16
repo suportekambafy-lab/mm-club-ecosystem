@@ -5,8 +5,9 @@ import { activeGoalTier } from "@/lib/commercial/goal-rules";
  * Cartão da meta do mês no formato do painel de referência (modelo EDA):
  * faturado de meta, percentagem, barra e as quatro caixas de ritmo.
  * Só apresenta: os valores vêm do mesmo cálculo que já alimenta "Meta do mês" no painel.
+ * `paid` (só no Comercial) explica o faturamento pelo mês pago: quanto veio de prestações e o valor contratado.
  */
-export function MetaHero({ revenueCents, goalCents: baseGoalCents, sales, tiers }: { revenueCents: number; goalCents: number; sales?: number | null; tiers?: number[] }) {
+export function MetaHero({ revenueCents, goalCents: baseGoalCents, sales, tiers, paid }: { revenueCents: number; goalCents: number; sales?: number | null; tiers?: number[]; paid?: { installmentsCents: number; installments: number; contractCents: number } }) {
   // Com degraus (1.ª, 2.ª, 3.ª meta), a conta faz-se contra a meta em jogo: a primeira ainda por bater.
   const tier = tiers?.length ? activeGoalTier(revenueCents, tiers) : null;
   const goalCents = tier ? tier.goalCents : baseGoalCents;
@@ -34,6 +35,7 @@ export function MetaHero({ revenueCents, goalCents: baseGoalCents, sales, tiers 
       <p className="text-4xl font-bold leading-none tabular-nums sm:text-5xl">{formatSaleAmount(revenueCents)}{hasGoal && <span className="ml-2 text-base font-medium text-white/45">de {formatSaleAmount(goalCents)}</span>}</p>
       <p className="text-4xl font-bold leading-none tabular-nums text-primary sm:text-5xl">{percent}%</p>
     </div>
+    {paid && <p className="mt-2 text-xs text-white/55">Conta o que entrou este mês: {formatSaleAmount(revenueCents - paid.installmentsCents)} de entradas das vendas{paid.installments > 0 ? ` + ${formatSaleAmount(paid.installmentsCents)} de ${paid.installments} ${paid.installments === 1 ? "prestação paga" : "prestações pagas"}` : ", ainda sem prestações pagas"}. Valor contratado das vendas do mês: {formatSaleAmount(paid.contractCents)}.</p>}
     <div className="mt-5 h-2 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={Math.min(percent, 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Meta do mês">
       <div className="h-full rounded-full bg-primary transition-[width] duration-700" style={{ width: `${Math.min(percent, 100)}%` }} />
     </div>
