@@ -42,10 +42,12 @@ async function loadPaid(from: string, to: string) {
 
 /**
  * Meta do mês e faturamento hoje / 7 dias / mês / mês anterior, só com vendas do Comercial
- * (leads fechados e pagamentos de closer), pelo mês pago: `revenueCents` é o que entrou no mês
- * (entradas das vendas do mês e prestações pagas no mês, `installmentsCents`). `contractCents` é o valor
- * contratado das vendas do mês (faturamento bruto), `cashCents` o que já entrou dessas vendas e
- * `companyRevenueCents` todo o dinheiro que entrou no mês, para o Live View.
+ * (leads fechados e pagamentos de closer). A meta conta o faturamento BRUTO (Victor, 17/12/2026: "na meta
+ * tem que aparecer o bruto, não é o líquido"): `revenueCents` é o valor contratado das vendas do mês, o mesmo
+ * número de "Faturamento bruto" em Vendas (igual a `contractCents`). `paidCents` é o que entrou no mês
+ * (entradas das vendas do mês e prestações pagas no mês, `installmentsCents`), só para explicar por baixo.
+ * `cashCents` é o que já entrou das vendas do mês e `companyRevenueCents` todo o dinheiro que entrou no mês,
+ * para o Live View.
  */
 export const monthlyGoalProgress = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -62,14 +64,16 @@ export const monthlyGoalProgress = createServerFn({ method: "GET" })
 
     const month = totalsByOrigin(rows.filter(r => r.at >= window.startIso && r.at < window.endIso));
     const paid = paidTotals(entries, window.startIso, window.endIso);
-    const revenueCents = paid.paidCents;
-    const periods = bucketRevenue(entries, now);
+    const revenueCents = month.commercialCents;
+    // "Faturamento hoje / 7 dias / este mês" acompanham a meta: valor contratado, na data da venda.
+    const periods = bucketRevenue(rows.filter(r => isCommercial(r.origin)).map(r => ({ at: r.at, cents: r.grossCents })), now);
     const goalCents = goals.revenueGoalCents;
     return {
       ...window, goalCents, revenueCents, periods, ...summarizeGoal(revenueCents, goalCents),
       tiers: goalTiers(goalCents),
       sales: month.commercialCount,
       contractCents: month.commercialCents,
+      paidCents: paid.paidCents,
       installmentsCents: paid.installmentsCents,
       installments: paid.installments,
       cashCents: month.cashCents,
