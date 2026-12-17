@@ -172,11 +172,14 @@ export function SalesBoard({ tab, readOnly = false, canOpenLead = !readOnly }: {
   const toCome = f ? f.pendingOlderCents + f.overdueOlderCents + f.pendingSameCents : 0;
   const due = f ? f.items.filter(i => i.kind !== "recebida").length : 0;
   // Uma só linha, só deste período (pedido do Victor, 11/12): bruto, líquido, recorrentes antigos recebidos, recorrentes por receber e vendas.
+  const entryCents = filtered.reduce((sum, s) => sum + (s.firstCents ?? s.cents), 0);
   const paidItems = f ? f.items.filter(i => i.kind === "recebida").length : 0;
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const tiles: TileItem[] = [
     ["Faturamento bruto", q.data ? formatSaleAmount(t.grossCents) : "…", "valor contratado"],
-    ["Líquido (já recebido)", q.data ? formatSaleAmount(t.receivedCents) : "…", t.pendingCents > 0 ? `faltam ${formatSaleAmount(t.pendingCents)}` : "tudo recebido", "Entradas e prestações já pagas das vendas deste período"],
+    // Igual ao "Recebido (líquido)" do Início (Victor, 17/12/2026): o que entrou no período = entradas das vendas
+    // do período + prestações pagas no período (também as de vendas de meses anteriores).
+    ["Líquido (já recebido)", q.data && f ? formatSaleAmount(entryCents + f.receivedSameCents + f.receivedOlderCents) : flow.isError ? "Erro" : "…", t.pendingCents > 0 ? `faltam ${formatSaleAmount(t.pendingCents)} destas vendas` : "tudo recebido", "Entradas das vendas deste período e prestações pagas nele, como no Início"],
     ["Recorrentes pagos", f ? formatSaleAmount(f.receivedSameCents + f.receivedOlderCents) : flow.isError ? "Erro" : "…", f ? plural(paidItems, "prestação paga", "prestações pagas") : "", f ? `${formatSaleAmount(f.receivedSameCents)} de vendas deste período · ${formatSaleAmount(f.receivedOlderCents)} de meses anteriores` : undefined],
     ["Recorrentes a receber", f ? formatSaleAmount(toCome) : flow.isError ? "Erro" : "…", f ? (f.overdueOlderCents > 0 ? `${formatSaleAmount(f.overdueOlderCents)} em atraso` : due ? `${due} por cobrar` : "nada por cobrar") : "", "Prestações com data neste período"],
     ["Vendas", q.data ? String(t.count) : "…", q.data ? `${t.avista} à vista · ${plural(t.recorrente, "recorrente", "recorrentes")}` : "", t.manual ? `${t.manual} fechada(s) à mão no Kanban, sem pagamento MMpay` : undefined],
