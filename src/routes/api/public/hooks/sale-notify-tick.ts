@@ -4,7 +4,9 @@
  * QUEUE_DISABLED=1 sem tocar nas cobranças/recuperações antigas.
  *
  * Auth: CRON_SECRET (Authorization: Bearer ou x-cron-secret).
- *   GET  ?list=1           → lista as vendas pendentes (valor, produto, 1.º nome), não envia nada.
+ *   GET  (Vercel Cron)     → envia todos os pendentes da NovaWebinar. O Vercel Cron
+ *                            chama sempre com GET; antes o GET só listava e nada saía.
+ *   GET|POST ?list=1       → lista as vendas pendentes (valor, produto, 1.º nome), não envia nada.
  *   POST ?only=id1,id2     → envia só esses jobs da fila.
  *   POST (sem "only")      → envia todos os pendentes da NovaWebinar.
  */
@@ -35,17 +37,18 @@ async function list(): Promise<Response> {
   return Response.json({ pending: out });
 }
 
-async function run(request: Request, method: "GET" | "POST"): Promise<Response> {
+async function run(request: Request): Promise<Response> {
   const { verifyCronRequest } = await import("@/lib/cron-auth.server");
   const denied = verifyCronRequest(request);
   if (denied) return denied;
   try {
     const url = new URL(request.url);
-    if (method === "GET" || url.searchParams.get("list") === "1") return await list();
+    if (url.searchParams.get("list") === "1") return await list();
     const only = url.searchParams.get("only");
     const jobIds = only ? only.split(",").map((s) => s.trim()).filter(Boolean) : undefined;
     const { drainQueue } = await import("@/lib/queue/worker.server");
     const result = await drainQueue(25, { consumers: SALE_CONSUMERS, jobIds });
+    if (result.processed || result.failed) console.log("[sale-notify-tick] novawebinar", JSON.stringify(result));
     return Response.json(result);
   } catch (e) {
     console.error("[sale-notify-tick]", e instanceof Error ? e.message : "error");
@@ -54,5 +57,5 @@ async function run(request: Request, method: "GET" | "POST"): Promise<Response> 
 }
 
 export const Route = createFileRoute("/api/public/hooks/sale-notify-tick")({
-  server: { handlers: { GET: ({ request }) => run(request, "GET"), POST: ({ request }) => run(request, "POST") } },
+  server: { handlers: { GET: ({ request }) => run(request), POST: ({ request }) => run(request) } },
 });
