@@ -24,8 +24,9 @@ const date = (value: string) => new Date(value).toLocaleDateString("pt-PT");
  * Lista de utilizadores (Comercial › Utilizadores e Webinar › Utilizadores). Só acesso total; o servidor também recusa.
  * victor 12/12/2026: na lista fica só "Reenviar acesso"; os outros botões (novo utilizador, dar acesso, créditos,
  * corrigir, eliminar) só aparecem com `full` (o fundador no Comercial). As funções continuam todas no servidor.
+ * victor 17/12/2026: com `manage` aparecem só "Novo utilizador" e "Dar acesso" (usado em /webinar/utilizadores, só super admin).
  */
-export function MembersPage({ full = false }: { full?: boolean }) {
+export function MembersPage({ full = false, manage = full }: { full?: boolean; manage?: boolean }) {
   
   const { data } = useSuspenseQuery(commercialMembersOptions);
   const qc = useQueryClient();
@@ -68,7 +69,7 @@ export function MembersPage({ full = false }: { full?: boolean }) {
     } catch(e) { toast.error(e instanceof Error ? e.message : "Não foi possível atribuir acesso."); } finally { setBusy(false); }
   }
   return <div className="commercial-enter space-y-6">
-    <div className="flex flex-wrap items-center justify-between gap-4"><div><h1 className="font-display text-3xl">Utilizadores</h1><p className="mt-2 text-sm text-admin-muted">Membros da plataforma MM Club</p></div>{full && <Button onClick={()=>setAccountDialog({mode:"create"})}><UserPlus />Novo utilizador</Button>}</div>
+    <div className="flex flex-wrap items-center justify-between gap-4"><div><h1 className="font-display text-3xl">Utilizadores</h1><p className="mt-2 text-sm text-admin-muted">Membros da plataforma MM Club</p></div>{manage && <Button onClick={()=>setAccountDialog({mode:"create"})}><UserPlus />Novo utilizador</Button>}</div>
     <form onSubmit={searchMembers} className="flex max-w-2xl gap-2">
       <label className="relative flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-admin-muted"/><input aria-label="Pesquisar utilizadores" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Nome, email ou telefone" className="h-10 w-full rounded-md border border-admin-border bg-admin-panel pl-10 pr-3 text-sm" /></label>
       <Button type="submit" disabled={busy} variant="outline">{busy ? <Loader2 className="animate-spin"/> : <Search/>}Pesquisar</Button>
@@ -83,7 +84,7 @@ export function MembersPage({ full = false }: { full?: boolean }) {
         <td className="p-4"><PhoneCell phone={member.phone} /></td>
         <td className="p-4"><p className={member.hasAccess ? "text-primary" : "text-admin-muted"}>{member.hasAccess ? "Ativo" : "Sem acesso"}</p>{member.hasAccess && <p className="mt-1 text-xs text-admin-muted">{member.expiresAt ? `Até ${date(member.expiresAt)}` : "Sem data de fim"}</p>}</td>
         {showCredits && <td className="p-4"><button type="button" onClick={()=>setCreditsFor(member)} title="Ver e adicionar créditos" className="inline-flex items-center gap-1.5 rounded-md border border-admin-border px-2.5 py-1.5 tabular-nums hover:bg-admin-panel"><Coins className="h-4 w-4 text-primary"/>{(credits.data?.balances[member.id] ?? 0).toLocaleString("pt-PT")}</button></td>}
-        <td className="p-4"><div className="flex items-center gap-2">{full && <Button variant="outline" onClick={()=>{setSelected(member);setReason("");}}><KeyRound/>Dar acesso</Button>}<ChangeEmailButton target={{ userId: member.id, buyer: member.display_name, email: member.email }} onChanged={refreshAfterEmail} /><ResendAccessButton sale={{ userId: member.id, buyer: member.display_name, email: member.email }} showLabel />{full && <><Button variant="ghost" size="icon" title="Corrigir nome ou email" aria-label={`Corrigir ${member.display_name || member.id}`} onClick={()=>setAccountDialog({mode:"edit",member})}><Pencil /></Button><Button variant="ghost" size="icon" className="text-destructive" title="Eliminar utilizador" aria-label={`Eliminar ${member.display_name || member.id}`} onClick={()=>setAccountDialog({mode:"delete",member})}><Trash2 /></Button></>}</div></td>
+        <td className="p-4"><div className="flex items-center gap-2">{manage && <Button variant="outline" onClick={()=>{setSelected(member);setReason("");}}><KeyRound/>Dar acesso</Button>}<ChangeEmailButton target={{ userId: member.id, buyer: member.display_name, email: member.email }} onChanged={refreshAfterEmail} /><ResendAccessButton sale={{ userId: member.id, buyer: member.display_name, email: member.email }} showLabel />{full && <><Button variant="ghost" size="icon" title="Corrigir nome ou email" aria-label={`Corrigir ${member.display_name || member.id}`} onClick={()=>setAccountDialog({mode:"edit",member})}><Pencil /></Button><Button variant="ghost" size="icon" className="text-destructive" title="Eliminar utilizador" aria-label={`Eliminar ${member.display_name || member.id}`} onClick={()=>setAccountDialog({mode:"delete",member})}><Trash2 /></Button></>}</div></td>
       </tr>)}{!members.length && <tr><td colSpan={showCredits ? 5 : 4} className="p-8 text-center text-admin-muted">Nenhum utilizador encontrado.</td></tr>}</tbody></table>
     </div>
     {creditsFor && <StudioCreditsDialog member={creditsFor} onClose={()=>setCreditsFor(null)} onSaved={()=>qc.invalidateQueries({queryKey:["super-admin-credits"]})} />}

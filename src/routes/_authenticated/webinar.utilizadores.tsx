@@ -13,5 +13,5 @@ export const Route = createFileRoute("/_authenticated/webinar/utilizadores")({
     { title:"Utilizadores — Webinar MM Club" }, {name:"description",content:"Utilizadores do MM Club: reenviar acesso."},
     {property:"og:title",content:"Comercial MM Club"},{property:"og:description",content:"Utilizadores e acessos da equipa SDR e closer."},
     {property:"og:type",content:"website"},{name:"twitter:card",content:"summary"},{name:"robots",content:"noindex,nofollow"},
-  ] }), component: () => <Suspense fallback={<PageSkeleton />}><MembersPage /></Suspense>,
+  ] }), component: () => <Suspense fallback={<PageSkeleton />}><MembersPage manage /></Suspense>,
 });
