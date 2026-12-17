@@ -10,7 +10,7 @@ import { StaffAvatar } from "@/components/commercial/staff-avatar";
 import { ResendAccessButton } from "@/components/commercial/resend-access-button";
 import { PhoneCell } from "@/components/commercial/phone-cell";
 import { ChangeEmailButton } from "@/components/commercial/change-email-button";
-import { listCommercialSales, setSalePeople } from "@/lib/commercial/commercial-sales.functions";
+import { listCommercialSales, setSaleCommercial, setSalePeople } from "@/lib/commercial/commercial-sales.functions";
 import { recurringCashflowReport } from "@/lib/commercial/crm.functions";
 import { ORIGIN_LABEL } from "@/lib/commercial/commercial-scope-rules";
 import {
@@ -319,6 +319,7 @@ function SaleDetail({ sale, staff, onClose, readOnly = false, canOpenLead = !rea
   const updateFn = useServerFn(updateManualSale);
   const noteFn = useServerFn(saveSaleNote);
   const removeFn = useServerFn(removeSale);
+  const directFn = useServerFn(setSaleCommercial);
   // Venda registada à mão: guardada num lead fechado, sem pagamento MMpay.
   const manual = Boolean(sale && sale.kind === "lead");
   const editable = Boolean(sale && (sale.kind === "lead" || sale.kind === "mmpay"));
@@ -375,6 +376,17 @@ function SaleDetail({ sale, staff, onClose, readOnly = false, canOpenLead = !rea
     } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível excluir a venda."); }
     finally { setBusy(false); }
   }
+  /** Só acesso total (Victor, 17/12/2026): um pagamento MMpay que não foi do Comercial volta a venda direta. */
+  async function makeDirect() {
+    if (!sale) return;
+    setBusy(true);
+    try {
+      await directFn({ data: { paymentId: sale.id, commercial: false } });
+      refresh();
+      toast.success("A venda passou para direta e saiu do Comercial."); onClose();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível passar para direta."); }
+    finally { setBusy(false); }
+  }
   const field = cn(FIELD, "mt-1.5 w-full disabled:cursor-not-allowed disabled:opacity-60");
   const typeBtn = (on: boolean, tone: string) => cn("flex h-11 items-center justify-center gap-2 rounded-xl border text-sm font-medium transition-colors", on ? tone : "border-border bg-card text-muted-foreground", manual ? "hover:text-foreground" : "cursor-default");
   const productOptions = [...new Set([...(products.data ?? []), ...(f?.product ? [f.product] : [])])];
@@ -401,6 +413,13 @@ function SaleDetail({ sale, staff, onClose, readOnly = false, canOpenLead = !rea
               <Button variant="ghost" size="sm" disabled={busy} onClick={() => setConfirming(false)}>Cancelar</Button>
               <Button variant="destructive" size="sm" disabled={busy} onClick={remove}>{busy ? "A excluir…" : "Sim, excluir venda"}</Button></>
             : <button type="button" onClick={() => setConfirming(true)} className="inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" />Excluir venda</button>}
+        </div>}
+        {!readOnly && sale.kind === "mmpay" && sale.origin === "closer" && <div className="flex flex-wrap items-center justify-end gap-3">
+          {confirming
+            ? <><span className="mr-auto text-[13px] text-muted-foreground">A venda sai do Comercial e fica direta, sem vendedor.{sale.leadId ? " O lead volta a Em contacto." : ""}</span>
+              <Button variant="ghost" size="sm" disabled={busy} onClick={() => setConfirming(false)}>Cancelar</Button>
+              <Button size="sm" disabled={busy} onClick={makeDirect}>{busy ? "A guardar…" : "Sim, é venda direta"}</Button></>
+            : <button type="button" onClick={() => setConfirming(true)} className="inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground">Não foi do Comercial: passar para venda direta</button>}
         </div>}
         {editable && <section className="space-y-4 rounded-2xl border border-border p-4 sm:p-5">
           <h3 className="text-[15px] font-semibold">Editar venda</h3>

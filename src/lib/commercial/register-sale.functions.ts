@@ -103,7 +103,30 @@ async function registerPayment(db: any, actorId: string, payment: { id: string; 
   return { ok: true, leadName: moved ? lead!.nome : null, leadMoved: moved, leadCreated: false, ambiguous: moved ? 0 : found.ambiguous, usedPayment: true };
 }
 
-const PAYMENT_COLS = "id, status, amount_cents, name, email, phone, sale_channel, lead_id";
+const PAYMENT_COLS = "id, status, amount_cents, name, email, phone, sale_channel, lead_id, paid_at";
+
+/**
+ * Sem acesso total, só se põe no Comercial um pagamento de um cliente com quem a pessoa (ou o closer/SDR
+ * escolhido) falou antes da compra: lead seu no Kanban ou recuperação registada (canClaimPayment).
+ * O resto é venda direta (Victor, 17/12/2026: Emanuel Fernandes, Augusta e Anica Baptista tinham ido para o Comercial).
+ */
+async function assertCanClaim(db: any, context: Ctx, payment: { id: string; email: string | null; phone: string | null; lead_id: string | null; paid_at: string | null }, people: (string | null)[]) {
+  const { hasFullAccessClaims } = await import("./super-admin");
+  if (hasFullAccessClaims(context.claims)) return;
+  const email = (payment.email ?? "").trim().toLowerCase().replace(/[,()%*\\]/g, "");
+  const phone = phoneKey(payment.phone);
+  const ors = [`sale_payment_id.eq.${payment.id}`];
+  if (payment.lead_id) ors.push(`id.eq.${payment.lead_id}`);
+  if (email) ors.push(`email.ilike.${email}`);
+  if (phone) ors.push(`whatsapp.ilike.%${phone.slice(-7).split("").join("%")}`);
+  const [{ data: leads }, { data: recovery }] = await Promise.all([
+    db.from("leads").select("responsavel_id, call_scheduled_by").or(ors.join(",")).limit(50),
+    email ? db.from("checkout_recovery").select("outcome, contacted_by, contacted_at").eq("email", email).limit(5) : Promise.resolve({ data: [] }),
+  ]);
+  const { canClaimPayment } = await import("./register-sale-rules");
+  if (!canClaimPayment([context.userId, ...people.filter((v): v is string => Boolean(v))], payment, leads ?? [], recovery ?? []))
+    throw new Error("Este cliente comprou sem contacto da equipa (não há lead teu no Kanban nem recuperação registada antes da compra), por isso é uma venda direta. Se foi mesmo do Comercial, pede ao Victor para a passar.");
+}
 
 /** O cliente pagou pelo MMpay: a pessoa escolhe o pagamento na lista e diz quem vendeu. */
 export const registerPaidSale = createServerFn({ method: "POST" })
@@ -115,6 +138,7 @@ export const registerPaidSale = createServerFn({ method: "POST" })
     if (error || !payment) throw new Error("Pagamento não encontrado.");
     if (payment.status !== "paid") throw new Error("Só se registam vendas já pagas.");
     if (payment.sale_channel === "closer") throw new Error("Esta venda já está no Comercial. Para mudar o closer ou o SDR, abre a venda na lista.");
+    await assertCanClaim(db, context as Ctx, payment, [data.closerId, data.sdrId]);
     return registerPayment(db, context.userId, payment, { closerId: data.closerId, sdrId: data.sdrId });
   });
 

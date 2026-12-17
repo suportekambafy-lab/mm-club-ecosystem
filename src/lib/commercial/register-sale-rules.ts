@@ -109,3 +109,27 @@ export function saleDateIso(day: string, now: Date = new Date()): string | null 
  * base usa o índice da data.
  */
 export const SALES_LOG_SINCE = "2026-12-14T00:00:00.000Z";
+
+/**
+ * Pode esta pessoa da equipa (sem acesso total) pôr um pagamento MMpay no Comercial? (Victor, 17/12/2026)
+ * Só quando falou com o cliente antes da compra: o lead do cliente no Kanban é dela (responsável ou quem marcou
+ * a call), ou registou um contacto de recuperação com resposta até 30 dias antes do pagamento.
+ * Sem isto a venda é direta: antes, um clique em "Pagamentos MMpay por registar" dava-a a quem clicava.
+ */
+export function canClaimPayment(
+  people: string[],
+  payment: { paid_at: string | null },
+  leads: { responsavel_id: string | null; call_scheduled_by: string | null }[],
+  recovery: { outcome: string | null; contacted_by: string | null; contacted_at: string | null }[],
+): boolean {
+  const who = new Set(people.filter(Boolean));
+  if (!who.size) return false;
+  if (leads.some(l => (l.responsavel_id && who.has(l.responsavel_id)) || (l.call_scheduled_by && who.has(l.call_scheduled_by)))) return true;
+  const paid = payment.paid_at ? Date.parse(payment.paid_at) : NaN;
+  if (!Number.isFinite(paid)) return false;
+  return recovery.some(c => {
+    if (!c.contacted_by || !who.has(c.contacted_by) || c.outcome === "nao_atendeu" || !c.contacted_at) return false;
+    const gap = paid - Date.parse(c.contacted_at);
+    return gap >= 0 && gap <= 30 * 86_400_000;
+  });
+}

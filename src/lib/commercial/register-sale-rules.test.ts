@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultPeople, installmentPlan, isRecovery, leadOfManualCode, manualLeadCode, nameSearchPatterns, parseEuros, pickLead, saleDateIso, type LeadCandidate } from "./register-sale-rules";
+import { canClaimPayment, defaultPeople, installmentPlan, isRecovery, leadOfManualCode, manualLeadCode, nameSearchPatterns, parseEuros, pickLead, saleDateIso, type LeadCandidate } from "./register-sale-rules";
 
 const lead = (over: Partial<LeadCandidate>): LeadCandidate => ({ id: "l1", nome: "João Pedro", email: "joao@exemplo.test", whatsapp: "+351 910 000 001", status: "call_marcada", created_at: "2026-12-01T10:00:00Z", ...over });
 
@@ -79,5 +79,23 @@ describe("registar venda: parcelado, recuperação e data", () => {
     expect(saleDateIso("2026-12-25", now)).toBeNull();
     expect(saleDateIso("2023-05-01", now)).toBeNull();
     expect(saleDateIso("2026-02-30", now)).toBeNull();
+  });
+});
+
+describe("registar pagamento MMpay: só com contacto antes da compra", () => {
+  const pay = { paid_at: "2026-12-16T22:00:00Z" };
+  it("venda direta sem lead nem recuperação não se pode pôr no Comercial", () => {
+    expect(canClaimPayment(["daniel"], pay, [], [])).toBe(false);
+  });
+  it("o lead do cliente é da pessoa (responsável ou quem marcou a call)", () => {
+    expect(canClaimPayment(["ana"], pay, [{ responsavel_id: "ana", call_scheduled_by: null }], [])).toBe(true);
+    expect(canClaimPayment(["ana"], pay, [{ responsavel_id: "rui", call_scheduled_by: "ana" }], [])).toBe(true);
+    expect(canClaimPayment(["ana"], pay, [{ responsavel_id: "rui", call_scheduled_by: "rui" }], [])).toBe(false);
+  });
+  it("recuperação com resposta até 30 dias antes do pagamento", () => {
+    expect(canClaimPayment(["daniel"], pay, [], [{ outcome: "interessado", contacted_by: "daniel", contacted_at: "2026-12-16T10:00:00Z" }])).toBe(true);
+    expect(canClaimPayment(["daniel"], pay, [], [{ outcome: "nao_atendeu", contacted_by: "daniel", contacted_at: "2026-12-16T10:00:00Z" }])).toBe(false);
+    expect(canClaimPayment(["daniel"], pay, [], [{ outcome: "interessado", contacted_by: "daniel", contacted_at: "2026-12-16T23:00:00Z" }])).toBe(false);
+    expect(canClaimPayment(["daniel"], pay, [], [{ outcome: "interessado", contacted_by: "outro", contacted_at: "2026-12-16T10:00:00Z" }])).toBe(false);
   });
 });

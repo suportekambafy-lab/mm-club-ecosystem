@@ -168,7 +168,15 @@ export const setSaleCommercial = createServerFn({ method: "POST" })
     } else {
       patch = { sale_channel: payment.support_thread_id ? "suporte" : "direta", seller_id: null };
     }
+    if (!data.commercial) {
+      // Venda direta não fica presa a um lead fechado: o lead volta a "Em contacto" e deixa de contar a venda.
+      const { error: unlinkErr } = await db.from("leads").update({ status: "em_contato", sale_payment_id: null, sale_amount_cents: null, sale_closed_by: null, sale_closed_at: null, updated_at: new Date().toISOString() }).eq("sale_payment_id", data.paymentId).eq("status", "fechou");
+      if (unlinkErr) throw new Error("Não foi possível soltar o lead desta venda.");
+      (patch as Record<string, unknown>).lead_id = null;
+    }
+    const { data: before } = await db.from("mmpay_payments").select("sale_channel, seller_id, lead_id").eq("id", data.paymentId).maybeSingle();
     const { error: failed } = await db.from("mmpay_payments").update(patch).eq("id", data.paymentId);
     if (failed) throw new Error("Não foi possível guardar.");
+    await db.from("admin_action_log").insert({ actor_id: context.userId, action: "commercial.set_sale_commercial", entity_type: "mmpay_payment", entity_id: data.paymentId, before: before ?? null, after: patch }).then(() => null, () => null);
     return { ok: true };
   });
