@@ -20,7 +20,7 @@ import {
 import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
 import { cn } from "@/lib/utils";
 import { matchesSaleSearch } from "@/lib/commercial/sale-search";
-import { registerManualSale, registerPaidSale, removeSale, saleNote, saleProducts, saveSaleNote, updateManualSale, type RegisterResult } from "@/lib/commercial/register-sale.functions";
+import { moveSaleDate, registerManualSale, registerPaidSale, removeSale, saleNote, saleProducts, saveSaleNote, updateManualSale, type RegisterResult } from "@/lib/commercial/register-sale.functions";
 import { PAY_METHODS, defaultPeople, installmentPlan, isRecovery, parseEuros, type PayMethod } from "@/lib/commercial/register-sale-rules";
 
 type SalesData = Awaited<ReturnType<typeof listCommercialSales>>;
@@ -320,6 +320,7 @@ function SaleDetail({ sale, staff, onClose, readOnly = false, canOpenLead = !rea
   const qc = useQueryClient();
   const peopleFn = useServerFn(setSalePeople);
   const updateFn = useServerFn(updateManualSale);
+  const moveFn = useServerFn(moveSaleDate);
   const noteFn = useServerFn(saveSaleNote);
   const removeFn = useServerFn(removeSale);
   const directFn = useServerFn(setSaleCommercial);
@@ -349,6 +350,10 @@ function SaleDetail({ sale, staff, onClose, readOnly = false, canOpenLead = !rea
   const amountCents = f ? parseEuros(f.amount) : null;
   const cycles = f?.plan === "recorrente" ? Math.min(36, Math.max(2, Math.round(Number(f.cycles) || 0))) : 1;
   const plan = amountCents ? installmentPlan(amountCents, cycles) : null;
+  // Venda paga pelo MMpay num mês e fechada num mês seguinte: conta na data do fecho, que o acesso total pode acertar.
+  const paidAt = sale?.kind === "mmpay" ? sale.paidAt ?? null : null;
+  const movable = !readOnly && Boolean(sale?.leadId && paidAt) && lisbonDay(sale!.at).slice(0, 7) > lisbonDay(paidAt!).slice(0, 7);
+  const dateMoved = movable && Boolean(f && initial) && f!.date !== initial!.date && Boolean(f!.date);
   const peopleChanged = Boolean(sale && f) && (f!.closerId !== (sale!.sellerId ?? "") || sdrToSave !== (sale!.sdrId ?? ""));
   const saleChanged = manual && Boolean(f && initial) && (f!.name !== initial!.name || f!.email !== initial!.email || f!.phone !== initial!.phone || f!.date !== initial!.date || f!.amount !== initial!.amount || f!.product !== initial!.product || f!.plan !== initial!.plan || (f!.plan === "recorrente" && f!.cycles !== initial!.cycles) || f!.method !== initial!.method);
   const noteChanged = noteText.trim() !== savedNote.trim();
@@ -363,6 +368,7 @@ function SaleDetail({ sale, staff, onClose, readOnly = false, canOpenLead = !rea
     try {
       if (manual && saleChanged) await updateFn({ data: { leadId: sale.id, name: f.name.trim(), email: f.email.trim() !== initial!.email ? f.email.trim() || null : null, phone: f.phone.trim() !== initial!.phone ? f.phone.trim() || null : null, product: f.product.trim(), amountCents: amountCents!, saleDate: f.date, cycles, method: f.method, closerId: f.closerId || null, sdrId: sdrToSave || null } });
       else if (peopleChanged) await peopleFn({ data: { kind: sale.kind as "lead" | "mmpay", id: sale.id, closerId: f.closerId || null, sdrId: sdrToSave || null } });
+      if (dateMoved) await moveFn({ data: { paymentId: sale.id, saleDate: f.date } });
       if (noteChanged) await noteFn({ data: { kind: sale.kind as "lead" | "mmpay", id: sale.id, note: noteText.trim() } });
       refresh();
       toast.success("Alterações guardadas."); onClose();
@@ -436,7 +442,7 @@ function SaleDetail({ sale, staff, onClose, readOnly = false, canOpenLead = !rea
             <label className={EDIT_LABEL}>E-mail<input aria-label="E-mail" type="email" value={f.email} onChange={e => set("email", e.target.value)} className={field} /></label>
           </div>}
           <div className="grid gap-4 sm:grid-cols-3">
-            <label className={EDIT_LABEL}>Data da venda<input aria-label="Data da venda" type="date" disabled={!manual} max={todayLisbon()} value={f.date} onChange={e => set("date", e.target.value)} className={field} /></label>
+            <label className={EDIT_LABEL}>Data da venda<input aria-label="Data da venda" type="date" disabled={!manual && !movable} max={todayLisbon()} value={f.date} onChange={e => set("date", e.target.value)} className={field} /></label>
             <label className={EDIT_LABEL}>Valor total (€)<input aria-label="Valor total" inputMode="decimal" disabled={!manual} value={f.amount} onChange={e => set("amount", e.target.value)} className={field} /></label>
             <label className={EDIT_LABEL}>Produto
               {manual
@@ -460,10 +466,12 @@ function SaleDetail({ sale, staff, onClose, readOnly = false, canOpenLead = !rea
                 <select aria-label="SDR" value={f.sdrId} onChange={e => set("sdrId", e.target.value)} className={field}><option value="">Sem SDR</option>{staff.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
           </div>
           <label className={EDIT_LABEL}>Observações<textarea aria-label="Observações" rows={3} maxLength={1000} value={noteText} onChange={e => setNote(e.target.value)} className={cn(FIELD, "mt-1.5 h-auto w-full py-2.5")} /></label>
-          {!manual && <p className="text-xs text-muted-foreground">Esta venda veio de um pagamento MMpay: a data, o valor e o produto são os do pagamento e não se alteram aqui.</p>}
+          {!manual && <p className="text-xs text-muted-foreground">{movable
+            ? `Paga a ${dayYear(paidAt!)} e fechada num mês seguinte: conta no dia do fecho, que podes acertar em "Data da venda" (só para um mês depois do pagamento). O valor e o produto são os do pagamento.`
+            : "Esta venda veio de um pagamento MMpay: a data, o valor e o produto são os do pagamento e não se alteram aqui."}</p>}
           <div className="flex flex-wrap items-center justify-end gap-3">
             {missing ? <p className="mr-auto text-xs text-muted-foreground">{missing}</p> : null}
-            <Button disabled={busy || Boolean(missing) || !(saleChanged || peopleChanged || noteChanged)} onClick={save}><Save className="mr-1.5 h-4 w-4" />{busy ? "A guardar…" : "Guardar alterações"}</Button>
+            <Button disabled={busy || Boolean(missing) || !(saleChanged || peopleChanged || noteChanged || dateMoved)} onClick={save}><Save className="mr-1.5 h-4 w-4" />{busy ? "A guardar…" : "Guardar alterações"}</Button>
           </div>
         </section>}
         {(!readOnly || (sale.leadId && canOpenLead)) && <div className="flex flex-wrap items-center gap-2">

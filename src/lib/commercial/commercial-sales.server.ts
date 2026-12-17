@@ -9,6 +9,8 @@ export type SaleRow = {
   kind: "mmpay" | "lead" | "charge";
   /** Data em que a venda conta: o fecho do lead no CRM, ou o pagamento quando não há lead fechado. */
   at: string;
+  /** Vendas pagas pelo MMpay: quando o pagamento entrou (pode ser de um mês anterior a `at`). */
+  paidAt?: string | null;
   /** O que já entrou desta venda (cash collect). */
   cents: number;
   /** Valor contratado (faturamento bruto): o total do plano quando é parcelado, senão o valor pago. */
@@ -195,7 +197,7 @@ export async function loadSales(from: string, to: string, opts: { detail?: Sales
     const extra = sub ? later.get(sub.id) ?? { count: 0, cents: 0 } : { count: 0, cents: 0 };
     const commercial = origin === "closer";
     return {
-      id: p.id, kind: "mmpay", at, origin,
+      id: p.id, kind: "mmpay", at, origin, paidAt: p.paid_at ?? null,
       // Fora do Comercial mostra-se só o pagamento; no Comercial, o contratado e o que já entrou.
       cents: commercial ? p.amount_cents + extra.cents : p.amount_cents,
       firstCents: p.amount_cents,
