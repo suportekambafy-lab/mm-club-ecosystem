@@ -137,6 +137,12 @@ export async function runWorkshopSeqTick(opts: { dryRun?: boolean } = {}) {
   const pending = [...jobs.values()];
   const byType: Record<string, number> = {};
   for (const j of pending) byType[j.vars.n] = (byType[j.vars.n] ?? 0) + 1;
+  // Travão: numa volta normal saem poucas dezenas. Se aparecerem centenas, algo está errado: não envia nada.
+  const MAX_PER_TICK = Number(process.env.WORKSHOP_SEQ_MAX_PER_TICK) || 300;
+  if (!opts.dryRun && pending.length > MAX_PER_TICK) {
+    console.error(`[workshop-seq] travão: ${pending.length} por enviar (máx. ${MAX_PER_TICK}), nada enviado ${JSON.stringify(byType)}`);
+    return { ok: false, error: "too_many_pending", due: pending.length, byType, sent: 0 };
+  }
   if (opts.dryRun || pending.length === 0) return { ok: true, due: pending.length, byType, sent: 0, dryRun: !!opts.dryRun };
 
   const resendKey = process.env.RESEND_API_KEY;
