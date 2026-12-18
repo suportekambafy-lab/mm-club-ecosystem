@@ -25,8 +25,10 @@ const date = (value: string) => new Date(value).toLocaleDateString("pt-PT");
  * victor 12/12/2026: na lista fica só "Reenviar acesso"; os outros botões (novo utilizador, dar acesso, créditos,
  * corrigir, eliminar) só aparecem com `full` (o fundador no Comercial). As funções continuam todas no servidor.
  * victor 17/12/2026: com `manage` aparecem só "Novo utilizador" e "Dar acesso" (usado em /webinar/utilizadores, só super admin).
+ * victor 18/12/2026: com `addStudent` aparece ao lado do título um botão pequeno "Adicionar aluno" (Comercial › Utilizadores):
+ * cria a conta já com acesso e envia logo o email de boas-vindas do MM Club. A lista continua só com "Reenviar acesso".
  */
-export function MembersPage({ full = false, manage = full }: { full?: boolean; manage?: boolean }) {
+export function MembersPage({ full = false, manage = full, addStudent = false }: { full?: boolean; manage?: boolean; addStudent?: boolean }) {
   
   const { data } = useSuspenseQuery(commercialMembersOptions);
   const qc = useQueryClient();
@@ -69,7 +71,7 @@ export function MembersPage({ full = false, manage = full }: { full?: boolean; m
     } catch(e) { toast.error(e instanceof Error ? e.message : "Não foi possível atribuir acesso."); } finally { setBusy(false); }
   }
   return <div className="commercial-enter space-y-6">
-    <div className="flex flex-wrap items-center justify-between gap-4"><div><h1 className="font-display text-3xl">Utilizadores</h1><p className="mt-2 text-sm text-admin-muted">Membros da plataforma MM Club</p></div>{manage && <Button onClick={()=>setAccountDialog({mode:"create"})}><UserPlus />Novo utilizador</Button>}</div>
+    <div className="flex flex-wrap items-center justify-between gap-4"><div><h1 className="font-display text-3xl">Utilizadores</h1><p className="mt-2 text-sm text-admin-muted">Membros da plataforma MM Club</p></div>{manage ? <Button onClick={()=>setAccountDialog({mode:"create"})}><UserPlus />Novo utilizador</Button> : addStudent && <Button size="sm" onClick={()=>setAccountDialog({mode:"create",student:true})}><UserPlus />Adicionar aluno</Button>}</div>
     <form onSubmit={searchMembers} className="flex max-w-2xl gap-2">
       <label className="relative flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-admin-muted"/><input aria-label="Pesquisar utilizadores" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Nome, email ou telefone" className="h-10 w-full rounded-md border border-admin-border bg-admin-panel pl-10 pr-3 text-sm" /></label>
       <Button type="submit" disabled={busy} variant="outline">{busy ? <Loader2 className="animate-spin"/> : <Search/>}Pesquisar</Button>

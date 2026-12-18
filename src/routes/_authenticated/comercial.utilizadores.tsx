@@ -17,6 +17,7 @@ export const Route = createFileRoute("/_authenticated/comercial/utilizadores")({
 });
 
 // victor 12/12/2026: só "Reenviar acesso" para todos, ele incluído. Para repor os outros botões: <MembersPage full />.
+// victor 18/12/2026: mais um botão pequeno "Adicionar aluno" ao lado do título, que cria a conta e envia o email do MM Club.
 function CommercialMembersRoute() {
-  return <Suspense fallback={<PageSkeleton />}><MembersPage /></Suspense>;
+  return <Suspense fallback={<PageSkeleton />}><MembersPage addStudent /></Suspense>;
 }
