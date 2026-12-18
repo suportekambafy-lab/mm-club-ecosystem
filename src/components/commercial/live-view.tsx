@@ -5,7 +5,7 @@ import { Maximize2, Minimize2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { listLiveSales } from "@/lib/commercial/transactions.functions";
 import { revenueDaily } from "@/lib/commercial/goal.functions";
-import { monthlyGoalOptions } from "@/lib/commercial/queries";
+import { monthlyGoalOptions, webinarGoalOptions } from "@/lib/commercial/queries";
 import { CHECKOUT_IDLE_MS, CHECKOUT_LIVE_CHANNEL, mergeVisitors, stageCounts, visitorVisible, type CheckoutPresence, type CheckoutVisitor } from "@/lib/mmpay/checkout-live";
 import { DayBars } from "@/components/commercial/day-bars";
 import { LiveGlobe, type GlobePin } from "@/components/commercial/live-globe";
@@ -83,6 +83,9 @@ export function LiveView({ scope = "comercial" }: { scope?: "comercial" | "all" 
   useEffect(() => { const on = () => setFull(Boolean(document.fullscreenElement)); document.addEventListener("fullscreenchange", on); return () => document.removeEventListener("fullscreenchange", on); }, []);
 
   const goal = useQuery({ ...monthlyGoalOptions, refetchInterval: 20_000 });
+  // No /webinar (todas as vendas) a percentagem é contra a meta própria do Webinar, não a do Comercial.
+  const webinarGoal = useQuery({ ...webinarGoalOptions, enabled: all });
+  const goalCents = all ? webinarGoal.data?.goalCents : goal.data?.goalCents;
   const range = live.data ? { fromIso: live.data.monthStartIso, toIso: live.data.monthEndIso } : null;
   const daily = useQuery({ queryKey: ["commercial-revenue-daily", all ? "all" : "comercial", range?.fromIso, range?.toIso], queryFn: () => revenueDaily({ data: { ...range!, scope: all ? "all" : "comercial" } }), enabled: Boolean(range), refetchInterval: 60_000 });
 
@@ -141,7 +144,7 @@ export function LiveView({ scope = "comercial" }: { scope?: "comercial" | "all" 
             <span className="whitespace-nowrap text-[clamp(2rem,14cqi,3.75rem)] font-bold leading-none tabular-nums tracking-tight">{goal.data || live.data ? fmt(monthCents) : "…"}</span>
             {fresh && <span className="mt-2 text-lg font-bold text-[#E2C389]">+{fmt(fresh.amountCents, fresh.currency)}</span>}
           </div>
-          {goal.data && <p className="mt-2 text-[13px] text-[#a9b8c6]">{goal.data.goalCents > 0 ? Math.min(100, Math.floor((monthCents / goal.data.goalCents) * 100)) : 0}% da meta de {fmt(goal.data.goalCents)}</p>}
+          {goal.data && goalCents != null && <p className="mt-2 text-[13px] text-[#a9b8c6]">{goalCents > 0 ? `${Math.min(100, Math.floor((monthCents / goalCents) * 100))}% da meta de ${fmt(goalCents)}` : "Sem meta definida"}</p>}
         </div>
         <div className="grid grid-cols-2 gap-3">
           <Stat label="Vendas no mês" value={String(sales.length)} sub={sales.length ? `ticket médio ${fmt(Math.round(sales.reduce((t, s) => t + s.amountCents, 0) / sales.length))}` : "—"} />
