@@ -114,14 +114,25 @@ export async function runWorkshopSeqTick(opts: { dryRun?: boolean } = {}) {
 
   // Tirar quem já recebeu
   const kinds = [...new Set([...jobs.values()].map((j) => j.kind))];
-  const { data: logged } = await supabaseAdmin
-    .from("email_log")
-    .select("recipient, kind, ref")
-    .in("kind", kinds)
-    .eq("status", "sent")
-    .limit(50000);
-  for (const l of (logged ?? []) as Array<{ recipient: string; kind: string; ref: string }>) {
-    jobs.delete(`${l.kind}|${l.ref}|${(l.recipient ?? "").toLowerCase()}`);
+  // O Supabase devolve no máximo 1000 linhas por pedido (o .limit maior é ignorado). Antes lia-se só
+  // a primeira página e quase toda a gente voltava a receber o mesmo email de 5 em 5 minutos (18/12/2026).
+  // Agora lê-se tudo em páginas e, se a leitura falhar, não se envia nada.
+  const PAGE = 1000;
+  for (let from = 0; ; from += PAGE) {
+    const { data: logged, error: logErr } = await supabaseAdmin
+      .from("email_log")
+      .select("id, recipient, kind, ref")
+      .in("kind", kinds)
+      .eq("status", "sent")
+      .order("id", { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (logErr) {
+      console.error(`[workshop-seq] email_log ilegível, nada enviado: ${logErr.message}`);
+      return { ok: false, error: `email_log: ${logErr.message}` };
+    }
+    const page = (logged ?? []) as Array<{ recipient: string; kind: string; ref: string }>;
+    for (const l of page) jobs.delete(`${l.kind}|${l.ref}|${(l.recipient ?? "").toLowerCase()}`);
+    if (page.length < PAGE) break;
   }
   const pending = [...jobs.values()];
   const byType: Record<string, number> = {};
