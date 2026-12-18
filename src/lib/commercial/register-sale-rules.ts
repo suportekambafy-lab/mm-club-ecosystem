@@ -133,3 +133,17 @@ export function canClaimPayment(
     return gap >= 0 && gap <= 30 * 86_400_000;
   });
 }
+
+const lisbonMonth = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Europe/Lisbon" }).slice(0, 7);
+
+/**
+ * Uma venda paga pelo MMpay num mês e fechada num mês seguinte conta na data do fecho do lead (saleCountsAt).
+ * Essa data de fecho pode ser acertada à mão (Victor, 17/12/2026: paga a 30/11, fica como venda de 1/12), mas só
+ * para um dia de um mês DEPOIS do mês do pagamento: no mês do pagamento a regra conta sempre o dia do pagamento,
+ * e a data escolhida não teria efeito. `day` é AAAA-MM-DD.
+ */
+export function canMoveSaleDate(paidAt: string | null | undefined, day: string): boolean {
+  if (!paidAt || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(paidAt))) return false;
+  return day.slice(0, 7) > lisbonMonth(paidAt);
+}
+

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canClaimPayment, defaultPeople, installmentPlan, isRecovery, leadOfManualCode, manualLeadCode, nameSearchPatterns, parseEuros, pickLead, saleDateIso, type LeadCandidate } from "./register-sale-rules";
+import { canClaimPayment, defaultPeople, installmentPlan, isRecovery, leadOfManualCode, manualLeadCode, nameSearchPatterns, parseEuros, pickLead, saleDateIso, type LeadCandidate, canMoveSaleDate } from "./register-sale-rules";
 
 const lead = (over: Partial<LeadCandidate>): LeadCandidate => ({ id: "l1", nome: "João Pedro", email: "joao@exemplo.test", whatsapp: "+351 910 000 001", status: "call_marcada", created_at: "2026-12-01T10:00:00Z", ...over });
 
@@ -99,3 +99,21 @@ describe("registar pagamento MMpay: só com contacto antes da compra", () => {
     expect(canClaimPayment(["daniel"], pay, [], [{ outcome: "interessado", contacted_by: "outro", contacted_at: "2026-12-16T10:00:00Z" }])).toBe(false);
   });
 });
+
+describe("canMoveSaleDate", () => {
+  it("deixa acertar a data para um mês depois do pagamento", () => {
+    expect(canMoveSaleDate("2026-11-30T19:38:00.000Z", "2026-12-01")).toBe(true);
+    expect(canMoveSaleDate("2026-11-30T19:38:00.000Z", "2026-12-10")).toBe(true);
+  });
+  it("não deixa pôr a venda no mês do pagamento nem antes", () => {
+    expect(canMoveSaleDate("2026-11-30T19:38:00.000Z", "2026-11-30")).toBe(false);
+    expect(canMoveSaleDate("2026-11-30T19:38:00.000Z", "2026-10-15")).toBe(false);
+  });
+  it("usa o mês de Lisboa do pagamento e recusa dados inválidos", () => {
+    // 30/11 às 23:30 UTC ainda é novembro em Lisboa (UTC+0 no inverno).
+    expect(canMoveSaleDate("2026-11-30T23:30:00.000Z", "2026-12-01")).toBe(true);
+    expect(canMoveSaleDate(null, "2026-12-01")).toBe(false);
+    expect(canMoveSaleDate("2026-11-30T19:38:00.000Z", "1/12/2026")).toBe(false);
+  });
+});
+

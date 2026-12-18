@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { PAY_METHODS, SALES_LOG_SINCE, foldName, installmentPlan, manualLeadCode, nameSearchPatterns, phoneKey, pickLead, saleDateIso, type Buyer, type LeadCandidate, type LeadPick } from "./register-sale-rules";
+import { PAY_METHODS, SALES_LOG_SINCE, canMoveSaleDate, foldName, installmentPlan, manualLeadCode, nameSearchPatterns, phoneKey, pickLead, saleDateIso, type Buyer, type LeadCandidate, type LeadPick } from "./register-sale-rules";
 
 /**
  * "Registar venda" para toda a equipa do Comercial (pedido do Victor, 16/12/2026): SDR, closers e suporte
@@ -256,6 +256,34 @@ export const saveSaleNote = createServerFn({ method: "POST" })
     const db = await prepare(context as Ctx, []);
     const { error } = await db.from("admin_action_log").insert({ actor_id: context.userId, action: SALE_NOTE_ACTION, entity_type: data.kind === "lead" ? "lead" : "mmpay_payment", entity_id: data.id, after: { note: data.note } } as never);
     if (error) throw new Error("Não foi possível guardar as observações.");
+    return { ok: true };
+  });
+
+/**
+ * Acertar o dia em que conta uma venda paga pelo MMpay num mês e fechada num mês seguinte (Victor, 17/12/2026:
+ * paga a 30/11, registada como venda de 1/12). Só muda a data de fecho do lead ligado ao pagamento; o pagamento
+ * fica como está (nas Transações continua com o dia em que entrou). A regra da data não muda: canMoveSaleDate
+ * só aceita um mês depois do pagamento. Só para o acesso total.
+ */
+export const moveSaleDate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ paymentId: z.string().uuid(), saleDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.") }).strict().parse(d))
+  .handler(async ({ context, data }) => {
+    const { assertCommercialSuperAdmin } = await import("./super-admin");
+    await assertCommercialSuperAdmin(context as Ctx, "Só quem tem acesso total pode mudar a data de uma venda paga pelo MMpay.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as any;
+    const closedAt = saleDateIso(data.saleDate);
+    if (!closedAt) throw new Error("A data da venda não pode ser no futuro.");
+    const { data: payment } = await db.from("mmpay_payments").select("id, status, paid_at").eq("id", data.paymentId).maybeSingle();
+    if (!payment || payment.status !== "paid") throw new Error("Venda não encontrada.");
+    const { data: leads } = await db.from("leads").select("id, sale_closed_at").eq("status", "fechou").eq("sale_payment_id", payment.id).limit(2);
+    const lead = (leads ?? [])[0] as { id: string; sale_closed_at: string | null } | undefined;
+    if (!lead) throw new Error("Esta venda não tem um lead fechado: conta no dia do pagamento.");
+    if (!canMoveSaleDate(payment.paid_at, data.saleDate)) throw new Error("Esta venda só pode contar num mês depois do mês em que foi paga; nesse mês conta sempre no dia do pagamento.");
+    const { error } = await db.from("leads").update({ sale_closed_at: closedAt, updated_at: new Date().toISOString() } as never).eq("id", lead.id).eq("status", "fechou");
+    if (error) throw new Error("Não foi possível guardar a data.");
+    await db.from("admin_action_log").insert({ actor_id: context.userId, action: "commercial.sale_date", entity_type: "lead", entity_id: lead.id, before: { sale_closed_at: lead.sale_closed_at }, after: { sale_closed_at: closedAt, payment_id: payment.id } } as never).then(() => null, () => null);
     return { ok: true };
   });
 
