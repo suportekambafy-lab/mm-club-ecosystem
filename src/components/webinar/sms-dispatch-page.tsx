@@ -230,7 +230,7 @@ export function SmsDispatchPage() {
             <ul className="mt-3 space-y-1.5 text-sm">
               <ConfigLine ok={cfg.hasToken} label="Token da integração (INTEGRAX_TOKEN)" />
               <ConfigLine ok={cfg.hasFrom} label="Remetente (INTEGRAX_SMS_FROM)" />
-              <ConfigLine ok={cfg.enabled} label="SMS ligados (SMS_DISPATCH_ENABLED=1)" />
+              <ConfigLine ok={cfg.enabled} label={cfg.enabled ? "SMS automáticos aos inscritos: LIGADOS" : "SMS automáticos aos inscritos: desligados (o teste funciona na mesma)"} />
             </ul>
           )}
         </div>

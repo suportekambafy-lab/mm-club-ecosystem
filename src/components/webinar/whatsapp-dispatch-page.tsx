@@ -241,7 +241,7 @@ export function WhatsappDispatchPage() {
               <ConfigLine ok={cfg.hasVerifyToken} label="Token do webhook (WHATSAPP_VERIFY_TOKEN)" />
               <ConfigLine ok={cfg.hasAppSecret} label="Segredo da app (WHATSAPP_APP_SECRET)" />
               <ConfigLine ok={cfg.hasRecoveryImage} label="Imagem do recovery_d1_v3 (WHATSAPP_RECOVERY_D1_IMAGE_URL)" />
-              <ConfigLine ok={cfg.enabled} label="Disparos ligados (WHATSAPP_DISPATCH_ENABLED=1)" />
+              <ConfigLine ok={cfg.enabled} label={cfg.enabled ? "Disparos automáticos: LIGADOS" : "Disparos automáticos: desligados"} />
             </ul>
           )}
           <p className="mt-3 text-xs text-muted-foreground">Webhook a pôr na Meta (campo "messages"): <code className="select-all">{cfg?.webhookUrl}</code> · idioma dos templates: {cfg?.lang}</p>
