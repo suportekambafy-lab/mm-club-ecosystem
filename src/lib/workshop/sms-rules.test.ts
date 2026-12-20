@@ -15,12 +15,15 @@ describe("texto do SMS", () => {
     expect(smsSegments("€".repeat(80))).toBe(1);
     expect(smsSegments("ã".repeat(71))).toBe(2);
   });
-  it("todos os textos ficam no alfabeto do SMS normal e em no máximo 2 partes", () => {
-    for (const k of WA_KINDS) {
-      const t = smsText(k, { fullName: "maria joão", sessionAt, groupUrl: group });
-      expect(typeof t).toBe("string");
-      expect(toGsm7(t as string)).toBe(t);
-      expect(smsSegments(t as string)).toBeLessThanOrEqual(2);
+  it("todos os textos ficam no alfabeto do SMS normal e em 160 caracteres, mesmo com nome comprido", () => {
+    for (const name of ["maria joão", "Maximilianoooooooo Silva", ""]) {
+      for (const k of WA_KINDS) {
+        const t = smsText(k, { fullName: name, sessionAt, groupUrl: group });
+        expect(typeof t).toBe("string");
+        expect(toGsm7(t as string)).toBe(t);
+        expect((t as string).length).toBeLessThanOrEqual(160);
+        expect(smsSegments(t as string)).toBe(1);
+      }
     }
   });
   it("live leva o nome e a sala", () => {
@@ -32,7 +35,7 @@ describe("texto do SMS", () => {
     expect(smsText("grupo_lembrete", { fullName: "Rui", sessionAt, groupUrl: null })).toEqual({ error: "Sem link do Grupo VIP para esta sessão" });
   });
   it("boas-vindas com hora de Lisboa e Brasília", () => {
-    expect(smsText("welcome", { fullName: "Rui", sessionAt, groupUrl: null })).toContain("20:30 (Lisboa) / 17:30 (Brasilia)");
+    expect(smsText("welcome", { fullName: "Rui", sessionAt, groupUrl: null })).toContain("20/12 às 20:30 (Lisboa)");
   });
 });
 

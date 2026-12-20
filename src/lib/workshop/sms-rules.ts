@@ -56,35 +56,67 @@ function dayMonth(sessionAt: string): string {
   return new Intl.DateTimeFormat("pt-PT", { day: "2-digit", month: "2-digit", timeZone: "Europe/Lisbon" }).format(new Date(sessionAt));
 }
 
-/** Texto do SMS de cada tipo, já sem acentos fora do GSM-7. Devolve { error } quando falta o link do grupo. */
+/** Máximo de caracteres por SMS (victor, 20/12: cada SMS só uma parte, 160 caracteres). */
+export const SMS_MAX_CHARS = 160;
+
+function gsmLength(text: string): number {
+  let n = 0;
+  for (const ch of text) n += GSM7_EXT.includes(ch) ? 2 : 1;
+  return n;
+}
+
+/** Primeira versão que cabe em 160 caracteres (da mais completa para a mais curta). */
+function fit(variants: string[]): string {
+  const clean = variants.map(toGsm7);
+  return clean.find((t) => gsmLength(t) <= SMS_MAX_CHARS) ?? clean[clean.length - 1]!.slice(0, SMS_MAX_CHARS);
+}
+
+/**
+ * Texto do SMS de cada tipo: no máximo 160 caracteres (uma parte), sem acentos fora do GSM-7.
+ * Devolve { error } quando falta o link do grupo.
+ */
 export function smsText(kind: WaKind, c: MessageContext): string | { error: string } {
-  const nome = firstName(c.fullName);
-  const ola = nome ? `Olá ${nome}` : "Olá";
+  const nome = firstName(c.fullName).slice(0, 14);
+  const n = nome ? `${nome}, ` : "";
   const lisboa = hourIn(c.sessionAt, "Europe/Lisbon");
   const brasilia = hourIn(c.sessionAt, "America/Sao_Paulo");
-  let t: string;
+  const dia = dayMonth(c.sessionAt);
   switch (kind) {
-    case "welcome":
-      t = `MM Club: ${ola}, a tua vaga no Workshop Marca Milionária está confirmada: ${dayMonth(c.sessionAt)} às ${lisboa} (Lisboa) / ${brasilia} (Brasília).${c.groupUrl ? ` Grupo VIP: ${c.groupUrl}` : ""}`;
-      break;
+    case "welcome": {
+      const g = c.groupUrl ? ` Grupo VIP: ${c.groupUrl}` : "";
+      return fit([
+        `MM Club: ${n}vaga confirmada no Workshop Marca Milionária, ${dia} às ${lisboa} (Lisboa).${g}`,
+        `MM Club: ${n}vaga confirmada no workshop, ${dia} às ${lisboa}.${g}`,
+        `MM Club: vaga confirmada no workshop, ${dia} às ${lisboa}.${g}`,
+      ]);
+    }
     case "grupo_lembrete":
       if (!c.groupUrl) return { error: "Sem link do Grupo VIP para esta sessão" };
-      t = `MM Club: ${nome ? `${nome}, j` : "J"}á entraste no Grupo VIP do workshop? O link da aula sai lá primeiro: ${c.groupUrl}`;
-      break;
+      return fit([
+        `MM Club: ${n}já entraste no Grupo VIP do workshop? O link da aula sai lá primeiro: ${c.groupUrl}`,
+        `MM Club: entra no Grupo VIP do workshop: ${c.groupUrl}`,
+      ]);
     case "prep_3h":
-      t = `MM Club: ${nome ? `${nome}, f` : "F"}altam 3 horas! O Workshop Marca Milionária começa hoje às ${lisboa} (Lisboa) / ${brasilia} (Brasília). Reserva 90 minutos.`;
-      break;
+      return fit([
+        `MM Club: ${n}faltam 3 horas! O Workshop Marca Milionária começa hoje às ${lisboa} (Lisboa) / ${brasilia} (Brasília). Reserva 90 minutos.`,
+        `MM Club: ${n}faltam 3 horas! O workshop começa hoje às ${lisboa} (Lisboa) / ${brasilia} (Brasília).`,
+      ]);
     case "live":
-      t = `MM Club: ${nome ? `${nome}, e` : "E"}stamos AO VIVO! Entra agora no Workshop Marca Milionária: ${WORKSHOP_ROOM_URL}`;
-      break;
+      return fit([
+        `MM Club: ${n}estamos AO VIVO! Entra agora no Workshop Marca Milionária: ${WORKSHOP_ROOM_URL}`,
+        `MM Club: estamos AO VIVO! Entra agora: ${WORKSHOP_ROOM_URL}`,
+      ]);
     case "recovery_d0":
-      t = `MM Club: ${ola}! Se não viste tudo, a gravação do workshop está aqui: ${WORKSHOP_REPLAY_URL} Vagas abertas: ${WORKSHOP_CHECKOUT_URL}`;
-      break;
+      return fit([
+        `MM Club: ${n}a gravação do workshop: ${WORKSHOP_REPLAY_URL} Vagas abertas: ${WORKSHOP_CHECKOUT_URL}`,
+        `MM Club: gravação: ${WORKSHOP_REPLAY_URL} Vagas: ${WORKSHOP_CHECKOUT_URL}`,
+      ]);
     case "recovery_d1":
-      t = `MM Club: ${ola}! Ontem mostrei como criar a tua loja do zero. Garante a tua vaga com as condições do workshop: ${WORKSHOP_CHECKOUT_URL}`;
-      break;
+      return fit([
+        `MM Club: ${n}ontem mostrei como criar a tua loja do zero. Garante a tua vaga com as condições do workshop: ${WORKSHOP_CHECKOUT_URL}`,
+        `MM Club: ${n}garante a tua vaga com as condições do workshop: ${WORKSHOP_CHECKOUT_URL}`,
+      ]);
   }
-  return toGsm7(t);
 }
 
 /** Telefone para a IntegraX: E.164 sem "+" (ex.: 351912345678). Devolve null se não parecer um número internacional. */
