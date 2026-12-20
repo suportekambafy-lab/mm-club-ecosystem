@@ -66,7 +66,9 @@ export async function smsCredits(): Promise<{ ok: boolean; credits: number | nul
 }
 
 /** Agenda os SMS de uma inscrição (logo após gravar a reserva). Nunca duplica. */
-export async function scheduleWorkshopSms(reservationId: string, cache?: Map<string, string | null>): Promise<{ ok: boolean; queued: number; error?: string }> {
+export async function scheduleWorkshopSms(reservationId: string, cache?: Map<string, string | null>, force = false): Promise<{ ok: boolean; queued: number; error?: string }> {
+  // Com os SMS automáticos desligados não se agenda nada (victor, 20/12 20:04). O botão "Agendar inscritos atuais" força.
+  if (!force && !smsConfig().enabled) return { ok: true, queued: 0 };
   const { data: r, error } = await db.from("workshop_reservations").select("id, phone, session_date, session_at, created_at").eq("id", reservationId).maybeSingle();
   if (error || !r) return { ok: false, queued: 0, error: error?.message ?? "reserva não encontrada" };
   const hasGroup = Boolean(await groupUrlFor(r.session_date, cache));

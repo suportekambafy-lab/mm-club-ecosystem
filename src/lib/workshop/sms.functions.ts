@@ -128,7 +128,7 @@ export const smsScheduleUpcoming = createServerFn({ method: "POST" })
     for (let off = 0; off < 20_000; off += 1000) {
       const { data: rows, error } = await db.from("workshop_reservations").select("id").gte("session_date", lisbonToday()).order("created_at").range(off, off + 999);
       if (error) throw new Error("Não foi possível ler as inscrições.");
-      for (const r of (rows ?? []) as { id: string }[]) { await scheduleWorkshopSms(r.id, groups); reservations++; }
+      for (const r of (rows ?? []) as { id: string }[]) { await scheduleWorkshopSms(r.id, groups, true); reservations++; }
       if (!rows || rows.length < 1000) break;
     }
     return { ok: true, reservations };
@@ -146,4 +146,17 @@ export const smsSendTest = createServerFn({ method: "POST" })
     await assertAccess(context);
     const { sendSmsTest } = await import("./sms.server");
     return sendSmsTest(data.phone.replace(/\s/g, ""), data.kind, data.name);
+  });
+
+/** Cancela todos os SMS agendados (ainda não enviados). */
+export const smsCancelAllPending = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAccess(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await (supabaseAdmin as any).from("sms_messages")
+      .update({ status: "cancelled", error: "Cancelado no painel (todos os agendados)", locked_until: null, updated_at: new Date().toISOString() })
+      .eq("status", "pending").select("id");
+    if (error) throw new Error("Não foi possível cancelar.");
+    return { ok: true, cancelled: (data ?? []).length };
   });

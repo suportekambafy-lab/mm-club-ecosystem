@@ -2,10 +2,10 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { CalendarPlus, CircleAlert, CircleCheck, Loader2, Pause, Play, RotateCcw, Send, X } from "lucide-react";
+import { Ban, CalendarPlus, CircleAlert, CircleCheck, Loader2, Pause, Play, RotateCcw, Send, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { smsDispatchOverview, smsMessageAction, smsScheduleUpcoming, smsSendTest, type SmsRow } from "@/lib/workshop/sms.functions";
+import { smsCancelAllPending, smsDispatchOverview, smsMessageAction, smsScheduleUpcoming, smsSendTest, type SmsRow } from "@/lib/workshop/sms.functions";
 import { whatsappSetPaused } from "@/lib/workshop/whatsapp.functions";
 import { WA_KINDS, WA_KIND_LABEL, type WaKind, type WaStatus } from "@/lib/workshop/whatsapp-rules";
 
@@ -78,6 +78,12 @@ export function SmsDispatchPage() {
   const test = useMutation({
     mutationFn: () => sendTest({ data: { phone: testPhone, kind: testKind, name: "Teste" } }),
     onSuccess: (r) => { if (r.ok) { toast.success(`SMS enviado (${r.segments} parte${r.segments === 1 ? "" : "s"}). Vê o telemóvel.`); refresh(); } else toast.error(r.error); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const cancelAll = useServerFn(smsCancelAllPending);
+  const clear = useMutation({
+    mutationFn: () => cancelAll(),
+    onSuccess: (r) => { toast.success(`${r.cancelled} SMS agendados cancelados.`); refresh(); },
     onError: (e: Error) => toast.error(e.message),
   });
   const backfill = useMutation({
@@ -162,6 +168,9 @@ export function SmsDispatchPage() {
               <option value="">Todas as mensagens</option>
               {WA_KINDS.map((k) => <option key={k} value={k}>{WA_KIND_LABEL[k]}</option>)}
             </select>
+            <Button variant="outline" size="sm" className="h-9" title="Cancela todos os SMS que ainda não saíram" disabled={clear.isPending || !((s?.pending ?? 0) + (s?.sending ?? 0))} onClick={() => clear.mutate()}>
+              {clear.isPending ? <Loader2 className="animate-spin" /> : <Ban />}Cancelar todos os agendados
+            </Button>
             <Button variant="outline" size="sm" className="h-9" title="Agenda os SMS de quem já está inscrito nas sessões de hoje em diante" disabled={backfill.isPending} onClick={() => backfill.mutate()}>
               {backfill.isPending ? <Loader2 className="animate-spin" /> : <CalendarPlus />}Agendar inscritos atuais
             </Button>
