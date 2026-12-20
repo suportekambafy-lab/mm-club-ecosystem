@@ -4,10 +4,28 @@
  * A agenda (quando sai cada mensagem) é a mesma do WhatsApp: planWorkshopMessages em whatsapp-rules.ts.
  */
 import {
-  WORKSHOP_CHECKOUT_URL, WORKSHOP_REPLAY_URL, WORKSHOP_ROOM_URL, firstName, type MessageContext, type WaKind,
+  WORKSHOP_CHECKOUT_URL, WORKSHOP_REPLAY_URL, WORKSHOP_ROOM_URL, firstName, planWorkshopMessages,
+  type MessageContext, type ScheduleInput, type ScheduledMessage, type WaKind,
 } from "./whatsapp-rules";
 
 export const SMS_MAX_RETRIES = 4;
+
+/** SMS_KINDS="welcome,live" → só estes tipos saem por SMS. Vazio = todos. */
+export function parseSmsKinds(raw: string | undefined): Set<WaKind> {
+  const all: WaKind[] = ["welcome", "grupo_lembrete", "prep_3h", "live", "recovery_d0", "recovery_d1"];
+  const list = (raw ?? "").split(",").map((x) => x.trim()).filter((x): x is WaKind => (all as string[]).includes(x));
+  return new Set(list.length ? list : all);
+}
+
+/**
+ * Agenda dos SMS: a mesma do WhatsApp, mas as boas-vindas saem logo na inscrição e sempre
+ * (no SMS vão com o link do grupo, mesmo quando a sessão tem Grupo VIP). Só os tipos ligados.
+ */
+export function planSmsMessages(r: ScheduleInput, hasGroup: boolean, kinds: Set<WaKind>): ScheduledMessage[] {
+  const rest = planWorkshopMessages(r, hasGroup).filter((m) => m.kind !== "welcome");
+  const all: ScheduledMessage[] = [{ kind: "welcome", scheduledFor: new Date(r.createdAt).toISOString() }, ...rest];
+  return all.filter((m) => kinds.has(m.kind));
+}
 /** Máximo por pedido ao /send-sms/batch (limite da IntegraX: 500). */
 export const SMS_BATCH_MAX = 500;
 
@@ -83,11 +101,12 @@ export function smsText(kind: WaKind, c: MessageContext): string | { error: stri
   const dia = dayMonth(c.sessionAt);
   switch (kind) {
     case "welcome": {
-      const g = c.groupUrl ? ` Grupo VIP: ${c.groupUrl}` : "";
+      // Texto pedido pelo victor (20/12 20:41): boas-vindas, dia e hora da sessão e link do grupo.
+      const g = c.groupUrl ? ` Entra no grupo: ${c.groupUrl}` : ` Sala: ${WORKSHOP_ROOM_URL}`;
       return fit([
-        `MM Club: ${n}vaga confirmada no Workshop Marca Milionária, ${dia} às ${lisboa} (Lisboa).${g}`,
-        `MM Club: ${n}vaga confirmada no workshop, ${dia} às ${lisboa}.${g}`,
-        `MM Club: vaga confirmada no workshop, ${dia} às ${lisboa}.${g}`,
+        `MM Club: Bem-vindo(a) ao Workshop Marca Milionária! A tua sessão é dia ${dia} às ${lisboa} (Lisboa).${g}`,
+        `MM Club: Bem-vindo(a) ao Workshop Marca Milionária! Sessão: ${dia} às ${lisboa}.${g}`,
+        `MM Club: Workshop Marca Milionária, ${dia} às ${lisboa}.${g}`,
       ]);
     }
     case "grupo_lembrete":

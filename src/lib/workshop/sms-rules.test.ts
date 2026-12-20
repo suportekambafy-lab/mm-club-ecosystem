@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifySmsError, parseBatchIds, parseInvalidIndexes, smsPhone, smsSegments, smsText, toGsm7 } from "./sms-rules";
+import { classifySmsError, parseSmsKinds, planSmsMessages, parseBatchIds, parseInvalidIndexes, smsPhone, smsSegments, smsText, toGsm7 } from "./sms-rules";
 import { WA_KINDS } from "./whatsapp-rules";
 
 const sessionAt = "2026-12-20T20:30:00.000Z";
@@ -35,7 +35,7 @@ describe("texto do SMS", () => {
     expect(smsText("grupo_lembrete", { fullName: "Rui", sessionAt, groupUrl: null })).toEqual({ error: "Sem link do Grupo VIP para esta sessão" });
   });
   it("boas-vindas com hora de Lisboa e Brasília", () => {
-    expect(smsText("welcome", { fullName: "Rui", sessionAt, groupUrl: null })).toContain("20/12 às 20:30 (Lisboa)");
+    expect(smsText("welcome", { fullName: "Rui", sessionAt, groupUrl: null })).toContain("dia 20/12 às 20:30 (Lisboa)");
   });
 });
 
@@ -59,5 +59,15 @@ describe("IntegraX", () => {
     expect(classifySmsError(0)).toBe("retry");
     expect(classifySmsError(503)).toBe("retry");
     expect(classifySmsError(400)).toBe("fail");
+  });
+});
+
+describe("agenda dos SMS", () => {
+  it("só boas-vindas, logo na inscrição, mesmo com Grupo VIP", () => {
+    const plan = planSmsMessages({ sessionAt, sessionDate: "2026-12-20", createdAt: "2026-12-20T10:00:00.000Z" }, true, parseSmsKinds("welcome"));
+    expect(plan).toEqual([{ kind: "welcome", scheduledFor: "2026-12-20T10:00:00.000Z" }]);
+  });
+  it("vazio = todos os tipos", () => {
+    expect(parseSmsKinds("").size).toBe(6);
   });
 });

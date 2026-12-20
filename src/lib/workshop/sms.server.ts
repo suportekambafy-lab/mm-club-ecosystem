@@ -9,9 +9,9 @@
  *   SMS_DISPATCH_ENABLED=1  liga o envio. Sem isto as mensagens ficam agendadas e nada sai.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { RECOVERY_KINDS, WA_KIND_LABEL, planWorkshopMessages, sendDeadline, type MessageContext, type WaKind } from "./whatsapp-rules";
+import { RECOVERY_KINDS, WA_KIND_LABEL, sendDeadline, type MessageContext, type WaKind } from "./whatsapp-rules";
 import {
-  SMS_BATCH_MAX, SMS_MAX_RETRIES, classifySmsError, manualSmsText, integraxError, parseBatchIds, parseInvalidIndexes, smsPhone, smsSegments, smsText,
+  SMS_BATCH_MAX, SMS_MAX_RETRIES, classifySmsError, manualSmsText, parseSmsKinds, planSmsMessages, integraxError, parseBatchIds, parseInvalidIndexes, smsPhone, smsSegments, smsText,
 } from "./sms-rules";
 import { RES_COLS, findBuyers, groupUrlFor, type Reservation } from "./whatsapp.server";
 
@@ -29,6 +29,7 @@ export function smsConfig() {
     enabled: env("SMS_DISPATCH_ENABLED") === "1",
     token: env("INTEGRAX_TOKEN"),
     from: env("INTEGRAX_SMS_FROM"),
+    kinds: parseSmsKinds(env("SMS_KINDS")),
   };
 }
 
@@ -72,7 +73,8 @@ export async function scheduleWorkshopSms(reservationId: string, cache?: Map<str
   const { data: r, error } = await db.from("workshop_reservations").select("id, phone, session_date, session_at, created_at").eq("id", reservationId).maybeSingle();
   if (error || !r) return { ok: false, queued: 0, error: error?.message ?? "reserva não encontrada" };
   const hasGroup = Boolean(await groupUrlFor(r.session_date, cache));
-  const plan = planWorkshopMessages({ createdAt: r.created_at, sessionAt: r.session_at, sessionDate: r.session_date }, hasGroup);
+  const plan = planSmsMessages({ createdAt: r.created_at, sessionAt: r.session_at, sessionDate: r.session_date }, hasGroup, smsConfig().kinds);
+  if (!plan.length) return { ok: true, queued: 0 };
   const rows = plan.map((m) => ({ reservation_id: r.id, phone: r.phone, kind: m.kind, scheduled_for: m.scheduledFor, payload: { has_group: hasGroup } }));
   const ins = await db.from("sms_messages").upsert(rows, { onConflict: "reservation_id,kind", ignoreDuplicates: true });
   if (ins.error) {
@@ -167,6 +169,7 @@ export async function runSmsDispatch() {
   for (const m of msgs) {
     const r = byId.get(m.reservation_id);
     if (!r) { await update(m.id, { status: "cancelled", error: "Inscrição apagada" }); counts.cancelled++; continue; }
+    if (!cfg.kinds.has(m.kind)) { await update(m.id, { status: "skipped", error: "Este tipo de SMS está desligado" }); counts.skipped++; continue; }
     if (RECOVERY_KINDS.has(m.kind) && (r.purchased || buyers.has(r.id))) { await update(m.id, { status: "cancelled", error: "Já comprou" }); counts.cancelled++; continue; }
     if (r.messages_paused) { await update(m.id, { status: "skipped", error: "Mensagens em pausa para esta pessoa" }); counts.skipped++; continue; }
     if (now > sendDeadline(m.kind, m.scheduled_for, r.session_at)) { await update(m.id, { status: "skipped", error: "Expirou (passou a hora de enviar)" }); counts.skipped++; continue; }
