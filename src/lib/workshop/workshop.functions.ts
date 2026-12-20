@@ -119,6 +119,13 @@ export const reserveWorkshopSeat = createServerFn({ method: "POST" })
       console.error("[workshop] reserva não gravada", error.code ?? "", error.message?.slice(0, 160));
       return { ok: true, id: null, saved: false, ...base };
     }
+    // Disparos de WhatsApp (welcome, live, recuperação...). Nunca bloqueia a inscrição.
+    try {
+      const { scheduleWorkshopWhatsapp } = await import("./whatsapp.server");
+      await scheduleWorkshopWhatsapp(row.id as string);
+    } catch (err) {
+      console.error("[whatsapp] agendar falhou", (err as Error).message?.slice(0, 160));
+    }
     return { ok: true, id: row.id as string, saved: true, ...base };
   });
 

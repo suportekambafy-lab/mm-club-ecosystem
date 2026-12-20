@@ -121,6 +121,7 @@ import { Route as AuthenticatedComercialUtilizadoresRouteImport } from './routes
 import { Route as AuthenticatedComercialVendasRouteImport } from './routes/_authenticated/comercial.vendas'
 import { Route as AuthenticatedWebinarIndexRouteImport } from './routes/_authenticated/webinar.index'
 import { Route as AuthenticatedWebinarAoVivoRouteImport } from './routes/_authenticated/webinar.ao-vivo'
+import { Route as AuthenticatedWebinarDisparosRouteImport } from './routes/_authenticated/webinar.disparos'
 import { Route as AuthenticatedWebinarMmpayRouteImport } from './routes/_authenticated/webinar.mmpay'
 import { Route as AuthenticatedWebinarRecuperacaoRouteImport } from './routes/_authenticated/webinar.recuperacao'
 import { Route as AuthenticatedWebinarUtilizadoresRouteImport } from './routes/_authenticated/webinar.utilizadores'
@@ -191,6 +192,7 @@ import { Route as ApiPublicHooksSupportBotSweepRouteImport } from './routes/api/
 import { Route as ApiPublicHooksUpcomingCoursesRouteImport } from './routes/api/public/hooks/upcoming-courses'
 import { Route as ApiPublicHooksWaitlistBroadcastRouteImport } from './routes/api/public/hooks/waitlist-broadcast'
 import { Route as ApiPublicHooksWeeklySummaryRouteImport } from './routes/api/public/hooks/weekly-summary'
+import { Route as ApiPublicHooksWhatsappDispatchRouteImport } from './routes/api/public/hooks/whatsapp-dispatch'
 import { Route as ApiPublicHooksWinbackIntelligenceRouteImport } from './routes/api/public/hooks/winback-intelligence'
 import { Route as ApiPublicHooksWorkshopLiveEmailsRouteImport } from './routes/api/public/hooks/workshop-live-emails'
 import { Route as ApiPublicHooksWorkshopSeqTickRouteImport } from './routes/api/public/hooks/workshop-seq-tick'
@@ -200,6 +202,7 @@ import { Route as ApiPublicPaymentsGatewayWebhookRouteImport } from './routes/ap
 import { Route as ApiPublicPaymentsStripeWebhookRouteImport } from './routes/api/public/payments/stripe-webhook'
 import { Route as ApiPublicPaymentsVivaWebhookRouteImport } from './routes/api/public/payments/viva-webhook'
 import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
+import { Route as ApiPublicWhatsappWebhookRouteImport } from './routes/api/public/whatsapp/webhook'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
@@ -789,6 +792,12 @@ const AuthenticatedWebinarAoVivoRoute =
     path: '/ao-vivo',
     getParentRoute: () => AuthenticatedWebinarRoute,
   } as any)
+const AuthenticatedWebinarDisparosRoute =
+  AuthenticatedWebinarDisparosRouteImport.update({
+    id: '/disparos',
+    path: '/disparos',
+    getParentRoute: () => AuthenticatedWebinarRoute,
+  } as any)
 const AuthenticatedWebinarMmpayRoute =
   AuthenticatedWebinarMmpayRouteImport.update({
     id: '/mmpay',
@@ -1193,6 +1202,12 @@ const ApiPublicHooksWeeklySummaryRoute =
     path: '/api/public/hooks/weekly-summary',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksWhatsappDispatchRoute =
+  ApiPublicHooksWhatsappDispatchRouteImport.update({
+    id: '/api/public/hooks/whatsapp-dispatch',
+    path: '/api/public/hooks/whatsapp-dispatch',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksWinbackIntelligenceRoute =
   ApiPublicHooksWinbackIntelligenceRouteImport.update({
     id: '/api/public/hooks/winback-intelligence',
@@ -1244,6 +1259,12 @@ const ApiPublicPaymentsWebhookRoute =
   ApiPublicPaymentsWebhookRouteImport.update({
     id: '/api/public/payments/webhook',
     path: '/api/public/payments/webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicWhatsappWebhookRoute =
+  ApiPublicWhatsappWebhookRouteImport.update({
+    id: '/api/public/whatsapp/webhook',
+    path: '/api/public/whatsapp/webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
 const LovableEmailAuthPreviewRoute = LovableEmailAuthPreviewRouteImport.update({
@@ -1386,6 +1407,7 @@ export interface FileRoutesByFullPath {
   '/comercial/utilizadores': typeof AuthenticatedComercialUtilizadoresRoute
   '/comercial/vendas': typeof AuthenticatedComercialVendasRoute
   '/webinar/ao-vivo': typeof AuthenticatedWebinarAoVivoRoute
+  '/webinar/disparos': typeof AuthenticatedWebinarDisparosRoute
   '/webinar/mmpay': typeof AuthenticatedWebinarMmpayRoute
   '/webinar/recuperacao': typeof AuthenticatedWebinarRecuperacaoRoute
   '/webinar/utilizadores': typeof AuthenticatedWebinarUtilizadoresRoute
@@ -1459,6 +1481,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/upcoming-courses': typeof ApiPublicHooksUpcomingCoursesRoute
   '/api/public/hooks/waitlist-broadcast': typeof ApiPublicHooksWaitlistBroadcastRoute
   '/api/public/hooks/weekly-summary': typeof ApiPublicHooksWeeklySummaryRoute
+  '/api/public/hooks/whatsapp-dispatch': typeof ApiPublicHooksWhatsappDispatchRoute
   '/api/public/hooks/winback-intelligence': typeof ApiPublicHooksWinbackIntelligenceRoute
   '/api/public/hooks/workshop-live-emails': typeof ApiPublicHooksWorkshopLiveEmailsRoute
   '/api/public/hooks/workshop-seq-tick': typeof ApiPublicHooksWorkshopSeqTickRoute
@@ -1468,6 +1491,7 @@ export interface FileRoutesByFullPath {
   '/api/public/payments/stripe-webhook': typeof ApiPublicPaymentsStripeWebhookRoute
   '/api/public/payments/viva-webhook': typeof ApiPublicPaymentsVivaWebhookRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
+  '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -1573,6 +1597,7 @@ export interface FileRoutesByTo {
   '/comercial/utilizadores': typeof AuthenticatedComercialUtilizadoresRoute
   '/comercial/vendas': typeof AuthenticatedComercialVendasRoute
   '/webinar/ao-vivo': typeof AuthenticatedWebinarAoVivoRoute
+  '/webinar/disparos': typeof AuthenticatedWebinarDisparosRoute
   '/webinar/mmpay': typeof AuthenticatedWebinarMmpayRoute
   '/webinar/recuperacao': typeof AuthenticatedWebinarRecuperacaoRoute
   '/webinar/utilizadores': typeof AuthenticatedWebinarUtilizadoresRoute
@@ -1646,6 +1671,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/upcoming-courses': typeof ApiPublicHooksUpcomingCoursesRoute
   '/api/public/hooks/waitlist-broadcast': typeof ApiPublicHooksWaitlistBroadcastRoute
   '/api/public/hooks/weekly-summary': typeof ApiPublicHooksWeeklySummaryRoute
+  '/api/public/hooks/whatsapp-dispatch': typeof ApiPublicHooksWhatsappDispatchRoute
   '/api/public/hooks/winback-intelligence': typeof ApiPublicHooksWinbackIntelligenceRoute
   '/api/public/hooks/workshop-live-emails': typeof ApiPublicHooksWorkshopLiveEmailsRoute
   '/api/public/hooks/workshop-seq-tick': typeof ApiPublicHooksWorkshopSeqTickRoute
@@ -1655,6 +1681,7 @@ export interface FileRoutesByTo {
   '/api/public/payments/stripe-webhook': typeof ApiPublicPaymentsStripeWebhookRoute
   '/api/public/payments/viva-webhook': typeof ApiPublicPaymentsVivaWebhookRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
+  '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -1773,6 +1800,7 @@ export interface FileRoutesById {
   '/_authenticated/comercial/utilizadores': typeof AuthenticatedComercialUtilizadoresRoute
   '/_authenticated/comercial/vendas': typeof AuthenticatedComercialVendasRoute
   '/_authenticated/webinar/ao-vivo': typeof AuthenticatedWebinarAoVivoRoute
+  '/_authenticated/webinar/disparos': typeof AuthenticatedWebinarDisparosRoute
   '/_authenticated/webinar/mmpay': typeof AuthenticatedWebinarMmpayRoute
   '/_authenticated/webinar/recuperacao': typeof AuthenticatedWebinarRecuperacaoRoute
   '/_authenticated/webinar/utilizadores': typeof AuthenticatedWebinarUtilizadoresRoute
@@ -1846,6 +1874,7 @@ export interface FileRoutesById {
   '/api/public/hooks/upcoming-courses': typeof ApiPublicHooksUpcomingCoursesRoute
   '/api/public/hooks/waitlist-broadcast': typeof ApiPublicHooksWaitlistBroadcastRoute
   '/api/public/hooks/weekly-summary': typeof ApiPublicHooksWeeklySummaryRoute
+  '/api/public/hooks/whatsapp-dispatch': typeof ApiPublicHooksWhatsappDispatchRoute
   '/api/public/hooks/winback-intelligence': typeof ApiPublicHooksWinbackIntelligenceRoute
   '/api/public/hooks/workshop-live-emails': typeof ApiPublicHooksWorkshopLiveEmailsRoute
   '/api/public/hooks/workshop-seq-tick': typeof ApiPublicHooksWorkshopSeqTickRoute
@@ -1855,6 +1884,7 @@ export interface FileRoutesById {
   '/api/public/payments/stripe-webhook': typeof ApiPublicPaymentsStripeWebhookRoute
   '/api/public/payments/viva-webhook': typeof ApiPublicPaymentsVivaWebhookRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
+  '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -1972,6 +2002,7 @@ export interface FileRouteTypes {
     | '/comercial/utilizadores'
     | '/comercial/vendas'
     | '/webinar/ao-vivo'
+    | '/webinar/disparos'
     | '/webinar/mmpay'
     | '/webinar/recuperacao'
     | '/webinar/utilizadores'
@@ -2045,6 +2076,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/upcoming-courses'
     | '/api/public/hooks/waitlist-broadcast'
     | '/api/public/hooks/weekly-summary'
+    | '/api/public/hooks/whatsapp-dispatch'
     | '/api/public/hooks/winback-intelligence'
     | '/api/public/hooks/workshop-live-emails'
     | '/api/public/hooks/workshop-seq-tick'
@@ -2054,6 +2086,7 @@ export interface FileRouteTypes {
     | '/api/public/payments/stripe-webhook'
     | '/api/public/payments/viva-webhook'
     | '/api/public/payments/webhook'
+    | '/api/public/whatsapp/webhook'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
@@ -2159,6 +2192,7 @@ export interface FileRouteTypes {
     | '/comercial/utilizadores'
     | '/comercial/vendas'
     | '/webinar/ao-vivo'
+    | '/webinar/disparos'
     | '/webinar/mmpay'
     | '/webinar/recuperacao'
     | '/webinar/utilizadores'
@@ -2232,6 +2266,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/upcoming-courses'
     | '/api/public/hooks/waitlist-broadcast'
     | '/api/public/hooks/weekly-summary'
+    | '/api/public/hooks/whatsapp-dispatch'
     | '/api/public/hooks/winback-intelligence'
     | '/api/public/hooks/workshop-live-emails'
     | '/api/public/hooks/workshop-seq-tick'
@@ -2241,6 +2276,7 @@ export interface FileRouteTypes {
     | '/api/public/payments/stripe-webhook'
     | '/api/public/payments/viva-webhook'
     | '/api/public/payments/webhook'
+    | '/api/public/whatsapp/webhook'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
@@ -2358,6 +2394,7 @@ export interface FileRouteTypes {
     | '/_authenticated/comercial/utilizadores'
     | '/_authenticated/comercial/vendas'
     | '/_authenticated/webinar/ao-vivo'
+    | '/_authenticated/webinar/disparos'
     | '/_authenticated/webinar/mmpay'
     | '/_authenticated/webinar/recuperacao'
     | '/_authenticated/webinar/utilizadores'
@@ -2431,6 +2468,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/upcoming-courses'
     | '/api/public/hooks/waitlist-broadcast'
     | '/api/public/hooks/weekly-summary'
+    | '/api/public/hooks/whatsapp-dispatch'
     | '/api/public/hooks/winback-intelligence'
     | '/api/public/hooks/workshop-live-emails'
     | '/api/public/hooks/workshop-seq-tick'
@@ -2440,6 +2478,7 @@ export interface FileRouteTypes {
     | '/api/public/payments/stripe-webhook'
     | '/api/public/payments/viva-webhook'
     | '/api/public/payments/webhook'
+    | '/api/public/whatsapp/webhook'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
@@ -2522,6 +2561,7 @@ export interface RootRouteChildren {
   ApiPublicHooksUpcomingCoursesRoute: typeof ApiPublicHooksUpcomingCoursesRoute
   ApiPublicHooksWaitlistBroadcastRoute: typeof ApiPublicHooksWaitlistBroadcastRoute
   ApiPublicHooksWeeklySummaryRoute: typeof ApiPublicHooksWeeklySummaryRoute
+  ApiPublicHooksWhatsappDispatchRoute: typeof ApiPublicHooksWhatsappDispatchRoute
   ApiPublicHooksWinbackIntelligenceRoute: typeof ApiPublicHooksWinbackIntelligenceRoute
   ApiPublicHooksWorkshopLiveEmailsRoute: typeof ApiPublicHooksWorkshopLiveEmailsRoute
   ApiPublicHooksWorkshopSeqTickRoute: typeof ApiPublicHooksWorkshopSeqTickRoute
@@ -2531,6 +2571,7 @@ export interface RootRouteChildren {
   ApiPublicPaymentsStripeWebhookRoute: typeof ApiPublicPaymentsStripeWebhookRoute
   ApiPublicPaymentsVivaWebhookRoute: typeof ApiPublicPaymentsVivaWebhookRoute
   ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
+  ApiPublicWhatsappWebhookRoute: typeof ApiPublicWhatsappWebhookRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
@@ -3324,6 +3365,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWebinarAoVivoRouteImport
       parentRoute: typeof AuthenticatedWebinarRoute
     }
+    '/_authenticated/webinar/disparos': {
+      id: '/_authenticated/webinar/disparos'
+      path: '/disparos'
+      fullPath: '/webinar/disparos'
+      preLoaderRoute: typeof AuthenticatedWebinarDisparosRouteImport
+      parentRoute: typeof AuthenticatedWebinarRoute
+    }
     '/_authenticated/webinar/mmpay': {
       id: '/_authenticated/webinar/mmpay'
       path: '/mmpay'
@@ -3814,6 +3862,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksWeeklySummaryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/whatsapp-dispatch': {
+      id: '/api/public/hooks/whatsapp-dispatch'
+      path: '/api/public/hooks/whatsapp-dispatch'
+      fullPath: '/api/public/hooks/whatsapp-dispatch'
+      preLoaderRoute: typeof ApiPublicHooksWhatsappDispatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/winback-intelligence': {
       id: '/api/public/hooks/winback-intelligence'
       path: '/api/public/hooks/winback-intelligence'
@@ -3875,6 +3930,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/payments/webhook'
       fullPath: '/api/public/payments/webhook'
       preLoaderRoute: typeof ApiPublicPaymentsWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/whatsapp/webhook': {
+      id: '/api/public/whatsapp/webhook'
+      path: '/api/public/whatsapp/webhook'
+      fullPath: '/api/public/whatsapp/webhook'
+      preLoaderRoute: typeof ApiPublicWhatsappWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/lovable/email/auth/preview': {
@@ -3983,6 +4045,7 @@ const AuthenticatedComercialRouteWithChildren =
 
 interface AuthenticatedWebinarRouteChildren {
   AuthenticatedWebinarAoVivoRoute: typeof AuthenticatedWebinarAoVivoRoute
+  AuthenticatedWebinarDisparosRoute: typeof AuthenticatedWebinarDisparosRoute
   AuthenticatedWebinarMmpayRoute: typeof AuthenticatedWebinarMmpayRoute
   AuthenticatedWebinarRecuperacaoRoute: typeof AuthenticatedWebinarRecuperacaoRoute
   AuthenticatedWebinarUtilizadoresRoute: typeof AuthenticatedWebinarUtilizadoresRoute
@@ -3993,6 +4056,7 @@ interface AuthenticatedWebinarRouteChildren {
 
 const AuthenticatedWebinarRouteChildren: AuthenticatedWebinarRouteChildren = {
   AuthenticatedWebinarAoVivoRoute: AuthenticatedWebinarAoVivoRoute,
+  AuthenticatedWebinarDisparosRoute: AuthenticatedWebinarDisparosRoute,
   AuthenticatedWebinarMmpayRoute: AuthenticatedWebinarMmpayRoute,
   AuthenticatedWebinarRecuperacaoRoute: AuthenticatedWebinarRecuperacaoRoute,
   AuthenticatedWebinarUtilizadoresRoute: AuthenticatedWebinarUtilizadoresRoute,
@@ -4355,6 +4419,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksUpcomingCoursesRoute: ApiPublicHooksUpcomingCoursesRoute,
   ApiPublicHooksWaitlistBroadcastRoute: ApiPublicHooksWaitlistBroadcastRoute,
   ApiPublicHooksWeeklySummaryRoute: ApiPublicHooksWeeklySummaryRoute,
+  ApiPublicHooksWhatsappDispatchRoute: ApiPublicHooksWhatsappDispatchRoute,
   ApiPublicHooksWinbackIntelligenceRoute:
     ApiPublicHooksWinbackIntelligenceRoute,
   ApiPublicHooksWorkshopLiveEmailsRoute: ApiPublicHooksWorkshopLiveEmailsRoute,
@@ -4365,6 +4430,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicPaymentsStripeWebhookRoute: ApiPublicPaymentsStripeWebhookRoute,
   ApiPublicPaymentsVivaWebhookRoute: ApiPublicPaymentsVivaWebhookRoute,
   ApiPublicPaymentsWebhookRoute: ApiPublicPaymentsWebhookRoute,
+  ApiPublicWhatsappWebhookRoute: ApiPublicWhatsappWebhookRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
