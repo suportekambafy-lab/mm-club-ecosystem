@@ -84,6 +84,11 @@ function gsmLength(text: string): number {
   return n;
 }
 
+/** Link curto no mmclub.pt que redireciona para o grupo da sessão (a operadora bloqueava chat.whatsapp.com nos SMS). */
+export function groupRedirectUrl(sessionAt: string): string {
+  return `https://mmclub.pt/api/public/g/${dayMonth(sessionAt).replace("/", "")}`;
+}
+
 /** Link do grupo sem "?mode=…" e afins (o convite funciona só com o código). */
 export function shortGroupUrl(url: string | null): string | null {
   if (!url) return null;
@@ -110,7 +115,7 @@ export function smsText(kind: WaKind, c: MessageContext): string | { error: stri
   switch (kind) {
     case "welcome": {
       // Texto pedido pelo victor (20/12 20:41): boas-vindas, dia e hora da sessão e link do grupo.
-      const link = shortGroupUrl(c.groupUrl);
+      const link = c.groupUrl ? groupRedirectUrl(c.sessionAt) : null;
       const g = link ? ` Entra no grupo: ${link}` : ` Sala: ${WORKSHOP_ROOM_URL}`;
       return fit([
         `MM Club: Bem-vindo(a) ao Workshop Marca Milionária! A tua sessão é dia ${dia} às ${lisboa} (Lisboa).${g}`,
@@ -122,8 +127,8 @@ export function smsText(kind: WaKind, c: MessageContext): string | { error: stri
     case "grupo_lembrete":
       if (!c.groupUrl) return { error: "Sem link do Grupo VIP para esta sessão" };
       return fit([
-        `MM Club: ${n}já entraste no Grupo VIP do workshop? O link da aula sai lá primeiro: ${c.groupUrl}`,
-        `MM Club: entra no Grupo VIP do workshop: ${c.groupUrl}`,
+        `MM Club: ${n}já entraste no Grupo VIP do workshop? O link da aula sai lá primeiro: ${groupRedirectUrl(c.sessionAt)}`,
+        `MM Club: entra no Grupo VIP do workshop: ${groupRedirectUrl(c.sessionAt)}`,
       ]);
     case "prep_3h":
       return fit([

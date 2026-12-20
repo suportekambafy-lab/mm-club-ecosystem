@@ -74,9 +74,10 @@ describe("agenda dos SMS", () => {
 });
 
 describe("link do grupo", () => {
-  it("tira o ?mode= e cabe em 160", () => {
+  it("usa o link curto do mmclub.pt (sem chat.whatsapp.com) e cabe em 160", () => {
     const t = smsText("welcome", { fullName: "Ana", sessionAt, groupUrl: "https://chat.whatsapp.com/AbCdEfGhIjKlMnOpQrStUv?mode=ems_copy_t" }) as string;
-    expect(t.endsWith("https://chat.whatsapp.com/AbCdEfGhIjKlMnOpQrStUv")).toBe(true);
+    expect(t).toMatch(/https:\/\/mmclub\.pt\/api\/public\/g\/\d{4}$/);
+    expect(t).not.toContain("whatsapp.com");
     expect(t.length).toBeLessThanOrEqual(160);
   });
 });
