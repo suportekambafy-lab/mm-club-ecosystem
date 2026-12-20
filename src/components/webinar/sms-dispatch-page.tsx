@@ -5,9 +5,10 @@ import { toast } from "sonner";
 import { Ban, CalendarPlus, CircleAlert, CircleCheck, Loader2, Pause, Play, RotateCcw, Send, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { smsCancelAllPending, smsDispatchOverview, smsMessageAction, smsScheduleUpcoming, smsSendTest, type SmsRow } from "@/lib/workshop/sms.functions";
+import { smsCancelAllPending, smsDispatchOverview, smsManualCount, smsManualSend, smsMessageAction, smsScheduleUpcoming, smsSendTest, type SmsRow } from "@/lib/workshop/sms.functions";
 import { whatsappSetPaused } from "@/lib/workshop/whatsapp.functions";
 import { WA_KINDS, WA_KIND_LABEL, type WaKind, type WaStatus } from "@/lib/workshop/whatsapp-rules";
+import { SMS_MANUAL_PRESETS, manualSmsText } from "@/lib/workshop/sms-rules";
 
 type Period = "today" | "7d" | "30d" | "all";
 const PERIOD_LABEL: Record<Period, string> = { today: "Hoje", "7d": "7 dias", "30d": "30 dias", all: "Tudo" };
@@ -92,6 +93,17 @@ export function SmsDispatchPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const manualCount = useServerFn(smsManualCount);
+  const manualSend = useServerFn(smsManualSend);
+  const [manualText, setManualText] = useState<string>(SMS_MANUAL_PRESETS[0].text);
+  const [confirming, setConfirming] = useState(false);
+  const mc = useQuery({ queryKey: ["sms-manual-count"], queryFn: () => manualCount(), refetchInterval: 60_000 });
+  const manual = useMutation({
+    mutationFn: () => manualSend({ data: { text: manualText } }),
+    onSuccess: (r) => { setConfirming(false); if ("total" in r && r.ok) toast.success(`Disparo enviado: ${r.sent} de ${r.total} SMS.`); else toast.error(("error" in r && r.error) || "Falhou."); },
+    onError: (e: Error) => { setConfirming(false); toast.error(e.message); },
+  });
+
   const d = q.data;
   if (d?.tablesMissing) {
     return (
@@ -122,6 +134,25 @@ export function SmsDispatchPage() {
       {cfg && !cfg.enabled && (
         <p className="text-sm text-muted-foreground">Os SMS automáticos aos inscritos estão desligados. O teste em baixo funciona na mesma.</p>
       )}
+
+      <section className="rounded-2xl border border-primary/40 bg-card p-5">
+        <h2 className="font-semibold">Disparo manual para os inscritos de hoje</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Envia agora um SMS a todos os inscritos da sessão de hoje ({mc.data ? `${mc.data.count} pessoas` : "a contar…"}). {"{nome}"} é trocado pelo primeiro nome. Máximo 160 caracteres.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {SMS_MANUAL_PRESETS.map((p) => <Button key={p.id} size="sm" variant={manualText === p.text ? "default" : "outline"} onClick={() => { setManualText(p.text); setConfirming(false); }}>{p.label}</Button>)}
+        </div>
+        <textarea value={manualText} onChange={(e) => { setManualText(e.target.value); setConfirming(false); }} rows={3} className="mt-3 w-full rounded-lg border border-border bg-background p-3 text-sm" />
+        <p className="mt-1 text-xs text-muted-foreground">Exemplo: {manualSmsText(manualText, "Ana")} ({manualSmsText(manualText, "Ana").length} caracteres)</p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {!confirming
+            ? <Button disabled={!mc.data?.count || manual.isPending || !cfg?.hasToken} onClick={() => setConfirming(true)}><Send />Enviar a {mc.data?.count ?? 0} inscritos</Button>
+            : <>
+                <Button variant="destructive" disabled={manual.isPending} onClick={() => manual.mutate()}>{manual.isPending ? <Loader2 className="animate-spin" /> : <Send />}Confirmar envio a {mc.data?.count ?? 0}</Button>
+                <Button variant="ghost" disabled={manual.isPending} onClick={() => setConfirming(false)}>Cancelar</Button>
+              </>}
+          {credits?.ok && credits.value !== null && mc.data && credits.value < mc.data.count * 0.1 && <span className="text-sm text-red-600">Saldo ({credits.value.toFixed(2)}) pode não chegar para {mc.data.count} SMS (~0,10 cada).</span>}
+        </div>
+      </section>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         <Stat label={`Enviados (${PERIOD_LABEL[period].toLowerCase()})`} value={s?.sent ?? 0} hint={`Desde sempre: ${(d?.allTimeSent ?? 0).toLocaleString("pt-PT")}`} />

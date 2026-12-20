@@ -190,6 +190,7 @@ import { Route as ApiPublicHooksReplayMergeRouteImport } from './routes/api/publ
 import { Route as ApiPublicHooksRetentionTestEmailRouteImport } from './routes/api/public/hooks/retention-test-email'
 import { Route as ApiPublicHooksSaleNotifyTickRouteImport } from './routes/api/public/hooks/sale-notify-tick'
 import { Route as ApiPublicHooksSmsDispatchRouteImport } from './routes/api/public/hooks/sms-dispatch'
+import { Route as ApiPublicHooksSmsManualRouteImport } from './routes/api/public/hooks/sms-manual'
 import { Route as ApiPublicHooksStreakGuardRouteImport } from './routes/api/public/hooks/streak-guard'
 import { Route as ApiPublicHooksSupportBotSweepRouteImport } from './routes/api/public/hooks/support-bot-sweep'
 import { Route as ApiPublicHooksUpcomingCoursesRouteImport } from './routes/api/public/hooks/upcoming-courses'
@@ -1193,6 +1194,11 @@ const ApiPublicHooksSmsDispatchRoute =
     path: '/api/public/hooks/sms-dispatch',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksSmsManualRoute = ApiPublicHooksSmsManualRouteImport.update({
+  id: '/api/public/hooks/sms-manual',
+  path: '/api/public/hooks/sms-manual',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksStreakGuardRoute =
   ApiPublicHooksStreakGuardRouteImport.update({
     id: '/api/public/hooks/streak-guard',
@@ -1499,6 +1505,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/retention-test-email': typeof ApiPublicHooksRetentionTestEmailRoute
   '/api/public/hooks/sale-notify-tick': typeof ApiPublicHooksSaleNotifyTickRoute
   '/api/public/hooks/sms-dispatch': typeof ApiPublicHooksSmsDispatchRoute
+  '/api/public/hooks/sms-manual': typeof ApiPublicHooksSmsManualRoute
   '/api/public/hooks/streak-guard': typeof ApiPublicHooksStreakGuardRoute
   '/api/public/hooks/support-bot-sweep': typeof ApiPublicHooksSupportBotSweepRoute
   '/api/public/hooks/upcoming-courses': typeof ApiPublicHooksUpcomingCoursesRoute
@@ -1692,6 +1699,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/retention-test-email': typeof ApiPublicHooksRetentionTestEmailRoute
   '/api/public/hooks/sale-notify-tick': typeof ApiPublicHooksSaleNotifyTickRoute
   '/api/public/hooks/sms-dispatch': typeof ApiPublicHooksSmsDispatchRoute
+  '/api/public/hooks/sms-manual': typeof ApiPublicHooksSmsManualRoute
   '/api/public/hooks/streak-guard': typeof ApiPublicHooksStreakGuardRoute
   '/api/public/hooks/support-bot-sweep': typeof ApiPublicHooksSupportBotSweepRoute
   '/api/public/hooks/upcoming-courses': typeof ApiPublicHooksUpcomingCoursesRoute
@@ -1898,6 +1906,7 @@ export interface FileRoutesById {
   '/api/public/hooks/retention-test-email': typeof ApiPublicHooksRetentionTestEmailRoute
   '/api/public/hooks/sale-notify-tick': typeof ApiPublicHooksSaleNotifyTickRoute
   '/api/public/hooks/sms-dispatch': typeof ApiPublicHooksSmsDispatchRoute
+  '/api/public/hooks/sms-manual': typeof ApiPublicHooksSmsManualRoute
   '/api/public/hooks/streak-guard': typeof ApiPublicHooksStreakGuardRoute
   '/api/public/hooks/support-bot-sweep': typeof ApiPublicHooksSupportBotSweepRoute
   '/api/public/hooks/upcoming-courses': typeof ApiPublicHooksUpcomingCoursesRoute
@@ -2103,6 +2112,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/retention-test-email'
     | '/api/public/hooks/sale-notify-tick'
     | '/api/public/hooks/sms-dispatch'
+    | '/api/public/hooks/sms-manual'
     | '/api/public/hooks/streak-guard'
     | '/api/public/hooks/support-bot-sweep'
     | '/api/public/hooks/upcoming-courses'
@@ -2296,6 +2306,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/retention-test-email'
     | '/api/public/hooks/sale-notify-tick'
     | '/api/public/hooks/sms-dispatch'
+    | '/api/public/hooks/sms-manual'
     | '/api/public/hooks/streak-guard'
     | '/api/public/hooks/support-bot-sweep'
     | '/api/public/hooks/upcoming-courses'
@@ -2501,6 +2512,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/retention-test-email'
     | '/api/public/hooks/sale-notify-tick'
     | '/api/public/hooks/sms-dispatch'
+    | '/api/public/hooks/sms-manual'
     | '/api/public/hooks/streak-guard'
     | '/api/public/hooks/support-bot-sweep'
     | '/api/public/hooks/upcoming-courses'
@@ -2596,6 +2608,7 @@ export interface RootRouteChildren {
   ApiPublicHooksRetentionTestEmailRoute: typeof ApiPublicHooksRetentionTestEmailRoute
   ApiPublicHooksSaleNotifyTickRoute: typeof ApiPublicHooksSaleNotifyTickRoute
   ApiPublicHooksSmsDispatchRoute: typeof ApiPublicHooksSmsDispatchRoute
+  ApiPublicHooksSmsManualRoute: typeof ApiPublicHooksSmsManualRoute
   ApiPublicHooksStreakGuardRoute: typeof ApiPublicHooksStreakGuardRoute
   ApiPublicHooksSupportBotSweepRoute: typeof ApiPublicHooksSupportBotSweepRoute
   ApiPublicHooksUpcomingCoursesRoute: typeof ApiPublicHooksUpcomingCoursesRoute
@@ -3888,6 +3901,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksSmsDispatchRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/sms-manual': {
+      id: '/api/public/hooks/sms-manual'
+      path: '/api/public/hooks/sms-manual'
+      fullPath: '/api/public/hooks/sms-manual'
+      preLoaderRoute: typeof ApiPublicHooksSmsManualRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/streak-guard': {
       id: '/api/public/hooks/streak-guard'
       path: '/api/public/hooks/streak-guard'
@@ -4482,6 +4502,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksRetentionTestEmailRoute: ApiPublicHooksRetentionTestEmailRoute,
   ApiPublicHooksSaleNotifyTickRoute: ApiPublicHooksSaleNotifyTickRoute,
   ApiPublicHooksSmsDispatchRoute: ApiPublicHooksSmsDispatchRoute,
+  ApiPublicHooksSmsManualRoute: ApiPublicHooksSmsManualRoute,
   ApiPublicHooksStreakGuardRoute: ApiPublicHooksStreakGuardRoute,
   ApiPublicHooksSupportBotSweepRoute: ApiPublicHooksSupportBotSweepRoute,
   ApiPublicHooksUpcomingCoursesRoute: ApiPublicHooksUpcomingCoursesRoute,

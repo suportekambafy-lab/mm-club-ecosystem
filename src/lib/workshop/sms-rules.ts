@@ -167,3 +167,18 @@ export function integraxError(json: unknown, status: number): string {
   const m = o.message ?? o.error_message ?? (typeof o.error === "string" ? o.error : null);
   return (typeof m === "string" && m ? m : `HTTP ${status}`).slice(0, 600);
 }
+
+/** Textos prontos do disparo manual (victor, 20/12/2026). {nome} = primeiro nome. */
+export const SMS_MANUAL_PRESETS = [
+  { id: "comecamos", label: "Começamos em breve", text: `MM Club: {nome}, bem-vindo ao Workshop Marca Milionária! Começamos em poucos minutos. Entra a tempo: ${WORKSHOP_ROOM_URL}` },
+  { id: "ao_vivo", label: "Estamos ao vivo", text: `MM Club: {nome}, estamos AO VIVO! O Workshop Marca Milionária já começou. Entra agora: ${WORKSHOP_ROOM_URL}` },
+] as const;
+
+/** Troca {nome} e deixa o texto em GSM-7 e em 160 caracteres (sem o nome se não couber). */
+export function manualSmsText(template: string, fullName: string): string {
+  const nome = firstName(fullName).slice(0, 14);
+  const withName = toGsm7(template.replace(/\{nome\},?\s*/g, nome ? `${nome}, ` : ""));
+  if (gsmLength(withName) <= SMS_MAX_CHARS) return withName;
+  const noName = toGsm7(template.replace(/\{nome\},?\s*/g, ""));
+  return gsmLength(noName) <= SMS_MAX_CHARS ? noName : noName.slice(0, SMS_MAX_CHARS);
+}

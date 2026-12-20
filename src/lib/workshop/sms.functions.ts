@@ -160,3 +160,22 @@ export const smsCancelAllPending = createServerFn({ method: "POST" })
     if (error) throw new Error("Não foi possível cancelar.");
     return { ok: true, cancelled: (data ?? []).length };
   });
+
+/** Quantos inscritos de hoje recebem o disparo manual. */
+export const smsManualCount = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAccess(context);
+    const { manualSmsTargets } = await import("./sms.server");
+    return { count: (await manualSmsTargets()).length };
+  });
+
+/** Disparo manual agora para os inscritos de hoje (texto com {nome}). */
+export const smsManualSend = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ text: z.string().trim().min(5).max(400) }).parse(input))
+  .handler(async ({ context, data }) => {
+    await assertAccess(context);
+    const { sendManualSms } = await import("./sms.server");
+    return sendManualSms(data.text);
+  });

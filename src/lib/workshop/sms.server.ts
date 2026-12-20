@@ -11,7 +11,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { RECOVERY_KINDS, WA_KIND_LABEL, planWorkshopMessages, sendDeadline, type MessageContext, type WaKind } from "./whatsapp-rules";
 import {
-  SMS_BATCH_MAX, SMS_MAX_RETRIES, classifySmsError, integraxError, parseBatchIds, parseInvalidIndexes, smsPhone, smsSegments, smsText,
+  SMS_BATCH_MAX, SMS_MAX_RETRIES, classifySmsError, manualSmsText, integraxError, parseBatchIds, parseInvalidIndexes, smsPhone, smsSegments, smsText,
 } from "./sms-rules";
 import { RES_COLS, findBuyers, groupUrlFor, type Reservation } from "./whatsapp.server";
 
@@ -196,4 +196,43 @@ export async function sendSmsTest(phone: string, kind: WaKind, name: string) {
   if (typeof text !== "string") return { ok: false as const, error: text.error };
   const res = await integrax("/send-sms", { to: [to], from: cfg.from, message: text });
   return res.ok ? { ok: true as const, segments: smsSegments(text) } : { ok: false as const, error: `${res.status || "rede"}: ${res.message}` };
+}
+
+type ManualTarget = { id: string; full_name: string; phone: string };
+
+/** Inscritos da sessão de hoje (Lisboa) com telefone válido e sem pausa. */
+export async function manualSmsTargets(): Promise<ManualTarget[]> {
+  const { lisbonToday } = await import("./session");
+  const out: ManualTarget[] = [];
+  const seen = new Set<string>();
+  for (let off = 0; off < 20_000; off += 1000) {
+    const { data, error } = await db.from("workshop_reservations").select("id, full_name, phone, messages_paused")
+      .eq("session_date", lisbonToday()).order("created_at").range(off, off + 999);
+    if (error) throw new Error("Não foi possível ler as inscrições.");
+    for (const r of (data ?? []) as Array<ManualTarget & { messages_paused: boolean }>) {
+      const to = smsPhone(r.phone);
+      if (!to || r.messages_paused || seen.has(to)) continue;
+      seen.add(to);
+      out.push({ id: r.id, full_name: r.full_name, phone: to });
+    }
+    if (!data || data.length < 1000) break;
+  }
+  return out;
+}
+
+/** Disparo manual para os inscritos de hoje (botão no painel). Não depende das automações. */
+export async function sendManualSms(template: string) {
+  const cfg = smsConfig();
+  if (!cfg.token || !cfg.from) return { ok: false as const, error: "Faltam INTEGRAX_TOKEN / INTEGRAX_SMS_FROM na Vercel" };
+  const targets = await manualSmsTargets();
+  let sent = 0;
+  const errors: string[] = [];
+  for (let i = 0; i < targets.length; i += SMS_BATCH_MAX) {
+    const chunk = targets.slice(i, i + SMS_BATCH_MAX);
+    const res = await integrax("/send-sms/batch", { from: cfg.from, messages: chunk.map((t) => ({ to: t.phone, message: manualSmsText(template, t.full_name) })) });
+    if (res.ok) sent += chunk.length;
+    else errors.push(`${res.status || "rede"}: ${res.message}`);
+  }
+  console.log(`[sms] disparo manual alvos=${targets.length} enviados=${sent} erros=${errors.length}`);
+  return { ok: errors.length === 0, total: targets.length, sent, error: errors[0] ?? null };
 }
