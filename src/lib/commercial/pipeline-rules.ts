@@ -19,6 +19,7 @@ export type PipelineLead = {
   sale_payment_id?: string | null;
   responsavel_id?: string | null;
   utm_source?: string | null;
+  utm_medium?: string | null;
 };
 
 /** Link de pagamento enviado a partir do lead (o mais recente). */
@@ -177,10 +178,24 @@ export function initials(name?: string | null): string {
 }
 
 /** Origem legível do lead. */
+/** De onde veio um lead registado à mão no Pipeline (guardado em leads.utm_medium, com utm_source = "manual"). */
+export const MANUAL_LEAD_ORIGINS = [
+  ["instagram", "Instagram (DM)"],
+  ["whatsapp", "WhatsApp"],
+  ["indicacao", "Indicação"],
+  ["telefone", "Chamada"],
+  ["evento", "Evento / presencial"],
+  ["outro", "Outro"],
+] as const;
+export type ManualLeadOrigin = (typeof MANUAL_LEAD_ORIGINS)[number][0];
+
 export function leadSource(lead: PipelineLead): string {
   const s = String(lead.utm_source ?? "").trim();
   if (!s) return "Aplicação";
-  if (s.toLowerCase() === "manual") return "Criado pela equipa";
+  if (s.toLowerCase() === "manual") {
+    const origin = MANUAL_LEAD_ORIGINS.find(([k]) => k === String(lead.utm_medium ?? "").trim())?.[1];
+    return origin ? `Manual · ${origin}` : "Criado pela equipa";
+  }
   const pretty: Record<string, string> = { ig: "Instagram", instagram: "Instagram", fb: "Facebook", facebook: "Facebook", yt: "YouTube", youtube: "YouTube", google: "Google", tiktok: "TikTok" };
   return `Aplicação · ${pretty[s.toLowerCase()] ?? s}`;
 }
