@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boardStage, nextAction, timeAgo, type PipelineLead } from "./pipeline-rules";
+import { boardStage, leadSource, nextAction, timeAgo, type PipelineLead } from "./pipeline-rules";
 import * as pipelineExtra from "./pipeline-rules";
 
 const lead = (patch: Partial<PipelineLead>): PipelineLead => ({ id: "1", status: "novo", created_at: "2026-12-11T08:00:00.000Z", ...patch });
@@ -64,3 +64,17 @@ describe("perdidos no Kanban", () => {
   });
 });
 
+
+describe("leadSource para leads registados à mão", () => {
+  const base = { id: "1", status: "novo", created_at: "2026-12-20T10:00:00Z" };
+  it("mostra a origem escolhida", () => {
+    expect(leadSource({ ...base, utm_source: "manual", utm_medium: "instagram" })).toBe("Manual · Instagram (DM)");
+    expect(leadSource({ ...base, utm_source: "manual", utm_medium: "indicacao" })).toBe("Manual · Indicação");
+  });
+  it("leads manuais antigos sem origem continuam 'Criado pela equipa'", () => {
+    expect(leadSource({ ...base, utm_source: "manual" })).toBe("Criado pela equipa");
+  });
+  it("leads do formulário não mudam", () => {
+    expect(leadSource({ ...base, utm_source: "ig", utm_medium: "instagram" })).toBe("Aplicação · Instagram");
+  });
+});

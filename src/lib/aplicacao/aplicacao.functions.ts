@@ -165,6 +165,8 @@ export const createManualLead = createServerFn({ method: "POST" })
     whatsapp: z.string().trim().min(6).max(30).regex(/^[+\d][\d\s().-]+$/, "Telefone inválido."),
     email: z.string().trim().toLowerCase().email().max(200).nullable(),
     instagram: z.string().trim().max(80).nullable(),
+    origin: z.enum(["instagram", "whatsapp", "indicacao", "telefone", "evento", "outro"]).optional(),
+    note: z.string().trim().max(2000).nullable().optional(),
   }).strict().parse(i))
   .handler(async ({ context, data }) => {
     await assertCommercial(context);
@@ -173,14 +175,15 @@ export const createManualLead = createServerFn({ method: "POST" })
     const { data: roleRows } = await db.from("user_roles").select("role").eq("user_id", context.userId);
     const roles = ((roleRows ?? []) as { role: string }[]).map(r => String(r.role));
     const keep = !hasFullAccessClaims((context as { claims?: unknown }).claims) && !roles.includes("sdr");
-    const row: Record<string, unknown> = { nome: data.nome, whatsapp: data.whatsapp, email: data.email, instagram: data.instagram, status: "novo", utm_source: "manual" };
+    const row: Record<string, unknown> = { nome: data.nome, whatsapp: data.whatsapp, email: data.email, instagram: data.instagram, status: "novo", utm_source: "manual", utm_medium: data.origin ?? null };
     if (keep) {
       const { data: p } = await db.from("profiles").select("display_name").eq("id", context.userId).maybeSingle();
       row.status = "em_contato"; row.responsavel_id = context.userId; row.responsavel = p?.display_name ?? "Equipa";
     }
     const { data: created, error } = await db.from("leads").insert(row as never).select("id").single();
     if (error || !created) throw new Error("Não foi possível criar o lead.");
-    await db.from("admin_action_log").insert({ actor_id: context.userId, action: "commercial.create_lead", entity_type: "lead", entity_id: created.id, after: { source: "manual" } } as never).then(() => null, () => null);
+    if (data.note) await db.from("lead_notes").insert({ lead_id: created.id, body: data.note, author_id: context.userId } as never).then(() => null, () => null);
+    await db.from("admin_action_log").insert({ actor_id: context.userId, action: "commercial.create_lead", entity_type: "lead", entity_id: created.id, after: { source: "manual", origin: data.origin ?? null } } as never).then(() => null, () => null);
     return { id: created.id as string };
   });
 

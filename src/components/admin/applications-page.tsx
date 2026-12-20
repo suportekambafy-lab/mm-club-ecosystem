@@ -23,7 +23,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { csvCell } from "@/lib/security/input-boundaries";
 import { LeadPaymentLinks } from "@/components/commercial/lead-payment-links";
 import { listLeadPaymentProducts } from "@/lib/commercial/lead-payment.functions";
-import { BOARD_LABEL, BOARD_STAGES, LOST_VISIBLE_DAYS, lostLongAgo, boardStage, dayAndTime, lastActivityAt, timeAgo, type BoardStage, type LeadPayment, PIPELINE_STAGES, SAVED_VIEWS, STAGE_LABEL, dealValueCents, idleDays, initials, leadSource, matchesView, nextAction, pipelineStage, type LeadProposal, type PipelineLead, type PipelineStage, type SavedView } from "@/lib/commercial/pipeline-rules";
+import { BOARD_LABEL, BOARD_STAGES, LOST_VISIBLE_DAYS, lostLongAgo, boardStage, dayAndTime, lastActivityAt, timeAgo, type BoardStage, type LeadPayment, PIPELINE_STAGES, SAVED_VIEWS, STAGE_LABEL, dealValueCents, idleDays, initials, leadSource, MANUAL_LEAD_ORIGINS, type ManualLeadOrigin, matchesView, nextAction, pipelineStage, type LeadProposal, type PipelineLead, type PipelineStage, type SavedView } from "@/lib/commercial/pipeline-rules";
 import { LeadTimeline } from "@/components/commercial/lead-timeline";
 
 const STATUS: Record<string, string> = {
@@ -141,6 +141,7 @@ export function AplicacoesPage({ commercial = false, ownNumbers = false }: { com
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         {commercial ? <div><h1 className="text-2xl font-semibold">Pipeline</h1><p className="mt-1 text-sm text-muted-foreground">{openLeads.length} {openLeads.length === 1 ? "lead aberto" : "leads abertos"}{openValue > 0 ? ` · ${formatSaleAmount(openValue)} em links por pagar` : ""}</p></div> : <h1 className="font-display text-2xl">Aplicações</h1>}
+        {commercial && <NewLeadButton onCreated={refresh} />}
         {!commercial && <div className="flex gap-2">
           {(["leads", "config"] as const).map((t) => (
             <button key={t} onClick={() => setTab(t)} className={cn("rounded-full px-4 py-2 text-sm ring-1", tab === t ? "bg-primary text-primary-foreground ring-primary" : "ring-border")}>
@@ -191,7 +192,6 @@ export function AplicacoesPage({ commercial = false, ownNumbers = false }: { com
 
       </>}
 
-      {commercial && <div className="flex justify-end"><NewLeadButton onCreated={refresh} /></div>}
       {commercial && <TeamNumbers own={ownNumbers} leads={leads} followUps={leads.filter(l => boardStage(l as PipelineLead, proposals[l.id], payments[l.id]) === "follow_up").length} />}
 
       <div className="space-y-3">
@@ -490,29 +490,36 @@ function NewLeadButton({ onCreated }: { onCreated: () => void }) {
   const createFn = useServerFn(createManualLead);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [f, setF] = useState({ nome: "", whatsapp: "", email: "", instagram: "" });
+  const empty = { nome: "", whatsapp: "", email: "", instagram: "", origin: "" as ManualLeadOrigin | "", note: "" };
+  const [f, setF] = useState(empty);
   const field = "w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm outline-none focus:border-primary";
-  const valid = f.nome.trim().length >= 2 && /^[+\d][\d\s().-]{5,}$/.test(f.whatsapp.trim()) && (!f.email.trim() || /^\S+@\S+\.\S+$/.test(f.email.trim()));
+  const valid = f.nome.trim().length >= 2 && /^[+\d][\d\s().-]{5,}$/.test(f.whatsapp.trim()) && (!f.email.trim() || /^\S+@\S+\.\S+$/.test(f.email.trim())) && f.origin !== "";
   async function save() {
     setBusy(true);
     try {
-      await createFn({ data: { nome: f.nome.trim(), whatsapp: f.whatsapp.trim(), email: f.email.trim() || null, instagram: f.instagram.trim() || null } });
-      toast.success("Lead criado."); setF({ nome: "", whatsapp: "", email: "", instagram: "" }); setOpen(false); onCreated();
+      await createFn({ data: { nome: f.nome.trim(), whatsapp: f.whatsapp.trim(), email: f.email.trim() || null, instagram: f.instagram.trim() || null, origin: f.origin || undefined, note: f.note.trim() || null } });
+      toast.success("Lead registado no Pipeline."); setF(empty); setOpen(false); onCreated();
     } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível criar o lead."); }
     finally { setBusy(false); }
   }
   return <>
-    <Button variant="outline" onClick={() => setOpen(true)}>+ Novo lead</Button>
+    <Button onClick={() => setOpen(true)}>+ Registar lead</Button>
     <Dialog open={open} onOpenChange={v => { if (!busy) setOpen(v); }}>
-      <DialogContent className="commercial-shell max-w-md text-foreground">
-        <DialogTitle>Novo lead</DialogTitle>
-        <DialogDescription>Para quem chegou por indicação ou contacto direto, sem preencher a aplicação. Fica na coluna Novo lead, com a origem "manual".</DialogDescription>
+      <DialogContent className="commercial-shell max-h-[90dvh] max-w-md overflow-y-auto text-foreground">
+        <DialogTitle>Registar lead à mão</DialogTitle>
+        <DialogDescription>Para quem chegou por DM, WhatsApp, indicação ou chamada, sem preencher o formulário. Entra no Pipeline como qualquer outro lead.</DialogDescription>
         <form className="space-y-3 text-sm" onSubmit={e => { e.preventDefault(); if (valid && !busy) void save(); }}>
           <label className="block space-y-1"><span className="text-xs text-muted-foreground">Nome</span><input className={field} value={f.nome} maxLength={120} autoComplete="off" onChange={e => setF(v => ({ ...v, nome: e.target.value }))} /></label>
           <label className="block space-y-1"><span className="text-xs text-muted-foreground">WhatsApp (com indicativo)</span><input className={field} value={f.whatsapp} maxLength={30} inputMode="tel" placeholder="+351 912 345 678" autoComplete="off" onChange={e => setF(v => ({ ...v, whatsapp: e.target.value }))} /></label>
+          <div className="space-y-1"><span className="text-xs text-muted-foreground">De onde veio?</span>
+            <div role="radiogroup" aria-label="De onde veio" className="flex flex-wrap gap-1.5">
+              {MANUAL_LEAD_ORIGINS.map(([k, label]) => <button key={k} type="button" role="radio" aria-checked={f.origin === k} onClick={() => setF(v => ({ ...v, origin: k }))} className={cn("h-8 rounded-full px-3 text-xs ring-1 transition", f.origin === k ? "bg-primary font-semibold text-primary-foreground ring-primary" : "bg-surface-1 text-muted-foreground ring-border hover:text-foreground")}>{label}</button>)}
+            </div>
+          </div>
           <label className="block space-y-1"><span className="text-xs text-muted-foreground">Email (opcional)</span><input className={field} type="email" value={f.email} maxLength={200} autoComplete="off" onChange={e => setF(v => ({ ...v, email: e.target.value }))} /></label>
-          <label className="block space-y-1"><span className="text-xs text-muted-foreground">Instagram (opcional)</span><input className={field} value={f.instagram} maxLength={80} autoComplete="off" onChange={e => setF(v => ({ ...v, instagram: e.target.value }))} /></label>
-          <div className="flex justify-end gap-2 pt-1"><Button type="button" variant="outline" disabled={busy} onClick={() => setOpen(false)}>Fechar</Button><Button type="submit" disabled={!valid || busy}>{busy ? "A criar…" : "Criar lead"}</Button></div>
+          <label className="block space-y-1"><span className="text-xs text-muted-foreground">Instagram (opcional)</span><input className={field} value={f.instagram} maxLength={80} placeholder="@utilizador" autoComplete="off" onChange={e => setF(v => ({ ...v, instagram: e.target.value }))} /></label>
+          <label className="block space-y-1"><span className="text-xs text-muted-foreground">Nota (opcional)</span><textarea className={cn(field, "min-h-20 resize-y")} value={f.note} maxLength={2000} placeholder="Ex.: quer começar uma loja de roupa, falar à noite" onChange={e => setF(v => ({ ...v, note: e.target.value }))} /></label>
+          <div className="flex justify-end gap-2 pt-1"><Button type="button" variant="outline" disabled={busy} onClick={() => setOpen(false)}>Fechar</Button><Button type="submit" disabled={!valid || busy}>{busy ? "A registar…" : "Registar lead"}</Button></div>
         </form>
       </DialogContent>
     </Dialog>
