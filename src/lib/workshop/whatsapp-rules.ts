@@ -14,7 +14,7 @@ export const RECOVERY_KINDS: ReadonlySet<WaKind> = new Set(["recovery_d0", "reco
 /** Sala da live e checkout. A sala é a mesma dos emails (link mudou a 15/12 para …-75q5d). */
 export const WORKSHOP_ROOM_URL = "https://www.globalstream.live/w/novo-webinar-75q5d";
 export const WORKSHOP_REPLAY_URL = `${WORKSHOP_ROOM_URL}?replay=1`;
-export const WORKSHOP_CHECKOUT_URL = "https://mmclub.pt/pagar/xt5jwutz";
+export const WORKSHOP_CHECKOUT_URL = "https://mmclub.pt/pagar/4q9e2a65";
 
 export const WA_KIND_LABEL: Record<WaKind, string> = {
   welcome: "Boas-vindas",
