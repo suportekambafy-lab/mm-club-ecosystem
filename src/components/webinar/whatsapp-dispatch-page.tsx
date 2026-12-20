@@ -124,6 +124,16 @@ export function WhatsappDispatchPage() {
         <Stat label="Por template" value={s?.template ?? 0} hint="pagas à Meta" />
       </div>
 
+      {(d?.senders.length ?? 0) > 1 && (
+        <section className="rounded-2xl border border-border bg-card p-5">
+          <h2 className="font-semibold">Por número</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Metade das inscrições sai por cada número, para não cansar nenhum. Cada pessoa fala sempre com o mesmo número.</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {d!.senders.map((x) => <Stat key={x.label} label={x.label} value={x.sent} hint={`enviadas (${PERIOD_LABEL[period].toLowerCase()})`} />)}
+          </div>
+        </section>
+      )}
+
       <section className="rounded-2xl border border-border bg-card p-5">
         <h2 className="font-semibold">Por mensagem</h2>
         <div className="mt-3 overflow-x-auto">

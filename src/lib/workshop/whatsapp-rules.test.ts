@@ -73,3 +73,18 @@ describe("envio", () => {
     expect(isOptOut("quero sair cedo")).toBe(false);
   });
 });
+
+import { parseSenders, senderFor } from "./whatsapp-rules";
+describe("dois números", () => {
+  const senders = parseSenders("1220982041103642:+351924172102, 1288728164318453:+351910739639");
+  it("lê ids e rótulos", () => {
+    expect(senders).toEqual([{ id: "1220982041103642", label: "+351924172102" }, { id: "1288728164318453", label: "+351910739639" }]);
+  });
+  it("divide perto de 50/50 e é sempre o mesmo para a mesma pessoa", () => {
+    const ids = Array.from({ length: 2000 }, () => crypto.randomUUID());
+    const a = ids.filter((id) => senderFor(id, senders)?.id === senders[0]!.id).length;
+    expect(a).toBeGreaterThan(900);
+    expect(a).toBeLessThan(1100);
+    expect(senderFor(ids[0]!, senders)).toEqual(senderFor(ids[0]!, senders));
+  });
+});

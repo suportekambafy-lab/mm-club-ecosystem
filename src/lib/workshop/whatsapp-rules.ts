@@ -217,3 +217,24 @@ export function phoneCandidates(waId: string): string[] {
 export function isOptOut(text: string | null | undefined): boolean {
   return /^\s*(sair|stop|parar|cancelar|remover|unsubscribe)\s*[.!]*\s*$/i.test(text ?? "");
 }
+
+export type WaSender = { id: string; label: string };
+
+/** WHATSAPP_PHONE_NUMBER_ID="id1:+351…,id2:+351…" → números que enviam (o rótulo é opcional). */
+export function parseSenders(raw: string | undefined): WaSender[] {
+  return (raw ?? "").split(",").map((s) => s.trim()).filter(Boolean).map((s) => {
+    const [id, ...rest] = s.split(":");
+    return { id: id!.trim(), label: rest.join(":").trim() || id!.trim() };
+  }).filter((s) => /^\d{5,30}$/.test(s.id));
+}
+
+/**
+ * Número que fala com esta inscrição: metade das inscrições para cada número (pedido do victor, 20/12),
+ * sempre o mesmo para a mesma pessoa, porque a janela de 24 h é por número.
+ */
+export function senderFor(reservationId: string, senders: WaSender[]): WaSender | null {
+  if (!senders.length) return null;
+  let h = 0;
+  for (const ch of reservationId) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return senders[h % senders.length]!;
+}

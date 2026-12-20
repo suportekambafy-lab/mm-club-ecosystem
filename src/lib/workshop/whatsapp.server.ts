@@ -4,7 +4,9 @@
  *
  * Variáveis na Vercel:
  *   WHATSAPP_ACCESS_TOKEN        token permanente (utilizador de sistema) com whatsapp_business_messaging
- *   WHATSAPP_PHONE_NUMBER_ID     id do número na Meta (não é o número de telefone)
+ *   WHATSAPP_PHONE_NUMBER_ID     id(s) do(s) número(s) na Meta, separados por vírgula, com rótulo opcional:
+ *                                "1220982041103642:+351924172102,1288728164318453:+351910739639".
+ *                                Com dois números, metade das inscrições sai por cada um (sempre o mesmo por pessoa).
  *   WHATSAPP_VERIFY_TOKEN        texto escolhido por nós, para a Meta confirmar o webhook
  *   WHATSAPP_APP_SECRET          segredo da app Meta (confirma que os avisos vêm mesmo da Meta)
  *   WHATSAPP_DISPATCH_ENABLED=1  liga o envio. Sem isto as mensagens ficam na fila e nada sai.
@@ -16,8 +18,8 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   RECOVERY_KINDS, WA_DEFAULT_TEMPLATES, WA_KINDS, WA_KIND_LABEL, WA_MAX_RETRIES,
-  buildTemplate, classifyError, freeformText, isOptOut, phoneCandidates, planWorkshopMessages,
-  sendDeadline, windowOpen, type MessageContext, type TemplatePayload, type WaKind,
+  buildTemplate, classifyError, freeformText, isOptOut, parseSenders, phoneCandidates, planWorkshopMessages,
+  sendDeadline, senderFor, windowOpen, type MessageContext, type TemplatePayload, type WaKind,
 } from "./whatsapp-rules";
 import { samePhone } from "./attendance";
 import { sessionDayMonth } from "./session";
@@ -37,7 +39,7 @@ export function whatsappConfig() {
   return {
     enabled: env("WHATSAPP_DISPATCH_ENABLED") === "1",
     token: env("WHATSAPP_ACCESS_TOKEN"),
-    phoneNumberId: env("WHATSAPP_PHONE_NUMBER_ID"),
+    senders: parseSenders(env("WHATSAPP_PHONE_NUMBER_ID")),
     verifyToken: env("WHATSAPP_VERIFY_TOKEN"),
     appSecret: env("WHATSAPP_APP_SECRET"),
     lang: env("WHATSAPP_TEMPLATE_LANG") ?? "pt_PT",
@@ -51,14 +53,14 @@ type SendResult =
   | { ok: true; id: string | null }
   | { ok: false; status: number; code: number | null; message: string };
 
-async function graphSend(to: string, message: { type: "text"; text: string } | { type: "template"; template: TemplatePayload }): Promise<SendResult> {
+async function graphSend(phoneNumberId: string | null, to: string, message: { type: "text"; text: string } | { type: "template"; template: TemplatePayload }): Promise<SendResult> {
   const cfg = whatsappConfig();
-  if (!cfg.token || !cfg.phoneNumberId) return { ok: false, status: 400, code: null, message: "Faltam WHATSAPP_ACCESS_TOKEN / WHATSAPP_PHONE_NUMBER_ID na Vercel" };
+  if (!cfg.token || !phoneNumberId) return { ok: false, status: 400, code: null, message: "Faltam WHATSAPP_ACCESS_TOKEN / WHATSAPP_PHONE_NUMBER_ID na Vercel" };
   const body = message.type === "text"
     ? { messaging_product: "whatsapp", recipient_type: "individual", to: to.replace(/\D/g, ""), type: "text", text: { body: message.text, preview_url: true } }
     : { messaging_product: "whatsapp", recipient_type: "individual", to: to.replace(/\D/g, ""), type: "template", template: message.template };
   try {
-    const res = await fetch(`https://graph.facebook.com/${cfg.graphVersion}/${cfg.phoneNumberId}/messages`, {
+    const res = await fetch(`https://graph.facebook.com/${cfg.graphVersion}/${phoneNumberId}/messages`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.token}` },
       body: JSON.stringify(body),
@@ -125,12 +127,14 @@ async function alertLiveFailure(m: MsgRow, r: Reservation, error: string) {
 /** Envia uma mensagem já apanhada (status "sending"). Janela aberta = texto livre; fechada = template. */
 async function deliver(m: MsgRow, r: Reservation, ctx: MessageContext, now: number): Promise<"sent" | "failed" | "retry" | "skipped"> {
   const cfg = whatsappConfig();
+  const sender = senderFor(r.id, cfg.senders);
+  const from = sender?.id ?? null;
   const forceTemplate = Boolean(m.payload?.force_template);
   const open = !forceTemplate && windowOpen(r.whatsapp_window_expires_at, now);
   let mode: "freeform" | "template" = open ? "freeform" : "template";
   let res: SendResult;
   if (open) {
-    res = await graphSend(r.phone, { type: "text", text: freeformText(m.kind, ctx) });
+    res = await graphSend(from, r.phone, { type: "text", text: freeformText(m.kind, ctx) });
     // A Meta disse que a janela já fechou: vai logo o template, na mesma execução.
     if (!res.ok && classifyError(res.status, res.code, res.message) === "fallback_template") mode = "template";
   } else {
@@ -142,10 +146,10 @@ async function deliver(m: MsgRow, r: Reservation, ctx: MessageContext, now: numb
       await update(m.id, { status: "skipped", error: tpl.error, mode: "template" });
       return "skipped";
     }
-    res = await graphSend(r.phone, { type: "template", template: tpl });
+    res = await graphSend(from, r.phone, { type: "template", template: tpl });
   }
   if (res.ok) {
-    await update(m.id, { status: "sent", sent_at: new Date().toISOString(), mode, provider_message_id: res.id, delivery_status: "sent", error: null });
+    await update(m.id, { status: "sent", sent_at: new Date().toISOString(), mode, provider_message_id: res.id, delivery_status: "sent", error: null, payload: { sender: from } });
     return "sent";
   }
   const action = classifyError(res.status, res.code, res.message);
@@ -192,7 +196,7 @@ async function findBuyers(list: Reservation[]): Promise<Set<string>> {
 export async function runWhatsappDispatch() {
   const cfg = whatsappConfig();
   if (!cfg.enabled) return { ok: true, disabled: true };
-  if (!cfg.token || !cfg.phoneNumberId) return { ok: false, error: "missing_credentials" };
+  if (!cfg.token || !cfg.senders.length) return { ok: false, error: "missing_credentials" };
   const now = Date.now();
   const groups = new Map<string, string | null>();
 
@@ -239,6 +243,7 @@ export async function verifyMetaSignature(rawBody: string, header: string | null
 }
 
 type InboundValue = {
+  metadata?: { phone_number_id?: string };
   messages?: Array<{ from?: string; id?: string; timestamp?: string; type?: string; text?: { body?: string }; button?: { text?: string }; interactive?: { button_reply?: { title?: string }; list_reply?: { title?: string } } }>;
   statuses?: Array<{ id?: string; status?: string; timestamp?: string; errors?: Array<{ code?: number; title?: string; message?: string; error_data?: { details?: string } }> }>;
 };
@@ -253,7 +258,7 @@ export async function handleWhatsappWebhook(body: unknown) {
     for (const msg of v.messages ?? []) {
       if (!msg.from) continue;
       inbound++;
-      await handleInbound(msg.from, Number(msg.timestamp) * 1000 || Date.now(), msg.text?.body ?? msg.button?.text ?? msg.interactive?.button_reply?.title ?? msg.interactive?.list_reply?.title ?? null);
+      await handleInbound(v.metadata?.phone_number_id ?? null, msg.from, Number(msg.timestamp) * 1000 || Date.now(), msg.text?.body ?? msg.button?.text ?? msg.interactive?.button_reply?.title ?? msg.interactive?.list_reply?.title ?? null);
     }
     for (const s of v.statuses ?? []) {
       if (!s.id || !s.status) continue;
@@ -264,11 +269,13 @@ export async function handleWhatsappWebhook(body: unknown) {
   return { ok: true, inbound, statuses };
 }
 
-async function handleInbound(waId: string, at: number, text: string | null) {
+async function handleInbound(toNumberId: string | null, waId: string, at: number, text: string | null) {
   const now = Date.now();
   const { data } = await db.from("workshop_reservations").select(RES_COLS)
     .in("phone", phoneCandidates(waId)).gte("session_at", new Date(now - 7 * 24 * 60 * MIN).toISOString());
-  const list = (data ?? []) as Reservation[];
+  const senders = whatsappConfig().senders;
+  // A janela de 24 h é por número: só conta se a pessoa escreveu para o número que lhe envia.
+  const list = ((data ?? []) as Reservation[]).filter((r) => !toNumberId || senders.length < 2 || senderFor(r.id, senders)?.id === toNumberId);
   if (!list.length) return;
   const expires = new Date(Math.min(at, now) + 24 * 60 * MIN).toISOString();
   const patch: Record<string, unknown> = { whatsapp_window_expires_at: expires };
@@ -326,6 +333,6 @@ export async function sendWhatsappTest(phone: string, kind: WaKind, name: string
   const tpl = buildTemplate(kind, { fullName: name, sessionAt: session.startsAt, groupUrl: groupUrl ?? "https://chat.whatsapp.com/AAAAAAAAAAAAAAAAAAAAAA" },
     { name: cfg.templates[kind], lang: cfg.lang, recoveryD1ImageUrl: cfg.recoveryD1ImageUrl });
   if ("error" in tpl) return { ok: false as const, error: tpl.error };
-  const res = await graphSend(phone, { type: "template", template: tpl });
+  const res = await graphSend(senderFor(phone, cfg.senders)?.id ?? null, phone, { type: "template", template: tpl });
   return res.ok ? { ok: true as const, id: res.id } : { ok: false as const, error: `${res.code ?? res.status}: ${res.message}` };
 }

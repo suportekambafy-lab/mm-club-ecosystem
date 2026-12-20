@@ -48,11 +48,13 @@ export const whatsappDispatchOverview = createServerFn({ method: "GET" })
     const stats = emptyCounts();
     const byKind = Object.fromEntries(WA_KINDS.map((k) => [k, emptyCounts()])) as Record<WaKind, Counts>;
     let tablesMissing = false;
+    const bySender = new Map<string, number>();
     for (let off = 0; off < 50_000; off += 1000) {
       const { data: rows, error } = await db.from("whatsapp_messages")
-        .select("kind, status, mode, delivery_status").gte("scheduled_for", from).order("scheduled_for").range(off, off + 999);
+        .select("kind, status, mode, delivery_status, payload").gte("scheduled_for", from).order("scheduled_for").range(off, off + 999);
       if (error) { tablesMissing = /does not exist|schema cache/i.test(error.message ?? ""); break; }
-      for (const r of (rows ?? []) as Array<{ kind: WaKind; status: WaStatus; mode: string | null; delivery_status: string | null }>) {
+      for (const r of (rows ?? []) as Array<{ kind: WaKind; status: WaStatus; mode: string | null; delivery_status: string | null; payload: { sender?: string } | null }>) {
+        if (r.status === "sent" && r.payload?.sender) bySender.set(r.payload.sender, (bySender.get(r.payload.sender) ?? 0) + 1);
         for (const c of [stats, byKind[r.kind]]) {
           if (!c) continue;
           c[r.status]++;
@@ -91,12 +93,13 @@ export const whatsappDispatchOverview = createServerFn({ method: "GET" })
     return {
       tablesMissing,
       config: {
-        enabled: cfg.enabled, hasToken: Boolean(cfg.token), hasPhoneId: Boolean(cfg.phoneNumberId),
+        enabled: cfg.enabled, hasToken: Boolean(cfg.token), hasPhoneId: cfg.senders.length > 0,
         hasVerifyToken: Boolean(cfg.verifyToken), hasAppSecret: Boolean(cfg.appSecret), lang: cfg.lang,
         hasRecoveryImage: Boolean(cfg.recoveryD1ImageUrl), webhookUrl: "https://mmclub.pt/api/public/whatsapp/webhook",
       },
       allTimeSent: Number(allTime.count ?? 0),
       stats, byKind, list, messages,
+      senders: cfg.senders.map((s) => ({ label: s.label, sent: bySender.get(s.id) ?? 0 })),
     };
   });
 
