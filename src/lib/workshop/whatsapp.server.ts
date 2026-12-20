@@ -76,7 +76,7 @@ async function graphSend(phoneNumberId: string | null, to: string, message: { ty
   }
 }
 
-async function groupUrlFor(sessionDate: string, cache?: Map<string, string | null>): Promise<string | null> {
+export async function groupUrlFor(sessionDate: string, cache?: Map<string, string | null>): Promise<string | null> {
   if (cache?.has(sessionDate)) return cache.get(sessionDate) ?? null;
   const { data } = await db.rpc("get_session_group_link", { _session_tag: sessionDayMonth(sessionDate) });
   const url = typeof data === "string" && data ? data : null;
@@ -84,11 +84,11 @@ async function groupUrlFor(sessionDate: string, cache?: Map<string, string | nul
   return url;
 }
 
-type Reservation = {
+export type Reservation = {
   id: string; full_name: string; email: string; phone: string; session_date: string; session_at: string; created_at: string;
   whatsapp_window_expires_at: string | null; purchased: boolean; messages_paused: boolean;
 };
-const RES_COLS = "id, full_name, email, phone, session_date, session_at, created_at, whatsapp_window_expires_at, purchased, messages_paused";
+export const RES_COLS = "id, full_name, email, phone, session_date, session_at, created_at, whatsapp_window_expires_at, purchased, messages_paused";
 
 /** Agenda as mensagens de uma inscrição (chamado logo após gravar a reserva). Nunca duplica. */
 export async function scheduleWorkshopWhatsapp(reservationId: string, cache?: Map<string, string | null>): Promise<{ ok: boolean; queued: number; error?: string }> {
@@ -116,7 +116,7 @@ async function alertLiveFailure(m: MsgRow, r: Reservation, error: string) {
   if (!key) return;
   const html = `<p>A mensagem de WhatsApp "${WA_KIND_LABEL[m.kind]}" falhou depois de ${WA_MAX_RETRIES} tentativas.</p>
 <p><strong>Inscrito:</strong> ${r.full_name.replace(/</g, "&lt;")} (${r.phone})<br><strong>Erro:</strong> ${error.replace(/</g, "&lt;")}</p>
-<p>Ver em https://mmclub.pt/webinar/disparos</p>`;
+<p>Ver em https://mmclub.pt/webinar/disparos/whatsapp</p>`;
   await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}`, "x-mm-access-email": "1" },
@@ -171,7 +171,7 @@ async function deliver(m: MsgRow, r: Reservation, ctx: MessageContext, now: numb
 }
 
 /** Compradores (pagamento pago depois da inscrição, por email ou telefone) saem da recuperação. */
-async function findBuyers(list: Reservation[]): Promise<Set<string>> {
+export async function findBuyers(list: Reservation[]): Promise<Set<string>> {
   const buyers = new Set<string>();
   const candidates = list.filter((r) => !r.purchased);
   if (!candidates.length) return buyers;

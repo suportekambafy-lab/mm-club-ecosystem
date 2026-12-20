@@ -62,6 +62,8 @@ const SAFE_BASE_ALLOW = [
   "graph.facebook.com",
   // fal.ai account API: read-only balance check for the daily AI spend alert.
   "api.fal.ai",
+  // IntegraX SMS do workshop: só envia com SMS_DISPATCH_ENABLED=1 (ou o teste pedido no painel).
+  "sms.aresfun.com",
 ];
 
 function env(name: string): string | undefined {

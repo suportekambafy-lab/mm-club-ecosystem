@@ -126,6 +126,13 @@ export const reserveWorkshopSeat = createServerFn({ method: "POST" })
     } catch (err) {
       console.error("[whatsapp] agendar falhou", (err as Error).message?.slice(0, 160));
     }
+    // Disparos de SMS (IntegraX), a mesma agenda. Nunca bloqueia a inscrição.
+    try {
+      const { scheduleWorkshopSms } = await import("./sms.server");
+      await scheduleWorkshopSms(row.id as string);
+    } catch (err) {
+      console.error("[sms] agendar falhou", (err as Error).message?.slice(0, 160));
+    }
     return { ok: true, id: row.id as string, saved: true, ...base };
   });
 

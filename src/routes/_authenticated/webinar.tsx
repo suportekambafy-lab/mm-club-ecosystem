@@ -2,7 +2,7 @@ import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } 
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeftRight, ShoppingCart, CalendarClock, LayoutGrid, Link2, LogOut, MessageCircle, PanelLeftClose, PanelLeftOpen, Radio, Receipt, Users } from "lucide-react";
+import { ArrowLeftRight, ShoppingCart, CalendarClock, LayoutGrid, Link2, LogOut, MessageCircle, MessageSquareText, PanelLeftClose, PanelLeftOpen, Radio, Receipt, Send, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { commercialSession } from "@/lib/commercial/commercial.functions";
 import { SaleBroadcastListener } from "@/components/admin/sale-broadcast";
@@ -49,9 +49,17 @@ const ITEMS = [
   { to: "/webinar/mmpay", label: "MMpay", icon: Link2 },
   { to: "/webinar/ao-vivo", label: "Live View", icon: Radio },
   { to: "/webinar/workshop", label: "Workshop", icon: CalendarClock },
-  { to: "/webinar/disparos", label: "Disparos", icon: MessageCircle },
+  {
+    to: "/webinar/disparos", label: "Disparos", icon: Send,
+    // Submenu (victor, 20/12/2026): SMS é o canal principal, WhatsApp fica ao lado.
+    sub: [
+      { to: "/webinar/disparos/sms", label: "SMS", icon: MessageSquareText },
+      { to: "/webinar/disparos/whatsapp", label: "WhatsApp", icon: MessageCircle },
+    ],
+  },
   { to: "/webinar/recuperacao", label: "Recuperar checkouts", icon: ShoppingCart },
 ] as const;
+type NavItem = { to: string; label: string; icon: typeof Send; sub?: readonly NavItem[] };
 
 function WebinarLayout() {
   useNavyChrome();
@@ -88,7 +96,10 @@ function WebinarLayout() {
       <Link to="/webinar" className="flex items-center gap-3 px-3 py-3"><img src={mmIconGold} alt="MM Club" className="h-9 w-9 shrink-0" /><div className="commercial-nav-label"><p className="text-lg font-semibold">MM Club</p><p className="text-xs text-muted-foreground">Webinar</p></div></Link>
       <nav aria-label="Área webinar" className="commercial-nav mt-4 flex gap-1 md:flex-col">
         <p className="crm-nav-group commercial-nav-label hidden md:block">VENDAS</p>
-        {ITEMS.map(({ to, label, icon: Icon }) => <Button key={to} asChild variant="ghost" className="commercial-nav-item w-full justify-start"><Link to={to} title={label} activeOptions={{ exact: true }} activeProps={{ "data-active": true }}><Icon className="shrink-0" /><span className="commercial-nav-label">{label}</span></Link></Button>)}
+        {(ITEMS as readonly NavItem[]).map(({ to, label, icon: Icon, sub }) => <div key={to} className="contents">
+          <Button asChild variant="ghost" className="commercial-nav-item w-full justify-start"><Link to={to} title={label} activeOptions={{ exact: !sub }} activeProps={sub ? {} : { "data-active": true }}><Icon className="shrink-0" /><span className="commercial-nav-label">{label}</span></Link></Button>
+          {sub?.map(({ to: subTo, label: subLabel, icon: SubIcon }) => <Button key={subTo} asChild variant="ghost" className="commercial-nav-item w-full justify-start md:pl-8"><Link to={subTo} title={`${label} · ${subLabel}`} activeOptions={{ exact: true }} activeProps={{ "data-active": true }}><SubIcon className="shrink-0" /><span className="commercial-nav-label">{subLabel}</span></Link></Button>)}
+        </div>)}
         {hasComercial && <>
           <p className="crm-nav-group commercial-nav-label hidden md:block">OUTRAS ÁREAS</p>
           <Button asChild variant="ghost" className="commercial-nav-item w-full justify-start"><Link to="/comercial" title="Comercial"><ArrowLeftRight className="shrink-0" /><span className="commercial-nav-label">Comercial</span></Link></Button>

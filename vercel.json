@@ -26,6 +26,10 @@
     {
       "path": "/api/public/hooks/whatsapp-dispatch",
       "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/public/hooks/sms-dispatch",
+      "schedule": "* * * * *"
     }
   ]
 }

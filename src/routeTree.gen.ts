@@ -121,7 +121,6 @@ import { Route as AuthenticatedComercialUtilizadoresRouteImport } from './routes
 import { Route as AuthenticatedComercialVendasRouteImport } from './routes/_authenticated/comercial.vendas'
 import { Route as AuthenticatedWebinarIndexRouteImport } from './routes/_authenticated/webinar.index'
 import { Route as AuthenticatedWebinarAoVivoRouteImport } from './routes/_authenticated/webinar.ao-vivo'
-import { Route as AuthenticatedWebinarDisparosRouteImport } from './routes/_authenticated/webinar.disparos'
 import { Route as AuthenticatedWebinarMmpayRouteImport } from './routes/_authenticated/webinar.mmpay'
 import { Route as AuthenticatedWebinarRecuperacaoRouteImport } from './routes/_authenticated/webinar.recuperacao'
 import { Route as AuthenticatedWebinarUtilizadoresRouteImport } from './routes/_authenticated/webinar.utilizadores'
@@ -158,6 +157,9 @@ import { Route as AppFerramentasStudioProdutosRouteImport } from './routes/_app.
 import { Route as AppFerramentasStudioTrocarRouteImport } from './routes/_app.ferramentas.studio.trocar'
 import { Route as AppFerramentasStudioVideosRouteImport } from './routes/_app.ferramentas.studio.videos'
 import { Route as AppLivesLiveIdSalaRouteImport } from './routes/_app.lives_.$liveId.sala'
+import { Route as AuthenticatedWebinarDisparosIndexRouteImport } from './routes/_authenticated/webinar.disparos.index'
+import { Route as AuthenticatedWebinarDisparosSmsRouteImport } from './routes/_authenticated/webinar.disparos.sms'
+import { Route as AuthenticatedWebinarDisparosWhatsappRouteImport } from './routes/_authenticated/webinar.disparos.whatsapp'
 import { Route as AdminFinanceiroClienteUserIdRouteImport } from './routes/admin.financeiro.cliente.$userId'
 import { Route as AdminLivesLiveIdEditorRouteImport } from './routes/admin.lives.$liveId.editor'
 import { Route as AdminLivesLiveIdStudioRouteImport } from './routes/admin.lives.$liveId.studio'
@@ -187,6 +189,7 @@ import { Route as ApiPublicHooksRecoveryChargeAllRouteImport } from './routes/ap
 import { Route as ApiPublicHooksReplayMergeRouteImport } from './routes/api/public/hooks/replay-merge'
 import { Route as ApiPublicHooksRetentionTestEmailRouteImport } from './routes/api/public/hooks/retention-test-email'
 import { Route as ApiPublicHooksSaleNotifyTickRouteImport } from './routes/api/public/hooks/sale-notify-tick'
+import { Route as ApiPublicHooksSmsDispatchRouteImport } from './routes/api/public/hooks/sms-dispatch'
 import { Route as ApiPublicHooksStreakGuardRouteImport } from './routes/api/public/hooks/streak-guard'
 import { Route as ApiPublicHooksSupportBotSweepRouteImport } from './routes/api/public/hooks/support-bot-sweep'
 import { Route as ApiPublicHooksUpcomingCoursesRouteImport } from './routes/api/public/hooks/upcoming-courses'
@@ -792,12 +795,6 @@ const AuthenticatedWebinarAoVivoRoute =
     path: '/ao-vivo',
     getParentRoute: () => AuthenticatedWebinarRoute,
   } as any)
-const AuthenticatedWebinarDisparosRoute =
-  AuthenticatedWebinarDisparosRouteImport.update({
-    id: '/disparos',
-    path: '/disparos',
-    getParentRoute: () => AuthenticatedWebinarRoute,
-  } as any)
 const AuthenticatedWebinarMmpayRoute =
   AuthenticatedWebinarMmpayRouteImport.update({
     id: '/mmpay',
@@ -1000,6 +997,24 @@ const AppLivesLiveIdSalaRoute = AppLivesLiveIdSalaRouteImport.update({
   path: '/lives/$liveId/sala',
   getParentRoute: () => AppRoute,
 } as any)
+const AuthenticatedWebinarDisparosIndexRoute =
+  AuthenticatedWebinarDisparosIndexRouteImport.update({
+    id: '/disparos/',
+    path: '/disparos/',
+    getParentRoute: () => AuthenticatedWebinarRoute,
+  } as any)
+const AuthenticatedWebinarDisparosSmsRoute =
+  AuthenticatedWebinarDisparosSmsRouteImport.update({
+    id: '/disparos/sms',
+    path: '/disparos/sms',
+    getParentRoute: () => AuthenticatedWebinarRoute,
+  } as any)
+const AuthenticatedWebinarDisparosWhatsappRoute =
+  AuthenticatedWebinarDisparosWhatsappRouteImport.update({
+    id: '/disparos/whatsapp',
+    path: '/disparos/whatsapp',
+    getParentRoute: () => AuthenticatedWebinarRoute,
+  } as any)
 const AdminFinanceiroClienteUserIdRoute =
   AdminFinanceiroClienteUserIdRouteImport.update({
     id: '/cliente/$userId',
@@ -1170,6 +1185,12 @@ const ApiPublicHooksSaleNotifyTickRoute =
   ApiPublicHooksSaleNotifyTickRouteImport.update({
     id: '/api/public/hooks/sale-notify-tick',
     path: '/api/public/hooks/sale-notify-tick',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksSmsDispatchRoute =
+  ApiPublicHooksSmsDispatchRouteImport.update({
+    id: '/api/public/hooks/sms-dispatch',
+    path: '/api/public/hooks/sms-dispatch',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicHooksStreakGuardRoute =
@@ -1407,7 +1428,6 @@ export interface FileRoutesByFullPath {
   '/comercial/utilizadores': typeof AuthenticatedComercialUtilizadoresRoute
   '/comercial/vendas': typeof AuthenticatedComercialVendasRoute
   '/webinar/ao-vivo': typeof AuthenticatedWebinarAoVivoRoute
-  '/webinar/disparos': typeof AuthenticatedWebinarDisparosRoute
   '/webinar/mmpay': typeof AuthenticatedWebinarMmpayRoute
   '/webinar/recuperacao': typeof AuthenticatedWebinarRecuperacaoRoute
   '/webinar/utilizadores': typeof AuthenticatedWebinarUtilizadoresRoute
@@ -1447,6 +1467,8 @@ export interface FileRoutesByFullPath {
   '/ferramentas/studio/trocar': typeof AppFerramentasStudioTrocarRoute
   '/ferramentas/studio/videos': typeof AppFerramentasStudioVideosRoute
   '/lives/$liveId/sala': typeof AppLivesLiveIdSalaRoute
+  '/webinar/disparos/sms': typeof AuthenticatedWebinarDisparosSmsRoute
+  '/webinar/disparos/whatsapp': typeof AuthenticatedWebinarDisparosWhatsappRoute
   '/admin/financeiro/cliente/$userId': typeof AdminFinanceiroClienteUserIdRoute
   '/admin/lives/$liveId/editor': typeof AdminLivesLiveIdEditorRoute
   '/admin/lives/$liveId/studio': typeof AdminLivesLiveIdStudioRoute
@@ -1476,6 +1498,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/replay-merge': typeof ApiPublicHooksReplayMergeRoute
   '/api/public/hooks/retention-test-email': typeof ApiPublicHooksRetentionTestEmailRoute
   '/api/public/hooks/sale-notify-tick': typeof ApiPublicHooksSaleNotifyTickRoute
+  '/api/public/hooks/sms-dispatch': typeof ApiPublicHooksSmsDispatchRoute
   '/api/public/hooks/streak-guard': typeof ApiPublicHooksStreakGuardRoute
   '/api/public/hooks/support-bot-sweep': typeof ApiPublicHooksSupportBotSweepRoute
   '/api/public/hooks/upcoming-courses': typeof ApiPublicHooksUpcomingCoursesRoute
@@ -1498,6 +1521,7 @@ export interface FileRoutesByFullPath {
   '/academia/$courseId/': typeof AppAcademiaCourseIdIndexRoute
   '/ferramentas/product-lab/': typeof AppFerramentasProductLabIndexRoute
   '/ferramentas/studio/': typeof AppFerramentasStudioIndexRoute
+  '/webinar/disparos/': typeof AuthenticatedWebinarDisparosIndexRoute
   '/academia/$courseId/live/$liveId': typeof AppAcademiaCourseIdLiveLiveIdRoute
   '/api/public/lives/$liveId/cover/png': typeof ApiPublicLivesLiveIdCoverPngRoute
   '/api/public/lives/$liveId/cover/svg': typeof ApiPublicLivesLiveIdCoverSvgRoute
@@ -1597,7 +1621,6 @@ export interface FileRoutesByTo {
   '/comercial/utilizadores': typeof AuthenticatedComercialUtilizadoresRoute
   '/comercial/vendas': typeof AuthenticatedComercialVendasRoute
   '/webinar/ao-vivo': typeof AuthenticatedWebinarAoVivoRoute
-  '/webinar/disparos': typeof AuthenticatedWebinarDisparosRoute
   '/webinar/mmpay': typeof AuthenticatedWebinarMmpayRoute
   '/webinar/recuperacao': typeof AuthenticatedWebinarRecuperacaoRoute
   '/webinar/utilizadores': typeof AuthenticatedWebinarUtilizadoresRoute
@@ -1637,6 +1660,8 @@ export interface FileRoutesByTo {
   '/ferramentas/studio/trocar': typeof AppFerramentasStudioTrocarRoute
   '/ferramentas/studio/videos': typeof AppFerramentasStudioVideosRoute
   '/lives/$liveId/sala': typeof AppLivesLiveIdSalaRoute
+  '/webinar/disparos/sms': typeof AuthenticatedWebinarDisparosSmsRoute
+  '/webinar/disparos/whatsapp': typeof AuthenticatedWebinarDisparosWhatsappRoute
   '/admin/financeiro/cliente/$userId': typeof AdminFinanceiroClienteUserIdRoute
   '/admin/lives/$liveId/editor': typeof AdminLivesLiveIdEditorRoute
   '/admin/lives/$liveId/studio': typeof AdminLivesLiveIdStudioRoute
@@ -1666,6 +1691,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/replay-merge': typeof ApiPublicHooksReplayMergeRoute
   '/api/public/hooks/retention-test-email': typeof ApiPublicHooksRetentionTestEmailRoute
   '/api/public/hooks/sale-notify-tick': typeof ApiPublicHooksSaleNotifyTickRoute
+  '/api/public/hooks/sms-dispatch': typeof ApiPublicHooksSmsDispatchRoute
   '/api/public/hooks/streak-guard': typeof ApiPublicHooksStreakGuardRoute
   '/api/public/hooks/support-bot-sweep': typeof ApiPublicHooksSupportBotSweepRoute
   '/api/public/hooks/upcoming-courses': typeof ApiPublicHooksUpcomingCoursesRoute
@@ -1688,6 +1714,7 @@ export interface FileRoutesByTo {
   '/academia/$courseId': typeof AppAcademiaCourseIdIndexRoute
   '/ferramentas/product-lab': typeof AppFerramentasProductLabIndexRoute
   '/ferramentas/studio': typeof AppFerramentasStudioIndexRoute
+  '/webinar/disparos': typeof AuthenticatedWebinarDisparosIndexRoute
   '/academia/$courseId/live/$liveId': typeof AppAcademiaCourseIdLiveLiveIdRoute
   '/api/public/lives/$liveId/cover/png': typeof ApiPublicLivesLiveIdCoverPngRoute
   '/api/public/lives/$liveId/cover/svg': typeof ApiPublicLivesLiveIdCoverSvgRoute
@@ -1800,7 +1827,6 @@ export interface FileRoutesById {
   '/_authenticated/comercial/utilizadores': typeof AuthenticatedComercialUtilizadoresRoute
   '/_authenticated/comercial/vendas': typeof AuthenticatedComercialVendasRoute
   '/_authenticated/webinar/ao-vivo': typeof AuthenticatedWebinarAoVivoRoute
-  '/_authenticated/webinar/disparos': typeof AuthenticatedWebinarDisparosRoute
   '/_authenticated/webinar/mmpay': typeof AuthenticatedWebinarMmpayRoute
   '/_authenticated/webinar/recuperacao': typeof AuthenticatedWebinarRecuperacaoRoute
   '/_authenticated/webinar/utilizadores': typeof AuthenticatedWebinarUtilizadoresRoute
@@ -1840,6 +1866,8 @@ export interface FileRoutesById {
   '/_app/ferramentas/studio/trocar': typeof AppFerramentasStudioTrocarRoute
   '/_app/ferramentas/studio/videos': typeof AppFerramentasStudioVideosRoute
   '/_app/lives_/$liveId/sala': typeof AppLivesLiveIdSalaRoute
+  '/_authenticated/webinar/disparos/sms': typeof AuthenticatedWebinarDisparosSmsRoute
+  '/_authenticated/webinar/disparos/whatsapp': typeof AuthenticatedWebinarDisparosWhatsappRoute
   '/admin/financeiro/cliente/$userId': typeof AdminFinanceiroClienteUserIdRoute
   '/admin/lives/$liveId/editor': typeof AdminLivesLiveIdEditorRoute
   '/admin/lives/$liveId/studio': typeof AdminLivesLiveIdStudioRoute
@@ -1869,6 +1897,7 @@ export interface FileRoutesById {
   '/api/public/hooks/replay-merge': typeof ApiPublicHooksReplayMergeRoute
   '/api/public/hooks/retention-test-email': typeof ApiPublicHooksRetentionTestEmailRoute
   '/api/public/hooks/sale-notify-tick': typeof ApiPublicHooksSaleNotifyTickRoute
+  '/api/public/hooks/sms-dispatch': typeof ApiPublicHooksSmsDispatchRoute
   '/api/public/hooks/streak-guard': typeof ApiPublicHooksStreakGuardRoute
   '/api/public/hooks/support-bot-sweep': typeof ApiPublicHooksSupportBotSweepRoute
   '/api/public/hooks/upcoming-courses': typeof ApiPublicHooksUpcomingCoursesRoute
@@ -1891,6 +1920,7 @@ export interface FileRoutesById {
   '/_app/academia/$courseId/': typeof AppAcademiaCourseIdIndexRoute
   '/_app/ferramentas/product-lab/': typeof AppFerramentasProductLabIndexRoute
   '/_app/ferramentas/studio/': typeof AppFerramentasStudioIndexRoute
+  '/_authenticated/webinar/disparos/': typeof AuthenticatedWebinarDisparosIndexRoute
   '/_app/academia/$courseId/live/$liveId': typeof AppAcademiaCourseIdLiveLiveIdRoute
   '/api/public/lives/$liveId/cover/png': typeof ApiPublicLivesLiveIdCoverPngRoute
   '/api/public/lives/$liveId/cover/svg': typeof ApiPublicLivesLiveIdCoverSvgRoute
@@ -2002,7 +2032,6 @@ export interface FileRouteTypes {
     | '/comercial/utilizadores'
     | '/comercial/vendas'
     | '/webinar/ao-vivo'
-    | '/webinar/disparos'
     | '/webinar/mmpay'
     | '/webinar/recuperacao'
     | '/webinar/utilizadores'
@@ -2042,6 +2071,8 @@ export interface FileRouteTypes {
     | '/ferramentas/studio/trocar'
     | '/ferramentas/studio/videos'
     | '/lives/$liveId/sala'
+    | '/webinar/disparos/sms'
+    | '/webinar/disparos/whatsapp'
     | '/admin/financeiro/cliente/$userId'
     | '/admin/lives/$liveId/editor'
     | '/admin/lives/$liveId/studio'
@@ -2071,6 +2102,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/replay-merge'
     | '/api/public/hooks/retention-test-email'
     | '/api/public/hooks/sale-notify-tick'
+    | '/api/public/hooks/sms-dispatch'
     | '/api/public/hooks/streak-guard'
     | '/api/public/hooks/support-bot-sweep'
     | '/api/public/hooks/upcoming-courses'
@@ -2093,6 +2125,7 @@ export interface FileRouteTypes {
     | '/academia/$courseId/'
     | '/ferramentas/product-lab/'
     | '/ferramentas/studio/'
+    | '/webinar/disparos/'
     | '/academia/$courseId/live/$liveId'
     | '/api/public/lives/$liveId/cover/png'
     | '/api/public/lives/$liveId/cover/svg'
@@ -2192,7 +2225,6 @@ export interface FileRouteTypes {
     | '/comercial/utilizadores'
     | '/comercial/vendas'
     | '/webinar/ao-vivo'
-    | '/webinar/disparos'
     | '/webinar/mmpay'
     | '/webinar/recuperacao'
     | '/webinar/utilizadores'
@@ -2232,6 +2264,8 @@ export interface FileRouteTypes {
     | '/ferramentas/studio/trocar'
     | '/ferramentas/studio/videos'
     | '/lives/$liveId/sala'
+    | '/webinar/disparos/sms'
+    | '/webinar/disparos/whatsapp'
     | '/admin/financeiro/cliente/$userId'
     | '/admin/lives/$liveId/editor'
     | '/admin/lives/$liveId/studio'
@@ -2261,6 +2295,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/replay-merge'
     | '/api/public/hooks/retention-test-email'
     | '/api/public/hooks/sale-notify-tick'
+    | '/api/public/hooks/sms-dispatch'
     | '/api/public/hooks/streak-guard'
     | '/api/public/hooks/support-bot-sweep'
     | '/api/public/hooks/upcoming-courses'
@@ -2283,6 +2318,7 @@ export interface FileRouteTypes {
     | '/academia/$courseId'
     | '/ferramentas/product-lab'
     | '/ferramentas/studio'
+    | '/webinar/disparos'
     | '/academia/$courseId/live/$liveId'
     | '/api/public/lives/$liveId/cover/png'
     | '/api/public/lives/$liveId/cover/svg'
@@ -2394,7 +2430,6 @@ export interface FileRouteTypes {
     | '/_authenticated/comercial/utilizadores'
     | '/_authenticated/comercial/vendas'
     | '/_authenticated/webinar/ao-vivo'
-    | '/_authenticated/webinar/disparos'
     | '/_authenticated/webinar/mmpay'
     | '/_authenticated/webinar/recuperacao'
     | '/_authenticated/webinar/utilizadores'
@@ -2434,6 +2469,8 @@ export interface FileRouteTypes {
     | '/_app/ferramentas/studio/trocar'
     | '/_app/ferramentas/studio/videos'
     | '/_app/lives_/$liveId/sala'
+    | '/_authenticated/webinar/disparos/sms'
+    | '/_authenticated/webinar/disparos/whatsapp'
     | '/admin/financeiro/cliente/$userId'
     | '/admin/lives/$liveId/editor'
     | '/admin/lives/$liveId/studio'
@@ -2463,6 +2500,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/replay-merge'
     | '/api/public/hooks/retention-test-email'
     | '/api/public/hooks/sale-notify-tick'
+    | '/api/public/hooks/sms-dispatch'
     | '/api/public/hooks/streak-guard'
     | '/api/public/hooks/support-bot-sweep'
     | '/api/public/hooks/upcoming-courses'
@@ -2485,6 +2523,7 @@ export interface FileRouteTypes {
     | '/_app/academia/$courseId/'
     | '/_app/ferramentas/product-lab/'
     | '/_app/ferramentas/studio/'
+    | '/_authenticated/webinar/disparos/'
     | '/_app/academia/$courseId/live/$liveId'
     | '/api/public/lives/$liveId/cover/png'
     | '/api/public/lives/$liveId/cover/svg'
@@ -2556,6 +2595,7 @@ export interface RootRouteChildren {
   ApiPublicHooksReplayMergeRoute: typeof ApiPublicHooksReplayMergeRoute
   ApiPublicHooksRetentionTestEmailRoute: typeof ApiPublicHooksRetentionTestEmailRoute
   ApiPublicHooksSaleNotifyTickRoute: typeof ApiPublicHooksSaleNotifyTickRoute
+  ApiPublicHooksSmsDispatchRoute: typeof ApiPublicHooksSmsDispatchRoute
   ApiPublicHooksStreakGuardRoute: typeof ApiPublicHooksStreakGuardRoute
   ApiPublicHooksSupportBotSweepRoute: typeof ApiPublicHooksSupportBotSweepRoute
   ApiPublicHooksUpcomingCoursesRoute: typeof ApiPublicHooksUpcomingCoursesRoute
@@ -3365,13 +3405,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWebinarAoVivoRouteImport
       parentRoute: typeof AuthenticatedWebinarRoute
     }
-    '/_authenticated/webinar/disparos': {
-      id: '/_authenticated/webinar/disparos'
-      path: '/disparos'
-      fullPath: '/webinar/disparos'
-      preLoaderRoute: typeof AuthenticatedWebinarDisparosRouteImport
-      parentRoute: typeof AuthenticatedWebinarRoute
-    }
     '/_authenticated/webinar/mmpay': {
       id: '/_authenticated/webinar/mmpay'
       path: '/mmpay'
@@ -3624,6 +3657,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppLivesLiveIdSalaRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_authenticated/webinar/disparos/': {
+      id: '/_authenticated/webinar/disparos/'
+      path: '/disparos'
+      fullPath: '/webinar/disparos/'
+      preLoaderRoute: typeof AuthenticatedWebinarDisparosIndexRouteImport
+      parentRoute: typeof AuthenticatedWebinarRoute
+    }
+    '/_authenticated/webinar/disparos/sms': {
+      id: '/_authenticated/webinar/disparos/sms'
+      path: '/disparos/sms'
+      fullPath: '/webinar/disparos/sms'
+      preLoaderRoute: typeof AuthenticatedWebinarDisparosSmsRouteImport
+      parentRoute: typeof AuthenticatedWebinarRoute
+    }
+    '/_authenticated/webinar/disparos/whatsapp': {
+      id: '/_authenticated/webinar/disparos/whatsapp'
+      path: '/disparos/whatsapp'
+      fullPath: '/webinar/disparos/whatsapp'
+      preLoaderRoute: typeof AuthenticatedWebinarDisparosWhatsappRouteImport
+      parentRoute: typeof AuthenticatedWebinarRoute
+    }
     '/admin/financeiro/cliente/$userId': {
       id: '/admin/financeiro/cliente/$userId'
       path: '/cliente/$userId'
@@ -3825,6 +3879,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/hooks/sale-notify-tick'
       fullPath: '/api/public/hooks/sale-notify-tick'
       preLoaderRoute: typeof ApiPublicHooksSaleNotifyTickRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/sms-dispatch': {
+      id: '/api/public/hooks/sms-dispatch'
+      path: '/api/public/hooks/sms-dispatch'
+      fullPath: '/api/public/hooks/sms-dispatch'
+      preLoaderRoute: typeof ApiPublicHooksSmsDispatchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/streak-guard': {
@@ -4045,24 +4106,30 @@ const AuthenticatedComercialRouteWithChildren =
 
 interface AuthenticatedWebinarRouteChildren {
   AuthenticatedWebinarAoVivoRoute: typeof AuthenticatedWebinarAoVivoRoute
-  AuthenticatedWebinarDisparosRoute: typeof AuthenticatedWebinarDisparosRoute
   AuthenticatedWebinarMmpayRoute: typeof AuthenticatedWebinarMmpayRoute
   AuthenticatedWebinarRecuperacaoRoute: typeof AuthenticatedWebinarRecuperacaoRoute
   AuthenticatedWebinarUtilizadoresRoute: typeof AuthenticatedWebinarUtilizadoresRoute
   AuthenticatedWebinarVendasRoute: typeof AuthenticatedWebinarVendasRoute
   AuthenticatedWebinarWorkshopRoute: typeof AuthenticatedWebinarWorkshopRoute
   AuthenticatedWebinarIndexRoute: typeof AuthenticatedWebinarIndexRoute
+  AuthenticatedWebinarDisparosSmsRoute: typeof AuthenticatedWebinarDisparosSmsRoute
+  AuthenticatedWebinarDisparosWhatsappRoute: typeof AuthenticatedWebinarDisparosWhatsappRoute
+  AuthenticatedWebinarDisparosIndexRoute: typeof AuthenticatedWebinarDisparosIndexRoute
 }
 
 const AuthenticatedWebinarRouteChildren: AuthenticatedWebinarRouteChildren = {
   AuthenticatedWebinarAoVivoRoute: AuthenticatedWebinarAoVivoRoute,
-  AuthenticatedWebinarDisparosRoute: AuthenticatedWebinarDisparosRoute,
   AuthenticatedWebinarMmpayRoute: AuthenticatedWebinarMmpayRoute,
   AuthenticatedWebinarRecuperacaoRoute: AuthenticatedWebinarRecuperacaoRoute,
   AuthenticatedWebinarUtilizadoresRoute: AuthenticatedWebinarUtilizadoresRoute,
   AuthenticatedWebinarVendasRoute: AuthenticatedWebinarVendasRoute,
   AuthenticatedWebinarWorkshopRoute: AuthenticatedWebinarWorkshopRoute,
   AuthenticatedWebinarIndexRoute: AuthenticatedWebinarIndexRoute,
+  AuthenticatedWebinarDisparosSmsRoute: AuthenticatedWebinarDisparosSmsRoute,
+  AuthenticatedWebinarDisparosWhatsappRoute:
+    AuthenticatedWebinarDisparosWhatsappRoute,
+  AuthenticatedWebinarDisparosIndexRoute:
+    AuthenticatedWebinarDisparosIndexRoute,
 }
 
 const AuthenticatedWebinarRouteWithChildren =
@@ -4414,6 +4481,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksReplayMergeRoute: ApiPublicHooksReplayMergeRoute,
   ApiPublicHooksRetentionTestEmailRoute: ApiPublicHooksRetentionTestEmailRoute,
   ApiPublicHooksSaleNotifyTickRoute: ApiPublicHooksSaleNotifyTickRoute,
+  ApiPublicHooksSmsDispatchRoute: ApiPublicHooksSmsDispatchRoute,
   ApiPublicHooksStreakGuardRoute: ApiPublicHooksStreakGuardRoute,
   ApiPublicHooksSupportBotSweepRoute: ApiPublicHooksSupportBotSweepRoute,
   ApiPublicHooksUpcomingCoursesRoute: ApiPublicHooksUpcomingCoursesRoute,
