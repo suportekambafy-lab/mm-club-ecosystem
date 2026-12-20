@@ -239,3 +239,36 @@ export async function sendManualSms(template: string) {
   console.log(`[sms] disparo manual alvos=${targets.length} enviados=${sent} erros=${errors.length}`);
   return { ok: errors.length === 0, total: targets.length, sent, error: errors[0] ?? null };
 }
+
+/**
+ * Põe na fila, para sair já, o SMS de boas-vindas de todos os inscritos de uma sessão que ainda não o receberam
+ * (victor, 20/12 20:42: "manda para todos os da sessão de amanhã"). O cron envia no minuto seguinte.
+ */
+export async function queueWelcomeForSession(sessionDate: string) {
+  const nowIso = new Date().toISOString();
+  let queued = 0;
+  let alreadySent = 0;
+  for (let off = 0; off < 20_000; off += 1000) {
+    const { data, error } = await db.from("workshop_reservations").select("id, phone").eq("session_date", sessionDate).order("created_at").range(off, off + 999);
+    if (error) throw new Error(error.message);
+    const list = (data ?? []) as Array<{ id: string; phone: string }>;
+    if (list.length) {
+      const { data: existing } = await db.from("sms_messages").select("reservation_id, status").eq("kind", "welcome").in("reservation_id", list.map((r) => r.id));
+      const byRes = new Map(((existing ?? []) as Array<{ reservation_id: string; status: string }>).map((e) => [e.reservation_id, e.status]));
+      const fresh = list.filter((r) => !byRes.has(r.id)).map((r) => ({ reservation_id: r.id, phone: r.phone, kind: "welcome", scheduled_for: nowIso, payload: { backfill: true } }));
+      if (fresh.length) {
+        const ins = await db.from("sms_messages").upsert(fresh, { onConflict: "reservation_id,kind", ignoreDuplicates: true });
+        if (ins.error) throw new Error(ins.error.message);
+      }
+      const redo = list.filter((r) => ["cancelled", "skipped", "pending"].includes(byRes.get(r.id) ?? "")).map((r) => r.id);
+      if (redo.length) {
+        await db.from("sms_messages").update({ status: "pending", scheduled_for: nowIso, error: null, retry_count: 0, locked_until: null, updated_at: nowIso })
+          .eq("kind", "welcome").in("reservation_id", redo).in("status", ["cancelled", "skipped", "pending"]);
+      }
+      queued += fresh.length + redo.length;
+      alreadySent += list.filter((r) => ["sent", "sending"].includes(byRes.get(r.id) ?? "")).length;
+    }
+    if (list.length < 1000) break;
+  }
+  return { ok: true, queued, alreadySent };
+}
