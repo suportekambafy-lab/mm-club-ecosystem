@@ -114,10 +114,7 @@ export function SmsDispatchPage() {
       </div>
 
       {cfg && !cfg.enabled && (
-        <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
-          <p className="font-medium">Os SMS estão desligados.</p>
-          <p className="mt-1 text-muted-foreground">Os SMS ficam agendados mas nenhum sai. Liga com SMS_DISPATCH_ENABLED=1 na Vercel{cfg.hasToken && cfg.hasFrom ? "" : ", depois de pôr o token e o remetente da IntegraX"}. Os que já passaram da hora não saem atrasados.</p>
-        </div>
+        <p className="text-sm text-muted-foreground">Os SMS automáticos aos inscritos estão desligados. O teste em baixo funciona na mesma.</p>
       )}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
@@ -230,7 +227,7 @@ export function SmsDispatchPage() {
             <ul className="mt-3 space-y-1.5 text-sm">
               <ConfigLine ok={cfg.hasToken} label="Token da integração (INTEGRAX_TOKEN)" />
               <ConfigLine ok={cfg.hasFrom} label="Remetente (INTEGRAX_SMS_FROM)" />
-              <ConfigLine ok={cfg.enabled} label={cfg.enabled ? "SMS automáticos aos inscritos: LIGADOS" : "SMS automáticos aos inscritos: desligados (o teste funciona na mesma)"} />
+              
             </ul>
           )}
         </div>
