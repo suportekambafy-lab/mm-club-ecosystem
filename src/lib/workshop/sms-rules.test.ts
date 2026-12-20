@@ -7,7 +7,7 @@ const group = "https://chat.whatsapp.com/AbCdEfGhIjKlMnOpQrStUv";
 
 describe("texto do SMS", () => {
   it("tira acentos que o SMS normal não tem, mantém é/à", () => {
-    expect(toGsm7("Olá João, já começámos às 20:30 🚀")).toBe("Ola Joao, ja comecamos às 20:30");
+    expect(toGsm7("Olá João, já começámos às 20:30 🚀")).toBe("Ola Joao, ja comecamos as 20:30");
   });
   it("conta as partes", () => {
     expect(smsSegments("a".repeat(160))).toBe(1);
@@ -23,6 +23,7 @@ describe("texto do SMS", () => {
         expect(toGsm7(t as string)).toBe(t);
         expect((t as string).length).toBeLessThanOrEqual(160);
         expect(smsSegments(t as string)).toBe(1);
+        expect(/^[\x20-\x7e\n]*$/.test(t as string)).toBe(true);
       }
     }
   });
@@ -35,7 +36,7 @@ describe("texto do SMS", () => {
     expect(smsText("grupo_lembrete", { fullName: "Rui", sessionAt, groupUrl: null })).toEqual({ error: "Sem link do Grupo VIP para esta sessão" });
   });
   it("boas-vindas com hora de Lisboa e Brasília", () => {
-    expect(smsText("welcome", { fullName: "Rui", sessionAt, groupUrl: null })).toContain("dia 20/12 às 20:30 (Lisboa)");
+    expect(smsText("welcome", { fullName: "Rui", sessionAt, groupUrl: null })).toContain("dia 20/12 as 20:30 (Lisboa)");
   });
 });
 
@@ -69,5 +70,13 @@ describe("agenda dos SMS", () => {
   });
   it("vazio = todos os tipos", () => {
     expect(parseSmsKinds("").size).toBe(6);
+  });
+});
+
+describe("link do grupo", () => {
+  it("tira o ?mode= e cabe em 160", () => {
+    const t = smsText("welcome", { fullName: "Ana", sessionAt, groupUrl: "https://chat.whatsapp.com/AbCdEfGhIjKlMnOpQrStUv?mode=ems_copy_t" }) as string;
+    expect(t.endsWith("https://chat.whatsapp.com/AbCdEfGhIjKlMnOpQrStUv")).toBe(true);
+    expect(t.length).toBeLessThanOrEqual(160);
   });
 });

@@ -40,9 +40,10 @@ const GSM7_EXT = "^{}\\[~]|€";
 export function toGsm7(text: string): string {
   let out = "";
   for (const ch of text) {
-    if (GSM7.includes(ch) || GSM7_EXT.includes(ch)) { out += ch; continue; }
+    // Só ASCII: alguns operadores tratam é/à como Unicode e cobram por partes de 70 (victor, 20/12).
+    if (ch.charCodeAt(0) < 128 && (GSM7.includes(ch) || GSM7_EXT.includes(ch))) { out += ch; continue; }
     const plain = ch.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    if (plain.length === 1 && (GSM7.includes(plain) || GSM7_EXT.includes(plain))) { out += plain; continue; }
+    if (plain.length === 1 && plain.charCodeAt(0) < 128 && (GSM7.includes(plain) || GSM7_EXT.includes(plain))) { out += plain; continue; }
     if (ch === "–" || ch === "—") { out += "-"; continue; }
     if (ch === "“" || ch === "”") { out += "\""; continue; }
     if (ch === "‘" || ch === "’") { out += "'"; continue; }
@@ -83,6 +84,13 @@ function gsmLength(text: string): number {
   return n;
 }
 
+/** Link do grupo sem "?mode=…" e afins (o convite funciona só com o código). */
+export function shortGroupUrl(url: string | null): string | null {
+  if (!url) return null;
+  const m = url.match(/chat\.whatsapp\.com\/(?:invite\/)?([A-Za-z0-9]{10,40})/);
+  return m ? `https://chat.whatsapp.com/${m[1]}` : url.split("?")[0]!;
+}
+
 /** Primeira versão que cabe em 160 caracteres (da mais completa para a mais curta). */
 function fit(variants: string[]): string {
   const clean = variants.map(toGsm7);
@@ -102,11 +110,13 @@ export function smsText(kind: WaKind, c: MessageContext): string | { error: stri
   switch (kind) {
     case "welcome": {
       // Texto pedido pelo victor (20/12 20:41): boas-vindas, dia e hora da sessão e link do grupo.
-      const g = c.groupUrl ? ` Entra no grupo: ${c.groupUrl}` : ` Sala: ${WORKSHOP_ROOM_URL}`;
+      const link = shortGroupUrl(c.groupUrl);
+      const g = link ? ` Entra no grupo: ${link}` : ` Sala: ${WORKSHOP_ROOM_URL}`;
       return fit([
         `MM Club: Bem-vindo(a) ao Workshop Marca Milionária! A tua sessão é dia ${dia} às ${lisboa} (Lisboa).${g}`,
         `MM Club: Bem-vindo(a) ao Workshop Marca Milionária! Sessão: ${dia} às ${lisboa}.${g}`,
-        `MM Club: Workshop Marca Milionária, ${dia} às ${lisboa}.${g}`,
+        `Bem-vindo(a) ao Workshop Marca Milionária! ${dia} às ${lisboa}.${g}`,
+        `Workshop ${dia} ${lisboa}.${g}`,
       ]);
     }
     case "grupo_lembrete":
