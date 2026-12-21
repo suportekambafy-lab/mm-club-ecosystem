@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { StaffAvatar } from "@/components/commercial/staff-avatar";
+import { RemoveDepositAccessButton } from "@/components/commercial/remove-deposit-access-button";
 import { ResendAccessButton } from "@/components/commercial/resend-access-button";
 import { PhoneCell } from "@/components/commercial/phone-cell";
 import { ChangeEmailButton } from "@/components/commercial/change-email-button";
@@ -475,7 +476,7 @@ function SaleDetail({ sale, staff, onClose, readOnly = false, canOpenLead = !rea
           </div>
         </section>}
         {(!readOnly || (sale.leadId && canOpenLead)) && <div className="flex flex-wrap items-center gap-2">
-          {!readOnly && sale.kind === "mmpay" && <><ResendAccessButton sale={sale} variant="full" />{sale.email && <ChangeEmailButton target={sale} className="h-10 w-10" onChanged={onClose} />}</>}
+          {!readOnly && sale.kind === "mmpay" && <><ResendAccessButton sale={sale} variant="full" /><RemoveDepositAccessButton sale={sale} className="h-10" />{sale.email && <ChangeEmailButton target={sale} className="h-10 w-10" onChanged={onClose} />}</>}
           {sale.leadId && canOpenLead && <Button asChild variant="outline" className="ml-auto"><Link to="/comercial/aplicacoes" search={{ lead: sale.leadId }}>Abrir lead no Kanban</Link></Button>}
         </div>}
       </div>}

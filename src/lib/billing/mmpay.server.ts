@@ -397,15 +397,55 @@ export async function resolveVivaReturn(
   return { code: link?.code ?? null };
 }
 
-/** Dá 6 meses de acesso ao MM Club a quem pagou um link MMpay (cria conta se preciso). Idempotente por pagamento. */
+/** Este pagamento dá acesso ao clube? Abaixo de 197 € é um sinal, exceto quando completa sinais anteriores do mesmo cliente. */
+export async function paymentGivesClubAccess(pay: { id: string; link_id: string; email: string | null; amount_cents: number; paid_at: string | null }): Promise<boolean> {
+  const { saleGivesAccess, depositsComplete } = await import("@/lib/mmpay/deposit-rules");
+  if (saleGivesAccess(pay.amount_cents, null)) return true;
+  const { data: link, error } = await supabaseAdmin.from("mmpay_links").select("billing_type,total_amount_cents,unlocks_feature").eq("id", pay.link_id).maybeSingle();
+  if (error) throw error;
+  if (saleGivesAccess(pay.amount_cents, link ? { billingType: link.billing_type, totalCents: link.total_amount_cents, unlocksFeature: link.unlocks_feature } : null)) return true;
+  if (link?.billing_type === "subscription" || !pay.email) return false;
+  const { data: rows, error: rowsError } = await supabaseAdmin
+    .from("mmpay_payments")
+    .select("id,amount_cents,paid_at,mmpay_links!inner(billing_type,unlocks_feature)")
+    .eq("email", pay.email.trim().toLowerCase())
+    .eq("status", "paid")
+    .neq("id", pay.id);
+  if (rowsError) throw rowsError;
+  // Prestações e extras têm as suas próprias regras: não contam como sinal.
+  const others = (rows ?? []).filter((r) => r.mmpay_links.billing_type !== "subscription" && !r.mmpay_links.unlocks_feature);
+  if (!others.length) return false;
+  const { data: grants, error: grantsError } = await supabaseAdmin
+    .from("entitlement_grants")
+    .select("source_id")
+    .eq("source", "purchase")
+    .eq("feature_key", "academy.access")
+    .is("revoked_at", null)
+    .in("source_id", others.map((r) => r.id));
+  if (grantsError) throw grantsError;
+  return depositsComplete(
+    { id: pay.id, amountCents: pay.amount_cents, paidAt: pay.paid_at },
+    others.map((r) => ({ id: r.id, amountCents: r.amount_cents, paidAt: r.paid_at })),
+    new Set((grants ?? []).map((g) => g.source_id).filter((v): v is string => Boolean(v))),
+  );
+}
+
+/**
+ * Dá 6 meses de acesso ao MM Club a quem pagou um link MMpay (cria conta se preciso). Idempotente por pagamento.
+ * Um sinal (abaixo de 197 €) não cria conta, não dá acesso e não envia o email de boas-vindas.
+ */
 export async function grantMmpayClubAccess(sessionRef: string): Promise<void> {
   try {
     const { data: pay } = await supabaseAdmin
       .from("mmpay_payments")
-      .select("id,email,name,status")
+      .select("id,link_id,email,name,status,amount_cents,paid_at")
       .eq("stripe_session_id", sessionRef)
       .maybeSingle();
     if (!pay || pay.status !== "paid" || !pay.email) return;
+    if (!(await paymentGivesClubAccess(pay))) {
+      console.log("[mmpay] sinal: sem acesso ao clube", pay.id);
+      return;
+    }
     const email = pay.email.trim().toLowerCase();
     const { findUserIdByEmail } = await import("./guest.server");
     let userId = await findUserIdByEmail(email);

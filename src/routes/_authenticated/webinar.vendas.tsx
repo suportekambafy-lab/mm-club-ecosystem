@@ -6,6 +6,7 @@ import { ORIGIN_LABEL } from "@/lib/commercial/commercial-scope-rules";
 import { PERIODS, lisbonDay, periodLabel, periodRange, shortDay, type Period } from "@/lib/commercial/period-range";
 import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
 import { TransactionsView } from "@/components/commercial/transactions-view";
+import { RemoveDepositAccessButton } from "@/components/commercial/remove-deposit-access-button";
 import { ResendAccessButton } from "@/components/commercial/resend-access-button";
 import { ChangeEmailButton } from "@/components/commercial/change-email-button";
 import { cn } from "@/lib/utils";
@@ -58,7 +59,7 @@ function WebinarSalesPage() {
           <PhoneCell phone={x.phone} className="text-xs" />
           <span className="hidden truncate text-xs text-muted-foreground sm:block">{x.product ?? "Fecho à mão"}</span>
           <span className="text-right font-semibold tabular-nums">{formatSaleAmount(x.cents)}</span>
-          <span className="flex items-center gap-1.5">{x.email && <ChangeEmailButton target={x} />}<ResendAccessButton sale={x} /></span>
+          <span className="flex items-center gap-1.5">{x.email && <ChangeEmailButton target={x} />}<ResendAccessButton sale={x} /><RemoveDepositAccessButton sale={x} /></span>
         </li>)}
         {q.data && !list.length && <li className="py-6 text-center text-sm text-muted-foreground">{needle.trim() ? "Nenhuma venda encontrada neste período." : "Sem vendas neste período."}</li>}
       </ul>

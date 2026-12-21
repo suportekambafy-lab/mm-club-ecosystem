@@ -2,8 +2,53 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { saleAccessRef } from "./sale-access-rules";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 
 const schema = z.object({ kind: z.enum(["mmpay", "lead", "charge"]), id: z.string().uuid() });
+
+async function activeClubGrants(db: SupabaseClient<Database>, userId: string): Promise<number> {
+  const { data, error } = await db.from("entitlement_grants").select("expires_at").eq("user_id", userId).eq("feature_key", "academy.access").is("revoked_at", null);
+  if (error) throw new Error("Não foi possível consultar o acesso do aluno.");
+  return (data ?? []).filter(g => !g.expires_at || Date.parse(g.expires_at) > Date.now()).length;
+}
+
+async function hasClubAccess(db: SupabaseClient<Database>, email: string | null): Promise<boolean> {
+  if (!email) return false;
+  const { findUserIdByEmail } = await import("@/lib/billing/guest.server");
+  const userId = await findUserIdByEmail(email.trim().toLowerCase());
+  return Boolean(userId) && (await activeClubGrants(db, userId!)) > 0;
+}
+
+/**
+ * "Tirar acesso" num sinal (pedido do victor, 21/12/2026): retira só o acesso que veio deste pagamento.
+ * Acesso de outra compra, ou dado à mão, fica intacto. A conta e a venda não mudam. Só acesso total.
+ */
+export const removeDepositAccess = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ context, data }): Promise<{ removed: boolean; stillHasAccess: boolean }> => {
+    const { assertWebinarAccess } = await import("./super-admin");
+    await assertWebinarAccess(context, "Sem permissão para tirar acessos.");
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { data: pay } = await db.from("mmpay_payments").select("id, link_id, email, status, amount_cents, paid_at").eq("id", data.id).maybeSingle();
+    if (!pay || pay.status !== "paid") throw new Error("Venda não encontrada.");
+    const { paymentGivesClubAccess } = await import("@/lib/billing/mmpay.server");
+    if (await paymentGivesClubAccess(pay)) throw new Error("Esta venda dá direito ao acesso (não é só um sinal).");
+    const { data: revoked, error } = await db.from("entitlement_grants")
+      .update({ revoked_at: new Date().toISOString() })
+      .eq("source", "purchase").eq("source_id", pay.id).is("revoked_at", null)
+      .select("user_id, feature_key");
+    if (error) throw new Error("Não foi possível tirar o acesso. Tenta outra vez.");
+    const userId = revoked?.[0]?.user_id;
+    if (!userId) return { removed: false, stillHasAccess: await hasClubAccess(db, pay.email) };
+    const log = await db.from("admin_action_log").insert({
+      actor_id: context.userId, action: "sale.remove_deposit_access", entity_type: "user", entity_id: userId,
+      after: { payment_id: pay.id, amount_cents: pay.amount_cents, features: revoked.map(r => r.feature_key) } as never,
+    });
+    if (log.error) console.error("[sale.remove_deposit_access] registo falhou", pay.id);
+    return { removed: true, stillHasAccess: (await activeClubGrants(db, userId)) > 0 };
+  });
 
 /**
  * "Reenviar acesso" numa venda (pedido do victor, 12/12/2026): manda ao aluno o mesmo email de
@@ -25,8 +70,12 @@ export const resendSaleAccess = createServerFn({ method: "POST" })
     let email: string | null = null;
     let name: string | null = null;
     if (data.kind === "mmpay") {
-      const { data: p } = await db.from("mmpay_payments").select("email, name, status").eq("id", data.id).maybeSingle();
-      if (p?.status === "paid") { email = p.email; name = p.name; }
+      const { data: p } = await db.from("mmpay_payments").select("id, link_id, email, name, status, amount_cents, paid_at").eq("id", data.id).maybeSingle();
+      if (p?.status === "paid") {
+        email = p.email; name = p.name;
+        const { paymentGivesClubAccess } = await import("@/lib/billing/mmpay.server");
+        if (!(await paymentGivesClubAccess(p)) && !(await hasClubAccess(db, p.email))) throw new Error("Esta venda é um sinal (abaixo de 197 €): não dá acesso ao MM Club.");
+      }
     } else if (data.kind === "lead") {
       const { data: l } = await db.from("leads").select("email, nome, status").eq("id", data.id).maybeSingle();
       if (l?.status === "fechou") { email = l.email; name = l.nome; }
