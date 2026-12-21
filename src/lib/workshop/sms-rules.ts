@@ -206,6 +206,7 @@ export function integraxError(json: unknown, status: number): string {
 export const SMS_MANUAL_PRESETS = [
   { id: "comecamos", label: "Começamos em breve", text: `MM Club: {nome}, bem-vindo ao Workshop Marca Milionária! Começamos em poucos minutos. Entra a tempo: ${WORKSHOP_ROOM_URL}` },
   { id: "ao_vivo", label: "Estamos ao vivo", text: `MM Club: {nome}, estamos AO VIVO! O Workshop Marca Milionária já começou. Entra agora: ${WORKSHOP_ROOM_URL}` },
+  { id: "vagas", label: "Vagas abertas", text: "MM Club: {nome}, as vagas do Workshop Marca Milionária estão abertas! Garante já a tua: https://mmclub.pt/pagar/m8syez5b" },
 ] as const;
 
 /** Troca {nome} e deixa o texto em GSM-7 e em 160 caracteres (sem o nome se não couber). */
