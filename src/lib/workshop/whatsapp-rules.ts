@@ -11,9 +11,9 @@ export type WaKind = (typeof WA_KINDS)[number];
 export type WaStatus = "pending" | "sending" | "sent" | "failed" | "cancelled" | "skipped";
 export const RECOVERY_KINDS: ReadonlySet<WaKind> = new Set(["recovery_d0", "recovery_d1"]);
 
-/** Sala da live e checkout. A sala é a mesma dos emails (link mudou a 15/12 para …-75q5d). */
-export const WORKSHOP_ROOM_URL = "https://www.globalstream.live/w/novo-webinar-75q5d";
-export const WORKSHOP_REPLAY_URL = `${WORKSHOP_ROOM_URL}?replay=1`;
+/** Sala da live e checkout. A sala é a mesma dos emails (voltou a …-7d3as a 21/12). */
+export const WORKSHOP_ROOM_URL = "https://www.globalstream.live/w/novo-webinar-7d3as";
+export const WORKSHOP_REPLAY_URL = `${WORKSHOP_ROOM_URL}?teste=1&replay=1`;
 export const WORKSHOP_CHECKOUT_URL = "https://mmclub.pt/pagar/4q9e2a65";
 
 export const WA_KIND_LABEL: Record<WaKind, string> = {
