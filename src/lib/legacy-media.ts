@@ -120,3 +120,8 @@ export async function resolveLegacyMedia(value: unknown): Promise<Cache> {
 export function cachedLegacyMedia(): Cache {
   return readCache();
 }
+
+/** Troca os links antigos nas linhas acabadas de ler da base de dados. */
+export async function withCurrentMedia<T>(rows: T): Promise<T> {
+  return replaceLegacyMedia(rows, await resolveLegacyMedia(rows));
+}

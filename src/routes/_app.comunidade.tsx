@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { runModeration } from "@/lib/moderation-client";
 import { RichText, RichTextInline } from "@/components/mm/rich-text";
 import { cachedAvatarUrl, resolveAvatarUrl } from "@/lib/avatar-cache";
+import { withCurrentMedia } from "@/lib/legacy-media";
 import { assertUploadAllowed } from "@/lib/security/uploads";
 import { SanctionBanner, useActiveSanction } from "@/components/mm/sanction-banner";
 import { LinkPreview, extractFirstUrl } from "@/components/mm/link-preview";
@@ -205,7 +206,8 @@ function usePosts(categoryId: string | null, userId: string | null, enabled: boo
       if (categoryId) q = q.eq("category_id", categoryId);
       const { data, error } = await q;
       if (error) throw error;
-      return (data ?? []).map((p: any) => ({
+      const rows = await withCurrentMedia(data ?? []);
+      return rows.map((p: any) => ({
         id: p.id,
         author_id: p.author_id,
         category_id: p.category_id,
@@ -1360,6 +1362,28 @@ function Avatar({
 }
 
 /* ---------------- Post card ---------------- */
+/** Imagem do post; se o ficheiro já não existir, mostra um aviso discreto. */
+function PostImage({ src }: { src: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return (
+      <div className="w-full bg-surface-2 px-4 py-6 text-center text-sm text-muted-foreground">
+        Esta imagem já não está disponível.
+      </div>
+    );
+  }
+  return (
+    <img
+      loading="lazy"
+      decoding="async"
+      src={src}
+      alt=""
+      onError={() => setFailed(true)}
+      className="max-h-[520px] w-full object-cover"
+    />
+  );
+}
+
 /** Renderiza texto com URLs clicáveis. */
 function PostText({ text }: { text: string }) {
   return <RichTextInline text={text} />;
@@ -1657,13 +1681,7 @@ function PostCard({ post, currentUserId }: { post: Post; currentUserId: string |
                 className="max-h-[680px] w-full"
               />
             ) : (
-              <img
-                loading="lazy"
-                decoding="async"
-                src={post.image_url}
-                alt=""
-                className="max-h-[520px] w-full object-cover"
-              />
+              <PostImage key={post.image_url} src={post.image_url} />
             )}
           </div>
         )

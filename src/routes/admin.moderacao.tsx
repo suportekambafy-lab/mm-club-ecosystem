@@ -38,6 +38,7 @@ import {
   type ModerationActionRow,
   type MemberSanctionRow,
 } from "@/lib/moderation-review.functions";
+import { withCurrentMedia } from "@/lib/legacy-media";
 import { cn } from "@/lib/utils";
 import { MemberAvatar } from "@/components/mm/member-avatar";
 
@@ -104,7 +105,7 @@ function ModerationPage() {
 
   const listQ = useQuery({
     queryKey: ["admin", "moderation", status, search],
-    queryFn: () => load({ data: { status, search, limit: 80 } }),
+    queryFn: async () => withCurrentMedia(await load({ data: { status, search, limit: 80 } })),
     staleTime: 15_000,
   });
 

@@ -5,6 +5,7 @@ import { Heart, Volume2, VolumeX, Plus, X, Upload, Trash2, Eye, Play, MessageCir
 import { supabase } from "@/integrations/supabase/client";
 import { assertUploadAllowed } from "@/lib/security/uploads";
 import { cachedAvatarUrl, resolveAvatarUrl } from "@/lib/avatar-cache";
+import { withCurrentMedia } from "@/lib/legacy-media";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { VerifiedBadge } from "@/components/mm/verified-badge";
 import { cn } from "@/lib/utils";
@@ -147,7 +148,7 @@ function ShortsPage() {
         .order("created_at", { ascending: false })
         .range(from, from + SHORTS_PAGE_SIZE - 1);
       if (error) throw error;
-      const rows = (shorts ?? []) as ShortRow[];
+      const rows = (await withCurrentMedia(shorts ?? [])) as ShortRow[];
       if (rows.length === 0) return [];
       const authorIds = Array.from(new Set(rows.map((r) => r.author_id)));
       const { data: profiles } = await supabase
