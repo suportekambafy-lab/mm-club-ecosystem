@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { StaffAvatar } from "@/components/commercial/staff-avatar";
 import { describeRule, parsePercent, type CommissionRule } from "@/lib/commercial/commission-rules";
+import { weekendBp } from "@/lib/commercial/commission-terms";
 import {
   deleteCommissionPeriod,
   listCommissions,
@@ -68,8 +69,14 @@ const ruleText = (r: CommissionRule | null) =>
       ? percentText(r.percentBp ?? 0)
       : `${cash(r.fixedCents ?? 0, r.currency)}/venda`;
 /** O que a pessoa ganha: a taxa das vendas dela, ou a percentagem sobre tudo o que é pago no Comercial. */
-const rowRule = (r: Row) =>
-  r.totalBp === null ? ruleText(r.rule) : `${percentText(r.totalBp)} do Comercial`;
+const rowRule = (r: Row) => {
+  if (r.totalBp !== null) return `${percentText(r.totalBp)} do Comercial`;
+  const weekend =
+    r.rule?.kind === "percent"
+      ? weekendBp(r.role.includes("SDR") ? "sdr" : "closer", r.rule.percentBp)
+      : null;
+  return `${ruleText(r.rule)}${weekend === null ? "" : ` · fim de semana ${percentText(weekend)}`}`;
+};
 const ICON =
   "grid h-9 w-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground";
 
@@ -696,7 +703,7 @@ function Setup({
     fixos: "Cada fixo vale a partir do início indicado. Um novo fixo fecha o anterior.",
     bonus: `Bónus e descontos de ${monthLabel(d.monthKey).toLocaleLowerCase("pt")}, em euros.`,
     taxas: isFounder
-      ? "Percentagem ou valor por venda de cada pessoa. Conta a taxa que valia no dia de cada venda."
+      ? "Percentagem ou valor por venda de cada pessoa. Conta a taxa que valia no dia de cada venda. Pagamentos de sábado e domingo: closer de 7% passa a 10% e SDR de 5% passa a 7%."
       : "Percentagem ou valor por venda de cada pessoa. Só o fundador as altera.",
   };
   return (

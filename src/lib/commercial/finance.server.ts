@@ -21,7 +21,7 @@ import {
   totalOn,
   type CommissionTerms,
 } from "./commission-terms";
-import { loadCommissionTerms, notReady } from "./commission-terms.server";
+import { loadCommissionTerms, loadPaidAt, notReady } from "./commission-terms.server";
 import { loadSales } from "./commercial-sales.server";
 import { isSuperAdminClaims } from "./super-admin";
 import {
@@ -270,6 +270,8 @@ type RawEntry = Omit<
   recorded: { cents: number | null; currency: string | null };
   /** Dia que decide a taxa, quando não é o dia em que a comissão conta (prestações). */
   rateAt?: string;
+  /** Dia em que o cliente pagou, quando não é o dia em que a comissão conta. */
+  paidAt?: string | null;
 };
 
 /** Vendas, prestações e cada comissão de um mês. Mesmas regras das comissões que a equipa vê. */
@@ -283,7 +285,7 @@ async function loadMonthMoney(monthKey: string, terms: CommissionTerms) {
       db
         .from("leads")
         .select(
-          "id, nome, sale_amount_cents, sale_closed_at, sale_closed_by, call_scheduled_by, sale_commission_cents, sale_commission_currency, sdr_commission_cents, sdr_commission_currency",
+          "id, nome, sale_amount_cents, sale_closed_at, sale_closed_by, sale_payment_id, call_scheduled_by, sale_commission_cents, sale_commission_currency, sdr_commission_cents, sdr_commission_currency",
         )
         .eq("status", "fechou")
         .gte("sale_closed_at", from)
@@ -296,7 +298,9 @@ async function loadMonthMoney(monthKey: string, terms: CommissionTerms) {
   const byId = new Map(sales.map((r) => [r.id, r]));
   const raw: RawEntry[] = [];
   const ruleAt = (id: string, at: string) => liveRule(terms.periods, rules, id, at);
+  const paidAtOf = await loadPaidAt(leads.map((l) => l.sale_payment_id));
   for (const l of leads) {
+    const paidAt = paidAtOf.get(l.sale_payment_id) ?? null;
     const label = l.nome ?? "Venda";
     if (l.sale_closed_by)
       raw.push({
@@ -304,6 +308,7 @@ async function loadMonthMoney(monthKey: string, terms: CommissionTerms) {
         personId: l.sale_closed_by,
         role: "closer",
         at: l.sale_closed_at,
+        paidAt,
         label,
         detail: "Venda fechada",
         baseCents: l.sale_amount_cents ?? 0,
@@ -315,6 +320,7 @@ async function loadMonthMoney(monthKey: string, terms: CommissionTerms) {
         personId: l.call_scheduled_by,
         role: "sdr",
         at: l.sale_closed_at,
+        paidAt,
         label,
         detail: "Venda fechada",
         baseCents: l.sale_amount_cents ?? 0,
@@ -361,12 +367,21 @@ async function loadMonthMoney(monthKey: string, terms: CommissionTerms) {
         baseCents: c.chargeCents,
         recorded: { cents: c.cents, currency: c.currency },
       });
-  const entries = raw.flatMap(({ recorded, rateAt, ...e }): CommissionEntry[] => {
+  const entries = raw.flatMap(({ recorded, rateAt, paidAt, ...e }): CommissionEntry[] => {
     // Quem ganha sobre o total já tem esta venda incluída aí.
     if (totalOn(terms.totals, e.personId, lisbonDay(e.at)) !== null) return [];
     const override = overrideFor(terms.overrides, e.key, e.personId);
     const c = commissionWith(
-      { userId: e.personId, at: rateAt ?? e.at, baseCents: e.baseCents, recorded, override },
+      {
+        userId: e.personId,
+        role: e.role === "sdr" ? "sdr" : "closer",
+        at: rateAt ?? e.at,
+        paidAt,
+        current: ruleAt(e.personId, rateAt ?? e.at),
+        baseCents: e.baseCents,
+        recorded,
+        override,
+      },
       terms.periods,
       eurBrlRate,
     );
@@ -375,6 +390,7 @@ async function loadMonthMoney(monthKey: string, terms: CommissionTerms) {
     return [
       {
         ...e,
+        detail: c.weekend ? `${e.detail} · fim de semana` : e.detail,
         cents: c.cents,
         currency: c.currency,
         percentBp: c.percentBp,

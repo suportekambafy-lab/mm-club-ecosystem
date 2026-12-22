@@ -4,6 +4,7 @@
  * - Uma venda pode ter percentagem própria e ser paga noutro mês.
  * - Quem tem comissão sobre tudo o que é pago no Comercial (ex.: Pablo) recebe essa percentagem de cada venda,
  *   sinal e parcela, seja quem for que vendeu. As vendas próprias já estão incluídas: não somam outra vez.
+ * - Ao fim de semana as taxas normais sobem: closer de 7% para 10%, SDR de 5% para 7% (ver weekendBp).
  * - Antes da primeira taxa registada, as vendas ficam com a comissão que já tinham gravada.
  */
 import { commissionFor, type CommissionRule } from "./commission-rules";
@@ -77,6 +78,26 @@ export function totalCommissions<T extends { at: string; cents: number }>(
   );
 }
 
+/**
+ * Fim de semana (Victor, 22/12/2026, "como na operação da EDA"): o closer ganha 7% à semana e 10% ao fim de semana,
+ * o SDR 5% à semana e 7% ao fim de semana. Vale desde 1/12/2026 e conta o dia em que o cliente pagou.
+ * Só sobe quem está na taxa normal da sua função: uma percentagem combinada à parte (ex.: os 10% da Lysa até 5/12) fica igual.
+ */
+const WEEKEND_SINCE = "2026-12-01";
+const WEEKEND: Record<SaleRole, { weekBp: number; weekendBp: number }> = {
+  closer: { weekBp: 700, weekendBp: 1000 },
+  sdr: { weekBp: 500, weekendBp: 700 },
+};
+export type SaleRole = "closer" | "sdr";
+/** A percentagem de fim de semana de quem tem esta taxa à semana, ou null se não muda. */
+export const weekendBp = (role: SaleRole, bp: number | null): number | null =>
+  bp === WEEKEND[role].weekBp ? WEEKEND[role].weekendBp : null;
+/** Sábado ou domingo em Lisboa, desde que a regra existe. */
+export function isWeekendSale(at: string): boolean {
+  const day = lisbonDay(at);
+  return day >= WEEKEND_SINCE && [0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay());
+}
+
 /** Para comissões que se calculam na leitura: sem taxa nesse dia, usa a mais antiga e, sem nenhuma, a atual. */
 export function liveRule(
   periods: RatePeriod[],
@@ -94,13 +115,21 @@ export type Commission = {
   cents: number | null;
   currency: string | null;
   percentBp: number | null;
+  /** Subiu por ser uma venda de fim de semana. */
+  weekend: boolean;
 };
 
-/** A comissão de uma venda. `recorded` é o que já está gravado e vale quando não há taxa nem ajuste. */
+/**
+ * A comissão de uma venda. `recorded` é o que já está gravado e vale quando não há taxa nem ajuste.
+ * `paidAt` é o dia em que o cliente pagou (decide o fim de semana); `current`, a taxa de quem ainda não tem taxas com data.
+ */
 export function commissionWith(
   input: {
     userId: string;
+    role: SaleRole;
     at: string;
+    paidAt?: string | null;
+    current?: CommissionRule | null;
     baseCents: number | null;
     recorded: { cents: number | null; currency: string | null };
     override: CommissionOverride | null;
@@ -108,23 +137,29 @@ export function commissionWith(
   periods: RatePeriod[],
   eurBrlRate: number,
 ): Commission {
-  const { userId, at, baseCents, recorded, override } = input;
+  const { userId, role, at, paidAt, current, baseCents, recorded, override } = input;
   const dated = ruleOn(periods, userId, lisbonDay(at));
   const percentBp = override?.percentBp ?? null;
+  const normal = isWeekendSale(paidAt ?? at) ? (dated ?? current ?? null) : null;
+  const raisedBp = normal?.kind === "percent" ? weekendBp(role, normal.percentBp) : null;
+  const weekend = percentBp === null && raisedBp !== null;
   const rule: CommissionRule | null =
     percentBp === null
-      ? dated
+      ? weekend
+        ? { ...normal!, percentBp: raisedBp }
+        : dated
       : {
           kind: "percent",
           percentBp,
           fixedCents: null,
           currency: dated?.currency ?? (recorded.currency === "BRL" ? "BRL" : "EUR"),
         };
-  if (!rule || baseCents === null) return { ...recorded, percentBp: null };
+  if (!rule || baseCents === null) return { ...recorded, percentBp: null, weekend: false };
   return {
     cents: commissionFor(rule, baseCents, eurBrlRate),
     currency: rule.currency,
     percentBp: rule.kind === "percent" ? rule.percentBp : null,
+    weekend,
   };
 }
 

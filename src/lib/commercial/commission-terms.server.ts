@@ -10,6 +10,25 @@ export const notReady = (error: { code?: string; message?: string } | null) =>
       /does not exist|schema cache/i.test(error.message ?? "")),
   );
 
+/** O dia em que o cliente pagou, por pagamento: decide se a venda é de fim de semana. */
+export async function loadPaidAt(paymentIds: (string | null)[]): Promise<Map<string, string>> {
+  const ids = [...new Set(paymentIds.filter((id): id is string => Boolean(id)))];
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += 150) chunks.push(ids.slice(i, i + 150));
+  const out = new Map<string, string>();
+  await Promise.all(
+    chunks.map(async (chunk) => {
+      const { data, error } = await (supabaseAdmin as any)
+        .from("mmpay_payments")
+        .select("id, paid_at")
+        .in("id", chunk);
+      if (error) throw new Error("Não foi possível carregar as comissões.");
+      for (const p of data ?? []) if (p.paid_at) out.set(p.id, p.paid_at);
+    }),
+  );
+  return out;
+}
+
 export async function loadCommissionTerms(): Promise<CommissionTerms> {
   const db = supabaseAdmin as any;
   const [rates, overrides, totals] = await Promise.all([

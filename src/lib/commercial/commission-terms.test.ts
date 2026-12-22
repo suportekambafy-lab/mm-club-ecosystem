@@ -27,6 +27,7 @@ const sale = (at: string, override: Partial<{ percentBp: number | null }> | null
   commissionWith(
     {
       userId: "sdr",
+      role: "sdr",
       at,
       baseCents: 100_000,
       recorded: { cents: 777, currency: "EUR" },
@@ -46,10 +47,17 @@ const sale = (at: string, override: Partial<{ percentBp: number | null }> | null
 describe("condições de comissão", () => {
   it("usa a taxa do dia da venda, em hora de Lisboa", () => {
     expect(sale("2026-12-05T23:59:00Z").cents).toBe(10_000);
-    expect(sale("2026-12-06T00:00:00Z").cents).toBe(5_000);
+    // Dia 6 já é a taxa nova; por ser domingo, os 5% passam a 7%.
+    expect(sale("2026-12-06T00:00:00Z").cents).toBe(7_000);
+    expect(sale("2026-12-07T00:00:00Z").cents).toBe(5_000);
   });
   it("antes da primeira taxa fica o que estava gravado", () => {
-    expect(sale("2026-11-10T12:00:00Z")).toEqual({ cents: 777, currency: "EUR", percentBp: null });
+    expect(sale("2026-11-10T12:00:00Z")).toEqual({
+      cents: 777,
+      currency: "EUR",
+      percentBp: null,
+      weekend: false,
+    });
     expect(ruleOn(periods, "outro", "2026-12-10")).toBeNull();
   });
   it("a percentagem própria de uma venda ganha à taxa; sem ela, só muda o mês", () => {
@@ -63,6 +71,7 @@ describe("condições de comissão", () => {
       commissionWith(
         {
           userId: "sdr",
+          role: "sdr",
           at: "2026-12-10T12:00:00Z",
           baseCents: 100_000,
           recorded: { cents: null, currency: null },
@@ -71,7 +80,7 @@ describe("condições de comissão", () => {
         brl,
         6,
       ),
-    ).toEqual({ cents: 30_000, currency: "BRL", percentBp: 500 });
+    ).toEqual({ cents: 30_000, currency: "BRL", percentBp: 500, weekend: false });
   });
   it("prestações: taxa do dia em que foram pagas", () => {
     const charge = (id: string, at: string) => ({
@@ -132,5 +141,49 @@ describe("EDA", () => {
     expect(totalOn(later, EDA_ID, "2027-01-01")).toBe(1000);
     const same = withEda([{ userId: EDA_ID, startsOn: "2026-12-01", percentBp: 1500 }]);
     expect(totalOn(same, EDA_ID, "2026-12-10")).toBe(1500);
+  });
+});
+
+describe("fim de semana", () => {
+  const w = (
+    role: "closer" | "sdr",
+    bp: number,
+    at: string,
+    paidAt: string | null = null,
+    dated = true,
+  ) =>
+    commissionWith(
+      {
+        userId: "x",
+        role,
+        at,
+        paidAt,
+        current: pct(bp),
+        baseCents: 100_000,
+        recorded: { cents: 1, currency: "EUR" },
+        override: null,
+      },
+      dated ? [{ userId: "x", startsOn: "2026-01-01", rule: pct(bp) }] : [],
+      6,
+    );
+  it("closer 7% → 10% e SDR 5% → 7%, ao sábado e ao domingo", () => {
+    expect(w("closer", 700, "2026-12-18T12:00:00Z").percentBp).toBe(700);
+    expect(w("closer", 700, "2026-12-19T12:00:00Z").percentBp).toBe(1000);
+    expect(w("closer", 700, "2026-12-20T23:59:00Z").percentBp).toBe(1000);
+    expect(w("closer", 700, "2026-12-21T00:00:00Z").percentBp).toBe(700);
+    expect(w("sdr", 500, "2026-12-19T12:00:00Z")).toMatchObject({ cents: 7_000, weekend: true });
+  });
+  it("conta o dia em que o cliente pagou, e não o dia em que o lead foi fechado", () => {
+    expect(w("closer", 700, "2026-12-21T09:00:00Z", "2026-12-20T20:00:00Z").percentBp).toBe(1000);
+    expect(w("closer", 700, "2026-12-20T09:00:00Z", "2026-12-18T20:00:00Z").percentBp).toBe(700);
+  });
+  it("percentagens combinadas à parte e meses anteriores não mudam", () => {
+    expect(w("sdr", 1000, "2026-12-05T12:00:00Z").percentBp).toBe(1000);
+    expect(w("closer", 500, "2026-12-19T12:00:00Z").percentBp).toBe(500);
+    expect(w("closer", 700, "2026-11-29T12:00:00Z").percentBp).toBe(700);
+  });
+  it("sem taxas com data, usa a taxa atual só ao fim de semana", () => {
+    expect(w("closer", 700, "2026-12-19T12:00:00Z", null, false).cents).toBe(10_000);
+    expect(w("closer", 700, "2026-12-18T12:00:00Z", null, false).cents).toBe(1);
   });
 });
