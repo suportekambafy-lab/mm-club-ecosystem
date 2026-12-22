@@ -1,4 +1,4 @@
-import { hasWebinarClaims } from "./super-admin";
+import { hasWebinarClaims, isActiveSupportAgent } from "./super-admin";
 
 type Ctx = { supabase: any; userId: string; claims?: unknown };
 export type AccessMonths = 0 | 1 | 3 | 6 | 12;
@@ -14,14 +14,14 @@ export function accessExpiry(months: AccessMonths, now: Date = new Date()): stri
 
 /**
  * "Dar acesso" ao MM Club. Primeiro a função da base de dados (grant_commercial_club_access), que é o caminho
- * de sempre para quem tem cargo no Comercial. Quem só tem o cargo Webinar é recusado pela base (ela só conhece
+ * de sempre para quem tem cargo no Comercial. Quem só tem o cargo Webinar ou só é do suporte é recusado pela base (ela só conhece
  * os cargos do Comercial); como o servidor já confirmou o cargo, repete aqui exatamente os mesmos passos com a
  * chave de serviço: mesmas funcionalidades, mesmo registo em admin_action_log.
  */
 export async function grantClubAccess(ctx: Ctx, userId: string, months: AccessMonths, reason: string): Promise<{ expiresAt: string | null }> {
   const rpc = await ctx.supabase.rpc("grant_commercial_club_access", { _user_id: userId, _months: months, _reason: reason });
   if (!rpc.error) return { expiresAt: (rpc.data as string | null) ?? null };
-  if (!hasWebinarClaims(ctx.claims)) throw new Error("grant_refused");
+  if (!hasWebinarClaims(ctx.claims) && !(await isActiveSupportAgent(ctx.userId))) throw new Error("grant_refused");
   const text = reason.trim();
   if (![0, 1, 3, 6, 12].includes(months) || text.length < 3 || reason.length > 500) throw new Error("grant_invalid");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

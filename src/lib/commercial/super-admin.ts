@@ -73,3 +73,13 @@ export async function assertSalesReader(ctx: Ctx, message = "Sem permissão para
   if (data === true) return;
   if (!(await isActiveSupportAgent(ctx.userId))) throw new Error(message);
 }
+
+/**
+ * Ver as contas dos alunos e dar acesso ao MM Club (pedido do Victor, 22/12/2026): toda a equipa do Comercial
+ * (SDR, closers), o suporte e quem usa o CRM do Webinar. Serve para listar, criar conta, dar acesso e reenviar o
+ * acesso. Alterar o email, corrigir ou eliminar contas continua em assertWebinarAccess.
+ */
+export async function assertAccessGranter(ctx: Ctx, message = "Sem permissão para dar acessos.") {
+  if (hasWebinarClaims(ctx.claims)) return;
+  await assertSalesReader(ctx, message);
+}

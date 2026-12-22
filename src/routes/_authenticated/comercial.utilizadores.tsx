@@ -1,12 +1,12 @@
 import { Suspense } from "react";
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { commercialMembersOptions } from "@/lib/commercial/members-query";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { MembersPage } from "@/components/commercial/members-page";
+import { useAccess, type SessionAccess } from "@/lib/commercial/use-access";
 
 export const Route = createFileRoute("/_authenticated/comercial/utilizadores")({
-  // Só o super admin (pedido do victor, 09/12/2026); o servidor também recusa.
-  beforeLoad: ({ context }) => { if (!(context as { isAdmin?: boolean }).isAdmin) throw redirect({ to: "/comercial" }); },
+  // Toda a equipa que entra no Comercial (pedido do victor, 22/12/2026); o servidor confirma em assertAccessGranter.
   loader: ({ context }) => { void context.queryClient.prefetchQuery(commercialMembersOptions); },
   pendingComponent: PageSkeleton,
   head: () => ({ meta: [
@@ -16,7 +16,8 @@ export const Route = createFileRoute("/_authenticated/comercial/utilizadores")({
   ] }), component: CommercialMembersRoute,
 });
 
-// victor 12/12/2026: só "Reenviar acesso" para todos, ele incluído. Para repor os outros botões: <MembersPage full />.
+// victor 22/12/2026: igual a Webinar › Utilizadores (Novo utilizador, Dar acesso, Reenviar acesso). Alterar o email é só de quem tem acesso total.
 function CommercialMembersRoute() {
-  return <Suspense fallback={<PageSkeleton />}><MembersPage /></Suspense>;
+  const { full } = useAccess(Route.useRouteContext() as SessionAccess);
+  return <Suspense fallback={<PageSkeleton />}><MembersPage manage editEmail={full} defaultMonths={6} /></Suspense>;
 }

@@ -18,14 +18,15 @@ export async function resendAccessToUser(input: {
 }): Promise<{ email: string }> {
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-  const [byUser, byActor, roles] = await Promise.all([
+  const [byUser, byActor, roles, agent] = await Promise.all([
     db.from("email_log").select("id", { count: "exact", head: true }).in("kind", ["sale_access_resend", "member_access_resend", "voice_access_resend"]).eq("user_id", input.userId).eq("status", "sent").gte("sent_at", since),
     input.actorId
       ? db.from("admin_action_log").select("id", { count: "exact", head: true }).in("action", ["sale.resend_access", "member.resend_access"]).eq("actor_id", input.actorId).gte("created_at", since)
       : Promise.resolve({ count: 0 }),
     db.from("user_roles").select("role").eq("user_id", input.userId),
+    db.from("support_agents" as never).select("user_id").eq("user_id", input.userId).eq("active", true).maybeSingle(),
   ]);
-  if (roles.data?.some(r => r.role !== "user")) throw new AccessResendError("team_account", "Esta conta é da equipa: a palavra-passe não muda por aqui.");
+  if (roles.data?.some(r => r.role !== "user") || agent.data) throw new AccessResendError("team_account", "Esta conta é da equipa: a palavra-passe não muda por aqui.");
   if ((byUser.count ?? 0) >= SALE_ACCESS_PER_HOUR) throw new AccessResendError("user_limit", `Já reenviaste o acesso a este aluno ${SALE_ACCESS_PER_HOUR} vezes na última hora. Espera um pouco.`);
   if ((byActor.count ?? 0) >= SALE_ACCESS_ACTOR_PER_HOUR) throw new AccessResendError("actor_limit", "Chegaste ao limite de reenvios por hora. Espera um pouco.");
 

@@ -8,13 +8,13 @@ import { toast } from "sonner";
 import { memberDetailsSchema } from "@/lib/commercial/member-rules";
 import { AccessDurationPicker } from "./access-duration-picker";
 import type { AccessDuration } from "@/lib/commercial/rules";
-export type AccountDialogState = { mode: "create" } | { mode: "edit" | "delete"; member: { id: string; display_name: string | null; email: string | null } };
+export type AccountDialogState = { mode: "create"; months?: AccessDuration } | { mode: "edit" | "delete"; member: { id: string; display_name: string | null; email: string | null } };
 export function MemberAccountDialog({ state, onClose, onSaved }: { state: AccountDialogState; onClose: () => void; onSaved: () => Promise<void> }) {
  const member = state.mode === "create" ? null : state.member;
  const [name, setName] = useState(member?.display_name ?? "");
  const [email, setEmail] = useState(member?.email ?? "");
  const [confirmation, setConfirmation] = useState("");
- const [months, setMonths] = useState<AccessDuration>(1);
+ const [months, setMonths] = useState<AccessDuration>((state.mode === "create" && state.months) || 1);
  const [busy, setBusy] = useState(false);
  const create = useServerFn(createPlatformMember); const update = useServerFn(updatePlatformMember); const remove = useServerFn(deletePlatformMember);
  const deleting = state.mode === "delete";

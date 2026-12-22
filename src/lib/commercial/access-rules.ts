@@ -8,14 +8,16 @@
  *   corrigir o closer e o SDR de qualquer venda. Transações e o dinheiro continuam com o acesso total.
  * - Transações (15/12/2026): saíram de dentro de Vendas e têm botão próprio no menu, logo abaixo de Vendas, só para o acesso total.
  * - Registar venda (16/12/2026): toda a equipa (SDR, closers e suporte) regista vendas em Vendas; o lead do Kanban fecha sozinho.
+ * - Utilizadores (22/12/2026): toda a equipa (SDR, closers e suporte) vê as contas do MM Club e dá acesso quando é preciso.
+ *   Alterar o email, corrigir ou eliminar contas continua com o acesso total.
  * Quem acumula cargos (ex.: SDR e suporte) vê a soma. O servidor confirma cada pedido; isto decide o menu e as páginas.
  */
 export type AccessFlags = { full: boolean; team: boolean; sdr: boolean; closer: boolean; support: boolean };
-export type NavKey = "inicio" | "visao" | "leads" | "agenda" | "servicos" | "vendas" | "transacoes" | "pagamentos" | "alunos" | "recorrentes" | "equipa" | "metas" | "materiais" | "financeiro" | "configuracoes" | "candidaturas" | "recuperacao";
+export type NavKey = "inicio" | "visao" | "leads" | "agenda" | "servicos" | "vendas" | "transacoes" | "pagamentos" | "alunos" | "utilizadores" | "recorrentes" | "equipa" | "metas" | "materiais" | "financeiro" | "configuracoes" | "candidaturas" | "recuperacao";
 
 export function canSee(key: NavKey, f: AccessFlags): boolean {
   switch (key) {
-    case "inicio": case "vendas": return f.full || f.team || f.support;
+    case "inicio": case "vendas": case "utilizadores": return f.full || f.team || f.support;
     case "leads": case "agenda": case "materiais": return f.full || f.team;
     case "servicos": return f.team && !f.full;
     case "pagamentos": return f.full || f.closer;
@@ -25,7 +27,7 @@ export function canSee(key: NavKey, f: AccessFlags): boolean {
 }
 
 /** Páginas que o suporte (sem cargo comercial) pode abrir. Tudo o resto volta ao Início. */
-export const SUPPORT_PATHS = ["/comercial", "/comercial/vendas", "/comercial/alunos", "/comercial/recorrentes"];
+export const SUPPORT_PATHS = ["/comercial", "/comercial/vendas", "/comercial/alunos", "/comercial/utilizadores", "/comercial/recorrentes"];
 export function blockedForSupport(pathname: string, f: AccessFlags): boolean {
   if (f.full || f.team || !f.support) return false;
   return !SUPPORT_PATHS.includes(pathname.replace(/\/+$/, "") || "/comercial");

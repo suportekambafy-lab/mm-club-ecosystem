@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { commercialRole, manualAccessSchema } from "./rules";
-import { assertCommercialSuperAdmin, assertWebinarAccess, hasFullAccessClaims, hasWebinarClaims, isActiveSupportAgent, isSuperAdminClaims } from "./super-admin";
+import { assertAccessGranter, assertCommercialSuperAdmin, hasFullAccessClaims, hasWebinarClaims, isActiveSupportAgent, isSuperAdminClaims } from "./super-admin";
 
 export const commercialSession = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const [{ data, error }, isSupport] = await Promise.all([
@@ -10,7 +10,7 @@ export const commercialSession = createServerFn({ method: "GET" }).middleware([r
     isActiveSupportAgent(context.userId).catch(() => false),
   ]);
   const commercial = !error && data === true;
-  // O suporte entra só para ler Início, Vendas, Alunos e Recorrentes.
+  // O suporte entra para Início, Vendas, Alunos, Utilizadores e Recorrentes.
   const claims = (context as { claims?: unknown }).claims;
   // O cargo Webinar entra no CRM do Webinar mesmo sem cargo no Comercial (os dois acessos são separados).
   const webinar = hasWebinarClaims(claims);
@@ -44,7 +44,7 @@ export const commercialSession = createServerFn({ method: "GET" }).middleware([r
 export const commercialMembers = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ search: z.string().max(120).default("") }).parse(input))
   .handler(async ({ context, data }) => {
-    await assertWebinarAccess(context);
+    await assertAccessGranter(context);
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const PAGE = 1000;
     async function all<T>(fetch: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>): Promise<T[]> {
@@ -137,7 +137,7 @@ export const commercialMembers = createServerFn({ method: "GET" }).middleware([r
 
 export const giveCommercialAccess = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => manualAccessSchema.parse(input)).handler(async ({ context, data }) => {
-    await assertWebinarAccess(context);
+    await assertAccessGranter(context);
     const { grantClubAccess } = await import("./club-access.server");
     const granted = await grantClubAccess(context, data.userId, data.months === "lifetime" ? 0 : data.months, data.reason).catch(() => null);
     if (!granted) throw new Error("Não foi possível atribuir o acesso. Confirma a tua permissão e tenta novamente.");
