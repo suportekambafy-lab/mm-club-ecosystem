@@ -5,6 +5,8 @@ import {
   ruleOn,
   totalCommissions,
   totalOn,
+  EDA_ID,
+  withEda,
   type RatePeriod,
 } from "./commission-terms";
 import type { CommissionRule } from "./commission-rules";
@@ -118,5 +120,17 @@ describe("comissão sobre tudo o que é pago no Comercial", () => {
     expect(totalOn(totals, "lysa", "2026-12-10")).toBeNull();
     expect(totalOn(totals, "pablo", "2027-01-01")).toBeNull();
     expect(totalOn(totals, "pablo", "2026-12-31")).toBe(500);
+  });
+});
+
+describe("EDA", () => {
+  it("recebe 20% desde 1 de dezembro, até se guardar outra percentagem", () => {
+    expect(totalOn(withEda([]), EDA_ID, "2026-11-30")).toBeNull();
+    expect(totalOn(withEda([]), EDA_ID, "2026-12-01")).toBe(2000);
+    const later = withEda([{ userId: EDA_ID, startsOn: "2027-01-01", percentBp: 1000 }]);
+    expect(totalOn(later, EDA_ID, "2026-12-31")).toBe(2000);
+    expect(totalOn(later, EDA_ID, "2027-01-01")).toBe(1000);
+    const same = withEda([{ userId: EDA_ID, startsOn: "2026-12-01", percentBp: 1500 }]);
+    expect(totalOn(same, EDA_ID, "2026-12-10")).toBe(1500);
   });
 });

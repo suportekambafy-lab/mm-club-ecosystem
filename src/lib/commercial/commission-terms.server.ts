@@ -1,6 +1,6 @@
 /** Leitura das taxas por período e dos ajustes por venda. Só para o servidor. */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import type { CommissionTerms } from "./commission-terms";
+import { withEda, type CommissionTerms } from "./commission-terms";
 
 /** A migração ainda não foi aplicada (falta a tabela ou uma coluna). */
 export const notReady = (error: { code?: string; message?: string } | null) =>
@@ -27,21 +27,26 @@ export async function loadCommissionTerms(): Promise<CommissionTerms> {
     db
       .from("commercial_total_commissions")
       .select("user_id, starts_on, percent_bp")
+      // Sem autor: posta por um ficheiro SQL em nome do Pablo. São os mesmos 20% da EDA (Victor, 22/12/2026).
+      .not("created_by", "is", null)
       .order("starts_on")
       .limit(1000),
   ]);
   const failed = rates.error ?? overrides.error;
   if ((failed && !notReady(failed)) || (totals.error && !notReady(totals.error)))
     throw new Error("Não foi possível carregar as comissões.");
-  if (failed) return { ready: false, periods: [], overrides: [], totals: [], totalsReady: false };
+  if (failed)
+    return { ready: false, periods: [], overrides: [], totals: withEda([]), totalsReady: false };
   return {
     ready: true,
     totalsReady: !totals.error,
-    totals: (totals.data ?? []).map((t: any) => ({
-      userId: t.user_id,
-      startsOn: t.starts_on,
-      percentBp: t.percent_bp,
-    })),
+    totals: withEda(
+      (totals.data ?? []).map((t: any) => ({
+        userId: t.user_id,
+        startsOn: t.starts_on,
+        percentBp: t.percent_bp,
+      })),
+    ),
     periods: rates.data.map((r: any) => ({
       userId: r.user_id,
       startsOn: r.starts_on,

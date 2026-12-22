@@ -11,6 +11,7 @@ import {
   resolveSubscriptionOwners,
 } from "./installment-commissions.server";
 import {
+  EDA_ID,
   commissionWith,
   lisbonDay,
   liveRule,
@@ -113,17 +114,22 @@ export async function loadPeople(extraIds: string[]): Promise<FinancePerson[]> {
   const [{ data: profiles }, accounts] = await Promise.all([
     db.from("profiles").select("id, display_name").in("id", ids),
     Promise.all(
-      ids.map(async (id) => {
-        const { data, error: failed } = await db.auth.admin.getUserById(id);
-        // Sem saber quem é a conta não se decide quem é sócio: é preferível falhar a mostrar contas erradas.
-        if (failed && failed.status !== 404)
-          throw new Error("Não foi possível ler as contas da equipa.");
-        return [id, data?.user ?? null] as const;
-      }),
+      ids
+        .filter((id) => id !== EDA_ID)
+        .map(async (id) => {
+          const { data, error: failed } = await db.auth.admin.getUserById(id);
+          // Sem saber quem é a conta não se decide quem é sócio: é preferível falhar a mostrar contas erradas.
+          if (failed && failed.status !== 404)
+            throw new Error("Não foi possível ler as contas da equipa.");
+          return [id, data?.user ?? null] as const;
+        }),
     ),
   ]);
   const account = new Map(accounts);
   return ids.map((id) => {
+    // A empresa parceira trata-se como sócio: só aparece por causa da comissão sobre o total.
+    if (id === EDA_ID)
+      return { id, founder: true, manager: false, name: "EDA", role: "Empresa parceira" };
     const user = account.get(id) as
       | { email?: string; app_metadata?: Record<string, unknown> }
       | null

@@ -184,8 +184,8 @@ function Summary({ d }: { d: FinanceMonth }) {
             <p className={LABEL}>Total a pagar</p>
             <p className="mt-2.5 text-2xl font-bold tabular-nums">{cash(total)}</p>
             <p className="mt-1 text-[13px] text-muted-foreground">
-              {d.rows.length} {d.rows.length === 1 ? "pessoa" : "pessoas"} · fixos{" "}
-              {cashByCurrency(fixed)} · comissões {cashByCurrency(commissions)}
+              {d.rows.length} a receber · fixos {cashByCurrency(fixed)} · comissões{" "}
+              {cashByCurrency(commissions)}
             </p>
             {hasBrl && <p className="text-[13px] text-muted-foreground">Reais a {rateText(d)}</p>}
           </div>

@@ -43,6 +43,18 @@ export function ruleOn(periods: RatePeriod[], userId: string, day: string): Comm
   return best?.rule ?? null;
 }
 
+/**
+ * EDA (Victor, 22/12/2026): a empresa parceira recebe 20% de tudo o que entra no Comercial desde 1 de dezembro.
+ * Não é uma conta: tem um id fixo, para usar as mesmas contas, ajustes e pagamentos das pessoas.
+ */
+export const EDA_ID = "eda00000-0000-4000-8000-000000000001";
+const EDA_DEFAULT: TotalPeriod = { userId: EDA_ID, startsOn: "2026-12-01", percentBp: 2000 };
+/** Vale o combinado até haver no mesmo dia, ou depois, uma percentagem guardada no Financeiro. */
+export const withEda = (totals: TotalPeriod[]): TotalPeriod[] =>
+  totals.some((t) => t.userId === EDA_ID && t.startsOn === EDA_DEFAULT.startsOn)
+    ? totals
+    : [EDA_DEFAULT, ...totals];
+
 /** A percentagem sobre o total do Comercial que valia nesse dia, ou null se a pessoa só ganha nas vendas próprias. */
 export function totalOn(totals: TotalPeriod[], userId: string, day: string): number | null {
   let best: TotalPeriod | null = null;

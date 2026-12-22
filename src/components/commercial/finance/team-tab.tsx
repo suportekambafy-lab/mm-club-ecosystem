@@ -364,7 +364,7 @@ export function TeamTab({ d, isFounder }: { d: FinanceMonth; isFounder: boolean 
 
       <Setup d={d} isFounder={isFounder} onBonus={() => setBonusFor("")} />
       <p className="text-[13px] text-muted-foreground">
-        Os sócios só aparecem aqui se tiverem comissão sobre tudo o que é pago no Comercial.
+        Os sócios e a EDA só aparecem aqui se tiverem comissão sobre tudo o que é pago no Comercial.
       </p>
 
       {bonusFor !== null && (
