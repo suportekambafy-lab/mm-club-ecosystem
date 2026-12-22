@@ -309,7 +309,7 @@ export function SalesSignals({ readOnly = false, canOpenLead = !readOnly }: { re
 const lisbonDay = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Europe/Lisbon" });
 const euros = (cents: number) => (cents / 100).toLocaleString("pt-PT", { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2, useGrouping: false });
 const EDIT_LABEL = "block text-[13px] font-medium text-foreground/80";
-const DETAIL_KEYS = [...SALES_KEYS, "commercial-recurring-people", "commercial-performance", "commercial-my-sales", "aplicacao-leads", "mmpay-subs", "commercial-recurring-cashflow"];
+const DETAIL_KEYS = [...SALES_KEYS, "commercial-recurring-people", "commercial-overview", "commercial-my-sales", "aplicacao-leads", "mmpay-subs", "commercial-recurring-cashflow"];
 
 /**
  * Ficha da venda, no formato do CRM de referência (Victor, 16/12/2026): estado, quem vendeu e forma de pagamento
