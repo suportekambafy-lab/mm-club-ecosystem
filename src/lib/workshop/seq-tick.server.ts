@@ -56,7 +56,7 @@ export function dueEmail(r: Res, now: number, hasGroup: boolean): string[] {
 
 /** Troca a sala e a gravação normais, escritas nos emails, pelas do grupo de investimento da pessoa. */
 export function ownLinks(html: string, l: { roomUrl: string; replayUrl: string }): string {
-  if (l.roomUrl === WORKSHOP_ROOM_URL) return html;
+  if (l.roomUrl === WORKSHOP_ROOM_URL && l.replayUrl === WORKSHOP_REPLAY_URL) return html;
   const mark = "\u0000replay\u0000";
   return html
     .replaceAll(esc(WORKSHOP_REPLAY_URL), mark)

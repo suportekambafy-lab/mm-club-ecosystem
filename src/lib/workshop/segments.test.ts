@@ -21,10 +21,23 @@ describe("grupos de investimento", () => {
   });
   it("data específica ganha a todas as sessões; sem links fica o normal", () => {
     expect(resolveLinks(rows, "c", "2026-12-23")).toEqual({ roomUrl: room, replayUrl: `${room}?teste=1&replay=1`, groupUrl: group });
-    expect(resolveLinks(rows, "c", "2026-12-24")).toEqual({ roomUrl: dayRoom, replayUrl: WORKSHOP_REPLAY_URL, groupUrl: group });
+    expect(resolveLinks(rows, "c", "2026-12-24")).toEqual({ roomUrl: dayRoom, replayUrl: `${room}?teste=1&replay=1`, groupUrl: group });
     const normal = { roomUrl: WORKSHOP_ROOM_URL, replayUrl: WORKSHOP_REPLAY_URL, groupUrl: null };
     expect(resolveLinks(rows, "a", "2026-12-23")).toEqual(normal);
     expect(resolveLinks(rows, null, "2026-12-23")).toEqual(normal);
+  });
+  it("o replay escrito ganha ao da sala, mesmo com a sala normal", () => {
+    const own = "https://www.globalstream.live/w/replay-inicial";
+    const r = resolveLinks([{ segment: "a", session_tag: "*", room_url: null, replay_url: own, group_url: null }], "a", "2026-12-23");
+    expect(r).toEqual({ roomUrl: WORKSHOP_ROOM_URL, replayUrl: own, groupUrl: null });
+    const html = ownLinks(WORKSHOP_SEQ_EMAILS["7"]!.html, r);
+    expect(html).toContain("replay-inicial");
+    expect(html).not.toContain("replay=1");
+    expect(ownLinks(WORKSHOP_SEQ_EMAILS["5"]!.html, r)).toBe(WORKSHOP_SEQ_EMAILS["5"]!.html);
+    const max = `https://x.pt/${"a".repeat(107)}`;
+    const sms = smsText("recovery_d0", { fullName: "Ana", sessionAt, groupUrl: null, replayUrl: max }) as string;
+    expect(sms).toContain(max);
+    expect(sms.length).toBeLessThanOrEqual(160);
   });
   it("só espera pela resposta quando há grupos próprios", () => {
     expect(hasSegmentGroups(rows, "2026-12-23")).toBe(true);

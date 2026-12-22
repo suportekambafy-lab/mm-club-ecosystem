@@ -19,9 +19,9 @@ export type WorkshopSegment = "a" | "b" | "c";
 
 /** Nomes só para a equipa: nunca aparecem ao inscrito. */
 export const WORKSHOP_SEGMENTS: { id: WorkshopSegment; label: string; range: string }[] = [
-  { id: "a", label: "Inicial", range: "não pode investir ou até 300 €" },
-  { id: "b", label: "Intermédio", range: "300 € a 1000 €" },
-  { id: "c", label: "Avançado", range: "mais de 1000 €" },
+  { id: "a", label: "Inicial", range: "Até 300 € ou sem orçamento" },
+  { id: "b", label: "Intermédio", range: "De 300 € a 1000 €" },
+  { id: "c", label: "Avançado", range: "Mais de 1000 €" },
 ];
 
 export const INVESTMENT_IDS = WORKSHOP_INVESTMENTS.map((i) => i.id) as [WorkshopInvestmentId, ...WorkshopInvestmentId[]];
@@ -33,7 +33,7 @@ export function segmentOf(investment: string | null | undefined): WorkshopSegmen
 /** Vale para todas as sessões. */
 export const ALL_SESSIONS = "*";
 
-export type SegmentLinkRow = { segment: WorkshopSegment; session_tag: string; room_url: string | null; group_url: string | null };
+export type SegmentLinkRow = { segment: WorkshopSegment; session_tag: string; room_url: string | null; replay_url?: string | null; group_url: string | null };
 
 export type ResolvedLinks = {
   roomUrl: string;
@@ -42,14 +42,15 @@ export type ResolvedLinks = {
   groupUrl: string | null;
 };
 
-/** A gravação da NovaWebinar é a própria sala com ?teste=1&replay=1; noutros sites fica a gravação normal. */
-export function replayUrlFor(roomUrl: string): string {
+/** A gravação da NovaWebinar é a própria sala com ?teste=1&replay=1; noutros sites não se consegue adivinhar (null). */
+export function replayUrlFor(roomUrl: string | null | undefined): string | null {
+  if (!roomUrl) return null;
   try {
     const u = new URL(roomUrl);
-    if (!/(^|\.)globalstream\.live$/.test(u.hostname)) return WORKSHOP_REPLAY_URL;
+    if (!/(^|\.)globalstream\.live$/.test(u.hostname)) return null;
     return `${u.origin}${u.pathname}?teste=1&replay=1`;
   } catch {
-    return WORKSHOP_REPLAY_URL;
+    return null;
   }
 }
 
@@ -61,7 +62,8 @@ export function resolveLinks(rows: SegmentLinkRow[], segment: WorkshopSegment | 
   const room = day?.room_url || all?.room_url || null;
   return {
     roomUrl: room ?? WORKSHOP_ROOM_URL,
-    replayUrl: room ? replayUrlFor(room) : WORKSHOP_REPLAY_URL,
+    // O replay escrito ganha; sem ele, tenta-se a gravação da sala desse mesmo nível (data, depois todas).
+    replayUrl: day?.replay_url || replayUrlFor(day?.room_url) || all?.replay_url || replayUrlFor(all?.room_url) || WORKSHOP_REPLAY_URL,
     groupUrl: day?.group_url || all?.group_url || null,
   };
 }
@@ -75,10 +77,13 @@ export function hasSegmentGroups(rows: SegmentLinkRow[], sessionDate: string): b
 /** Quanto tempo as boas-vindas esperam pela resposta. Sem resposta, seguem com o link normal. */
 export const ANSWER_WAIT_MS = 3 * 60_000;
 
+/** O replay pode ser um pouco mais comprido (leva ?teste=1&replay=1). */
+export const REPLAY_MAX = 120;
+
 /** Link da live válido: https e curto o suficiente para caber num SMS. */
-export function parseRoomUrl(input: string): string | null {
+export function parseRoomUrl(input: string, max = 100): string | null {
   const t = input.trim();
-  if (t.length > 100 || /\s/.test(t)) return null;
+  if (t.length > max || /\s/.test(t)) return null;
   try {
     const u = new URL(t);
     return u.protocol === "https:" && u.hostname.includes(".") ? t : null;

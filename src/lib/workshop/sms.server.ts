@@ -151,6 +151,26 @@ async function sendBatch(items: Ready[], from: string, now: number) {
   return counts;
 }
 
+/**
+ * Nos 10 min antes da live, garante o SMS "ao vivo" de todos os inscritos dessa sessão, mesmo dos que se
+ * inscreveram antes de este tipo estar ligado (victor, 22/12). Quem já o tem na fila não é duplicado.
+ */
+async function queueLiveForUpcoming(now: number) {
+  for (let off = 0; off < 20_000; off += 1000) {
+    const { data, error } = await db.from("workshop_reservations").select("id, phone, session_at")
+      .gt("session_at", new Date(now).toISOString()).lte("session_at", new Date(now + 10 * MIN).toISOString())
+      .order("id").range(off, off + 999);
+    if (error) { console.error("[sms] ler inscritos da live falhou", error.message?.slice(0, 160)); return; }
+    const list = (data ?? []) as Array<{ id: string; phone: string; session_at: string }>;
+    if (list.length) {
+      const rows = list.map((r) => ({ reservation_id: r.id, phone: r.phone, kind: "live", scheduled_for: new Date(new Date(r.session_at).getTime() - 2 * MIN).toISOString(), payload: { backfill: true } }));
+      const ins = await db.from("sms_messages").upsert(rows, { onConflict: "reservation_id,kind", ignoreDuplicates: true });
+      if (ins.error) console.error("[sms] agendar ao vivo falhou", ins.error.message?.slice(0, 160));
+    }
+    if (list.length < 1000) return;
+  }
+}
+
 /** Cron de minuto a minuto: agenda o que ficou por agendar e envia o que está na hora, em lote. */
 export async function runSmsDispatch() {
   const cfg = smsConfig();
@@ -161,6 +181,8 @@ export async function runSmsDispatch() {
 
   const { data: recent } = await db.from("workshop_reservations").select("id").gte("created_at", new Date(now - 30 * MIN).toISOString()).limit(500);
   for (const r of (recent ?? []) as { id: string }[]) await scheduleWorkshopSms(r.id, groups);
+
+  if (cfg.kinds.has("live")) await queueLiveForUpcoming(now);
 
   const { data: claimed, error } = await db.rpc("claim_sms_messages", { _limit: SMS_BATCH_MAX });
   if (error) return { ok: false, error: error.message };

@@ -36,7 +36,10 @@ export const Route = createFileRoute("/api/voice/enviar-replay")({
             detalhe = "replay_nao_configurado";
             console.error(`[voice.enviar-replay] REPLAY_WORKSHOP_URL ${replayUrlProblem(process.env.REPLAY_WORKSHOP_URL)} (tamanho ${process.env.REPLAY_WORKSHOP_URL?.length ?? 0})`);
           } else {
-            estado = await voice.sendReplayForVoice({ email, name: cleanName(body?.nome), replayUrl });
+            // Quem respondeu à pergunta do investimento recebe o replay do seu grupo.
+            const { ownReplayForEmail } = await import("@/lib/workshop/segments.server");
+            const own = await ownReplayForEmail(email).catch(() => null);
+            estado = await voice.sendReplayForVoice({ email, name: cleanName(body?.nome), replayUrl: own ?? replayUrl });
           }
         } catch {
           estado = "erro";
