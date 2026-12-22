@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Pencil, Plus, Trash2 } from "lucide-react";
+import { Check, Pencil, Plus, Trash2, FileDown } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -84,7 +84,17 @@ function split(r: Row): string | null {
   return `${cash(brl, "BRL")} ≈ ${cash(r.totalCents - eur)}${eur ? ` + ${cash(eur)}` : ""}`;
 }
 
-export function TeamTab({ d, isFounder }: { d: FinanceMonth; isFounder: boolean }) {
+export function TeamTab({
+  d,
+  isFounder,
+  exporting,
+  onExport,
+}: {
+  d: FinanceMonth;
+  isFounder: boolean;
+  exporting: boolean;
+  onExport: (personId: string) => void;
+}) {
   const { busy, run } = useFinanceAction();
   const [bonusFor, setBonusFor] = useState<string | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -176,6 +186,15 @@ export function TeamTab({ d, isFounder }: { d: FinanceMonth; isFounder: boolean 
                       <div className="min-w-0">
                         <p className="font-medium">{r.name}</p>
                         <p className="text-xs text-muted-foreground">{r.role}</p>
+                        <button
+                          type="button"
+                          className={cn(PILL, "mt-1")}
+                          disabled={exporting}
+                          aria-label={`Exportar o PDF de ${r.name}`}
+                          onClick={() => onExport(r.id)}
+                        >
+                          <FileDown className="h-3 w-3" /> PDF
+                        </button>
                       </div>
                     </div>
                   </td>

@@ -1,6 +1,16 @@
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { CalendarCheck, Lock } from "lucide-react";
+import { CalendarCheck, FileDown, Lock } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { financeMonth, financeYear } from "@/lib/commercial/finance.functions";
 import { daysBetween, lastDayOfMonth, shiftMonth } from "@/lib/commercial/finance-rules";
 import { cn } from "@/lib/utils";
@@ -35,6 +45,7 @@ const FIRST_MONTH = "2024-01";
 export function FinancePage({ isFounder }: { isFounder: boolean }) {
   const nowKey = todayKey().slice(0, 7);
   const [tab, setTab] = useState<Tab>("resumo");
+  const [exporting, setExporting] = useState(false);
   const [monthKey, setMonthKey] = useState(nowKey);
   const [year, setYear] = useState(Number(nowKey.slice(0, 4)));
   const month = useQuery({
@@ -54,6 +65,21 @@ export function FinancePage({ isFounder }: { isFounder: boolean }) {
   // O ano anterior fica à vista enquanto o novo carrega, mas nunca com o título errado.
   const y = annual.data?.year === year ? annual.data : undefined;
 
+  async function exportPdf(personId?: string) {
+    setExporting(true);
+    try {
+      // Contas acabadas de fazer, e não as que estavam no ecrã.
+      const fresh = (await month.refetch({ throwOnError: true })).data;
+      if (!fresh) return;
+      const { downloadFinancePdf } = await import("./finance-pdf");
+      await downloadFinancePdf(fresh, personId);
+    } catch {
+      toast.error("Não foi possível criar o PDF. Tenta outra vez.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <div className="commercial-enter space-y-6">
       <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -64,14 +90,35 @@ export function FinancePage({ isFounder }: { isFounder: boolean }) {
             Só os fundadores veem esta página. A equipa recebe no último dia de cada mês.
           </p>
         </div>
-        <Stepper
-          unit="Mês"
-          label={monthLabel(monthKey)}
-          onPrev={() => setMonthKey(shiftMonth(monthKey, -1))}
-          onNext={() => setMonthKey(shiftMonth(monthKey, 1))}
-          prevDisabled={monthKey <= FIRST_MONTH}
-          nextDisabled={monthKey >= nowKey}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className="h-11 rounded-xl" disabled={!d || exporting}>
+                <FileDown /> {exporting ? "A criar…" : "Exportar PDF"}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="max-h-80 w-60 overflow-y-auto">
+              <DropdownMenuItem onSelect={() => exportPdf()}>
+                Toda a equipa e custos
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>Só uma pessoa</DropdownMenuLabel>
+              {d?.rows.map((r) => (
+                <DropdownMenuItem key={r.id} onSelect={() => exportPdf(r.id)}>
+                  <span className="truncate">{r.name}</span>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Stepper
+            unit="Mês"
+            label={monthLabel(monthKey)}
+            onPrev={() => setMonthKey(shiftMonth(monthKey, -1))}
+            onNext={() => setMonthKey(shiftMonth(monthKey, 1))}
+            prevDisabled={monthKey <= FIRST_MONTH}
+            nextDisabled={monthKey >= nowKey}
+          />
+        </div>
       </section>
       <div className="flex">
         <Segments label="Financeiro" items={TABS} value={tab} onChange={setTab} />
@@ -85,7 +132,9 @@ export function FinancePage({ isFounder }: { isFounder: boolean }) {
         <p className="p-8 text-center text-sm text-muted-foreground">A carregar…</p>
       )}
       {tab === "resumo" && d && <Summary d={d} />}
-      {tab === "comissoes" && d && <TeamTab d={d} isFounder={isFounder} />}
+      {tab === "comissoes" && d && (
+        <TeamTab d={d} isFounder={isFounder} exporting={exporting} onExport={exportPdf} />
+      )}
       {tab === "custos" && d && <CostsTab d={d} />}
       {tab === "anual" && !annual.isError && (
         <YearTab y={y} year={year} nowKey={nowKey} onYear={setYear} />
