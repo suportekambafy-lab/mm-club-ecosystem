@@ -1,10 +1,12 @@
 /**
  * PDF dos pagamentos do mês (pedido do Victor, 22/12/2026).
  * Sem `personId`: resumo, equipa, comissões venda a venda e custos fixos.
- * Com `personId`: só o que é dessa pessoa, para lhe poder ser enviado (nada da empresa nem dos colegas).
+ * Com `personId`: só o que é dessa pessoa, para lhe poder ser enviado (nada da empresa nem dos colegas),
+ * com cada venda em detalhe (`sales`, por chave da comissão): valor, tipo, método e pagamentos.
  */
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
 import { lastDayOfMonth } from "@/lib/commercial/finance-rules";
+import { kindLabel, saleStatusLabel, type SaleDetail } from "@/lib/commercial/sale-detail-rules";
 import { monthCosts } from "./costs-tab";
 import { addTo, cash, cashByCurrency, dayLabel, dayOf, monthLabel, type FinanceMonth } from "./ui";
 
@@ -23,7 +25,12 @@ const cell = (text: string, sub?: string): Cell => ({ text, sub });
 const percent = (bp: number) =>
   `${(bp / 100).toLocaleString("pt-PT", { maximumFractionDigits: 2 })}%`;
 
-export async function financePdf(d: FinanceMonth, personId?: string): Promise<Uint8Array> {
+type Sales = Record<string, SaleDetail>;
+export async function financePdf(
+  d: FinanceMonth,
+  personId?: string,
+  sales: Sales = {},
+): Promise<Uint8Array> {
   const person = personId ? d.rows.find((r) => r.id === personId) : undefined;
   if (personId && !person) throw new Error("Essa pessoa não tem pagamentos neste mês.");
   const rows = person ? [person] : d.rows;
@@ -245,10 +252,137 @@ export async function financePdf(d: FinanceMonth, personId?: string): Promise<Ui
     y -= 14;
   }
 
+  /* ---------- cada venda em detalhe (só no PDF de uma pessoa) ---------- */
+  type Entry = FinanceMonth["rows"][number]["entries"][number];
+  const wrap = (parts: string[], size: number, max: number) => {
+    const lines: string[] = [];
+    for (const part of parts.map(clean)) {
+      const joined = lines.length ? `${lines[lines.length - 1]}  ·  ${part}` : part;
+      if (lines.length && regular.widthOfTextAtSize(joined, size) <= max)
+        lines[lines.length - 1] = joined;
+      else lines.push(fit(part, regular, size, max));
+    }
+    return lines;
+  };
+  const saleBlock = (e: Entry, s: SaleDetail | undefined) => {
+    const inner = W - 2 * M - 20;
+    const left =
+      s && s.contractCents !== null && s.receivedCents !== null
+        ? Math.max(0, s.contractCents - s.receivedCents)
+        : null;
+    const some = (cents: number | null | undefined) =>
+      cents === null || cents === undefined ? "–" : cash(cents);
+    const fields: [string, string][] = [
+      ["Produto", s?.product ?? (s ? "–" : e.detail)],
+      ["Tipo", s ? kindLabel(s) : "–"],
+      ["Forma de pagamento", s?.method ?? "–"],
+      ["Valor da venda", s?.kind === "assinatura" ? "Sem total definido" : some(s?.contractCents)],
+      ["Cliente já pagou", some(s?.receivedCents)],
+      ["Falta pagar", s?.status === "cancelled" ? "Cancelada" : some(left)],
+    ];
+    const ordinal = (n: number) => (s?.kind === "unico" ? "Pagamento" : `${n}.ª`);
+    const history = wrap(
+      [
+        ...(s?.payments ?? []).map(
+          (p) => `${ordinal(p.cycle)} ${p.at ? dayOf(p.at) : ""} ${cash(p.cents)}`,
+        ),
+        ...(s?.nextAt ? [`Próxima cobrança ${dayOf(s.nextAt)}`] : []),
+      ],
+      8.5,
+      inner - 75,
+    );
+    const which = !s
+      ? e.detail
+      : s.kind === "unico"
+        ? "Pagamento único"
+        : `Prestação ${s.cycle}${s.cycles ? ` de ${s.cycles}` : ""}`;
+    const notes = [
+      e.detail.includes("fim de semana") ? "taxa de fim de semana" : "",
+      e.sourceMonth !== d.monthKey
+        ? `venda de ${monthLabel(e.sourceMonth).toLocaleLowerCase("pt")}`
+        : "",
+    ].filter(Boolean);
+    const sum = `${which}: ${cash(e.baseCents)}${
+      e.percentBp === null ? "" : ` × ${percent(e.percentBp)}`
+    } = ${cash(e.cents, e.currency)}${notes.length ? ` (${notes.join(", ")})` : ""}`;
+    const h = 104 + Math.max(0, history.length - 1) * 11;
+    need(h + 8);
+    const top = y;
+    page.drawRectangle({
+      x: M,
+      y: top - h,
+      width: W - 2 * M,
+      height: h,
+      borderColor: LINE,
+      borderWidth: 0.75,
+    });
+    page.drawRectangle({ x: M, y: top - 22, width: W - 2 * M, height: 22, color: SOFT });
+    const x = M + 10;
+    text(dayOf(e.at), x, top - 15, { size: 8.5, color: GREY });
+    text(fit(e.label, bold, 10, 265), x + 40, top - 15, { size: 10, font: bold });
+    if (s) text(saleStatusLabel(s), 0, top - 15, { size: 8.5, color: GREY, right: W - M - 95 });
+    text(cash(e.cents, e.currency), 0, top - 15, { size: 10, font: bold, right: W - M - 10 });
+    const col = inner / 3;
+    fields.forEach(([name, value], i) => {
+      const fx = x + (i % 3) * col,
+        fy = top - 34 - Math.floor(i / 3) * 24;
+      text(name, fx, fy, { size: 7, color: GREY });
+      text(fit(value, regular, 9, col - 10), fx, fy - 11);
+    });
+    text("Pagamentos", x, top - 83, { size: 8.5, color: GREY });
+    (history.length ? history : ["–"]).forEach((l, i) =>
+      text(l, x + 75, top - 83 - i * 11, { size: 8.5 }),
+    );
+    text("Comissão", x, top - h + 8, { size: 8.5, color: GREY });
+    text(fit(sum, regular, 8.5, inner - 75), x + 75, top - h + 8, { size: 8.5 });
+    y = top - h - 8;
+  };
+  if (person?.entries.length) {
+    const groups: [string, Entry[]][] = (
+      [
+        ["Pagamento único", (s) => s?.kind === "unico"],
+        ["Assinatura em prestações", (s) => s?.kind === "prestacoes"],
+        ["Assinatura sem fim definido", (s) => s?.kind === "assinatura"],
+        ["Sem detalhe", (s) => !s],
+      ] as [string, (s: SaleDetail | undefined) => boolean][]
+    ).map(([name, is]) => [name, person.entries.filter((e) => is(sales[e.key]))]);
+    const summed = (list: Entry[]) => {
+      const t: Record<string, number> = {};
+      for (const e of list) addTo(t, e.currency, e.cents);
+      return cashByCurrency(t);
+    };
+    const base = (list: Entry[]) => cash(list.reduce((t, e) => t + e.baseCents, 0));
+    heading("Comissões por tipo de venda", 90);
+    table(
+      [
+        { title: "Tipo", width: 215 },
+        { title: "Pagamentos", width: 90, right: true },
+        { title: "Valor pago pelos clientes", width: 120, right: true },
+        { title: "Comissão", width: 90.28, right: true },
+      ],
+      groups
+        .filter(([, list]) => list.length)
+        .map(([name, list]) => [
+          cell(name),
+          cell(String(list.length)),
+          cell(base(list)),
+          cell(summed(list)),
+        ]),
+      [
+        cell("Total"),
+        cell(String(person.entries.length)),
+        cell(base(person.entries)),
+        cell(summed(person.entries)),
+      ],
+    );
+    heading("Cada venda em detalhe", 150);
+    for (const e of person.entries) saleBlock(e, sales[e.key]);
+  }
+
   /* ---------- comissões venda a venda ---------- */
   for (const r of rows) {
-    if (!r.entries.length) continue;
-    heading(person ? "Comissões" : `Comissões de ${r.name}`, 90);
+    if (person || !r.entries.length) continue;
+    heading(`Comissões de ${r.name}`, 90);
     const totals: Record<string, number> = {};
     for (const e of r.entries) addTo(totals, e.currency, e.cents);
     table(
@@ -326,8 +460,8 @@ export async function financePdf(d: FinanceMonth, personId?: string): Promise<Ui
   return doc.save();
 }
 
-export async function downloadFinancePdf(d: FinanceMonth, personId?: string) {
-  const bytes = await financePdf(d, personId);
+export async function downloadFinancePdf(d: FinanceMonth, personId?: string, sales?: Sales) {
+  const bytes = await financePdf(d, personId, sales);
   const who = (d.rows.find((r) => r.id === personId)?.name ?? "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")

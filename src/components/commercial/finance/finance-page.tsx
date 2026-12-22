@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { financeMonth, financeYear } from "@/lib/commercial/finance.functions";
+import { financeMonth, financeSaleDetails, financeYear } from "@/lib/commercial/finance.functions";
 import { daysBetween, lastDayOfMonth, shiftMonth } from "@/lib/commercial/finance-rules";
 import { cn } from "@/lib/utils";
 import {
@@ -71,8 +71,12 @@ export function FinancePage({ isFounder }: { isFounder: boolean }) {
       // Contas acabadas de fazer, e não as que estavam no ecrã.
       const fresh = (await month.refetch({ throwOnError: true })).data;
       if (!fresh) return;
-      const { downloadFinancePdf } = await import("./finance-pdf");
-      await downloadFinancePdf(fresh, personId);
+      const entries = fresh.rows.find((r) => r.id === personId)?.entries ?? [];
+      const [{ downloadFinancePdf }, sales] = await Promise.all([
+        import("./finance-pdf"),
+        entries.length ? financeSaleDetails({ data: { keys: entries.map((e) => e.key) } }) : {},
+      ]);
+      await downloadFinancePdf(fresh, personId, sales);
     } catch {
       toast.error("Não foi possível criar o PDF. Tenta outra vez.");
     } finally {

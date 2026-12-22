@@ -57,6 +57,18 @@ export const financeMonth = createServerFn({ method: "GET" })
     return buildMonth(data.monthKey);
   });
 
+/** A venda por trás de cada comissão (produto, tipo, método e pagamentos), para o PDF individual. */
+export const financeSaleDetails = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ keys: z.array(z.string().max(200)).max(2000) }).parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    await partnerDb(context as Ctx);
+    const { loadSaleDetails } = await import("./sale-detail.server");
+    return loadSaleDetails(data.keys);
+  });
+
 export const financeYear = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ year: z.number().int().min(2024).max(2100) }).parse(d))

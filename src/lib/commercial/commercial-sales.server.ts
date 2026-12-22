@@ -103,7 +103,7 @@ export const REGISTER_SALE_ACTION = "commercial.register_sale";
  * Produto e forma de pagamento das vendas registadas à mão (pagas por fora do MMpay): o lead não tem onde os
  * guardar, por isso vêm do registo de ações feito no momento do registo. Devolve lead → { product, method }.
  */
-async function loadManualSaleDetails(leadIds: string[]): Promise<Map<string, { product: string | null; method: string | null }>> {
+export async function loadManualSaleDetails(leadIds: string[]): Promise<Map<string, { product: string | null; method: string | null }>> {
   const out = new Map<string, { product: string | null; method: string | null }>();
   for (let i = 0; i < leadIds.length; i += 150) {
     const { data, error } = await (supabaseAdmin as any).from("admin_action_log").select("entity_id, after, created_at").eq("action", REGISTER_SALE_ACTION).gte("created_at", SALES_LOG_SINCE).in("entity_id", leadIds.slice(i, i + 150)).order("created_at", { ascending: true }).limit(2000);
