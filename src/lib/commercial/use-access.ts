@@ -22,8 +22,8 @@ export function useViewAs(): ViewAs {
   return useSyncExternalStore(l => { listeners.add(l); return () => { listeners.delete(l); }; }, read, () => "real" as ViewAs);
 }
 
-export type SessionAccess = { isAdmin?: boolean; isTeam?: boolean; isSdr?: boolean; isCloser?: boolean; isSupport?: boolean };
-export const sessionFlags = (s: SessionAccess): AccessFlags => ({ full: Boolean(s.isAdmin), team: s.isTeam ?? true, sdr: Boolean(s.isSdr), closer: Boolean(s.isCloser), support: Boolean(s.isSupport) });
+export type SessionAccess = { isAdmin?: boolean; isTeam?: boolean; isSdr?: boolean; isCloser?: boolean; isSupport?: boolean; isPartner?: boolean };
+export const sessionFlags = (s: SessionAccess): AccessFlags => ({ full: Boolean(s.isAdmin), team: s.isTeam ?? true, sdr: Boolean(s.isSdr), closer: Boolean(s.isCloser), support: Boolean(s.isSupport), partner: Boolean(s.isPartner) });
 
 /** Cargos com que a página deve ser desenhada (respeita o "Ver como"). */
 export function useAccess(session: SessionAccess): AccessFlags & { previewing: boolean } {

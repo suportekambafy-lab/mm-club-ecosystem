@@ -2,7 +2,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isCommercial, normalizeEmail } from "./commercial-scope-rules";
-import { monthlyWindow } from "./goal-rules";
 
 type Ctx = { supabase: any; userId: string; claims?: unknown };
 
@@ -47,87 +46,6 @@ export const listStudents = createServerFn({ method: "GET" })
       byKey.set(key, s);
     }
     return [...byKey.values()].sort((a, b) => b.lastAt.localeCompare(a.lastAt));
-  });
-
-/**
- * Financeiro do Comercial num ano: por mês, faturamento bruto, cash collect, vendas e comissões
- * (as que ficaram gravadas em cada lead fechado), e os custos fixos mensais quando a tabela existe.
- */
-export const financeOverview = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ year: z.number().int().min(2024).max(2100) }).parse(d))
-  .handler(async ({ context, data: { year } }) => {
-    await assertSuper(context);
-    const db = await adminDb();
-    const { loadSales } = await import("./commercial-sales.server");
-    const windows = Array.from({ length: 12 }, (_, m) => monthlyWindow(new Date(Date.UTC(year, m, 15))));
-    const from = windows[0].startIso, to = windows[11].endIso;
-    const { loadInstallmentCharges, loadCommissionRules } = await import("./installment-commissions.server");
-    const { installmentCommissions, paymentSaleCommissions } = await import("./installment-commission-rules");
-    const [rows, installments, commissionRules, leads, costs] = await Promise.all([
-      loadSales(from, to),
-      loadInstallmentCharges(from, to),
-      loadCommissionRules(),
-      db.from("leads").select("sale_closed_at, sale_closed_by, call_scheduled_by, sale_commission_cents, sale_commission_currency, sdr_commission_cents, sdr_commission_currency")
-        .eq("status", "fechou").gte("sale_closed_at", from).lt("sale_closed_at", to).limit(5000),
-      db.from("commercial_fixed_costs").select("id, name, amount_cents").order("created_at"),
-    ]);
-    if (leads.error) throw new Error("Não foi possível consultar as comissões.");
-    const fixedCosts = costs.error ? [] : ((costs.data ?? []) as { id: string; name: string; amount_cents: number }[]);
-    const monthOf = (iso: string) => windows.findIndex(w => iso >= w.startIso && iso < w.endIso);
-    const months = windows.map(w => ({ monthKey: w.monthKey, grossCents: 0, cashCents: 0, sales: 0, commissions: {} as Record<string, number> }));
-    for (const r of rows) {
-      const m = monthOf(r.at);
-      if (m < 0 || !isCommercial(r.origin)) continue;
-      months[m].grossCents += r.grossCents; months[m].cashCents += r.cents; months[m].sales += 1;
-    }
-    const people = new Map<string, Record<string, number>>();
-    const add = (m: number, person: string | null, cents: number | null, currency: string | null) => {
-      if (m < 0 || !cents || !currency) return;
-      months[m].commissions[currency] = (months[m].commissions[currency] ?? 0) + cents;
-      if (!person) return;
-      const p = people.get(person) ?? {};
-      p[currency] = (p[currency] ?? 0) + cents;
-      people.set(person, p);
-    };
-    for (const l of (leads.data ?? []) as any[]) {
-      const m = monthOf(l.sale_closed_at);
-      add(m, l.sale_closed_by, l.sale_commission_cents, l.sale_commission_currency);
-      add(m, l.call_scheduled_by, l.sdr_commission_cents, l.sdr_commission_currency);
-    }
-    // Vendas do Comercial sem lead fechado (recuperação de vendas): comissão de quem vendeu, no mês da venda.
-    for (const c of paymentSaleCommissions(rows.map(r => ({ id: r.id, kind: r.kind, at: r.at, commercial: isCommercial(r.origin), byLead: r.byLead, firstCents: r.firstCents ?? r.cents, sellerId: r.sellerId, sdrId: r.sdrId ?? null })), commissionRules.rules, commissionRules.eurBrlRate)) add(monthOf(c.at), c.personId, c.cents, c.currency);
-    // Prestações pagas depois da primeira: comissão do closer e do SDR no mês em que entraram.
-    for (const c of installmentCommissions(installments, commissionRules.rules, commissionRules.eurBrlRate)) add(monthOf(c.at), c.personId, c.cents, c.currency);
-    const ids = [...people.keys()];
-    const { data: profiles } = ids.length ? await db.from("profiles").select("id, display_name").in("id", ids) : { data: [] };
-    return {
-      year, months,
-      commissionsByPerson: ids.map(id => ({ id, name: (profiles ?? []).find((p: any) => p.id === id)?.display_name ?? "Membro", totals: people.get(id)! })),
-      fixedCosts, fixedCostsReady: !missingTable(costs.error),
-    };
-  });
-
-const costSchema = z.object({ name: z.string().trim().min(1).max(120), amountCents: z.number().int().min(0).max(100_000_000) });
-
-export const saveFixedCost = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => costSchema.parse(d))
-  .handler(async ({ context, data }) => {
-    await assertSuper(context);
-    const { error } = await (await adminDb()).from("commercial_fixed_costs").insert({ name: data.name, amount_cents: data.amountCents, created_by: context.userId });
-    if (error) throw new Error(missingTable(error) ? "Os custos fixos ainda não estão ativos na base de dados." : "Não foi possível guardar.");
-    return { ok: true };
-  });
-
-export const deleteFixedCost = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
-  .handler(async ({ context, data }) => {
-    await assertSuper(context);
-    const { error } = await (await adminDb()).from("commercial_fixed_costs").delete().eq("id", data.id);
-    if (error) throw new Error("Não foi possível apagar.");
-    return { ok: true };
   });
 
 /** Materiais da equipa: biblioteca e provas sociais. Toda a equipa lê; só o super admin altera. */

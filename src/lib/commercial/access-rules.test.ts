@@ -7,7 +7,11 @@ const menu = (f: AccessFlags) => ALL.filter(k => canSee(k, f));
 
 describe("quem vê o quê no Comercial", () => {
   it("acesso total vê tudo menos Serviços (que é da equipa)", () => {
-    expect(menu({ ...none, full: true, team: true, closer: true })).toEqual(ALL.filter(k => k !== "servicos"));
+    expect(menu({ ...none, full: true, team: true, closer: true, partner: true })).toEqual(ALL.filter(k => k !== "servicos"));
+  });
+  it("o gestor comercial vê tudo menos o Financeiro, que é só dos sócios", () => {
+    expect(menu({ ...none, full: true, team: true })).toEqual(ALL.filter(k => k !== "servicos" && k !== "financeiro"));
+    expect(canSee("financeiro", { ...none, team: true, partner: true })).toBe(false);
   });
   it("SDR só vê o seu trabalho", () => {
     expect(menu({ ...none, team: true, sdr: true })).toEqual(["inicio", "leads", "agenda", "servicos", "vendas", "utilizadores", "materiais"]);

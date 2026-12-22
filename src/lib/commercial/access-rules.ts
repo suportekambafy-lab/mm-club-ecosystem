@@ -10,9 +10,10 @@
  * - Registar venda (16/12/2026): toda a equipa (SDR, closers e suporte) regista vendas em Vendas; o lead do Kanban fecha sozinho.
  * - Utilizadores (22/12/2026): toda a equipa (SDR, closers e suporte) vê as contas do MM Club e dá acesso quando é preciso.
  *   Alterar o email, corrigir ou eliminar contas continua com o acesso total.
+ * - Financeiro (22/12/2026): só os sócios (fundador e Sócio). O gestor comercial recebe por lá, por isso não o vê.
  * Quem acumula cargos (ex.: SDR e suporte) vê a soma. O servidor confirma cada pedido; isto decide o menu e as páginas.
  */
-export type AccessFlags = { full: boolean; team: boolean; sdr: boolean; closer: boolean; support: boolean };
+export type AccessFlags = { full: boolean; team: boolean; sdr: boolean; closer: boolean; support: boolean; partner?: boolean };
 export type NavKey = "inicio" | "visao" | "leads" | "agenda" | "servicos" | "vendas" | "transacoes" | "pagamentos" | "alunos" | "utilizadores" | "recorrentes" | "equipa" | "metas" | "materiais" | "financeiro" | "configuracoes" | "candidaturas" | "recuperacao";
 
 export function canSee(key: NavKey, f: AccessFlags): boolean {
@@ -22,6 +23,8 @@ export function canSee(key: NavKey, f: AccessFlags): boolean {
     case "servicos": return f.team && !f.full;
     case "pagamentos": return f.full || f.closer;
     case "alunos": case "recorrentes": return f.full || f.support;
+    // Salários, comissões de todos e custos: só os sócios, nem o gestor comercial (Victor, 22/12/2026).
+    case "financeiro": return f.full && Boolean(f.partner);
     default: return f.full;
   }
 }

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { commercialRole, manualAccessSchema } from "./rules";
-import { assertAccessGranter, assertCommercialSuperAdmin, hasFullAccessClaims, hasWebinarClaims, isActiveSupportAgent, isSuperAdminClaims } from "./super-admin";
+import { assertAccessGranter, assertCommercialSuperAdmin, hasFullAccessClaims, hasWebinarClaims, isActiveSupportAgent, isPartnerClaims, isSuperAdminClaims } from "./super-admin";
 
 export const commercialSession = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const [{ data, error }, isSupport] = await Promise.all([
@@ -29,6 +29,8 @@ export const commercialSession = createServerFn({ method: "GET" }).middleware([r
   return {
     title: accessTitle({ founder: isFounder, partner: isManager && partner, manager: isManager, closer: commercial && roles.includes("closer"), sdr: commercial && roles.includes("sdr"), support: isSupport }),
     isAdmin: Boolean(isAdmin), isFounder, isManager, isSupport,
+    // Sócios (fundador incluído): os únicos que abrem o Financeiro.
+    isPartner: isAdmin && isPartnerClaims(claims),
     // CRM do Webinar: quem tem o cargo Webinar, ou acesso total ao Comercial (como sempre foi).
     isWebinar: webinar || Boolean(isAdmin),
     isCloser: commercial && roles.includes("closer"), isSdr: commercial && roles.includes("sdr"), isTeam: commercial,

@@ -38,7 +38,7 @@ export const Route = createFileRoute("/_authenticated/comercial")({
 function CommercialLayout() {
   // Nova identidade: zonas do telemóvel (barra de estado) em azul-marinho.
   useNavyChrome();
-  const session = Route.useRouteContext() as { isAdmin: boolean; isFounder?: boolean; isTeam?: boolean; isSdr?: boolean; isCloser?: boolean; isSupport?: boolean; title?: string; userId?: string; displayName?: string | null };
+  const session = Route.useRouteContext() as { isAdmin: boolean; isFounder?: boolean; isTeam?: boolean; isSdr?: boolean; isCloser?: boolean; isSupport?: boolean; isPartner?: boolean; title?: string; userId?: string; displayName?: string | null };
   const { userId, displayName } = session;
   // Cargos com que o menu é desenhado: os da sessão, ou os do "Ver como" de quem tem acesso total.
   const access = useAccess(session);

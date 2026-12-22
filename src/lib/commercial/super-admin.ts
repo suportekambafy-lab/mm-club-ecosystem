@@ -48,6 +48,19 @@ export async function assertCommercialSuperAdmin(ctx: Ctx, message = "Sem permis
   if (error || data !== true) throw new Error(message);
 }
 
+/** Sócios: o fundador e quem ele marcou na Equipa como Sócio (app_metadata.commercial_partner). O gestor comercial não conta. */
+export function isPartnerClaims(claims: unknown): boolean {
+  if (isSuperAdminClaims(claims)) return true;
+  const meta = (claims as { app_metadata?: { commercial_manager?: unknown; commercial_partner?: unknown } } | null)?.app_metadata;
+  return meta?.commercial_manager === true && meta?.commercial_partner === true;
+}
+
+/** Financeiro (salários, comissões de todos, custos): só os sócios (Victor, 22/12/2026). */
+export async function assertCommercialPartner(ctx: Ctx, message = "Só os sócios veem o Financeiro.") {
+  if (!isPartnerClaims(ctx.claims)) throw new Error(message);
+  await assertCommercialSuperAdmin(ctx, message);
+}
+
 /** Só o fundador: gerir a equipa (quem entra, cargos, comissões, contas). */
 export async function assertCommercialFounder(ctx: Ctx, message = "Só o fundador pode gerir a equipa.") {
   if (!isSuperAdminClaims(ctx.claims)) throw new Error(message);
