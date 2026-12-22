@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { CalendarClock, Check, Loader2, MessageCircle, Ticket } from "lucide-react";
 import { LiveBadge, WorkshopStyles, WsLogo, useDarkChrome } from "@/components/workshop/workshop-ui";
-import { getWorkshopConfirmInfo, saveWorkshopGoal, type WorkshopConfirmInfo } from "@/lib/workshop/workshop.functions";
+import { getWorkshopConfirmInfo, saveWorkshopGoal, saveWorkshopInvestment, type WorkshopConfirmInfo } from "@/lib/workshop/workshop.functions";
 import {
   WORKSHOP_GOALS,
   WORKSHOP_STORAGE_KEY,
@@ -14,6 +14,7 @@ import {
   type StoredWorkshopReservation,
   type WorkshopGoalId,
 } from "@/lib/workshop/session";
+import { WORKSHOP_INVESTMENTS, type WorkshopInvestmentId } from "@/lib/workshop/segments";
 import { loadTikTokPixel } from "@/lib/workshop/tracking";
 
 export const Route = createFileRoute("/workshop/confirmado")({
@@ -40,6 +41,11 @@ function readReservation(): StoredWorkshopReservation | null {
     }
   }
   return null;
+}
+
+/** Falta responder à pergunta do investimento (só enquanto a sessão não acabou). */
+function needsInvestment(r: StoredWorkshopReservation): boolean {
+  return !WORKSHOP_INVESTMENTS.some((i) => i.id === r.investment) && sessionPhase(r.sessionStartsAt) !== "ended";
 }
 
 function writeReservation(r: StoredWorkshopReservation) {
@@ -70,11 +76,13 @@ function ConfirmadoPage() {
   useDarkChrome();
   const getInfo = useServerFn(getWorkshopConfirmInfo);
   const saveGoal = useServerFn(saveWorkshopGoal);
+  const saveInvestment = useServerFn(saveWorkshopInvestment);
   const [res, setRes] = useState<StoredWorkshopReservation | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [info, setInfo] = useState<WorkshopConfirmInfo | null>(null);
   const [left, setLeft] = useState(REDIRECT_SECONDS);
   const [goal, setGoal] = useState<WorkshopGoalId | null>(null);
+  const [picked, setPicked] = useState<WorkshopInvestmentId | null>(null);
   const [goalSaving, setGoalSaving] = useState(false);
 
   useEffect(() => {
@@ -83,13 +91,33 @@ function ConfirmadoPage() {
     setGoal(r?.goal ?? null);
     setLoaded(true);
     loadTikTokPixel();
-    if (r) {
-      getInfo({ data: { sessionDate: r.sessionDate } })
-        .then(setInfo)
-        .catch(() => setInfo({ vipUrl: null, whatsappNumber: null }));
-    }
+    // O link do grupo depende da resposta: só se pede depois dela (ou se a sessão já terminou).
+    if (r && !needsInvestment(r)) loadInfo(r);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  function loadInfo(r: StoredWorkshopReservation) {
+    getInfo({ data: { sessionDate: r.sessionDate, investment: (r.investment as WorkshopInvestmentId | undefined) ?? null } })
+      .then(setInfo)
+      .catch(() => setInfo({ vipUrl: null, whatsappNumber: null }));
+  }
+
+  async function chooseInvestment(id: WorkshopInvestmentId) {
+    if (!res || picked) return;
+    setPicked(id);
+    const next = { ...res, investment: id };
+    writeReservation(next);
+    // Espera pela gravação (no máximo 6 s) para a resposta não se perder quando a página abre o grupo.
+    if (res.id) {
+      await Promise.race([
+        saveInvestment({ data: { id: res.id, email: res.email, investment: id } }).catch(() => null),
+        new Promise((done) => setTimeout(done, 6000)),
+      ]);
+    }
+    setRes(next);
+    loadInfo(next);
+    window.scrollTo({ top: 0 });
+  }
 
   // Grupo VIP: contagem de 3 s e abre o grupo.
   useEffect(() => {
@@ -130,6 +158,44 @@ function ConfirmadoPage() {
         <h1 className="mt-8 text-2xl font-extrabold text-white">Não encontrámos a tua reserva</h1>
         <p className="mt-3 max-w-sm text-white/60">Pode ter sido feita noutro navegador. Reserva a tua vaga gratuita em poucos segundos.</p>
         <Link to="/workshop" className="ws-btn mt-7 rounded-2xl px-6 py-4 font-extrabold uppercase tracking-wide">Reservar a minha vaga</Link>
+      </div>
+    );
+  }
+
+  if (needsInvestment(res)) {
+    return (
+      <div className="ws-root relative min-h-screen overflow-x-hidden px-5 pb-16 pt-6">
+        <WorkshopStyles />
+        <div className="ws-glow left-1/2 top-0 h-[420px] w-[420px] -translate-x-1/2" />
+        <div className="relative mx-auto max-w-lg">
+          <div className="flex justify-center"><WsLogo /></div>
+          <p className="mt-7 flex items-center justify-center gap-2 text-center text-sm font-semibold text-white/75">
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#C5A059] text-black"><Check className="h-3 w-3" strokeWidth={3} /></span>
+            Vaga reservada{firstName ? `, ${firstName}` : ""}. Falta só uma resposta.
+          </p>
+          <h1 id="ws-inv-title" className="mt-5 text-center text-[24px] font-extrabold leading-tight text-white sm:text-[28px]">
+            Quanto podes investir para começar o teu <span className="ws-gold-text">negócio online</span>?
+          </h1>
+          <p className="mx-auto mt-3 max-w-sm text-center text-sm text-white/60">O workshop é gratuito. A tua resposta serve para te enviarmos o acesso certo para ti.</p>
+          <div role="group" aria-labelledby="ws-inv-title" className="mt-7 grid gap-3">
+            {WORKSHOP_INVESTMENTS.map((o) => {
+              const on = picked === o.id;
+              return (
+                <button
+                  key={o.id}
+                  type="button"
+                  onClick={() => void chooseInvestment(o.id)}
+                  disabled={!!picked}
+                  aria-pressed={on}
+                  className={`flex min-h-[60px] items-center justify-between gap-3 rounded-2xl border px-5 py-4 text-left text-base font-semibold transition ${on ? "border-[#C5A059] bg-[#C5A059]/15 text-white" : "border-white/12 bg-white/[0.04] text-white/90 hover:border-[#C5A059]/60 disabled:opacity-45"}`}
+                >
+                  {o.label}
+                  {on ? <Loader2 className="h-5 w-5 shrink-0 animate-spin text-[#C5A059]" /> : <span className="h-5 w-5 shrink-0 rounded-full border border-white/30" />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
     );
   }

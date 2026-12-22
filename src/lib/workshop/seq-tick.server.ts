@@ -6,6 +6,9 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { WORKSHOP_SEQ_EMAILS } from "./seq-emails";
+import { ANSWER_WAIT_MS, hasSegmentGroups, resolveLinks, segmentOf } from "./segments";
+import { loadInvestments, loadSegmentLinks } from "./segments.server";
+import { WORKSHOP_REPLAY_URL, WORKSHOP_ROOM_URL } from "./whatsapp-rules";
 
 const FROM = "Victor Muabi <geral@mmclub.pt>";
 const FIRST_SESSION = "2026-12-14";
@@ -16,7 +19,7 @@ const CHECKOUT_CODES = ["4q9e2a65", "8hdsbqe6"];
 const MIN = 60_000;
 const H = 60 * MIN;
 
-type Res = { email: string; full_name: string; session_date: string; session_time: string; session_at: string; created_at: string };
+type Res = { id: string; email: string; full_name: string; session_date: string; session_time: string; session_at: string; created_at: string };
 
 function firstName(full: string | null | undefined): string {
   const f = (full ?? "").trim().split(/\s+/)[0] ?? "";
@@ -51,6 +54,16 @@ export function dueEmail(r: Res, now: number, hasGroup: boolean): string[] {
   return due;
 }
 
+/** Troca a sala e a gravação normais, escritas nos emails, pelas do grupo de investimento da pessoa. */
+export function ownLinks(html: string, l: { roomUrl: string; replayUrl: string }): string {
+  if (l.roomUrl === WORKSHOP_ROOM_URL) return html;
+  const mark = "\u0000replay\u0000";
+  return html
+    .replaceAll(esc(WORKSHOP_REPLAY_URL), mark)
+    .replaceAll(WORKSHOP_ROOM_URL, esc(l.roomUrl))
+    .replaceAll(mark, esc(l.replayUrl));
+}
+
 const OFFER = new Set(["7", "8", "9", "10"]);
 
 export async function runWorkshopSeqTick(opts: { dryRun?: boolean } = {}) {
@@ -58,7 +71,7 @@ export async function runWorkshopSeqTick(opts: { dryRun?: boolean } = {}) {
   const now = Date.now();
   const { data: rows, error } = await supabaseAdmin
     .from("workshop_reservations" as never)
-    .select("email, full_name, session_date, session_time, session_at, created_at")
+    .select("id, email, full_name, session_date, session_time, session_at, created_at")
     .gte("session_date", OFFER_ONLY_SESSION)
     .gte("session_at", new Date(now - 5 * 24 * H).toISOString())
     .lte("created_at", new Date(now).toISOString())
@@ -75,6 +88,10 @@ export async function runWorkshopSeqTick(opts: { dryRun?: boolean } = {}) {
     groups.set(d, typeof data === "string" && data ? data : null);
   }
 
+  // Links próprios de cada grupo de investimento (sem respostas ou sem links, tudo fica como antes)
+  const segLinks = await loadSegmentLinks();
+  const investments = segLinks.length ? await loadInvestments(list.map((r) => r.id)) : new Map<string, string>();
+
   // Quem já comprou (link MMpay da oferta)
   const buyers = new Set<string>();
   const { data: links } = await supabaseAdmin.from("mmpay_links").select("id").in("code", CHECKOUT_CODES);
@@ -85,13 +102,17 @@ export async function runWorkshopSeqTick(opts: { dryRun?: boolean } = {}) {
   }
 
   // Candidatos (uma vez por email + tipo)
-  type Job = { key: string; to: string; ref: string; kind: string; vars: Record<string, string> };
+  type Job = { key: string; to: string; ref: string; kind: string; vars: Record<string, string>; roomUrl: string; replayUrl: string };
   const jobs = new Map<string, Job>();
   for (const r of list) {
     const to = (r.email ?? "").trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) continue;
-    const group = groups.get(r.session_date) ?? null;
+    const own = resolveLinks(segLinks, segmentOf(investments.get(r.id)), r.session_date);
+    const group = own.groupUrl ?? groups.get(r.session_date) ?? null;
+    // O email 1 leva o link do grupo: espera uns minutos pela resposta, se houver grupos por investimento.
+    const waiting = !investments.has(r.id) && now < new Date(r.created_at).getTime() + ANSWER_WAIT_MS && hasSegmentGroups(segLinks, r.session_date);
     for (const n of dueEmail(r, now, !!group)) {
+      if (waiting && (n === "1" || n === "1b")) continue;
       if (r.session_date < FIRST_SESSION && !OFFER.has(n)) continue;
       if (OFFER.has(n) && buyers.has(to)) continue;
       const kind = `workshop_seq_${n === "1b" ? "1" : n}`;
@@ -99,7 +120,7 @@ export async function runWorkshopSeqTick(opts: { dryRun?: boolean } = {}) {
       const key = `${kind}|${ref}|${to}`;
       if (jobs.has(key)) continue;
       jobs.set(key, {
-        key, to, ref, kind,
+        key, to, ref, kind, roomUrl: own.roomUrl, replayUrl: own.replayUrl,
         vars: {
           n,
           primeiro_nome: firstName(r.full_name),
@@ -155,7 +176,7 @@ export async function runWorkshopSeqTick(opts: { dryRun?: boolean } = {}) {
       const t = WORKSHOP_SEQ_EMAILS[j.vars.n];
       const fill = (s: string, html: boolean) =>
         s.replace(/\{(primeiro_nome|data_sessao|horario_sessao|link_grupo_vip)\}/g, (_, k: string) => (html ? esc(j.vars[k]) : j.vars[k]));
-      return { from: FROM, to: [j.to], reply_to: "geral@mmclub.pt", subject: fill(t.subject, false), html: fill(t.html, true) };
+      return { from: FROM, to: [j.to], reply_to: "geral@mmclub.pt", subject: fill(t.subject, false), html: fill(ownLinks(t.html, j), true) };
     });
     const res = await fetch("https://api.resend.com/emails/batch", {
       method: "POST",

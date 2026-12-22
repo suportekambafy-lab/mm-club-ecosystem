@@ -114,6 +114,11 @@ export type MessageContext = {
   sessionAt: string;
   /** Link do Grupo VIP da sessão, se houver. */
   groupUrl: string | null;
+  /** Sala e gravação do grupo de investimento da pessoa; sem isto, as normais. */
+  roomUrl?: string;
+  replayUrl?: string;
+  /** Só quando o grupo de WhatsApp é próprio do grupo de investimento (escolhe o link curto dos SMS). */
+  groupSegment?: "a" | "b" | "c" | null;
 };
 
 /** Texto livre (janela de 24 h aberta: sem custo de template). */
@@ -131,9 +136,9 @@ export function freeformText(kind: WaKind, c: MessageContext): string {
     case "prep_3h":
       return `${nome ? `${nome}, f` : "F"}altam 3 horas! ⏰\n\nHoje às ${lisboa} (Lisboa) / ${brasilia} (Brasília) começa o Workshop Marca Milionária.\n\nReserva 90 minutos, prepara um caderno e fones. Mesmo antes de começar mando-te aqui o link da sala.`;
     case "live":
-      return `🔴 ${nome ? `${nome}, c` : "C"}omeçámos!\n\nO Workshop Marca Milionária está ao vivo agora.\n\nEntra aqui:\n${WORKSHOP_ROOM_URL}\n\nRecomendo entrares desde o início para não perderes a base do método. Vejo-te lá 🚀`;
+      return `🔴 ${nome ? `${nome}, c` : "C"}omeçámos!\n\nO Workshop Marca Milionária está ao vivo agora.\n\nEntra aqui:\n${c.roomUrl ?? WORKSHOP_ROOM_URL}\n\nRecomendo entrares desde o início para não perderes a base do método. Vejo-te lá 🚀`;
     case "recovery_d0":
-      return `${ola}! Obrigado por te teres inscrito no Workshop Marca Milionária.\n\nSe não conseguiste ver tudo, a gravação está aqui:\n${WORKSHOP_REPLAY_URL}\n\nAs vagas para o programa estão abertas, com os bónus de início:\n${WORKSHOP_CHECKOUT_URL}`;
+      return `${ola}! Obrigado por te teres inscrito no Workshop Marca Milionária.\n\nSe não conseguiste ver tudo, a gravação está aqui:\n${c.replayUrl ?? WORKSHOP_REPLAY_URL}\n\nAs vagas para o programa estão abertas, com os bónus de início:\n${WORKSHOP_CHECKOUT_URL}`;
     case "recovery_d1":
       return `${ola}! Ontem mostrei no workshop como criar a tua loja do zero.\n\nSe tens alguma dúvida antes de entrares no programa, responde aqui que eu ou a minha equipa respondemos.\n\nPara garantires a tua vaga:\n${WORKSHOP_CHECKOUT_URL}`;
   }
@@ -175,9 +180,11 @@ export function buildTemplate(kind: WaKind, c: MessageContext, o: TemplateOption
     case "prep_3h":
       return { ...base, components: [{ type: "body", parameters: [text(nome)] }] };
     case "live":
+      // O link da sala está escrito no template aprovado na Meta: não dá para o trocar por pessoa.
+      if (c.roomUrl && c.roomUrl !== WORKSHOP_ROOM_URL) return { error: "Este grupo tem uma sala própria e o template da Meta tem o link normal" };
       return { ...base, components: [{ type: "header", parameters: [text(nome)] }] };
     case "recovery_d0":
-      return { ...base, components: [{ type: "body", parameters: [text(nome), text(WORKSHOP_REPLAY_URL)] }] };
+      return { ...base, components: [{ type: "body", parameters: [text(nome), text(c.replayUrl ?? WORKSHOP_REPLAY_URL)] }] };
     case "recovery_d1":
       if (!o.recoveryD1ImageUrl) return { error: "Falta a imagem do cabeçalho (WHATSAPP_RECOVERY_D1_IMAGE_URL na Vercel)" };
       return { ...base, components: [{ type: "header", parameters: [{ type: "image", image: { link: o.recoveryD1ImageUrl } }] }, { type: "body", parameters: [text(nome)] }] };

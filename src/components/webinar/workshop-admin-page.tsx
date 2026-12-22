@@ -19,12 +19,15 @@ import {
   adminSaveWorkshopSettings,
   adminWorkshopOverview,
 } from "@/lib/workshop/workshop.functions";
+import { WORKSHOP_INVESTMENTS, WORKSHOP_SEGMENTS, segmentOf } from "@/lib/workshop/segments";
+import { WorkshopSegmentLinks } from "./workshop-segment-links";
 import { WORKSHOP_GOALS, dateForTag, lisbonToday, sessionDayMonth, workshopSessionFor } from "@/lib/workshop/session";
 
 const WEEKDAY = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 const weekday = (iso: string) => WEEKDAY[new Date(`${iso}T12:00:00Z`).getUTCDay()];
 const toIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
+const investmentLabel = (id: string | null | undefined) => WORKSHOP_INVESTMENTS.find((i) => i.id === id)?.label ?? "—";
 const goalLabel = (id: string | null) => WORKSHOP_GOALS.find((g) => g.id === id)?.label ?? "—";
 
 function addDays(date: string, n: number) {
@@ -46,6 +49,7 @@ export function WorkshopAdminPage() {
   const [att, setAtt] = useState<"all" | "yes" | "no">("all");
   const [pay, setPay] = useState<"all" | "yes" | "no">("all");
   const [goalF, setGoalF] = useState<string>("all");
+  const [segF, setSegF] = useState<string>("all");
   const q = useQuery({ queryKey: ["workshop-admin", day], queryFn: () => overview({ data: { sessionDate: day || null } }) });
 
   const [gDate, setGDate] = useState(next);
@@ -90,7 +94,9 @@ export function WorkshopAdminPage() {
   const shown = useMemo(() => rows.filter((r) =>
     (att === "all" || (att === "yes" ? !!r.attended_at : !r.attended_at)) &&
     (pay === "all" || (pay === "yes" ? !!r.paid_at : !r.paid_at)) &&
-    (goalF === "all" || (r.goal ?? "") === goalF)), [rows, att, pay, goalF]);
+    (segF === "all" || (segmentOf(r.investment) ?? "") === segF) &&
+    (goalF === "all" || (r.goal ?? "") === goalF)), [rows, att, pay, goalF, segF]);
+  const segCount = (id: string) => rows.filter((r) => (segmentOf(r.investment) ?? "") === id).length;
   const today = lisbonToday();
   // Da sessão mais próxima (hoje/amanhã) para a mais distante; as que já passaram ficam no fim.
   const groups = useMemo(() => {
@@ -190,13 +196,15 @@ export function WorkshopAdminPage() {
         </section>
       </div>
 
+      {q.data && <WorkshopSegmentLinks links={q.data.segmentLinks} missing={q.data.segmentsMissing} nextDate={next} onSaved={refresh} />}
+
       <section className="rounded-2xl border border-border bg-card">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-5">
           <div>
             <h2 className="font-semibold">Reservas {day ? `da sessão de ${sessionDayMonth(day)}` : "(todas, últimas 500)"}</h2>
             <p className="text-sm text-muted-foreground">{q.isLoading ? "A carregar…" : `${rows.length} reserva${rows.length === 1 ? "" : "s"} · ${attendedCount} participa${attendedCount === 1 ? "ou" : "ram"} na live · ${paidCount} paga${paidCount === 1 ? "" : "ram"}${shown.length !== rows.length ? ` · a mostrar ${shown.length}` : ""}`}{byGoal.size ? ` · ${WORKSHOP_GOALS.map((g) => `${g.label}: ${byGoal.get(g.id) ?? 0}`).join(" · ")}` : ""}</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Input type="date" value={day} onChange={(e) => setDay(e.target.value)} className="w-44" />
             <Button variant="ghost" onClick={() => setDay("")}>Todas</Button>
             <select value={att} onChange={(e) => setAtt(e.target.value as typeof att)} aria-label="Presença" className="h-10 rounded-md border border-input bg-background px-3 text-sm">
@@ -209,6 +217,11 @@ export function WorkshopAdminPage() {
               <option value="yes">Pagou ({paidCount})</option>
               <option value="no">Não pagou ({rows.length - paidCount})</option>
             </select>
+            <select value={segF} onChange={(e) => setSegF(e.target.value)} aria-label="Investimento" className="h-10 rounded-md border border-input bg-background px-3 text-sm">
+              <option value="all">Investimento: todos</option>
+              {WORKSHOP_SEGMENTS.map((s) => <option key={s.id} value={s.id}>{s.label} ({segCount(s.id)})</option>)}
+              <option value="">Sem resposta ({segCount("")})</option>
+            </select>
             <select value={goalF} onChange={(e) => setGoalF(e.target.value)} aria-label="Objetivo" className="h-10 rounded-md border border-input bg-background px-3 text-sm">
               <option value="all">Objetivo: todos</option>
               {WORKSHOP_GOALS.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
@@ -219,7 +232,7 @@ export function WorkshopAdminPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
-              <tr><th className="px-4 py-2.5">Nome</th><th className="px-4 py-2.5">WhatsApp</th><th className="px-4 py-2.5">Email</th><th className="px-4 py-2.5">Sessão</th><th className="px-4 py-2.5">Objetivo</th><th className="px-4 py-2.5">Origem</th><th className="px-4 py-2.5">Inscrição</th></tr>
+              <tr><th className="px-4 py-2.5">Nome</th><th className="px-4 py-2.5">WhatsApp</th><th className="px-4 py-2.5">Email</th><th className="px-4 py-2.5">Sessão</th><th className="px-4 py-2.5">Investimento</th><th className="px-4 py-2.5">Objetivo</th><th className="px-4 py-2.5">Origem</th><th className="px-4 py-2.5">Inscrição</th></tr>
             </thead>
             <tbody className="divide-y divide-border">
               {shown.map((r) => (
@@ -242,12 +255,13 @@ export function WorkshopAdminPage() {
                   <td className="whitespace-nowrap px-4 py-2.5"><a className="text-primary hover:underline" href={`https://wa.me/${r.phone.replace(/\D/g, "")}`} target="_blank" rel="noreferrer">{r.phone}</a></td>
                   <td className="px-4 py-2.5">{r.email}</td>
                   <td className="whitespace-nowrap px-4 py-2.5">{sessionDayMonth(r.session_date)} {r.session_time}</td>
+                  <td className="whitespace-nowrap px-4 py-2.5">{investmentLabel(r.investment)}</td>
                   <td className="px-4 py-2.5">{goalLabel(r.goal)}</td>
                   <td className="px-4 py-2.5 text-muted-foreground">{[r.utm_source, r.utm_campaign].filter(Boolean).join(" · ") || "—"}</td>
                   <td className="whitespace-nowrap px-4 py-2.5 text-muted-foreground">{new Date(r.created_at).toLocaleString("pt-PT", { timeZone: "Europe/Lisbon", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
                 </tr>
               ))}
-              {!q.isLoading && !shown.length && <tr><td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">{rows.length ? "Ninguém com estes filtros." : "Ainda sem reservas."}</td></tr>}
+              {!q.isLoading && !shown.length && <tr><td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">{rows.length ? "Ninguém com estes filtros." : "Ainda sem reservas."}</td></tr>}
             </tbody>
           </table>
         </div>

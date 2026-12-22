@@ -131,6 +131,8 @@ export type StoredWorkshopReservation = {
   sessionStartsAt: string;
   createdAt: string;
   goal?: WorkshopGoalId | null;
+  /** Quanto quer investir (id de WORKSHOP_INVESTMENTS, em segments.ts). */
+  investment?: string | null;
 };
 
 /** Normaliza para "+351912345678" (só "+" e algarismos). */

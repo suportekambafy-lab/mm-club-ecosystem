@@ -22,6 +22,8 @@ import {
   sendDeadline, senderFor, windowOpen, type MessageContext, type TemplatePayload, type WaKind,
 } from "./whatsapp-rules";
 import { samePhone } from "./attendance";
+import { resolveLinks, segmentOf, type SegmentLinkRow } from "./segments";
+import { loadInvestments, loadSegmentLinks } from "./segments.server";
 import { sessionDayMonth } from "./session";
 
 const db = supabaseAdmin as any;
@@ -89,6 +91,18 @@ export type Reservation = {
   whatsapp_window_expires_at: string | null; purchased: boolean; messages_paused: boolean;
 };
 export const RES_COLS = "id, full_name, email, phone, session_date, session_at, created_at, whatsapp_window_expires_at, purchased, messages_paused";
+
+/** Dados de uma mensagem, com os links do grupo de investimento da pessoa (ou os normais). */
+export async function contextFor(
+  r: Reservation, segLinks: SegmentLinkRow[], investments: Map<string, string>, cache?: Map<string, string | null>,
+): Promise<MessageContext> {
+  const segment = segmentOf(investments.get(r.id));
+  const own = resolveLinks(segLinks, segment, r.session_date);
+  return {
+    fullName: r.full_name, sessionAt: r.session_at, roomUrl: own.roomUrl, replayUrl: own.replayUrl,
+    groupUrl: own.groupUrl ?? (await groupUrlFor(r.session_date, cache)), groupSegment: own.groupUrl ? segment : null,
+  };
+}
 
 /** Agenda as mensagens de uma inscrição (chamado logo após gravar a reserva). Nunca duplica. */
 export async function scheduleWorkshopWhatsapp(reservationId: string, cache?: Map<string, string | null>): Promise<{ ok: boolean; queued: number; error?: string }> {
@@ -213,6 +227,7 @@ export async function runWhatsappDispatch() {
   const byId = new Map(((resRows ?? []) as Reservation[]).map((r) => [r.id, r]));
   const needsBuyerCheck = [...byId.values()].filter((r) => msgs.some((m) => m.reservation_id === r.id && RECOVERY_KINDS.has(m.kind)));
   const buyers = await findBuyers(needsBuyerCheck);
+  const [segLinks, investments] = await Promise.all([loadSegmentLinks(), loadInvestments([...byId.keys()])]);
 
   const counts = { sent: 0, failed: 0, retry: 0, skipped: 0, cancelled: 0 };
   const queue = [...msgs];
@@ -223,7 +238,7 @@ export async function runWhatsappDispatch() {
       if (RECOVERY_KINDS.has(m.kind) && (r.purchased || buyers.has(r.id))) { await update(m.id, { status: "cancelled", error: "Já comprou" }); counts.cancelled++; continue; }
       if (r.messages_paused) { await update(m.id, { status: "skipped", error: "Mensagens em pausa para esta pessoa" }); counts.skipped++; continue; }
       if (now > sendDeadline(m.kind, m.scheduled_for, r.session_at)) { await update(m.id, { status: "skipped", error: "Expirou (passou a hora de enviar)" }); counts.skipped++; continue; }
-      const ctx: MessageContext = { fullName: r.full_name, sessionAt: r.session_at, groupUrl: await groupUrlFor(r.session_date, groups) };
+      const ctx = await contextFor(r, segLinks, investments, groups);
       counts[await deliver(m, r, ctx, Date.now())]++;
     }
   };
@@ -285,13 +300,14 @@ async function handleInbound(toNumberId: string | null, waId: string, at: number
 
   // Boas-vindas ainda por enviar: apanha-a já (só uma execução consegue) e vai em texto livre, sem custo.
   const groups = new Map<string, string | null>();
+  const [segLinks, investments] = await Promise.all([loadSegmentLinks(), loadInvestments(list.map((r) => r.id))]);
   for (const r of list) {
     const { data: claimed } = await db.from("whatsapp_messages")
       .update({ status: "sending", locked_until: new Date(now + 3 * MIN).toISOString(), updated_at: new Date().toISOString() })
       .eq("reservation_id", r.id).eq("kind", "welcome").eq("status", "pending").select("*");
     const m = (claimed ?? [])[0] as MsgRow | undefined;
     if (!m) continue;
-    const ctx: MessageContext = { fullName: r.full_name, sessionAt: r.session_at, groupUrl: await groupUrlFor(r.session_date, groups) };
+    const ctx = await contextFor(r, segLinks, investments, groups);
     await deliver(m, { ...r, whatsapp_window_expires_at: expires }, ctx, Date.now());
   }
 }

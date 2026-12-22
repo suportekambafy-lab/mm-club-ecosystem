@@ -13,7 +13,9 @@ import { RECOVERY_KINDS, WA_KIND_LABEL, sendDeadline, type MessageContext, type 
 import {
   SMS_BATCH_MAX, SMS_MAX_RETRIES, classifySmsError, manualSmsText, parseSmsKinds, planSmsMessages, integraxError, parseBatchIds, parseInvalidIndexes, smsPhone, smsSegments, smsText,
 } from "./sms-rules";
-import { RES_COLS, findBuyers, groupUrlFor, type Reservation } from "./whatsapp.server";
+import { ANSWER_WAIT_MS, hasSegmentGroups, resolveLinks, segmentOf } from "./segments";
+import { loadInvestments, loadSegmentLinks } from "./segments.server";
+import { RES_COLS, contextFor, findBuyers, groupUrlFor, type Reservation } from "./whatsapp.server";
 
 const db = supabaseAdmin as any;
 const MIN = 60_000;
@@ -75,6 +77,11 @@ export async function scheduleWorkshopSms(reservationId: string, cache?: Map<str
   const hasGroup = Boolean(await groupUrlFor(r.session_date, cache));
   const plan = planSmsMessages({ createdAt: r.created_at, sessionAt: r.session_at, sessionDate: r.session_date }, hasGroup, smsConfig().kinds);
   if (!plan.length) return { ok: true, queued: 0 };
+  // Com grupos de WhatsApp por investimento, as boas-vindas esperam pela resposta (saem logo que ela chega).
+  const welcome = plan.find((m) => m.kind === "welcome");
+  if (welcome && hasSegmentGroups(await loadSegmentLinks(), r.session_date) && !(await loadInvestments([r.id])).has(r.id)) {
+    welcome.scheduledFor = new Date(new Date(r.created_at).getTime() + ANSWER_WAIT_MS).toISOString();
+  }
   const rows = plan.map((m) => ({ reservation_id: r.id, phone: r.phone, kind: m.kind, scheduled_for: m.scheduledFor, payload: { has_group: hasGroup } }));
   const ins = await db.from("sms_messages").upsert(rows, { onConflict: "reservation_id,kind", ignoreDuplicates: true });
   if (ins.error) {
@@ -164,6 +171,8 @@ export async function runSmsDispatch() {
   const byId = new Map(((resRows ?? []) as Reservation[]).map((r) => [r.id, r]));
   const buyers = await findBuyers([...byId.values()].filter((r) => msgs.some((m) => m.reservation_id === r.id && RECOVERY_KINDS.has(m.kind))));
 
+  const [segLinks, investments] = await Promise.all([loadSegmentLinks(), loadInvestments([...byId.keys()])]);
+
   const counts = { sent: 0, failed: 0, retry: 0, skipped: 0, cancelled: 0 };
   const ready: Ready[] = [];
   for (const m of msgs) {
@@ -175,7 +184,7 @@ export async function runSmsDispatch() {
     if (now > sendDeadline(m.kind, m.scheduled_for, r.session_at)) { await update(m.id, { status: "skipped", error: "Expirou (passou a hora de enviar)" }); counts.skipped++; continue; }
     const to = smsPhone(r.phone);
     if (!to) { await update(m.id, { status: "failed", error: "Número de telefone inválido" }); counts.failed++; continue; }
-    const ctx: MessageContext = { fullName: r.full_name, sessionAt: r.session_at, groupUrl: await groupUrlFor(r.session_date, groups) };
+    const ctx: MessageContext = await contextFor(r, segLinks, investments, groups);
     const text = smsText(m.kind, ctx);
     if (typeof text !== "string") { await update(m.id, { status: "skipped", error: text.error }); counts.skipped++; continue; }
     ready.push({ m, r, to, text });
@@ -203,6 +212,12 @@ export async function sendSmsTest(phone: string, kind: WaKind, name: string) {
 
 type ManualTarget = { id: string; full_name: string; phone: string };
 
+/** A pessoa respondeu: se as boas-vindas ainda estavam à espera, saem já. */
+export async function releaseWelcomeSms(reservationId: string) {
+  await db.from("sms_messages").update({ scheduled_for: new Date().toISOString() })
+    .eq("reservation_id", reservationId).eq("kind", "welcome").eq("status", "pending").gt("scheduled_for", new Date().toISOString());
+}
+
 /** Inscritos da sessão de hoje (Lisboa) com telefone válido e sem pausa. */
 export async function manualSmsTargets(): Promise<ManualTarget[]> {
   const { lisbonToday } = await import("./session");
@@ -228,11 +243,15 @@ export async function sendManualSms(template: string) {
   const cfg = smsConfig();
   if (!cfg.token || !cfg.from) return { ok: false as const, error: "Faltam INTEGRAX_TOKEN / INTEGRAX_SMS_FROM na Vercel" };
   const targets = await manualSmsTargets();
+  const { lisbonToday } = await import("./session");
+  const today = lisbonToday();
+  const [segLinks, investments] = await Promise.all([loadSegmentLinks(), loadInvestments(targets.map((t) => t.id))]);
+  const roomFor = (id: string) => resolveLinks(segLinks, segmentOf(investments.get(id)), today).roomUrl;
   let sent = 0;
   const errors: string[] = [];
   for (let i = 0; i < targets.length; i += SMS_BATCH_MAX) {
     const chunk = targets.slice(i, i + SMS_BATCH_MAX);
-    const res = await integrax("/send-sms/batch", { from: cfg.from, messages: chunk.map((t) => ({ to: t.phone, message: manualSmsText(template, t.full_name) })) });
+    const res = await integrax("/send-sms/batch", { from: cfg.from, messages: chunk.map((t) => ({ to: t.phone, message: manualSmsText(template, t.full_name, roomFor(t.id)) })) });
     if (res.ok) sent += chunk.length;
     else errors.push(`${res.status || "rede"}: ${res.message}`);
   }

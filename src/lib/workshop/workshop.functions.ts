@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { WORKSHOP_GOALS, isSessionTag, normalizePhone, parseWhatsappGroupUrl, sessionDayMonth, workshopSessionFor } from "./session";
+import { ALL_SESSIONS, INVESTMENT_IDS, parseRoomUrl, resolveLinks, segmentOf, type SegmentLinkRow } from "./segments";
 
 /**
  * Workshop Marca Milionária (/workshop e /workshop/confirmado), pedido do victor a 12/12/2026.
@@ -154,19 +155,47 @@ export const saveWorkshopGoal = createServerFn({ method: "POST" })
     return { ok: !error };
   });
 
+/** Guarda quanto a pessoa quer investir (pergunta logo a seguir à inscrição). Exige id + email da reserva. */
+export const saveWorkshopInvestment = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) =>
+    z.object({ id: z.string().uuid(), email: z.string().trim().toLowerCase().email(), investment: z.enum(INVESTMENT_IDS) }).parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error } = await (supabaseAdmin as any)
+      .from("workshop_reservations")
+      .update({ investment: data.investment, investment_at: new Date().toISOString() })
+      .eq("id", data.id)
+      .eq("email", data.email)
+      .select("id");
+    if (error) console.error("[workshop] investimento não gravado", error.message?.slice(0, 160));
+    if (error || !rows?.length) return { ok: false };
+    try {
+      const { releaseWelcomeSms } = await import("./sms.server");
+      await releaseWelcomeSms(data.id);
+    } catch (err) {
+      console.error("[sms] libertar boas-vindas falhou", (err as Error).message?.slice(0, 160));
+    }
+    return { ok: true };
+  });
+
 export type WorkshopConfirmInfo = { vipUrl: string | null; whatsappNumber: string | null };
 
 /** Grupo VIP ativo para a sessão (tag DD/MM, pela função get_session_group_link) e o WhatsApp privado de reserva. */
 export const getWorkshopConfirmInfo = createServerFn({ method: "GET" })
-  .inputValidator((input: unknown) => z.object({ sessionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).parse(input))
+  .inputValidator((input: unknown) => z.object({ sessionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), investment: z.enum(INVESTMENT_IDS).nullable().optional() }).parse(input))
   .handler(async ({ data }): Promise<WorkshopConfirmInfo> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const db = supabaseAdmin as any;
-    const [link, settings] = await Promise.all([
+    const { loadSegmentLinks } = await import("./segments.server");
+    const segment = segmentOf(data.investment);
+    const [segLinks, link, settings] = await Promise.all([
+      segment ? loadSegmentLinks() : [],
       db.rpc("get_session_group_link", { _session_tag: sessionDayMonth(data.sessionDate) }),
       db.from("workshop_settings").select("whatsapp_number").eq("id", 1).maybeSingle(),
     ]);
-    const url = typeof link.data === "string" ? parseWhatsappGroupUrl(link.data) : null;
+    const own = resolveLinks(segLinks, segment, data.sessionDate).groupUrl;
+    const url = own ?? (typeof link.data === "string" ? parseWhatsappGroupUrl(link.data) : null);
     return { vipUrl: url, whatsappNumber: settings.data?.whatsapp_number ?? null };
   });
 
@@ -208,13 +237,16 @@ export const adminWorkshopOverview = createServerFn({ method: "GET" })
       if (data.sessionDate) q = q.eq("session_date", data.sessionDate);
       return q;
     };
-    // attended_at vem da migração 0050; sem ela a lista continua a funcionar, só sem o badge.
-    const withAttendance = async () => {
-      const r = await listRows(`${baseCols}, attended_at`);
-      return r.error && /attended_at/i.test(r.error.message ?? "") ? listRows(baseCols) : r;
+    // attended_at vem da migração 0050 e investment da 0059; sem elas a lista continua a funcionar, só sem essa parte.
+    const withOptional = async () => {
+      const r = await listRows(`${baseCols}, attended_at, investment`);
+      if (!r.error || !/attended_at|investment/i.test(r.error.message ?? "")) return r;
+      const r2 = await listRows(`${baseCols}, attended_at`);
+      return r2.error && /attended_at/i.test(r2.error.message ?? "") ? listRows(baseCols) : r2;
     };
-    const [rows, groups, settings] = await Promise.all([
-      withAttendance(),
+    const [segLinks, rows, groups, settings] = await Promise.all([
+      db.from("workshop_segment_links").select("segment, session_tag, room_url, group_url").limit(1000),
+      withOptional(),
       db.from("workshop_group_links").select("id, session_tag, invite_url, notes, active, updated_at").limit(400),
       db.from("workshop_settings").select("whatsapp_number, seats_per_session").eq("id", 1).maybeSingle(),
     ]);
@@ -238,10 +270,12 @@ export const adminWorkshopOverview = createServerFn({ method: "GET" })
     const missing = [rows.error, groups.error, settings.error].some((e) => e && /does not exist|schema cache/i.test(e.message ?? ""));
     return {
       tablesMissing: missing,
+      segmentsMissing: Boolean(segLinks.error),
+      segmentLinks: (segLinks.data ?? []) as SegmentLinkRow[],
       reservations: ((rows.data ?? []) as Array<{ id: string }>).map((r) => ({ ...r, paid_at: paidBy.get(r.id)?.at ?? null, paid_cents: paidBy.get(r.id)?.cents ?? null })) as Array<{
         id: string; full_name: string; email: string; phone: string; session_date: string; session_time: string;
         goal: string | null; utm_source: string | null; utm_campaign: string | null; created_at: string;
-        attended_at?: string | null; paid_at: string | null; paid_cents: number | null;
+        attended_at?: string | null; investment?: string | null; paid_at: string | null; paid_cents: number | null;
       }>,
       groups: (groups.data ?? []) as Array<{ id: string; session_tag: string; invite_url: string; notes: string | null; active: boolean; updated_at: string }>,
       settings: { whatsappNumber: settings.data?.whatsapp_number ?? "", seatsPerSession: Number(settings.data?.seats_per_session ?? 100) },
@@ -266,6 +300,30 @@ export const adminSaveGroupLink = createServerFn({ method: "POST" })
       { onConflict: "session_tag" },
     );
     if (error) throw new Error("Não foi possível guardar o link.");
+    return { ok: true };
+  });
+
+/** Links de um grupo de investimento, para uma sessão (DD/MM) ou para todas ("*"). Os dois vazios = apaga. */
+export const adminSaveSegmentLinks = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ segment: z.enum(["a", "b", "c"]), sessionTag: z.union([z.literal(ALL_SESSIONS), tagSchema]), roomUrl: z.string().max(300), groupUrl: z.string().max(300) }).parse(input),
+  )
+  .handler(async ({ context, data }) => {
+    await assertAdmin(context as any);
+    const room = data.roomUrl.trim() ? parseRoomUrl(data.roomUrl) : null;
+    if (data.roomUrl.trim() && !room) throw new Error("O link da live tem de começar por https:// e ter no máximo 100 caracteres.");
+    const group = data.groupUrl.trim() ? parseWhatsappGroupUrl(data.groupUrl) : null;
+    if (data.groupUrl.trim() && !group) throw new Error("O link do grupo tem de começar por https://chat.whatsapp.com/");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const table = (supabaseAdmin as any).from("workshop_segment_links");
+    const { error } = !room && !group
+      ? await table.delete().eq("segment", data.segment).eq("session_tag", data.sessionTag)
+      : await table.upsert(
+          { segment: data.segment, session_tag: data.sessionTag, room_url: room, group_url: group, updated_at: new Date().toISOString() },
+          { onConflict: "segment,session_tag" },
+        );
+    if (error) throw new Error("Não foi possível guardar os links.");
     return { ok: true };
   });
 

@@ -85,8 +85,8 @@ function gsmLength(text: string): number {
 }
 
 /** Link curto no mmclub.pt que redireciona para o grupo da sessão (a operadora bloqueava chat.whatsapp.com nos SMS). */
-export function groupRedirectUrl(sessionAt: string): string {
-  return `https://mmclub.pt/api/public/g/${dayMonth(sessionAt).replace("/", "")}`;
+export function groupRedirectUrl(sessionAt: string, segment?: "a" | "b" | "c" | null): string {
+  return `https://mmclub.pt/api/public/g/${dayMonth(sessionAt).replace("/", "")}${segment ?? ""}`;
 }
 
 /** Link do grupo sem "?mode=…" e afins (o convite funciona só com o código). */
@@ -112,11 +112,13 @@ export function smsText(kind: WaKind, c: MessageContext): string | { error: stri
   const lisboa = hourIn(c.sessionAt, "Europe/Lisbon");
   const brasilia = hourIn(c.sessionAt, "America/Sao_Paulo");
   const dia = dayMonth(c.sessionAt);
+  const room = c.roomUrl ?? WORKSHOP_ROOM_URL;
+  const replay = c.replayUrl ?? WORKSHOP_REPLAY_URL;
   switch (kind) {
     case "welcome": {
       // Texto pedido pelo victor (20/12 20:41): boas-vindas, dia e hora da sessão e link do grupo.
-      const link = c.groupUrl ? groupRedirectUrl(c.sessionAt) : null;
-      const g = link ? ` Entra no grupo: ${link}` : ` Sala: ${WORKSHOP_ROOM_URL}`;
+      const link = c.groupUrl ? groupRedirectUrl(c.sessionAt, c.groupSegment) : null;
+      const g = link ? ` Entra no grupo: ${link}` : ` Sala: ${room}`;
       return fit([
         `MM Club: Bem-vindo(a) ao Workshop Marca Milionária! A tua sessão é dia ${dia} às ${lisboa} (Lisboa).${g}`,
         `MM Club: Bem-vindo(a) ao Workshop Marca Milionária! Sessão: ${dia} às ${lisboa}.${g}`,
@@ -127,8 +129,8 @@ export function smsText(kind: WaKind, c: MessageContext): string | { error: stri
     case "grupo_lembrete":
       if (!c.groupUrl) return { error: "Sem link do Grupo VIP para esta sessão" };
       return fit([
-        `MM Club: ${n}já entraste no Grupo VIP do workshop? O link da aula sai lá primeiro: ${groupRedirectUrl(c.sessionAt)}`,
-        `MM Club: entra no Grupo VIP do workshop: ${groupRedirectUrl(c.sessionAt)}`,
+        `MM Club: ${n}já entraste no Grupo VIP do workshop? O link da aula sai lá primeiro: ${groupRedirectUrl(c.sessionAt, c.groupSegment)}`,
+        `MM Club: entra no Grupo VIP do workshop: ${groupRedirectUrl(c.sessionAt, c.groupSegment)}`,
       ]);
     case "prep_3h":
       return fit([
@@ -137,13 +139,14 @@ export function smsText(kind: WaKind, c: MessageContext): string | { error: stri
       ]);
     case "live":
       return fit([
-        `MM Club: ${n}estamos AO VIVO! Entra agora no Workshop Marca Milionária: ${WORKSHOP_ROOM_URL}`,
-        `MM Club: estamos AO VIVO! Entra agora: ${WORKSHOP_ROOM_URL}`,
+        `MM Club: ${n}estamos AO VIVO! Entra agora no Workshop Marca Milionária: ${room}`,
+        `MM Club: estamos AO VIVO! Entra agora: ${room}`,
       ]);
     case "recovery_d0":
       return fit([
-        `MM Club: ${n}a gravação do workshop: ${WORKSHOP_REPLAY_URL} Vagas abertas: ${WORKSHOP_CHECKOUT_URL}`,
-        `MM Club: gravação: ${WORKSHOP_REPLAY_URL} Vagas: ${WORKSHOP_CHECKOUT_URL}`,
+        `MM Club: ${n}a gravação do workshop: ${replay} Vagas abertas: ${WORKSHOP_CHECKOUT_URL}`,
+        `MM Club: gravação: ${replay} Vagas: ${WORKSHOP_CHECKOUT_URL}`,
+        `MM Club: gravação: ${replay}`,
       ]);
     case "recovery_d1":
       return fit([
@@ -210,7 +213,13 @@ export const SMS_MANUAL_PRESETS = [
 ] as const;
 
 /** Troca {nome} e deixa o texto em GSM-7 e em 160 caracteres (sem o nome se não couber). */
-export function manualSmsText(template: string, fullName: string): string {
+export function manualSmsText(template: string, fullName: string, roomUrl: string = WORKSHOP_ROOM_URL): string {
+  if (roomUrl !== WORKSHOP_ROOM_URL && template.includes(WORKSHOP_ROOM_URL)) {
+    const own = template.replaceAll(WORKSHOP_ROOM_URL, roomUrl);
+    const text = manualSmsText(own, fullName);
+    // Uma sala com link comprido pode passar dos 160: antes duas partes do que um link cortado.
+    return text.includes(roomUrl) ? text : toGsm7(own.replace(/\{nome\},?\s*/g, ""));
+  }
   const nome = firstName(fullName).slice(0, 14);
   const withName = toGsm7(template.replace(/\{nome\},?\s*/g, nome ? `${nome}, ` : ""));
   if (gsmLength(withName) <= SMS_MAX_CHARS) return withName;
