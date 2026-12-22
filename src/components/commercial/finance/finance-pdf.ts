@@ -26,8 +26,13 @@ const percent = (bp: number) =>
   `${(bp / 100).toLocaleString("pt-PT", { maximumFractionDigits: 2 })}%`;
 
 type Sales = Record<string, SaleDetail>;
+/** Do mês, só o que o PDF usa: o Financeiro de cada pessoa não traz o resto. */
+export type PdfMonth = Pick<
+  FinanceMonth,
+  "monthKey" | "rate" | "rows" | "bonuses" | "team" | "costs" | "inflow"
+>;
 export async function financePdf(
-  d: FinanceMonth,
+  d: PdfMonth,
   personId?: string,
   sales: Sales = {},
 ): Promise<Uint8Array> {
@@ -460,7 +465,7 @@ export async function financePdf(
   return doc.save();
 }
 
-export async function downloadFinancePdf(d: FinanceMonth, personId?: string, sales?: Sales) {
+export async function downloadFinancePdf(d: PdfMonth, personId?: string, sales?: Sales) {
   const bytes = await financePdf(d, personId, sales);
   const who = (d.rows.find((r) => r.id === personId)?.name ?? "")
     .normalize("NFD")

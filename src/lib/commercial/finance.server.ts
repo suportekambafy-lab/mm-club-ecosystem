@@ -37,6 +37,8 @@ import {
   type Salary,
 } from "./finance-rules";
 
+import type { Payout, Receipt } from "./payout-rules";
+
 const db = supabaseAdmin as any;
 export { notReady };
 
@@ -506,7 +508,8 @@ export type PayRow = PayParts & {
   changedCents: number;
 };
 
-export async function buildMonth(monthKey: string) {
+/** `onlyFor`: as contas são para essa pessoa ver, por isso não se lê o que é só da empresa. */
+export async function buildMonth(monthKey: string, opts: { onlyFor?: string } = {}) {
   const terms = await loadCommissionTerms();
   // Vendas de outros meses que se pagam neste.
   const otherMonths = [
@@ -516,13 +519,16 @@ export async function buildMonth(monthKey: string) {
         .map((o) => o.sourceMonth),
     ),
   ];
-  const [money, others, due, costs, tables, rate] = await Promise.all([
+  const [money, others, due, costs, tables, rate, payouts] = await Promise.all([
     loadMonthMoney(monthKey, terms),
     Promise.all(otherMonths.map((m) => loadMonthMoney(m, terms))),
-    loadDue(),
-    loadCosts(),
+    opts.onlyFor ? { overdueCents: 0, upcomingCents: 0 } : loadDue(),
+    opts.onlyFor ? { ready: true, costs: [] } : loadCosts(),
     loadTeamTables(monthKey),
     loadRates(),
+    opts.onlyFor
+      ? { ready: true, payouts: {} as Record<string, Payout>, receipts: [] }
+      : import("./payout.server").then((m) => m.loadPayouts({ monthKey })),
   ]);
   const { sales, charges, rules } = money;
   const all = [money, ...others].flatMap((m) => m.entries);
@@ -667,6 +673,15 @@ export async function buildMonth(monthKey: string) {
     salaries: tables.salaries,
     bonuses: tables.bonuses,
     costs: costs.costs,
+    /** Como cada pessoa quer receber, preenchido por ela, e os comprovativos deste mês. */
+    payoutsReady: payouts.ready,
+    payouts: payouts.payouts,
+    receipts: Object.fromEntries(
+      payouts.receipts.map((r): [string, Receipt] => [
+        r.user_id,
+        { name: r.name, uploadedAt: r.uploadedAt, url: r.url },
+      ]),
+    ),
   };
 }
 

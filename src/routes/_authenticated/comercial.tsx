@@ -88,6 +88,7 @@ function CommercialLayout() {
       ...item("equipa", "/comercial/equipa", "Equipa", UsersRound),
       ...item("metas", "/comercial/metas", "Metas e recordes", Trophy),
       ...item("materiais", "/comercial/materiais", "Materiais", BookOpen),
+      ...item("meufinanceiro", "/comercial/meu-financeiro", "Financeiro", Landmark),
     ] },
     { title: "FUNDADORES", items: [...item("financeiro", "/comercial/financeiro", "Financeiro", Landmark), ...item("configuracoes", "/comercial/configuracoes", "Configurações", Settings2)] },
     { title: "MM CLUB", items: [...item("candidaturas", "/comercial/candidaturas", "Candidaturas", UserPlus), ...item("recuperacao", "/comercial/recuperacao", "Recuperar checkouts", ShoppingCart)] },

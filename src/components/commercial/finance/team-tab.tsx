@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { StaffAvatar } from "@/components/commercial/staff-avatar";
 import { describeRule, parsePercent, type CommissionRule } from "@/lib/commercial/commission-rules";
-import { weekendBp } from "@/lib/commercial/commission-terms";
+import { EDA_ID, weekendBp } from "@/lib/commercial/commission-terms";
 import {
   deleteCommissionPeriod,
   listCommissions,
@@ -28,6 +28,7 @@ import {
   saveTotalCommission,
   unmarkTeamPaid,
 } from "@/lib/commercial/finance.functions";
+import { PAYOUT_INFO } from "@/lib/commercial/payout-rules";
 import { SCALE_BANDS, lastDayOfMonth, shiftMonth } from "@/lib/commercial/finance-rules";
 import { parseEuros } from "@/lib/commercial/register-sale-rules";
 import { cn } from "@/lib/utils";
@@ -49,6 +50,7 @@ import {
   monthLabel,
   type FinanceMonth,
 } from "./ui";
+import { PayoutBox, ReceiptDialog, ReceiptInput, ReceiptLink, sendReceipt } from "./payout";
 import { useFinanceAction } from "./use-finance-action";
 
 type Row = FinanceMonth["rows"][number];
@@ -111,6 +113,8 @@ export function TeamTab({
   // Lê-se dos dados atuais, para a lista mudar logo depois de se ajustar uma venda.
   const detail = d.rows.find((r) => r.id === detailId) ?? null;
   const [confirm, setConfirm] = useState<Row | null>(null);
+  const [receipt, setReceipt] = useState<File | null>(null);
+  const [receiptFor, setReceiptFor] = useState<Row | null>(null);
   const month = monthLabel(d.monthKey);
   const paid = d.rows.filter((r) => r.paidAt).length;
   const sums = d.rows.reduce(
@@ -138,14 +142,21 @@ export function TeamTab({
     if (!confirm) return;
     const undo = Boolean(confirm.paidAt);
     const data = { monthKey: d.monthKey, userId: confirm.id };
-    await run(
+    const done = await run(
       () =>
         undo
           ? unmarkTeamPaid({ data })
           : markTeamPaid({ data: { ...data, expectedCents: confirm.totalCents } }),
       undo ? "Pagamento anulado." : `${confirm.name} ficou como pago.`,
     );
+    // Se só o comprovativo falhar, o pagamento fica marcado e junta-se depois, na linha da pessoa.
+    if (done && !undo && receipt)
+      await run(() => sendReceipt(receipt, data), "Comprovativo guardado.");
+    closeConfirm();
+  }
+  function closeConfirm() {
     setConfirm(null);
+    setReceipt(null);
   }
 
   return (
@@ -316,6 +327,28 @@ export function TeamTab({
                         <Check /> Marcar como pago
                       </Button>
                     )}
+                    {d.payoutsReady && r.paidAt && (
+                      <div className="mt-1.5 flex justify-end gap-1.5">
+                        {d.receipts[r.id]?.url && (
+                          <ReceiptLink url={d.receipts[r.id].url!} className={PILL} />
+                        )}
+                        <button
+                          type="button"
+                          className={PILL}
+                          disabled={busy}
+                          onClick={() => setReceiptFor(r)}
+                        >
+                          {d.receipts[r.id] ? "Trocar" : "Adicionar comprovativo"}
+                        </button>
+                      </div>
+                    )}
+                    {d.payoutsReady && !r.paidAt && r.id !== EDA_ID && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {d.payouts[r.id]
+                          ? PAYOUT_INFO[d.payouts[r.id].method].label
+                          : "Sem dados para pagar"}
+                      </p>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -453,6 +486,14 @@ export function TeamTab({
           </DialogContent>
         </Dialog>
       )}
+      {receiptFor && (
+        <ReceiptDialog
+          person={receiptFor}
+          monthKey={d.monthKey}
+          replacing={Boolean(d.receipts[receiptFor.id])}
+          onClose={() => setReceiptFor(null)}
+        />
+      )}
       {entry && <EntryDialog entry={entry} onClose={() => setEntry(null)} />}
       {salaryFor && <SalaryDialog d={d} row={salaryFor} onClose={() => setSalaryFor(null)} />}
       {rateFor && (
@@ -461,7 +502,7 @@ export function TeamTab({
       {confirm && (
         <FormDialog
           busy={busy}
-          onClose={() => setConfirm(null)}
+          onClose={closeConfirm}
           onSubmit={confirmPaid}
           submit={confirm.paidAt ? "Anular pagamento" : "Marcar como pago"}
           title={
@@ -474,7 +515,23 @@ export function TeamTab({
               ? "Volta a ficar por pagar, com as contas e a cotação de hoje."
               : `${cash(confirm.totalCents)} de ${month.toLocaleLowerCase("pt")}. Fica gravado com a cotação de hoje. Isto só regista: não faz nenhuma transferência.`
           }
-        />
+        >
+          {d.payoutsReady && !confirm.paidAt && (
+            <>
+              {d.payouts[confirm.id] ? (
+                <PayoutBox payout={d.payouts[confirm.id]} amount={cash(confirm.totalCents)} />
+              ) : (
+                confirm.id !== EDA_ID && (
+                  <p className="rounded-xl bg-muted px-3.5 py-3 text-sm">
+                    {confirm.name} ainda não disse como quer receber. Preenche-se em Financeiro, no
+                    menu do Comercial dessa pessoa.
+                  </p>
+                )
+              )}
+              <ReceiptInput file={receipt} onChange={setReceipt} />
+            </>
+          )}
+        </FormDialog>
       )}
     </div>
   );

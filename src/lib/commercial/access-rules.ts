@@ -11,10 +11,11 @@
  * - Utilizadores (22/12/2026): toda a equipa (SDR, closers e suporte) vê as contas do MM Club e dá acesso quando é preciso.
  *   Alterar o email, corrigir ou eliminar contas continua com o acesso total.
  * - Financeiro (22/12/2026): só os sócios (fundador e Sócio). O gestor comercial recebe por lá, por isso não o vê.
+ * - Financeiro de cada um (22/12/2026): quem não é sócio tem um Financeiro só com os seus pagamentos e os dados para receber.
  * Quem acumula cargos (ex.: SDR e suporte) vê a soma. O servidor confirma cada pedido; isto decide o menu e as páginas.
  */
 export type AccessFlags = { full: boolean; team: boolean; sdr: boolean; closer: boolean; support: boolean; partner?: boolean };
-export type NavKey = "inicio" | "visao" | "leads" | "agenda" | "servicos" | "vendas" | "transacoes" | "pagamentos" | "alunos" | "utilizadores" | "recorrentes" | "equipa" | "metas" | "materiais" | "financeiro" | "configuracoes" | "candidaturas" | "recuperacao";
+export type NavKey = "inicio" | "visao" | "leads" | "agenda" | "servicos" | "vendas" | "transacoes" | "pagamentos" | "alunos" | "utilizadores" | "recorrentes" | "equipa" | "metas" | "materiais" | "financeiro" | "meufinanceiro" | "configuracoes" | "candidaturas" | "recuperacao";
 
 export function canSee(key: NavKey, f: AccessFlags): boolean {
   switch (key) {
@@ -25,12 +26,13 @@ export function canSee(key: NavKey, f: AccessFlags): boolean {
     case "alunos": case "recorrentes": return f.full || f.support;
     // Salários, comissões de todos e custos: só os sócios, nem o gestor comercial (Victor, 22/12/2026).
     case "financeiro": return f.full && Boolean(f.partner);
+    case "meufinanceiro": return (f.full || f.team || f.support) && !(f.full && f.partner);
     default: return f.full;
   }
 }
 
 /** Páginas que o suporte (sem cargo comercial) pode abrir. Tudo o resto volta ao Início. */
-export const SUPPORT_PATHS = ["/comercial", "/comercial/vendas", "/comercial/alunos", "/comercial/utilizadores", "/comercial/recorrentes"];
+export const SUPPORT_PATHS = ["/comercial", "/comercial/vendas", "/comercial/alunos", "/comercial/utilizadores", "/comercial/recorrentes", "/comercial/meu-financeiro"];
 export function blockedForSupport(pathname: string, f: AccessFlags): boolean {
   if (f.full || f.team || !f.support) return false;
   return !SUPPORT_PATHS.includes(pathname.replace(/\/+$/, "") || "/comercial");

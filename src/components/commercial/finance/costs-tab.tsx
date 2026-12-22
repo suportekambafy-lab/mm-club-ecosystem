@@ -40,7 +40,7 @@ const inEur = (c: FixedCost, rates: Rates): number | null => {
     return null;
   }
 };
-export function monthCosts(d: FinanceMonth) {
+export function monthCosts(d: Pick<FinanceMonth, "costs" | "monthKey" | "rate">) {
   const active = d.costs
     .filter((c) => costActiveIn(c, d.monthKey))
     .map((c) => ({ ...c, eur: inEur(c, d.rate.rates) }));

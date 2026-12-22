@@ -112,6 +112,7 @@ import { Route as AuthenticatedComercialEquipaRouteImport } from './routes/_auth
 import { Route as AuthenticatedComercialFinanceiroRouteImport } from './routes/_authenticated/comercial.financeiro'
 import { Route as AuthenticatedComercialMateriaisRouteImport } from './routes/_authenticated/comercial.materiais'
 import { Route as AuthenticatedComercialMetasRouteImport } from './routes/_authenticated/comercial.metas'
+import { Route as AuthenticatedComercialMeuFinanceiroRouteImport } from './routes/_authenticated/comercial.meu-financeiro'
 import { Route as AuthenticatedComercialMmpayRouteImport } from './routes/_authenticated/comercial.mmpay'
 import { Route as AuthenticatedComercialRecorrentesRouteImport } from './routes/_authenticated/comercial.recorrentes'
 import { Route as AuthenticatedComercialRecuperacaoRouteImport } from './routes/_authenticated/comercial.recuperacao'
@@ -741,6 +742,12 @@ const AuthenticatedComercialMetasRoute =
   AuthenticatedComercialMetasRouteImport.update({
     id: '/metas',
     path: '/metas',
+    getParentRoute: () => AuthenticatedComercialRoute,
+  } as any)
+const AuthenticatedComercialMeuFinanceiroRoute =
+  AuthenticatedComercialMeuFinanceiroRouteImport.update({
+    id: '/meu-financeiro',
+    path: '/meu-financeiro',
     getParentRoute: () => AuthenticatedComercialRoute,
   } as any)
 const AuthenticatedComercialMmpayRoute =
@@ -1432,6 +1439,7 @@ export interface FileRoutesByFullPath {
   '/comercial/financeiro': typeof AuthenticatedComercialFinanceiroRoute
   '/comercial/materiais': typeof AuthenticatedComercialMateriaisRoute
   '/comercial/metas': typeof AuthenticatedComercialMetasRoute
+  '/comercial/meu-financeiro': typeof AuthenticatedComercialMeuFinanceiroRoute
   '/comercial/mmpay': typeof AuthenticatedComercialMmpayRoute
   '/comercial/recorrentes': typeof AuthenticatedComercialRecorrentesRoute
   '/comercial/recuperacao': typeof AuthenticatedComercialRecuperacaoRoute
@@ -1627,6 +1635,7 @@ export interface FileRoutesByTo {
   '/comercial/financeiro': typeof AuthenticatedComercialFinanceiroRoute
   '/comercial/materiais': typeof AuthenticatedComercialMateriaisRoute
   '/comercial/metas': typeof AuthenticatedComercialMetasRoute
+  '/comercial/meu-financeiro': typeof AuthenticatedComercialMeuFinanceiroRoute
   '/comercial/mmpay': typeof AuthenticatedComercialMmpayRoute
   '/comercial/recorrentes': typeof AuthenticatedComercialRecorrentesRoute
   '/comercial/recuperacao': typeof AuthenticatedComercialRecuperacaoRoute
@@ -1835,6 +1844,7 @@ export interface FileRoutesById {
   '/_authenticated/comercial/financeiro': typeof AuthenticatedComercialFinanceiroRoute
   '/_authenticated/comercial/materiais': typeof AuthenticatedComercialMateriaisRoute
   '/_authenticated/comercial/metas': typeof AuthenticatedComercialMetasRoute
+  '/_authenticated/comercial/meu-financeiro': typeof AuthenticatedComercialMeuFinanceiroRoute
   '/_authenticated/comercial/mmpay': typeof AuthenticatedComercialMmpayRoute
   '/_authenticated/comercial/recorrentes': typeof AuthenticatedComercialRecorrentesRoute
   '/_authenticated/comercial/recuperacao': typeof AuthenticatedComercialRecuperacaoRoute
@@ -2042,6 +2052,7 @@ export interface FileRouteTypes {
     | '/comercial/financeiro'
     | '/comercial/materiais'
     | '/comercial/metas'
+    | '/comercial/meu-financeiro'
     | '/comercial/mmpay'
     | '/comercial/recorrentes'
     | '/comercial/recuperacao'
@@ -2237,6 +2248,7 @@ export interface FileRouteTypes {
     | '/comercial/financeiro'
     | '/comercial/materiais'
     | '/comercial/metas'
+    | '/comercial/meu-financeiro'
     | '/comercial/mmpay'
     | '/comercial/recorrentes'
     | '/comercial/recuperacao'
@@ -2444,6 +2456,7 @@ export interface FileRouteTypes {
     | '/_authenticated/comercial/financeiro'
     | '/_authenticated/comercial/materiais'
     | '/_authenticated/comercial/metas'
+    | '/_authenticated/comercial/meu-financeiro'
     | '/_authenticated/comercial/mmpay'
     | '/_authenticated/comercial/recorrentes'
     | '/_authenticated/comercial/recuperacao'
@@ -3368,6 +3381,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedComercialMetasRouteImport
       parentRoute: typeof AuthenticatedComercialRoute
     }
+    '/_authenticated/comercial/meu-financeiro': {
+      id: '/_authenticated/comercial/meu-financeiro'
+      path: '/meu-financeiro'
+      fullPath: '/comercial/meu-financeiro'
+      preLoaderRoute: typeof AuthenticatedComercialMeuFinanceiroRouteImport
+      parentRoute: typeof AuthenticatedComercialRoute
+    }
     '/_authenticated/comercial/mmpay': {
       id: '/_authenticated/comercial/mmpay'
       path: '/mmpay'
@@ -4097,6 +4117,7 @@ interface AuthenticatedComercialRouteChildren {
   AuthenticatedComercialFinanceiroRoute: typeof AuthenticatedComercialFinanceiroRoute
   AuthenticatedComercialMateriaisRoute: typeof AuthenticatedComercialMateriaisRoute
   AuthenticatedComercialMetasRoute: typeof AuthenticatedComercialMetasRoute
+  AuthenticatedComercialMeuFinanceiroRoute: typeof AuthenticatedComercialMeuFinanceiroRoute
   AuthenticatedComercialMmpayRoute: typeof AuthenticatedComercialMmpayRoute
   AuthenticatedComercialRecorrentesRoute: typeof AuthenticatedComercialRecorrentesRoute
   AuthenticatedComercialRecuperacaoRoute: typeof AuthenticatedComercialRecuperacaoRoute
@@ -4125,6 +4146,8 @@ const AuthenticatedComercialRouteChildren: AuthenticatedComercialRouteChildren =
       AuthenticatedComercialFinanceiroRoute,
     AuthenticatedComercialMateriaisRoute: AuthenticatedComercialMateriaisRoute,
     AuthenticatedComercialMetasRoute: AuthenticatedComercialMetasRoute,
+    AuthenticatedComercialMeuFinanceiroRoute:
+      AuthenticatedComercialMeuFinanceiroRoute,
     AuthenticatedComercialMmpayRoute: AuthenticatedComercialMmpayRoute,
     AuthenticatedComercialRecorrentesRoute:
       AuthenticatedComercialRecorrentesRoute,
