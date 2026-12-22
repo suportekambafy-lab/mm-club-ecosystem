@@ -99,7 +99,7 @@ export async function contextFor(
   const segment = segmentOf(investments.get(r.id));
   const own = resolveLinks(segLinks, segment, r.session_date);
   return {
-    fullName: r.full_name, sessionAt: r.session_at, roomUrl: own.roomUrl, replayUrl: own.replayUrl,
+    fullName: r.full_name, sessionAt: r.session_at, roomUrl: own.roomUrl, replayUrl: own.replayUrl, checkoutUrl: own.checkoutUrl,
     groupUrl: own.groupUrl ?? (await groupUrlFor(r.session_date, cache)), groupSegment: own.groupUrl ? segment : null,
   };
 }

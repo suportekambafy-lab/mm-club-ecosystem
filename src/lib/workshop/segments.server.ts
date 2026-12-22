@@ -5,13 +5,32 @@ import { WORKSHOP_REPLAY_URL } from "./whatsapp-rules";
 
 const db = supabaseAdmin as any;
 
-/** replay_url vem da migração 0060; sem ela os outros links continuam a funcionar. */
-export async function selectSegmentLinks(): Promise<{ data: SegmentLinkRow[] | null; error: { message?: string } | null; replayMissing: boolean }> {
-  const read = (cols: string) => db.from("workshop_segment_links").select(cols).limit(1000);
-  const r = await read("segment, session_tag, room_url, replay_url, group_url");
-  if (!r.error || !/replay_url/i.test(r.error.message ?? "")) return { data: r.data, error: r.error, replayMissing: false };
-  const old = await read("segment, session_tag, room_url, group_url");
-  return { data: old.data, error: old.error, replayMissing: true };
+type OptionalColumn = "replay_url" | "checkout_url";
+
+/** replay_url vem da migração 0060 e checkout_url da 0061; sem elas os outros links continuam a funcionar. */
+export async function selectSegmentLinks(): Promise<{ data: SegmentLinkRow[] | null; error: { message?: string } | null; missing: OptionalColumn[] }> {
+  const optional: OptionalColumn[] = ["replay_url", "checkout_url"];
+  const missing: OptionalColumn[] = [];
+  for (;;) {
+    const cols = ["segment", "session_tag", "room_url", "group_url", ...optional.filter((c) => !missing.includes(c))];
+    const { data, error } = await db.from("workshop_segment_links").select(cols.join(", ")).limit(1000);
+    const absent = error && optional.find((c) => !missing.includes(c) && (error.message ?? "").includes(c));
+    if (!absent) return { data, error, missing };
+    missing.push(absent);
+  }
+}
+
+/** Código MMpay → valor total em cêntimos (para o preço escrito nos emails da oferta). */
+export async function loadCheckoutPrices(codes: string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (!codes.length) return out;
+  const { data, error } = await db.from("mmpay_links").select("code, custom_amount_cents, total_amount_cents").in("code", codes);
+  if (error) console.error("[workshop] preços dos links ilegíveis", error.message?.slice(0, 160));
+  for (const l of (data ?? []) as Array<{ code: string; custom_amount_cents: number | null; total_amount_cents: number | null }>) {
+    const cents = l.total_amount_cents ?? l.custom_amount_cents;
+    if (cents) out.set(l.code, cents);
+  }
+  return out;
 }
 
 /** Replay da última sessão desta pessoa, se respondeu e o grupo dela tiver um próprio; senão null. */

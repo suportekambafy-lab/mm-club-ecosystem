@@ -196,7 +196,7 @@ export function WorkshopAdminPage() {
         </section>
       </div>
 
-      {q.data && <WorkshopSegmentLinks links={q.data.segmentLinks} missing={q.data.segmentsMissing} replayMissing={q.data.replayMissing} nextDate={next} onSaved={refresh} />}
+      {q.data && <WorkshopSegmentLinks links={q.data.segmentLinks} missing={q.data.segmentsMissing} replayMissing={q.data.replayMissing} checkoutMissing={q.data.checkoutMissing} nextDate={next} onSaved={refresh} />}
 
       <section className="rounded-2xl border border-border bg-card">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-5">

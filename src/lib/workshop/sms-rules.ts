@@ -114,6 +114,7 @@ export function smsText(kind: WaKind, c: MessageContext): string | { error: stri
   const dia = dayMonth(c.sessionAt);
   const room = c.roomUrl ?? WORKSHOP_ROOM_URL;
   const replay = c.replayUrl ?? WORKSHOP_REPLAY_URL;
+  const checkout = c.checkoutUrl ?? WORKSHOP_CHECKOUT_URL;
   switch (kind) {
     case "welcome": {
       // Texto pedido pelo victor (20/12 20:41): boas-vindas, dia e hora da sessão e link do grupo.
@@ -144,14 +145,14 @@ export function smsText(kind: WaKind, c: MessageContext): string | { error: stri
       ]);
     case "recovery_d0":
       return fit([
-        `MM Club: ${n}a gravação do workshop: ${replay} Vagas abertas: ${WORKSHOP_CHECKOUT_URL}`,
-        `MM Club: gravação: ${replay} Vagas: ${WORKSHOP_CHECKOUT_URL}`,
+        `MM Club: ${n}a gravação do workshop: ${replay} Vagas abertas: ${checkout}`,
+        `MM Club: gravação: ${replay} Vagas: ${checkout}`,
         `MM Club: gravação: ${replay}`,
       ]);
     case "recovery_d1":
       return fit([
-        `MM Club: ${n}ontem mostrei como criar a tua loja do zero. Garante a tua vaga com as condições do workshop: ${WORKSHOP_CHECKOUT_URL}`,
-        `MM Club: ${n}garante a tua vaga com as condições do workshop: ${WORKSHOP_CHECKOUT_URL}`,
+        `MM Club: ${n}ontem mostrei como criar a tua loja do zero. Garante a tua vaga com as condições do workshop: ${checkout}`,
+        `MM Club: ${n}garante a tua vaga com as condições do workshop: ${checkout}`,
       ]);
   }
 }
@@ -205,15 +206,20 @@ export function integraxError(json: unknown, status: number): string {
   return (typeof m === "string" && m ? m : `HTTP ${status}`).slice(0, 600);
 }
 
+/** Link de pagamento normal do SMS manual "Vagas abertas". */
+export const SMS_VAGAS_CHECKOUT_URL = "https://mmclub.pt/pagar/m8syez5b";
+
 /** Textos prontos do disparo manual (victor, 20/12/2026). {nome} = primeiro nome. */
 export const SMS_MANUAL_PRESETS = [
   { id: "comecamos", label: "Começamos em breve", text: `MM Club: {nome}, bem-vindo ao Workshop Marca Milionária! Começamos em poucos minutos. Entra a tempo: ${WORKSHOP_ROOM_URL}` },
   { id: "ao_vivo", label: "Estamos ao vivo", text: `MM Club: {nome}, estamos AO VIVO! O Workshop Marca Milionária já começou. Entra agora: ${WORKSHOP_ROOM_URL}` },
-  { id: "vagas", label: "Vagas abertas", text: "MM Club: {nome}, as vagas do Workshop Marca Milionária estão abertas! Garante já a tua: https://mmclub.pt/pagar/m8syez5b" },
+  { id: "vagas", label: "Vagas abertas", text: `MM Club: {nome}, as vagas do Workshop Marca Milionária estão abertas! Garante já a tua: ${SMS_VAGAS_CHECKOUT_URL}` },
 ] as const;
 
 /** Troca {nome} e deixa o texto em GSM-7 e em 160 caracteres (sem o nome se não couber). */
-export function manualSmsText(template: string, fullName: string, roomUrl: string = WORKSHOP_ROOM_URL): string {
+export function manualSmsText(template: string, fullName: string, roomUrl: string = WORKSHOP_ROOM_URL, checkoutUrl: string | null = null): string {
+  // Só troca os dois links normais da oferta: outro link escrito à mão fica como está.
+  if (checkoutUrl) template = template.replaceAll(SMS_VAGAS_CHECKOUT_URL, checkoutUrl).replaceAll(WORKSHOP_CHECKOUT_URL, checkoutUrl);
   if (roomUrl !== WORKSHOP_ROOM_URL && template.includes(WORKSHOP_ROOM_URL)) {
     const own = template.replaceAll(WORKSHOP_ROOM_URL, roomUrl);
     const text = manualSmsText(own, fullName);

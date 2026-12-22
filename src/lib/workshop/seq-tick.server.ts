@@ -6,16 +6,16 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { WORKSHOP_SEQ_EMAILS } from "./seq-emails";
-import { ANSWER_WAIT_MS, hasSegmentGroups, resolveLinks, segmentOf } from "./segments";
-import { loadInvestments, loadSegmentLinks } from "./segments.server";
-import { WORKSHOP_REPLAY_URL, WORKSHOP_ROOM_URL } from "./whatsapp-rules";
+import { ANSWER_WAIT_MS, checkoutCode, hasSegmentGroups, resolveLinks, segmentOf } from "./segments";
+import { loadCheckoutPrices, loadInvestments, loadSegmentLinks } from "./segments.server";
+import { WORKSHOP_CHECKOUT_URL, WORKSHOP_REPLAY_URL, WORKSHOP_ROOM_URL } from "./whatsapp-rules";
 
 const FROM = "Victor Muabi <geral@mmclub.pt>";
 const FIRST_SESSION = "2026-12-14";
 /** Sessão de 13/12 (envio manual dos emails 4–6): entra só nos emails 7 a 10 (sim do victor, 13/12 20:54). */
 const OFFER_ONLY_SESSION = "2026-12-13";
-/** Links MMpay da oferta: 4q9e2a65 = 297 € (atual), 8hdsbqe6 = 497 € (antigo). Quem pagou qualquer um sai da oferta. */
-const CHECKOUT_CODES = ["4q9e2a65", "8hdsbqe6"];
+/** Links MMpay da oferta: 4q9e2a65 = 297 € (atual), 8hdsbqe6 = 497 € (antigo), m8syez5b = SMS "vagas abertas". Quem pagou qualquer um (ou o do seu orçamento) sai da oferta. */
+const CHECKOUT_CODES = ["4q9e2a65", "8hdsbqe6", "m8syez5b"];
 const MIN = 60_000;
 const H = 60 * MIN;
 
@@ -64,6 +64,21 @@ export function ownLinks(html: string, l: { roomUrl: string; replayUrl: string }
     .replaceAll(mark, esc(l.replayUrl));
 }
 
+/** Preço escrito nos emails da oferta: o normal riscado e o do link normal. */
+const EMAIL_PRICE = '<span style="text-decoration:line-through;color:#8A8A8A;">997 €</span> <strong>297 €</strong>';
+const NORMAL_CENTS = 99_700;
+
+/** Troca o link de pagamento normal pelo do orçamento da pessoa e acerta o preço com o desse link. */
+export function ownCheckout(html: string, checkoutUrl: string | null, cents: number | undefined): string {
+  if (!checkoutUrl || checkoutUrl === WORKSHOP_CHECKOUT_URL) return html;
+  let price = "<strong>um valor especial</strong>";
+  if (cents) {
+    const euros = new Intl.NumberFormat("pt-PT", { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 }).format(cents / 100);
+    price = cents < NORMAL_CENTS ? EMAIL_PRICE.replace("297 €", `${euros} €`) : `<strong>${euros} €</strong>`;
+  }
+  return html.replaceAll(WORKSHOP_CHECKOUT_URL, esc(checkoutUrl)).replaceAll(EMAIL_PRICE, price);
+}
+
 const OFFER = new Set(["7", "8", "9", "10"]);
 
 export async function runWorkshopSeqTick(opts: { dryRun?: boolean } = {}) {
@@ -92,17 +107,23 @@ export async function runWorkshopSeqTick(opts: { dryRun?: boolean } = {}) {
   const segLinks = await loadSegmentLinks();
   const investments = segLinks.length ? await loadInvestments(list.map((r) => r.id)) : new Map<string, string>();
 
-  // Quem já comprou (link MMpay da oferta)
+  const ownCodes = [...new Set(segLinks.map((l) => checkoutCode(l.checkout_url)).filter((c): c is string => !!c))];
+  const prices = await loadCheckoutPrices(ownCodes);
+
+  // Quem já comprou (links MMpay da oferta, incluindo os de cada orçamento)
   const buyers = new Set<string>();
-  const { data: links } = await supabaseAdmin.from("mmpay_links").select("id").in("code", CHECKOUT_CODES);
+  const { data: links } = await supabaseAdmin.from("mmpay_links").select("id").in("code", [...CHECKOUT_CODES, ...ownCodes]);
   const linkIds = ((links ?? []) as Array<{ id: string }>).map((l) => l.id);
   if (linkIds.length) {
-    const { data: paid } = await supabaseAdmin.from("mmpay_payments").select("email").in("link_id", linkIds).eq("status", "paid").limit(10000);
-    for (const p of (paid ?? []) as Array<{ email: string | null }>) if (p.email) buyers.add(p.email.trim().toLowerCase());
+    for (let from = 0; ; from += 1000) {
+      const { data: paid } = await supabaseAdmin.from("mmpay_payments").select("id, email").in("link_id", linkIds).eq("status", "paid").order("id").range(from, from + 999);
+      for (const p of (paid ?? []) as Array<{ email: string | null }>) if (p.email) buyers.add(p.email.trim().toLowerCase());
+      if ((paid ?? []).length < 1000) break;
+    }
   }
 
   // Candidatos (uma vez por email + tipo)
-  type Job = { key: string; to: string; ref: string; kind: string; vars: Record<string, string>; roomUrl: string; replayUrl: string };
+  type Job = { key: string; to: string; ref: string; kind: string; vars: Record<string, string>; roomUrl: string; replayUrl: string; checkoutUrl: string | null };
   const jobs = new Map<string, Job>();
   for (const r of list) {
     const to = (r.email ?? "").trim().toLowerCase();
@@ -120,7 +141,7 @@ export async function runWorkshopSeqTick(opts: { dryRun?: boolean } = {}) {
       const key = `${kind}|${ref}|${to}`;
       if (jobs.has(key)) continue;
       jobs.set(key, {
-        key, to, ref, kind, roomUrl: own.roomUrl, replayUrl: own.replayUrl,
+        key, to, ref, kind, roomUrl: own.roomUrl, replayUrl: own.replayUrl, checkoutUrl: own.checkoutUrl,
         vars: {
           n,
           primeiro_nome: firstName(r.full_name),
@@ -176,7 +197,7 @@ export async function runWorkshopSeqTick(opts: { dryRun?: boolean } = {}) {
       const t = WORKSHOP_SEQ_EMAILS[j.vars.n];
       const fill = (s: string, html: boolean) =>
         s.replace(/\{(primeiro_nome|data_sessao|horario_sessao|link_grupo_vip)\}/g, (_, k: string) => (html ? esc(j.vars[k]) : j.vars[k]));
-      return { from: FROM, to: [j.to], reply_to: "geral@mmclub.pt", subject: fill(t.subject, false), html: fill(ownLinks(t.html, j), true) };
+      return { from: FROM, to: [j.to], reply_to: "geral@mmclub.pt", subject: fill(t.subject, false), html: fill(ownCheckout(ownLinks(t.html, j), j.checkoutUrl, prices.get(checkoutCode(j.checkoutUrl) ?? "")), true) };
     });
     const res = await fetch("https://api.resend.com/emails/batch", {
       method: "POST",

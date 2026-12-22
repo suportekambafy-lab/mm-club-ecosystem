@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { WORKSHOP_GOALS, isSessionTag, normalizePhone, parseWhatsappGroupUrl, sessionDayMonth, workshopSessionFor } from "./session";
-import { ALL_SESSIONS, INVESTMENT_IDS, REPLAY_MAX, parseRoomUrl, resolveLinks, segmentOf, type SegmentLinkRow } from "./segments";
+import { ALL_SESSIONS, INVESTMENT_IDS, REPLAY_MAX, checkoutCode, parseCheckoutUrl, parseRoomUrl, resolveLinks, segmentOf, type SegmentLinkRow } from "./segments";
 
 /**
  * Workshop Marca Milionária (/workshop e /workshop/confirmado), pedido do victor a 12/12/2026.
@@ -272,7 +272,8 @@ export const adminWorkshopOverview = createServerFn({ method: "GET" })
     return {
       tablesMissing: missing,
       segmentsMissing: Boolean(segLinks.error),
-      replayMissing: segLinks.replayMissing,
+      replayMissing: segLinks.missing.includes("replay_url"),
+      checkoutMissing: segLinks.missing.includes("checkout_url"),
       segmentLinks: (segLinks.data ?? []) as SegmentLinkRow[],
       reservations: ((rows.data ?? []) as Array<{ id: string }>).map((r) => ({ ...r, paid_at: paidBy.get(r.id)?.at ?? null, paid_cents: paidBy.get(r.id)?.cents ?? null })) as Array<{
         id: string; full_name: string; email: string; phone: string; session_date: string; session_time: string;
@@ -309,7 +310,7 @@ export const adminSaveGroupLink = createServerFn({ method: "POST" })
 export const adminSaveSegmentLinks = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
-    z.object({ segment: z.enum(["a", "b", "c"]), sessionTag: z.union([z.literal(ALL_SESSIONS), tagSchema]), roomUrl: z.string().max(300), replayUrl: z.string().max(300).default(""), groupUrl: z.string().max(300) }).parse(input),
+    z.object({ segment: z.enum(["a", "b", "c"]), sessionTag: z.union([z.literal(ALL_SESSIONS), tagSchema]), roomUrl: z.string().max(300), replayUrl: z.string().max(300).default(""), checkoutUrl: z.string().max(300).default(""), groupUrl: z.string().max(300) }).parse(input),
   )
   .handler(async ({ context, data }) => {
     await assertAdmin(context as any);
@@ -319,16 +320,28 @@ export const adminSaveSegmentLinks = createServerFn({ method: "POST" })
     if (data.replayUrl.trim() && !replay) throw new Error(`O link do replay tem de começar por https:// e ter no máximo ${REPLAY_MAX} caracteres.`);
     const group = data.groupUrl.trim() ? parseWhatsappGroupUrl(data.groupUrl) : null;
     if (data.groupUrl.trim() && !group) throw new Error("O link do grupo tem de começar por https://chat.whatsapp.com/");
+    const checkout = data.checkoutUrl.trim() ? parseCheckoutUrl(data.checkoutUrl) : null;
+    if (data.checkoutUrl.trim() && !checkout) throw new Error("O link de pagamento tem de ser do MMpay: https://mmclub.pt/pagar/…");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (checkout) {
+      const { data: link, error: linkError } = await (supabaseAdmin as any).from("mmpay_links").select("active, deleted_at").eq("code", checkoutCode(checkout)).maybeSingle();
+      if (linkError) throw new Error("Não foi possível confirmar o link de pagamento. Tenta novamente.");
+      if (!link || link.deleted_at || !link.active) throw new Error("Esse link de pagamento não existe ou está desligado no MMpay.");
+    }
     const table = () => (supabaseAdmin as any).from("workshop_segment_links");
-    const row = { segment: data.segment, session_tag: data.sessionTag, room_url: room, group_url: group, updated_at: new Date().toISOString() };
-    const onConflict = { onConflict: "segment,session_tag" };
-    let { error } = !room && !group && !replay
-      ? await table().delete().eq("segment", data.segment).eq("session_tag", data.sessionTag)
-      : await table().upsert({ ...row, replay_url: replay }, onConflict);
-    if (error && /replay_url/i.test(error.message ?? "")) {
-      if (replay) throw new Error("Para guardar o replay falta correr o SQL 0060 no Supabase.");
-      ({ error } = await table().upsert(row, onConflict));
+    const row: Record<string, unknown> = {
+      segment: data.segment, session_tag: data.sessionTag, room_url: room, replay_url: replay, checkout_url: checkout, group_url: group, updated_at: new Date().toISOString(),
+    };
+    const write = () => !room && !group && !replay && !checkout
+      ? table().delete().eq("segment", data.segment).eq("session_tag", data.sessionTag)
+      : table().upsert(row, { onConflict: "segment,session_tag" });
+    let { error } = await write();
+    // Sem as migrações 0060/0061, guarda-se o resto; só falha se o campo em falta estiver preenchido.
+    for (const col of ["replay_url", "checkout_url", "replay_url"] as const) {
+      if (!error || !(col in row) || !(error.message ?? "").includes(col)) continue;
+      if (row[col]) throw new Error(`Para guardar o ${col === "replay_url" ? "replay" : "link de pagamento"} falta correr o SQL no Supabase.`);
+      delete row[col];
+      ({ error } = await write());
     }
     if (error) throw new Error("Não foi possível guardar os links.");
     return { ok: true };

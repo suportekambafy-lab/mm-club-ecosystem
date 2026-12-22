@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {} }));
-import { hasSegmentGroups, parseRoomUrl, resolveLinks, segmentOf, type SegmentLinkRow } from "./segments";
+import { hasSegmentGroups, parseCheckoutUrl, parseRoomUrl, resolveLinks, segmentOf, type SegmentLinkRow } from "./segments";
 import { SMS_MANUAL_PRESETS, manualSmsText, smsText } from "./sms-rules";
-import { ownLinks } from "./seq-tick.server";
+import { ownCheckout, ownLinks } from "./seq-tick.server";
 import { WORKSHOP_SEQ_EMAILS } from "./seq-emails";
-import { WORKSHOP_REPLAY_URL, WORKSHOP_ROOM_URL, buildTemplate } from "./whatsapp-rules";
+import { WORKSHOP_CHECKOUT_URL, WORKSHOP_REPLAY_URL, WORKSHOP_ROOM_URL, buildTemplate } from "./whatsapp-rules";
 
 const room = "https://www.globalstream.live/w/sala-avancada";
 const dayRoom = "https://zoom.us/j/123";
@@ -20,16 +20,16 @@ describe("grupos de investimento", () => {
     expect(["nada", "ate_300", "300_1000", "1000_3000", "mais_3000", null, "x"].map(segmentOf)).toEqual(["a", "a", "b", "c", "c", null, null]);
   });
   it("data específica ganha a todas as sessões; sem links fica o normal", () => {
-    expect(resolveLinks(rows, "c", "2026-12-23")).toEqual({ roomUrl: room, replayUrl: `${room}?teste=1&replay=1`, groupUrl: group });
-    expect(resolveLinks(rows, "c", "2026-12-24")).toEqual({ roomUrl: dayRoom, replayUrl: `${room}?teste=1&replay=1`, groupUrl: group });
-    const normal = { roomUrl: WORKSHOP_ROOM_URL, replayUrl: WORKSHOP_REPLAY_URL, groupUrl: null };
+    expect(resolveLinks(rows, "c", "2026-12-23")).toEqual({ roomUrl: room, replayUrl: `${room}?teste=1&replay=1`, groupUrl: group, checkoutUrl: null });
+    expect(resolveLinks(rows, "c", "2026-12-24")).toEqual({ roomUrl: dayRoom, replayUrl: `${room}?teste=1&replay=1`, groupUrl: group, checkoutUrl: null });
+    const normal = { roomUrl: WORKSHOP_ROOM_URL, replayUrl: WORKSHOP_REPLAY_URL, groupUrl: null, checkoutUrl: null };
     expect(resolveLinks(rows, "a", "2026-12-23")).toEqual(normal);
     expect(resolveLinks(rows, null, "2026-12-23")).toEqual(normal);
   });
   it("o replay escrito ganha ao da sala, mesmo com a sala normal", () => {
     const own = "https://www.globalstream.live/w/replay-inicial";
     const r = resolveLinks([{ segment: "a", session_tag: "*", room_url: null, replay_url: own, group_url: null }], "a", "2026-12-23");
-    expect(r).toEqual({ roomUrl: WORKSHOP_ROOM_URL, replayUrl: own, groupUrl: null });
+    expect(r).toEqual({ roomUrl: WORKSHOP_ROOM_URL, replayUrl: own, groupUrl: null, checkoutUrl: null });
     const html = ownLinks(WORKSHOP_SEQ_EMAILS["7"]!.html, r);
     expect(html).toContain("replay-inicial");
     expect(html).not.toContain("replay=1");
@@ -71,6 +71,38 @@ describe("links nas mensagens", () => {
       expect(own.split("sala-avancada").length).toBe(t.html.split("novo-webinar-7d3as").length);
     }
     expect(ownLinks(WORKSHOP_SEQ_EMAILS["7"]!.html, resolveLinks(rows, "c", "2026-12-23"))).toContain("sala-avancada?teste=1&amp;replay=1");
+  });
+  it("link de pagamento do orçamento no SMS e nos emails de vagas abertas, com o preço desse link", () => {
+    const pay = "https://mmclub.pt/pagar/abcd2345";
+    const own = resolveLinks([{ segment: "b", session_tag: "*", room_url: null, checkout_url: pay, group_url: null }], "b", "2026-12-23");
+    expect(own.checkoutUrl).toBe(pay);
+    const vagas = manualSmsText(SMS_MANUAL_PRESETS[2].text, "Ana", own.roomUrl, own.checkoutUrl);
+    expect(vagas).toContain(pay);
+    expect(vagas).not.toContain("m8syez5b");
+    expect(manualSmsText(SMS_MANUAL_PRESETS[2].text, "Ana")).toContain("m8syez5b");
+    for (const k of ["recovery_d0", "recovery_d1"] as const) {
+      const t = smsText(k, { fullName: "Ana", sessionAt, groupUrl: null, checkoutUrl: pay }) as string;
+      expect(t).toContain(pay);
+      expect(t.length).toBeLessThanOrEqual(160);
+    }
+    for (const n of ["8", "9", "10"]) {
+      const html = WORKSHOP_SEQ_EMAILS[n]!.html;
+      expect(html).toContain(WORKSHOP_CHECKOUT_URL);
+      expect(ownCheckout(html, null, undefined)).toBe(html);
+      const cheap = ownCheckout(html, pay, 14_700);
+      expect(cheap).not.toContain("4q9e2a65");
+      expect(cheap.split("abcd2345").length).toBe(html.split("4q9e2a65").length);
+      expect(cheap).toContain("<strong>147 €</strong>");
+      expect(cheap).toContain("997 €");
+      expect(cheap).not.toContain("297 €");
+      const dear = ownCheckout(html, pay, 150_000);
+      expect(dear).not.toMatch(/997 €|297 €/);
+      expect(ownCheckout(html, pay, undefined)).not.toMatch(/997 €|297 €/);
+    }
+  });
+  it("só aceita links de pagamento do MMpay e limpa o que vem a mais", () => {
+    expect(parseCheckoutUrl(" https://www.mmclub.pt/pagar/4q9e2a65?ref=x ")).toBe("https://mmclub.pt/pagar/4q9e2a65");
+    for (const bad of ["https://buy.stripe.com/abc", "http://mmclub.pt/pagar/4q9e2a65", "https://mmclub.pt/pagar/", "https://mmclub.pt.x.com/pagar/4q9e2a65"]) expect(parseCheckoutUrl(bad)).toBeNull();
   });
   it("WhatsApp não manda o template com a sala errada", () => {
     expect(buildTemplate("live", { fullName: "Ana", sessionAt, groupUrl: null, roomUrl: room }, { name: "x", lang: "pt_PT", recoveryD1ImageUrl: null })).toHaveProperty("error");

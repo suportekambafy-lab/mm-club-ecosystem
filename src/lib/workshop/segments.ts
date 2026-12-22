@@ -33,13 +33,15 @@ export function segmentOf(investment: string | null | undefined): WorkshopSegmen
 /** Vale para todas as sessões. */
 export const ALL_SESSIONS = "*";
 
-export type SegmentLinkRow = { segment: WorkshopSegment; session_tag: string; room_url: string | null; replay_url?: string | null; group_url: string | null };
+export type SegmentLinkRow = { segment: WorkshopSegment; session_tag: string; room_url: string | null; replay_url?: string | null; checkout_url?: string | null; group_url: string | null };
 
 export type ResolvedLinks = {
   roomUrl: string;
   replayUrl: string;
   /** Link do grupo próprio deste grupo de investimento; null = usa-se o Grupo VIP normal da sessão. */
   groupUrl: string | null;
+  /** Link de pagamento próprio ("vagas abertas"); null = o normal de cada mensagem. */
+  checkoutUrl: string | null;
 };
 
 /** A gravação da NovaWebinar é a própria sala com ?teste=1&replay=1; noutros sites não se consegue adivinhar (null). */
@@ -65,6 +67,7 @@ export function resolveLinks(rows: SegmentLinkRow[], segment: WorkshopSegment | 
     // O replay escrito ganha; sem ele, tenta-se a gravação da sala desse mesmo nível (data, depois todas).
     replayUrl: day?.replay_url || replayUrlFor(day?.room_url) || all?.replay_url || replayUrlFor(all?.room_url) || WORKSHOP_REPLAY_URL,
     groupUrl: day?.group_url || all?.group_url || null,
+    checkoutUrl: day?.checkout_url || all?.checkout_url || null,
   };
 }
 
@@ -79,6 +82,19 @@ export const ANSWER_WAIT_MS = 3 * 60_000;
 
 /** O replay pode ser um pouco mais comprido (leva ?teste=1&replay=1). */
 export const REPLAY_MAX = 120;
+
+/**
+ * Link de pagamento do MMpay, sem ?ref= e afins. Só o MMpay: é assim que se sabe quem já pagou
+ * (sai da oferta) e que preço escrever nos emails.
+ */
+export function parseCheckoutUrl(input: string): string | null {
+  const code = checkoutCode(input);
+  return code ? `https://mmclub.pt/pagar/${code}` : null;
+}
+
+export function checkoutCode(input: string | null | undefined): string | null {
+  return input?.trim().match(/^https:\/\/(?:www\.)?mmclub\.pt\/pagar\/([a-z0-9]{4,20})\/?(?:[?#]\S*)?$/)?.[1] ?? null;
+}
 
 /** Link da live válido: https e curto o suficiente para caber num SMS. */
 export function parseRoomUrl(input: string, max = 100): string | null {

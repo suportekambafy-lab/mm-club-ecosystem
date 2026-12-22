@@ -2,15 +2,15 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Loader2, MessageCircle, PlayCircle, Radio } from "lucide-react";
+import { CreditCard, Loader2, MessageCircle, PlayCircle, Radio } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { adminSaveSegmentLinks } from "@/lib/workshop/workshop.functions";
-import { ALL_SESSIONS, REPLAY_MAX, WORKSHOP_SEGMENTS, parseRoomUrl, replayUrlFor, type SegmentLinkRow, type WorkshopSegment } from "@/lib/workshop/segments";
+import { ALL_SESSIONS, REPLAY_MAX, WORKSHOP_SEGMENTS, parseCheckoutUrl, parseRoomUrl, replayUrlFor, type SegmentLinkRow, type WorkshopSegment } from "@/lib/workshop/segments";
 import { parseWhatsappGroupUrl, sessionDayMonth } from "@/lib/workshop/session";
 
-/** Link da live, do replay e do grupo de WhatsApp para cada grupo de investimento (victor, 22/12/2026). */
-export function WorkshopSegmentLinks({ links, missing, replayMissing, nextDate, onSaved }: { links: SegmentLinkRow[]; missing: boolean; replayMissing: boolean; nextDate: string; onSaved: () => void }) {
+/** Link da live, do replay, do pagamento e do grupo de WhatsApp para cada grupo de investimento (victor, 22/12/2026). */
+export function WorkshopSegmentLinks({ links, missing, replayMissing, checkoutMissing, nextDate, onSaved }: { links: SegmentLinkRow[]; missing: boolean; replayMissing: boolean; checkoutMissing: boolean; nextDate: string; onSaved: () => void }) {
   const [scope, setScope] = useState<"all" | "day">("all");
   const [date, setDate] = useState(nextDate);
   const tag = scope === "all" ? ALL_SESSIONS : sessionDayMonth(date);
@@ -35,7 +35,7 @@ export function WorkshopSegmentLinks({ links, missing, replayMissing, nextDate, 
       ) : (
         <div className="mt-4 grid gap-4 lg:grid-cols-3">
           {WORKSHOP_SEGMENTS.map((s) => (
-            <SegmentCard key={`${s.id}-${tag}`} segment={s} tag={tag} replayMissing={replayMissing} row={links.find((l) => l.segment === s.id && l.session_tag === tag)} onSaved={onSaved} />
+            <SegmentCard key={`${s.id}-${tag}`} segment={s} tag={tag} replayMissing={replayMissing} checkoutMissing={checkoutMissing} row={links.find((l) => l.segment === s.id && l.session_tag === tag)} onSaved={onSaved} />
           ))}
         </div>
       )}
@@ -56,20 +56,22 @@ function LinkField({ icon, label, when, value, onChange, placeholder, error, dis
   );
 }
 
-function SegmentCard({ segment, tag, row, replayMissing, onSaved }: { segment: { id: WorkshopSegment; label: string; range: string }; tag: string; row?: SegmentLinkRow; replayMissing: boolean; onSaved: () => void }) {
+function SegmentCard({ segment, tag, row, replayMissing, checkoutMissing, onSaved }: { segment: { id: WorkshopSegment; label: string; range: string }; tag: string; row?: SegmentLinkRow; replayMissing: boolean; checkoutMissing: boolean; onSaved: () => void }) {
   const save = useServerFn(adminSaveSegmentLinks);
   const [room, setRoom] = useState(row?.room_url ?? "");
   const [replay, setReplay] = useState(row?.replay_url ?? "");
+  const [checkout, setCheckout] = useState(row?.checkout_url ?? "");
   const [group, setGroup] = useState(row?.group_url ?? "");
   useEffect(() => {
-    setRoom(row?.room_url ?? ""); setReplay(row?.replay_url ?? ""); setGroup(row?.group_url ?? "");
-  }, [row?.room_url, row?.replay_url, row?.group_url]);
+    setRoom(row?.room_url ?? ""); setReplay(row?.replay_url ?? ""); setCheckout(row?.checkout_url ?? ""); setGroup(row?.group_url ?? "");
+  }, [row?.room_url, row?.replay_url, row?.checkout_url, row?.group_url]);
   const roomErr = !room.trim() || parseRoomUrl(room) ? null : "Tem de começar por https:// e ter no máximo 100 caracteres.";
   const replayErr = !replay.trim() || parseRoomUrl(replay, REPLAY_MAX) ? null : `Tem de começar por https:// e ter no máximo ${REPLAY_MAX} caracteres.`;
+  const checkoutErr = !checkout.trim() || parseCheckoutUrl(checkout) ? null : "Tem de ser um link do MMpay: https://mmclub.pt/pagar/…";
   const groupErr = !group.trim() || parseWhatsappGroupUrl(group) ? null : "Tem de começar por https://chat.whatsapp.com/";
-  const changed = room.trim() !== (row?.room_url ?? "") || replay.trim() !== (row?.replay_url ?? "") || group.trim() !== (row?.group_url ?? "");
+  const changed = room.trim() !== (row?.room_url ?? "") || replay.trim() !== (row?.replay_url ?? "") || checkout.trim() !== (row?.checkout_url ?? "") || group.trim() !== (row?.group_url ?? "");
   const mut = useMutation({
-    mutationFn: () => save({ data: { segment: segment.id, sessionTag: tag, roomUrl: room, replayUrl: replay, groupUrl: group } }),
+    mutationFn: () => save({ data: { segment: segment.id, sessionTag: tag, roomUrl: room, replayUrl: replay, checkoutUrl: checkout, groupUrl: group } }),
     onSuccess: () => { toast.success(`Links do grupo ${segment.label} guardados.`); onSaved(); },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -81,10 +83,12 @@ function SegmentCard({ segment, tag, row, replayMissing, onSaved }: { segment: {
       <div className="mb-4 mt-4 grid gap-4">
         <LinkField icon={<Radio className={icon} />} label="Live" when="Antes e durante o workshop" value={room} onChange={setRoom} placeholder="Link normal" error={roomErr} />
         <LinkField icon={<PlayCircle className={icon} />} label="Replay" when="Depois do workshop" value={replay} onChange={setReplay} disabled={replayMissing}
-          placeholder={replayMissing ? "Falta correr o SQL do replay" : replayUrlFor(room.trim()) ? "Gravação da live acima" : "Replay normal"} error={replayErr} />
+          placeholder={replayMissing ? "Falta correr o SQL" : replayUrlFor(room.trim()) ? "Gravação da live acima" : "Replay normal"} error={replayErr} />
+        <LinkField icon={<CreditCard className={icon} />} label="Pagamento" when="Quando as vagas abrem" value={checkout} onChange={setCheckout} disabled={checkoutMissing}
+          placeholder={checkoutMissing ? "Falta correr o SQL" : "Pagamento normal"} error={checkoutErr} />
         <LinkField icon={<MessageCircle className={icon} />} label="Grupo de WhatsApp" when="Logo depois da inscrição" value={group} onChange={setGroup} placeholder="Grupo normal da sessão" error={groupErr} />
       </div>
-      <Button className="mt-auto w-full" variant={changed ? "default" : "outline"} onClick={() => mut.mutate()} disabled={!changed || !!roomErr || !!replayErr || !!groupErr || mut.isPending}>
+      <Button className="mt-auto w-full" variant={changed ? "default" : "outline"} onClick={() => mut.mutate()} disabled={!changed || !!roomErr || !!replayErr || !!checkoutErr || !!groupErr || mut.isPending}>
         {mut.isPending ? <Loader2 className="animate-spin" /> : "Guardar"}
       </Button>
     </div>

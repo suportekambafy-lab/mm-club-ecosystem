@@ -268,12 +268,15 @@ export async function sendManualSms(template: string) {
   const { lisbonToday } = await import("./session");
   const today = lisbonToday();
   const [segLinks, investments] = await Promise.all([loadSegmentLinks(), loadInvestments(targets.map((t) => t.id))]);
-  const roomFor = (id: string) => resolveLinks(segLinks, segmentOf(investments.get(id)), today).roomUrl;
+  const textFor = (t: ManualTarget) => {
+    const own = resolveLinks(segLinks, segmentOf(investments.get(t.id)), today);
+    return manualSmsText(template, t.full_name, own.roomUrl, own.checkoutUrl);
+  };
   let sent = 0;
   const errors: string[] = [];
   for (let i = 0; i < targets.length; i += SMS_BATCH_MAX) {
     const chunk = targets.slice(i, i + SMS_BATCH_MAX);
-    const res = await integrax("/send-sms/batch", { from: cfg.from, messages: chunk.map((t) => ({ to: t.phone, message: manualSmsText(template, t.full_name, roomFor(t.id)) })) });
+    const res = await integrax("/send-sms/batch", { from: cfg.from, messages: chunk.map((t) => ({ to: t.phone, message: textFor(t) })) });
     if (res.ok) sent += chunk.length;
     else errors.push(`${res.status || "rede"}: ${res.message}`);
   }

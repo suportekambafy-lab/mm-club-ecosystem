@@ -137,7 +137,7 @@ export function SmsDispatchPage() {
 
       <section className="rounded-2xl border border-primary/40 bg-card p-5">
         <h2 className="font-semibold">Disparo manual para os inscritos de hoje</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Envia agora um SMS a todos os inscritos da sessão de hoje ({mc.data ? `${mc.data.count} pessoas` : "a contar…"}). {"{nome}"} é trocado pelo primeiro nome. Máximo 160 caracteres.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Envia agora um SMS a todos os inscritos da sessão de hoje ({mc.data ? `${mc.data.count} pessoas` : "a contar…"}). {"{nome}"} é trocado pelo primeiro nome e os links normais pelos do orçamento de cada pessoa. Máximo 160 caracteres.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {SMS_MANUAL_PRESETS.map((p) => <Button key={p.id} size="sm" variant={manualText === p.text ? "default" : "outline"} onClick={() => { setManualText(p.text); setConfirming(false); }}>{p.label}</Button>)}
         </div>

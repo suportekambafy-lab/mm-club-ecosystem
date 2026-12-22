@@ -117,6 +117,8 @@ export type MessageContext = {
   /** Sala e gravação do grupo de investimento da pessoa; sem isto, as normais. */
   roomUrl?: string;
   replayUrl?: string;
+  /** Link de pagamento do grupo de investimento; sem isto, o normal. */
+  checkoutUrl?: string | null;
   /** Só quando o grupo de WhatsApp é próprio do grupo de investimento (escolhe o link curto dos SMS). */
   groupSegment?: "a" | "b" | "c" | null;
 };
@@ -138,9 +140,9 @@ export function freeformText(kind: WaKind, c: MessageContext): string {
     case "live":
       return `🔴 ${nome ? `${nome}, c` : "C"}omeçámos!\n\nO Workshop Marca Milionária está ao vivo agora.\n\nEntra aqui:\n${c.roomUrl ?? WORKSHOP_ROOM_URL}\n\nRecomendo entrares desde o início para não perderes a base do método. Vejo-te lá 🚀`;
     case "recovery_d0":
-      return `${ola}! Obrigado por te teres inscrito no Workshop Marca Milionária.\n\nSe não conseguiste ver tudo, a gravação está aqui:\n${c.replayUrl ?? WORKSHOP_REPLAY_URL}\n\nAs vagas para o programa estão abertas, com os bónus de início:\n${WORKSHOP_CHECKOUT_URL}`;
+      return `${ola}! Obrigado por te teres inscrito no Workshop Marca Milionária.\n\nSe não conseguiste ver tudo, a gravação está aqui:\n${c.replayUrl ?? WORKSHOP_REPLAY_URL}\n\nAs vagas para o programa estão abertas, com os bónus de início:\n${c.checkoutUrl ?? WORKSHOP_CHECKOUT_URL}`;
     case "recovery_d1":
-      return `${ola}! Ontem mostrei no workshop como criar a tua loja do zero.\n\nSe tens alguma dúvida antes de entrares no programa, responde aqui que eu ou a minha equipa respondemos.\n\nPara garantires a tua vaga:\n${WORKSHOP_CHECKOUT_URL}`;
+      return `${ola}! Ontem mostrei no workshop como criar a tua loja do zero.\n\nSe tens alguma dúvida antes de entrares no programa, responde aqui que eu ou a minha equipa respondemos.\n\nPara garantires a tua vaga:\n${c.checkoutUrl ?? WORKSHOP_CHECKOUT_URL}`;
   }
 }
 
