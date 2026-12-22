@@ -257,7 +257,11 @@ export type CommissionEntry = {
 type RawEntry = Omit<
   CommissionEntry,
   "cents" | "currency" | "percentBp" | "sourceMonth" | "payMonth" | "adjusted"
-> & { recorded: { cents: number | null; currency: string | null } };
+> & {
+  recorded: { cents: number | null; currency: string | null };
+  /** Dia que decide a taxa, quando não é o dia em que a comissão conta (prestações). */
+  rateAt?: string;
+};
 
 /** Vendas, prestações e cada comissão de um mês. Mesmas regras das comissões que a equipa vê. */
 async function loadMonthMoney(monthKey: string, terms: CommissionTerms) {
@@ -342,15 +346,16 @@ async function loadMonthMoney(monthKey: string, terms: CommissionTerms) {
         personId: c.personId,
         role: c.role,
         at: c.at,
+        rateAt: c.rateAt,
         label: c.buyer ?? "Prestação",
         detail: `Prestação ${c.cycle}`,
         baseCents: c.chargeCents,
         recorded: { cents: c.cents, currency: c.currency },
       });
-  const entries = raw.flatMap(({ recorded, ...e }): CommissionEntry[] => {
+  const entries = raw.flatMap(({ recorded, rateAt, ...e }): CommissionEntry[] => {
     const override = overrideFor(terms.overrides, e.key, e.personId);
     const c = commissionWith(
-      { userId: e.personId, at: e.at, baseCents: e.baseCents, recorded, override },
+      { userId: e.personId, at: rateAt ?? e.at, baseCents: e.baseCents, recorded, override },
       terms.periods,
       eurBrlRate,
     );

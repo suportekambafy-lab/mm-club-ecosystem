@@ -40,8 +40,8 @@ export const listMySales = createServerFn({ method: "GET" })
     ]);
     sw.done();
     // Mesmas contas do Financeiro: a taxa que valia no dia da venda e o ajuste dessa venda, se houver.
-    const own = (key: string, at: string | null, baseCents: number | null, cents: number | null, currency: string | null) => {
-      const c = at ? commissionWith({ userId: context.userId, at, baseCents, recorded: { cents, currency }, override: overrideFor(terms.overrides, key, context.userId) }, terms.periods, commission.eurBrlRate) : { cents, currency };
+    const own = (key: string, at: string | null, baseCents: number | null, cents: number | null, currency: string | null, rateAt = at) => {
+      const c = rateAt ? commissionWith({ userId: context.userId, at: rateAt, baseCents, recorded: { cents, currency }, override: overrideFor(terms.overrides, key, context.userId) }, terms.periods, commission.eurBrlRate) : { cents, currency };
       return { commission_cents: c.cents, commission_currency: c.currency };
     };
     const sales: OwnSale[] = rows.flatMap((r): OwnSale[] => {
@@ -51,7 +51,7 @@ export const listMySales = createServerFn({ method: "GET" })
     });
     // Prestações pagas depois da primeira, das vendas em que fui closer ou SDR (só as minhas saem do servidor).
     const mine = installmentCommissions(charges, (id, at) => liveRule(terms.periods, commission.rules, id, at), commission.eurBrlRate).filter(c => c.personId === context.userId);
-    const installments: OwnSale[] = mine.map(c => ({ id: `prestacao-${c.chargeId}`, nome: c.buyer, sale_amount_cents: c.chargeCents, sale_closed_at: c.at, role: c.role, ...own(`charge-${c.chargeId}-${c.role}`, c.at, c.chargeCents, c.cents, c.currency), installment: c.cycle }));
+    const installments: OwnSale[] = mine.map(c => ({ id: `prestacao-${c.chargeId}`, nome: c.buyer, sale_amount_cents: c.chargeCents, sale_closed_at: c.at, role: c.role, ...own(`charge-${c.chargeId}-${c.role}`, c.at, c.chargeCents, c.cents, c.currency, c.rateAt), installment: c.cycle }));
     const all = [...sales, ...installments].sort((a, b) => (b.sale_closed_at ?? "").localeCompare(a.sale_closed_at ?? ""));
     return { sales: all, totals: summarizeSales(all) };
   });

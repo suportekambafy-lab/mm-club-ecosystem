@@ -88,7 +88,7 @@ export async function loadInstallmentCharges(from: string, to: string, opts: { w
   const rows: any[] = [];
   for (let offset = 0; ; offset += 500) {
     const { data, error } = await db.from("mmpay_subscription_charges")
-      .select("id, amount_cents, finished_at, cycle_number, subscription_id, mmpay_subscriptions(id, customer_name, customer_email, product_title, viva_initial_order_code)")
+      .select("id, amount_cents, finished_at, cycle_number, subscription_id, mmpay_subscriptions(id, customer_name, customer_email, product_title, viva_initial_order_code, started_at)")
       .eq("status", "paid").gt("cycle_number", 1).gte("finished_at", from).lt("finished_at", to).order("id").range(offset, offset + 499);
     if (error) throw new Error("Não foi possível consultar as prestações pagas.");
     rows.push(...(data ?? []));
@@ -100,7 +100,7 @@ export async function loadInstallmentCharges(from: string, to: string, opts: { w
   return rows.flatMap((r): InstallmentCharge[] => {
     const who = owners.get(r.subscription_id);
     if (!who?.commercial) return [];
-    return [{ id: r.id, subscriptionId: r.subscription_id, at: r.finished_at, cents: r.amount_cents, cycle: r.cycle_number, buyer: r.mmpay_subscriptions?.customer_name ?? null, product: r.mmpay_subscriptions?.product_title ?? null, closerId: who.closerId, sdrId: who.sdrId }];
+    return [{ id: r.id, subscriptionId: r.subscription_id, at: r.finished_at, soldAt: r.mmpay_subscriptions?.started_at ?? null, cents: r.amount_cents, cycle: r.cycle_number, buyer: r.mmpay_subscriptions?.customer_name ?? null, product: r.mmpay_subscriptions?.product_title ?? null, closerId: who.closerId, sdrId: who.sdrId }];
   });
 }
 
