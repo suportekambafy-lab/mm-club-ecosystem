@@ -10,6 +10,8 @@ export type CommercialTransaction = {
   phone: string | null; country: string | null; city: string | null; createdAt: string; paidAt: string | null; channel: string | null; seller: string | null; reference: string | null; linkCode: string | null; installment: string | null;
   /** Lead do pipeline com o mesmo email, para ver se o lead comprou ou só tentou. */
   leadId: string | null; leadStatus: string | null;
+  /** Venda (ou tentativa) do Comercial; false = webinar e outras vendas diretas. */
+  commercial: boolean;
   /** Porque é que o pagamento não aconteceu (Klarna), em português; null quando não se sabe. */
   failureReason: string | null; failureCode: string | null;
 };
@@ -23,12 +25,23 @@ function mmpayFailure(r: any): { failureReason: string | null; failureCode: stri
   return { failureReason: null, failureCode: null };
 }
 
+/** Pagamentos ligados a um lead fechado no CRM. */
+async function closedLeadPayments(db: any): Promise<Set<string>> {
+  const out = new Set<string>();
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db.from("leads").select("id, sale_payment_id").eq("status", "fechou").not("sale_payment_id", "is", null).order("id").range(from, from + 999);
+    if (error) throw new Error("Não foi possível carregar as transações.");
+    for (const l of data ?? []) out.add(l.sale_payment_id);
+    if (!data || data.length < 1000) return out;
+  }
+}
+
 export const listCommercialTransactions = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   await assertWebinarAccess(context);
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const [mm, charges, billing] = await Promise.all([
     (async () => {
-      const base = "id, amount_cents, currency, status, created_at, paid_at, name, email, phone, payment_method, sale_channel, seller_id, stripe_session_id, mmpay_links(title, code)";
+      const base = "id, amount_cents, currency, status, created_at, paid_at, name, email, phone, payment_method, sale_channel, seller_id, lead_id, stripe_session_id, mmpay_links(title, code)";
       const q = (cols: string) => db.from("mmpay_payments").select(cols).order("created_at", { ascending: false }).limit(1000);
       // Tenta com as colunas mais recentes (motivo da falha, cidade) e cai para as antigas se a base ainda não as tiver.
       const full: any = await q(`${base}, buyer_city, buyer_country, failure_code, failure_reason`);
@@ -36,7 +49,7 @@ export const listCommercialTransactions = createServerFn({ method: "GET" }).midd
       const withGeo: any = await q(`${base}, buyer_city, buyer_country`);
       return withGeo.error ? ((await q(base)) as any) : withGeo;
     })(),
-    db.from("mmpay_subscription_charges").select("id, amount_cents, status, created_at, finished_at, cycle_number, mmpay_subscriptions(customer_name, customer_email, customer_phone, product_title, total_cycles, viva_initial_order_code)").gt("cycle_number", 1).order("created_at", { ascending: false }).limit(1000),
+    db.from("mmpay_subscription_charges").select("id, amount_cents, status, created_at, finished_at, cycle_number, subscription_id, mmpay_subscriptions(id, customer_name, customer_email, customer_phone, product_title, total_cycles, viva_initial_order_code)").gt("cycle_number", 1).order("created_at", { ascending: false }).limit(1000),
     db.from("billing_payments").select("id, amount_cents, currency, status, created_at, paid_at, method, gateway, user_id").order("created_at", { ascending: false }).limit(1000),
   ]);
   if (mm.error || charges.error || billing.error) throw new Error("Não foi possível carregar as transações.");
@@ -45,10 +58,18 @@ export const listCommercialTransactions = createServerFn({ method: "GET" }).midd
   const { data: profiles } = userIds.length ? await db.from("profiles").select("id, display_name").in("id", userIds) : { data: [] };
   const nameOf = (id: string | null) => (id ? profiles?.find(p => p.id === id)?.display_name ?? null : null);
   const { data: customers } = userIds.length ? await db.from("billing_customers").select("user_id, email").in("user_id", userIds) : { data: [] };
+  // De quem é cada venda, com as mesmas regras do faturamento e das comissões do Comercial.
+  const { isCommercialPayment } = await import("./commercial-scope-rules");
+  const { resolveSubscriptionOwners } = await import("./installment-commissions.server");
+  const subs = new Map(((charges.data ?? []) as any[]).filter(c => c.mmpay_subscriptions).map(c => [c.subscription_id as string, c.mmpay_subscriptions]));
+  const [owners, closedLeads] = await Promise.all([
+    resolveSubscriptionOwners([...subs.values()], { withSdr: false }),
+    closedLeadPayments(db),
+  ]);
   const rows: CommercialTransaction[] = [
-    ...((mm.data ?? []) as any[]).map(r => ({ id: `mmpay:${r.id}`, source: "MMpay" as const, amountCents: r.amount_cents, currency: r.currency, status: r.status, date: r.paid_at ?? r.created_at, buyer: r.name, email: r.email, method: r.payment_method, product: r.mmpay_links?.title ?? null, phone: r.phone ?? null, country: r.buyer_country ?? null, city: r.buyer_city ?? null, createdAt: r.created_at, paidAt: r.paid_at ?? null, channel: r.sale_channel ?? null, seller: nameOf(r.seller_id), reference: r.stripe_session_id ?? null, linkCode: r.mmpay_links?.code ?? null, installment: null, leadId: null, leadStatus: null, ...mmpayFailure(r) })),
-    ...(charges.data ?? []).map((r: any) => ({ id: `charge:${r.id}`, source: "Prestação MMpay" as const, amountCents: r.amount_cents, currency: "EUR", status: r.status, date: r.finished_at ?? r.created_at, buyer: r.mmpay_subscriptions?.customer_name ?? null, email: r.mmpay_subscriptions?.customer_email ?? null, method: null, product: `${r.mmpay_subscriptions?.product_title ?? "Assinatura"} · prestação ${r.cycle_number}`, phone: r.mmpay_subscriptions?.customer_phone ?? null, country: null, city: null, createdAt: r.created_at, paidAt: r.finished_at ?? null, channel: null, seller: null, reference: r.mmpay_subscriptions?.viva_initial_order_code ?? null, linkCode: null, installment: `${r.cycle_number}${r.mmpay_subscriptions?.total_cycles ? ` de ${r.mmpay_subscriptions.total_cycles}` : ""}`, leadId: null, leadStatus: null, failureReason: null, failureCode: null })),
-    ...(billing.data ?? []).map(r => ({ id: `billing:${r.id}`, source: "Assinatura" as const, amountCents: r.amount_cents, currency: r.currency, status: String(r.status), date: r.paid_at ?? r.created_at, buyer: nameOf(r.user_id), email: customers?.find(c => c.user_id === r.user_id)?.email ?? null, method: r.method ?? r.gateway, product: null, phone: null, country: null, city: null, createdAt: r.created_at, paidAt: r.paid_at ?? null, channel: null, seller: null, reference: null, linkCode: null, installment: null, leadId: null, leadStatus: null, failureReason: null, failureCode: null })),
+    ...((mm.data ?? []) as any[]).map(r => ({ id: `mmpay:${r.id}`, source: "MMpay" as const, amountCents: r.amount_cents, currency: r.currency, status: r.status, date: r.paid_at ?? r.created_at, buyer: r.name, email: r.email, method: r.payment_method, product: r.mmpay_links?.title ?? null, phone: r.phone ?? null, country: r.buyer_country ?? null, city: r.buyer_city ?? null, createdAt: r.created_at, paidAt: r.paid_at ?? null, channel: r.sale_channel ?? null, seller: nameOf(r.seller_id), reference: r.stripe_session_id ?? null, linkCode: r.mmpay_links?.code ?? null, installment: null, leadId: null, leadStatus: null, commercial: isCommercialPayment(r, closedLeads.has(r.id)), ...mmpayFailure(r) })),
+    ...(charges.data ?? []).map((r: any) => ({ id: `charge:${r.id}`, source: "Prestação MMpay" as const, amountCents: r.amount_cents, currency: "EUR", status: r.status, date: r.finished_at ?? r.created_at, buyer: r.mmpay_subscriptions?.customer_name ?? null, email: r.mmpay_subscriptions?.customer_email ?? null, method: null, product: `${r.mmpay_subscriptions?.product_title ?? "Assinatura"} · prestação ${r.cycle_number}`, phone: r.mmpay_subscriptions?.customer_phone ?? null, country: null, city: null, createdAt: r.created_at, paidAt: r.finished_at ?? null, channel: null, seller: null, reference: r.mmpay_subscriptions?.viva_initial_order_code ?? null, linkCode: null, installment: `${r.cycle_number}${r.mmpay_subscriptions?.total_cycles ? ` de ${r.mmpay_subscriptions.total_cycles}` : ""}`, leadId: null, leadStatus: null, commercial: owners.get(r.subscription_id)?.commercial ?? false, failureReason: null, failureCode: null })),
+    ...(billing.data ?? []).map(r => ({ id: `billing:${r.id}`, source: "Assinatura" as const, amountCents: r.amount_cents, currency: r.currency, status: String(r.status), date: r.paid_at ?? r.created_at, buyer: nameOf(r.user_id), email: customers?.find(c => c.user_id === r.user_id)?.email ?? null, method: r.method ?? r.gateway, product: null, phone: null, country: null, city: null, createdAt: r.created_at, paidAt: r.paid_at ?? null, channel: null, seller: null, reference: null, linkCode: null, installment: null, leadId: null, leadStatus: null, commercial: false, failureReason: null, failureCode: null })),
   ];
   // Liga cada transação ao lead com o mesmo email (prefere o lead completo).
   const { data: leads } = await db.from("leads").select("id, email, status").not("email", "is", null).limit(10000);

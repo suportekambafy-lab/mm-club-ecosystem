@@ -30,6 +30,15 @@ export function paymentOrigin(payment: { sale_channel: string | null }): SaleOri
 }
 
 /**
+ * Transação do Comercial ou do Webinar (filtro pedido pelo Victor, 22/12/2026). Paga: a mesma regra do faturamento
+ * (canal closer, ou pagamento ligado a um lead fechado). Por pagar: também conta o link aberto a partir de um lead.
+ */
+export function isCommercialPayment(p: { status: string; sale_channel: string | null; lead_id: string | null }, closedLead: boolean): boolean {
+  if (closedLead || paymentOrigin(p) === "closer") return true;
+  return p.status !== "paid" && Boolean(p.lead_id);
+}
+
+/**
  * Dia em que conta uma venda já paga cujo lead foi fechado no CRM (decisões do Victor, 10/12/2026):
  * - conta no dia do pagamento;
  * - mas, se o lead só foi fechado num mês posterior ao do pagamento, conta na data do fecho,

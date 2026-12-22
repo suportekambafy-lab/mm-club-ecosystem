@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contractCents, isCommercial, paidEntries, paidTotals, paymentOrigin, recoveryFor, saleCountsAt, totalsByOrigin, type RecoveryContact } from "./commercial-scope-rules";
+import { contractCents, isCommercial, isCommercialPayment, paidEntries, paidTotals, paymentOrigin, recoveryFor, saleCountsAt, totalsByOrigin, type RecoveryContact } from "./commercial-scope-rules";
 
 const contacts = new Map<string, RecoveryContact>([
   ["ana@x.pt", { outcome: "vai_comprar", contacted_at: "2026-12-02T10:00:00.000Z", contacted_by: "daniel" }],
@@ -86,5 +86,20 @@ describe("commercial scope rules", () => {
   it("sem o valor do primeiro pagamento, a venda conta pelo que entrou", () => {
     const entries = paidEntries([{ at: "2026-12-05T10:00:00.000Z", origin: "manual", cents: 50000 }], []);
     expect(entries).toEqual([{ at: "2026-12-05T10:00:00.000Z", cents: 50000, installment: false }]);
+  });
+});
+
+describe("filtro Comercial/Webinar das transações", () => {
+  const pay = (over: Partial<{ status: string; sale_channel: string | null; lead_id: string | null }> = {}) => ({ status: "paid", sale_channel: "direta", lead_id: null, ...over });
+  it("paga: segue a regra do faturamento", () => {
+    expect(isCommercialPayment(pay(), false)).toBe(false);
+    expect(isCommercialPayment(pay({ sale_channel: "closer" }), false)).toBe(true);
+    expect(isCommercialPayment(pay(), true)).toBe(true);
+    // Passada para venda direta à mão: o lead ligado não a volta a pôr no Comercial.
+    expect(isCommercialPayment(pay({ lead_id: "l1" }), false)).toBe(false);
+  });
+  it("por pagar: o link aberto a partir de um lead é do Comercial", () => {
+    expect(isCommercialPayment(pay({ status: "pending", lead_id: "l1" }), false)).toBe(true);
+    expect(isCommercialPayment(pay({ status: "pending" }), false)).toBe(false);
   });
 });

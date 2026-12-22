@@ -16,6 +16,8 @@ import { STAGE_LABEL } from "@/lib/commercial/pipeline-rules";
 export const txOptions = queryOptions({ queryKey: ["commercial-transactions"], queryFn: () => listCommercialTransactions(), refetchInterval: 30_000 });
 const STATUS: Record<string, string> = { paid: "Pago", pending: "Pendente", failed: "Falhou", expired: "Expirado", canceled: "Cancelado", cancelled: "Cancelado", refunded: "Reembolsado", partially_refunded: "Reemb. parcial", chargeback: "Chargeback", authorized: "Autorizado", processing: "Em processamento" };
 const LEAD_STATUS: Record<string, string> = { ...STAGE_LABEL, incompleto: "Incompleto" };
+type AreaFilter = "all" | "comercial" | "webinar";
+const AREA_FILTERS: [AreaFilter, string][] = [["all", "Todas as vendas"], ["comercial", "Comercial"], ["webinar", "Webinar"]];
 type PayFilter = "all" | "paid" | "unpaid";
 const PAY_FILTERS: [PayFilter, string][] = [["all", "Todas"], ["paid", "Pagas"], ["unpaid", "Não pagas"]];
 
@@ -28,9 +30,10 @@ export function TransactionsView({ embedded }: { embedded?: boolean }) {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("all");
   const [pay, setPay] = useState<PayFilter>("all");
+  const [area, setArea] = useState<AreaFilter>("all");
   const [onlyLeads, setOnlyLeads] = useState(false);
   const [open, setOpen] = useState<CommercialTransaction | null>(null);
-  const rows = useMemo(() => data.filter(r => (status === "all" || r.status === status) && (pay === "all" || (r.status === "paid") === (pay === "paid")) && (!onlyLeads || r.leadId) && `${r.buyer ?? ""} ${r.email ?? ""} ${r.phone ?? ""} ${r.product ?? ""}`.toLowerCase().includes(q.toLowerCase())), [data, q, status, pay, onlyLeads]);
+  const rows = useMemo(() => data.filter(r => (area === "all" || r.commercial === (area === "comercial")) && (status === "all" || r.status === status) && (pay === "all" || (r.status === "paid") === (pay === "paid")) && (!onlyLeads || r.leadId) && `${r.buyer ?? ""} ${r.email ?? ""} ${r.phone ?? ""} ${r.product ?? ""}`.toLowerCase().includes(q.toLowerCase())), [data, q, status, pay, onlyLeads, area]);
   const paid = rows.filter(r => r.status === "paid").reduce((s, r) => s + r.amountCents, 0);
   const fmt = (c: number, cur = "EUR") => new Intl.NumberFormat("pt-PT", { style: "currency", currency: cur }).format(c / 100);
   return <div className={embedded ? "" : "commercial-enter"}>
@@ -40,6 +43,9 @@ export function TransactionsView({ embedded }: { embedded?: boolean }) {
     </>}
     <p className="mt-2 text-sm text-muted-foreground">{rows.length} transações · {fmt(paid)} pagos</p>
     <div className="my-6 flex flex-wrap items-center gap-3">
+      <div role="tablist" aria-label="De onde é a venda" className="flex items-center gap-0.5 rounded-xl border border-border bg-card p-1">
+        {AREA_FILTERS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={area === k} onClick={() => setArea(k)} className={cn("whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-colors", area === k ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground")}>{l}</button>)}
+      </div>
       <div role="tablist" aria-label="Pagamento" className="flex items-center gap-0.5 rounded-xl border border-border bg-card p-1">
         {PAY_FILTERS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={pay === k} onClick={() => { setPay(k); setStatus("all"); }} className={cn("whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-colors", pay === k ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground")}>{l}</button>)}
       </div>
@@ -114,6 +120,7 @@ function TransactionDetails({ r, fmt }: { r: CommercialTransaction; fmt: (c: num
       {r.installment && <Row label="Prestação" value={r.installment} />}
       <Row label="Criada" value={fmtDate(r.createdAt)} />
       <Row label="Paga" value={r.paidAt ? fmtDate(r.paidAt) : null} />
+      <Row label="Venda de" value={r.commercial ? "Comercial" : "Webinar ou venda direta"} />
       {r.channel && <Row label="Canal" value={CHANNEL[r.channel] ?? r.channel} />}
       {r.seller && <Row label="Vendedor" value={r.seller} />}
       {r.linkCode && <Row label="Link MMpay" value={`/pagar/${r.linkCode}`} copyLabel="Link" copyValue={`https://mmclub.pt/pagar/${r.linkCode}`} />}
