@@ -12,7 +12,7 @@ export const notReady = (error: { code?: string; message?: string } | null) =>
 
 export async function loadCommissionTerms(): Promise<CommissionTerms> {
   const db = supabaseAdmin as any;
-  const [rates, overrides] = await Promise.all([
+  const [rates, overrides, totals] = await Promise.all([
     db
       .from("commercial_commission_rates")
       .select("user_id, starts_on, kind, percent_bp, fixed_cents, currency")
@@ -24,12 +24,24 @@ export async function loadCommissionTerms(): Promise<CommissionTerms> {
       .select("entry_key, user_id, source_month, pay_month, percent_bp")
       .order("source_month", { ascending: false })
       .limit(1000),
+    db
+      .from("commercial_total_commissions")
+      .select("user_id, starts_on, percent_bp")
+      .order("starts_on")
+      .limit(1000),
   ]);
   const failed = rates.error ?? overrides.error;
-  if (failed && !notReady(failed)) throw new Error("Não foi possível carregar as comissões.");
-  if (failed) return { ready: false, periods: [], overrides: [] };
+  if ((failed && !notReady(failed)) || (totals.error && !notReady(totals.error)))
+    throw new Error("Não foi possível carregar as comissões.");
+  if (failed) return { ready: false, periods: [], overrides: [], totals: [], totalsReady: false };
   return {
     ready: true,
+    totalsReady: !totals.error,
+    totals: (totals.data ?? []).map((t: any) => ({
+      userId: t.user_id,
+      startsOn: t.starts_on,
+      percentBp: t.percent_bp,
+    })),
     periods: rates.data.map((r: any) => ({
       userId: r.user_id,
       startsOn: r.starts_on,

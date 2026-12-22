@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { commissionWith, liveRule, ruleOn, type RatePeriod } from "./commission-terms";
+import {
+  commissionWith,
+  liveRule,
+  ruleOn,
+  totalCommissions,
+  totalOn,
+  type RatePeriod,
+} from "./commission-terms";
 import type { CommissionRule } from "./commission-rules";
 import { installmentCommissions } from "./installment-commission-rules";
 
@@ -70,7 +77,8 @@ describe("condições de comissão", () => {
       subscriptionId: "s",
       at,
       cents: 10_000,
-      cycle: 2, soldAt: null,
+      cycle: 2,
+      soldAt: null,
       buyer: null,
       product: null,
       closerId: null,
@@ -84,5 +92,31 @@ describe("condições de comissão", () => {
       ).map((c) => c.cents),
     ).toEqual([1000, 500]);
     expect(liveRule([], { sdr: pct(700) }, "sdr", "2026-12-08T10:00:00Z")).toEqual(pct(700));
+  });
+});
+
+describe("comissão sobre tudo o que é pago no Comercial", () => {
+  const totals = [
+    { userId: "pablo", startsOn: "2026-12-01", percentBp: 500 },
+    { userId: "pablo", startsOn: "2027-01-01", percentBp: null },
+  ];
+  it("conta cada pagamento de toda a equipa a partir do dia de início", () => {
+    const paid = [
+      { at: "2026-11-30T12:00:00Z", cents: 100 },
+      { at: "2026-12-01T12:00:00Z", cents: 100_000 },
+      { at: "2026-12-20T12:00:00Z", cents: 33_233 },
+      { at: "2027-01-02T12:00:00Z", cents: 100 },
+    ];
+    expect(
+      totalCommissions(paid, totals).map((c) => [c.userId, c.payment.cents, c.percentBp]),
+    ).toEqual([
+      ["pablo", 100_000, 500],
+      ["pablo", 33_233, 500],
+    ]);
+  });
+  it("sem percentagem sobre o total, a pessoa ganha só nas vendas dela", () => {
+    expect(totalOn(totals, "lysa", "2026-12-10")).toBeNull();
+    expect(totalOn(totals, "pablo", "2027-01-01")).toBeNull();
+    expect(totalOn(totals, "pablo", "2026-12-31")).toBe(500);
   });
 });

@@ -24,6 +24,7 @@ import {
   saveBonus,
   saveCommissionOverride,
   saveSalary,
+  saveTotalCommission,
   unmarkTeamPaid,
 } from "@/lib/commercial/finance.functions";
 import { SCALE_BANDS, lastDayOfMonth, shiftMonth } from "@/lib/commercial/finance-rules";
@@ -66,6 +67,9 @@ const ruleText = (r: CommissionRule | null) =>
     : r.kind === "percent"
       ? percentText(r.percentBp ?? 0)
       : `${cash(r.fixedCents ?? 0, r.currency)}/venda`;
+/** O que a pessoa ganha: a taxa das vendas dela, ou a percentagem sobre tudo o que é pago no Comercial. */
+const rowRule = (r: Row) =>
+  r.totalBp === null ? ruleText(r.rule) : `${percentText(r.totalBp)} do Comercial`;
 const ICON =
   "grid h-9 w-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground";
 
@@ -220,13 +224,11 @@ export function TeamTab({ d, isFounder }: { d: FinanceMonth; isFounder: boolean 
                           aria-label={`Ajustar a comissão de ${r.name}`}
                           onClick={() => setRateFor(r)}
                         >
-                          <Pencil className="h-3 w-3" /> {ruleText(r.rule)}
+                          <Pencil className="h-3 w-3" /> {rowRule(r)}
                         </button>
                       ) : (
-                        r.rule && (
-                          <span className="block text-xs text-muted-foreground">
-                            {ruleText(r.rule)}
-                          </span>
+                        (r.rule || r.totalBp !== null) && (
+                          <span className="block text-xs text-muted-foreground">{rowRule(r)}</span>
                         )
                       )}
                     </div>
@@ -351,9 +353,7 @@ export function TeamTab({ d, isFounder }: { d: FinanceMonth; isFounder: boolean 
             </span>
           </p>
         ))}
-        {!d.scales.length && (
-          <p className="mt-3 text-sm">Ninguém tem o cargo de Gestor comercial. Dá-se em Equipa.</p>
-        )}
+        {!d.scales.length && <p className="mt-3 text-sm">Ninguém recebe por escala neste mês.</p>}
         <p className="mt-2 text-[13px] leading-6 text-muted-foreground">
           Caixa do time = pagamentos e parcelas de Recorrentes do mês, sem as vendas do próprio
           gestor nem as dos fundadores. Faixas: abaixo de{" "}
@@ -364,7 +364,7 @@ export function TeamTab({ d, isFounder }: { d: FinanceMonth; isFounder: boolean 
 
       <Setup d={d} isFounder={isFounder} onBonus={() => setBonusFor("")} />
       <p className="text-[13px] text-muted-foreground">
-        Fundadores não aparecem aqui (não recebem fixo nem comissão por esta via).
+        Os sócios só aparecem aqui se tiverem comissão sobre tudo o que é pago no Comercial.
       </p>
 
       {bonusFor !== null && (
@@ -388,7 +388,8 @@ export function TeamTab({ d, isFounder }: { d: FinanceMonth; isFounder: boolean 
                   <div className="min-w-0">
                     <p className="truncate font-medium">{e.label}</p>
                     <p className="text-xs text-muted-foreground">
-                      {dayOf(e.at)} · {e.detail} · como {e.role === "sdr" ? "SDR" : "closer"}
+                      {dayOf(e.at)} · {e.detail}
+                      {e.role === "total" ? "" : ` · como ${e.role === "sdr" ? "SDR" : "closer"}`}
                       {e.percentBp !== null &&
                         ` · ${percentText(e.percentBp)} de ${cash(e.baseCents)}`}
                     </p>
@@ -904,7 +905,11 @@ function Rates({ d, isFounder }: { d: FinanceMonth; isFounder: boolean }) {
   return (
     <>
       <ul className="mt-2 divide-y divide-border text-sm">
-        {d.team.map((p) => {
+        {[...d.team, ...d.partners].map((p) => {
+          const totals = d.totals
+            .filter((x) => x.userId === p.id)
+            .sort((a, b) => b.startsOn.localeCompare(a.startsOn));
+          const total = d.rows.find((r) => r.id === p.id)?.totalBp ?? null;
           const periods = d.periods
             .filter((x) => x.userId === p.id)
             .sort((a, b) => b.startsOn.localeCompare(a.startsOn));
@@ -913,6 +918,14 @@ function Rates({ d, isFounder }: { d: FinanceMonth; isFounder: boolean }) {
               <div>
                 <p className="font-medium">{p.name}</p>
                 <p className="text-[13px] text-muted-foreground">{p.role}</p>
+                {totals.map((x) => (
+                  <p key={`total-${x.startsOn}`} className="text-[13px]">
+                    {x.percentBp === null
+                      ? "Só as vendas próprias"
+                      : `${percentText(x.percentBp)} de tudo o que é pago no Comercial`}{" "}
+                    desde {dayLabel(x.startsOn)}
+                  </p>
+                ))}
                 {periods.map((x) => (
                   <p key={x.startsOn} className="flex items-center gap-1 text-[13px]">
                     {describeRule(x.rule)} desde {dayLabel(x.startsOn)}
@@ -931,7 +944,9 @@ function Rates({ d, isFounder }: { d: FinanceMonth; isFounder: boolean }) {
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-right font-medium">
-                  {describeRule(q.data.rules[p.id] ?? null)}
+                  {total === null
+                    ? describeRule(q.data.rules[p.id] ?? null)
+                    : `${percentText(total)} do Comercial`}
                 </span>
                 {isFounder && (
                   <button
@@ -991,6 +1006,20 @@ function RateDialog({
   onClose: () => void;
 }) {
   const { busy, run } = useFinanceAction();
+  const partner = d.partners.some((p) => p.id === person.id);
+  const totals = d.totals.filter((x) => x.userId === person.id);
+  const total = d.rows.find((r) => r.id === person.id)?.totalBp ?? null;
+  // "total" = sobre tudo o que é pago no Comercial; "own" = só nas vendas da pessoa.
+  const [scope, setScope] = useState<"own" | "total">(partner || total !== null ? "total" : "own");
+  const [totalValue, setTotalValue] = useState(
+    total === null ? "" : String(total / 100).replace(".", ","),
+  );
+  const [totalStart, setTotalStart] = useState(() =>
+    suggestedStart(
+      d.monthKey,
+      totals.map((x) => x.startsOn),
+    ),
+  );
   const [kind, setKind] = useState<CommissionRule["kind"]>(rule?.kind ?? "percent");
   const [currency, setCurrency] = useState<CommissionRule["currency"]>(rule?.currency ?? "EUR");
   const [value, setValue] = useState(
@@ -1007,7 +1036,20 @@ function RateDialog({
       d.periods.filter((x) => x.userId === person.id).map((x) => x.startsOn),
     ),
   );
+  async function saveTotal() {
+    const percentBp = parsePercent(totalValue);
+    if (!totalValue.trim() || percentBp === null)
+      return void toast.error("Indica uma percentagem entre 0 e 100.");
+    if (
+      await run(
+        () => saveTotalCommission({ data: { userId: person.id, percentBp, startsOn: totalStart } }),
+        "Comissão guardada.",
+      )
+    )
+      onClose();
+  }
   async function save() {
+    if (scope === "total") return saveTotal();
     const percentBp = kind === "percent" ? parsePercent(value) : null;
     const fixedCents = kind === "fixed" ? parseEuros(value.replace(/R\$/g, "")) : null;
     if (!value.trim() || (kind === "percent" ? percentBp : fixedCents) === null)
@@ -1015,20 +1057,21 @@ function RateDialog({
         kind === "percent" ? "Indica uma percentagem entre 0 e 100." : "Indica um valor válido.",
       );
     if (
-      await run(
-        () =>
-          saveCommission({
-            data: {
-              userId: person.id,
-              kind,
-              percentBp,
-              fixedCents,
-              currency,
-              ...(d.ratesReady ? { startsOn } : {}),
-            },
-          }),
-        "Comissão guardada.",
-      )
+      await run(async () => {
+        // Deixa de contar o total do Comercial a partir do mesmo dia.
+        if (total !== null)
+          await saveTotalCommission({ data: { userId: person.id, percentBp: null, startsOn } });
+        return saveCommission({
+          data: {
+            userId: person.id,
+            kind,
+            percentBp,
+            fixedCents,
+            currency,
+            ...(d.ratesReady ? { startsOn } : {}),
+          },
+        });
+      }, "Comissão guardada.")
     )
       onClose();
   }
@@ -1036,7 +1079,7 @@ function RateDialog({
     <FormDialog
       title={`Comissão de ${person.name}`}
       description={
-        d.ratesReady
+        scope === "total" || d.ratesReady
           ? "Conta nas vendas a partir do dia indicado. As de antes ficam com a taxa que tinham."
           : "As vendas deste mês são recalculadas; as dos meses anteriores ficam como estavam."
       }
@@ -1044,47 +1087,90 @@ function RateDialog({
       onClose={onClose}
       onSubmit={save}
     >
-      <Field label="Tipo">
-        <select
-          className={FIELD}
-          value={kind}
-          onChange={(e) => setKind(e.target.value as typeof kind)}
-        >
-          <option value="percent">Percentagem da venda</option>
-          <option value="fixed">Valor fixo por venda</option>
-        </select>
-      </Field>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label={kind === "percent" ? "Percentagem (%)" : "Valor por venda"}>
-          <input
-            className={FIELD}
-            required
-            inputMode="decimal"
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-          />
-        </Field>
-        <Field label="Moeda em que recebe">
+      {d.totalsReady && !partner && (
+        <Field label="Sobre">
           <select
             className={FIELD}
-            value={currency}
-            onChange={(e) => setCurrency(e.target.value as typeof currency)}
+            value={scope}
+            onChange={(e) => setScope(e.target.value as typeof scope)}
           >
-            <option value="EUR">Euro (€)</option>
-            <option value="BRL">Real (R$)</option>
+            <option value="own">As vendas desta pessoa</option>
+            <option value="total">Tudo o que é pago no Comercial</option>
           </select>
         </Field>
-      </div>
-      {d.ratesReady && (
-        <Field label="A partir de">
-          <input
-            className={FIELD}
-            required
-            type="date"
-            value={startsOn}
-            onChange={(e) => setStartsOn(e.target.value)}
-          />
-        </Field>
+      )}
+      {scope === "total" ? (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Percentagem (%)">
+              <input
+                className={FIELD}
+                required
+                inputMode="decimal"
+                value={totalValue}
+                onChange={(e) => setTotalValue(e.target.value)}
+              />
+            </Field>
+            <Field label="A partir de">
+              <input
+                className={FIELD}
+                required
+                type="date"
+                value={totalStart}
+                onChange={(e) => setTotalStart(e.target.value)}
+              />
+            </Field>
+          </div>
+          <p className="text-[13px] text-muted-foreground">
+            Vendas, sinais e parcelas de toda a equipa, em euros. As vendas próprias já estão
+            incluídas e não somam outra vez.
+          </p>
+        </>
+      ) : (
+        <>
+          <Field label="Tipo">
+            <select
+              className={FIELD}
+              value={kind}
+              onChange={(e) => setKind(e.target.value as typeof kind)}
+            >
+              <option value="percent">Percentagem da venda</option>
+              <option value="fixed">Valor fixo por venda</option>
+            </select>
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={kind === "percent" ? "Percentagem (%)" : "Valor por venda"}>
+              <input
+                className={FIELD}
+                required
+                inputMode="decimal"
+                value={value}
+                onChange={(e) => setValue(e.target.value)}
+              />
+            </Field>
+            <Field label="Moeda em que recebe">
+              <select
+                className={FIELD}
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value as typeof currency)}
+              >
+                <option value="EUR">Euro (€)</option>
+                <option value="BRL">Real (R$)</option>
+              </select>
+            </Field>
+          </div>
+          {d.ratesReady && (
+            <Field label="A partir de">
+              <input
+                className={FIELD}
+                required
+                type="date"
+                value={startsOn}
+                onChange={(e) => setStartsOn(e.target.value)}
+              />
+            </Field>
+          )}
+        </>
       )}
     </FormDialog>
   );

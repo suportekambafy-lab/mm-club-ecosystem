@@ -16,6 +16,8 @@ import {
   liveRule,
   overrideFor,
   ruleOn,
+  totalCommissions,
+  totalOn,
   type CommissionTerms,
 } from "./commission-terms";
 import { loadCommissionTerms, notReady } from "./commission-terms.server";
@@ -240,7 +242,8 @@ export async function loadTeamTables(
 export type CommissionEntry = {
   key: string;
   personId: string;
-  role: "closer" | "sdr";
+  /** "total": comissão sobre tudo o que é pago no Comercial. */
+  role: "closer" | "sdr" | "total";
   at: string;
   label: string;
   detail: string;
@@ -353,6 +356,8 @@ async function loadMonthMoney(monthKey: string, terms: CommissionTerms) {
         recorded: { cents: c.cents, currency: c.currency },
       });
   const entries = raw.flatMap(({ recorded, rateAt, ...e }): CommissionEntry[] => {
+    // Quem ganha sobre o total já tem esta venda incluída aí.
+    if (totalOn(terms.totals, e.personId, lisbonDay(e.at)) !== null) return [];
     const override = overrideFor(terms.overrides, e.key, e.personId);
     const c = commissionWith(
       { userId: e.personId, at: rateAt ?? e.at, baseCents: e.baseCents, recorded, override },
@@ -373,6 +378,43 @@ async function loadMonthMoney(monthKey: string, terms: CommissionTerms) {
       },
     ];
   });
+  // Comissão sobre tudo o que é pago no Comercial: vendas e sinais (o que entrou) e parcelas.
+  const payments = [
+    ...sales.map((s) => ({
+      key: `${s.kind}-${s.id}`,
+      at: s.at,
+      cents: s.firstCents ?? s.cents,
+      label: s.buyer ?? s.email ?? "Venda",
+      detail: s.product ?? "Venda",
+    })),
+    ...charges.map((c) => ({
+      key: `charge-${c.id}`,
+      at: c.at,
+      cents: c.cents,
+      label: c.buyer ?? "Prestação",
+      detail: `Prestação ${c.cycle}`,
+    })),
+  ];
+  for (const { payment, userId, percentBp } of totalCommissions(payments, terms.totals)) {
+    const key = `total-${payment.key}-${userId}`;
+    const override = overrideFor(terms.overrides, key, userId);
+    const bp = override?.percentBp ?? percentBp;
+    entries.push({
+      key,
+      personId: userId,
+      role: "total",
+      at: payment.at,
+      label: payment.label,
+      detail: payment.detail,
+      cents: Math.round((payment.cents * bp) / 10000),
+      currency: "EUR",
+      baseCents: payment.cents,
+      percentBp: bp,
+      sourceMonth: monthKey,
+      payMonth: override?.payMonth ?? monthKey,
+      adjusted: Boolean(override),
+    });
+  }
   return { sales, charges, rules, entries };
 }
 
@@ -434,6 +476,8 @@ export type PayRow = PayParts & {
   movedOut: CommissionEntry[];
   /** Taxa de comissão que vale neste mês (hoje, se for o mês atual). */
   rule: CommissionRule | null;
+  /** Percentagem sobre tudo o que é pago no Comercial (null = só as vendas próprias). */
+  totalBp: number | null;
   paidAt: string | null;
   rate: number;
   /** Já pago: diferença entre as contas de agora e o que ficou gravado (ex.: uma venda que entrou depois). */
@@ -477,6 +521,7 @@ export async function buildMonth(monthKey: string) {
       ...tables.salaries.map((s) => s.user_id),
       ...tables.bonuses.map((b) => b.user_id),
       ...tables.payments.map((p) => p.user_id),
+      ...terms.totals.map((t) => t.userId),
     ].filter((v): v is string => Boolean(v)),
   );
   const founderIds = new Set(people.filter((p) => p.founder).map((p) => p.id));
@@ -486,13 +531,19 @@ export async function buildMonth(monthKey: string) {
   ];
 
   const scales = people
-    .filter((p) => p.manager)
+    .filter((p) => p.manager && totalOn(terms.totals, p.id, ruleDay) === null)
     .map((p) => {
       const baseCents = scaleBase(cash, p.id, founderIds);
       return { id: p.id, name: p.name, baseCents, ...managerScale(baseCents) };
     });
+  // Os sócios só aparecem quando têm comissão sobre o total do Comercial.
   const rows: PayRow[] = people
-    .filter((p) => !p.founder)
+    .filter(
+      (p) =>
+        !p.founder ||
+        totalOn(terms.totals, p.id, ruleDay) !== null ||
+        entries.some((e) => e.personId === p.id && e.role === "total"),
+    )
     .flatMap((p): PayRow[] => {
       const mine = entries.filter((e) => e.personId === p.id);
       const salary = salaryFor(tables.salaries, p.id, monthKey);
@@ -532,6 +583,7 @@ export async function buildMonth(monthKey: string) {
         entries: mine,
         movedOut: movedOut.filter((e) => e.personId === p.id),
         rule: ruleOn(terms.periods, p.id, ruleDay) ?? rules[p.id] ?? null,
+        totalBp: totalOn(terms.totals, p.id, ruleDay),
       };
       // Pago: mostra os valores e a cotação do dia do pagamento, mesmo que as contas mudem depois.
       if (paid)
@@ -569,6 +621,8 @@ export async function buildMonth(monthKey: string) {
     teamReady: tables.ready,
     ratesReady: terms.ready,
     periods: terms.periods,
+    totals: terms.totals,
+    totalsReady: terms.totalsReady,
     costsReady: costs.ready,
     inflow: {
       grossCents: sales.reduce((t, s) => t + s.grossCents, 0),
@@ -581,6 +635,11 @@ export async function buildMonth(monthKey: string) {
     scales,
     team: people
       .filter((p) => !p.founder)
+      .map((p) => ({ id: p.id, name: p.name, role: p.role }))
+      .sort((a, b) => a.name.localeCompare(b.name, "pt")),
+    /** Sócios da equipa: só podem ter comissão sobre o total. */
+    partners: people
+      .filter((p) => p.founder)
       .map((p) => ({ id: p.id, name: p.name, role: p.role }))
       .sort((a, b) => a.name.localeCompare(b.name, "pt")),
     salaries: tables.salaries,

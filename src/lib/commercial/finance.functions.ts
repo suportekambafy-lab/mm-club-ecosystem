@@ -275,6 +275,40 @@ export const saveCommissionOverride = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Percentagem sobre tudo o que é pago no Comercial, a partir de um dia. null = volta a contar só as vendas da pessoa. */
+export const saveTotalCommission = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        userId: z.string().uuid(),
+        percentBp: z.number().int().min(0).max(10000).nullable(),
+        startsOn: day,
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const { assertCommercialFounder } = await import("./super-admin");
+    await assertCommercialFounder(context as any, "Só o fundador altera comissões.");
+    const db = await partnerDb(context as Ctx);
+    const table = () => db.from("commercial_total_commissions");
+    const { data: before, error: readError } = await table()
+      .select("starts_on, percent_bp")
+      .eq("user_id", data.userId)
+      .order("starts_on");
+    await fail(readError, "Não foi possível guardar a comissão.");
+    const row = {
+      user_id: data.userId,
+      starts_on: data.startsOn,
+      percent_bp: data.percentBp,
+      created_by: context.userId,
+    };
+    const { error } = await table().upsert(row);
+    await fail(error, "Não foi possível guardar a comissão.");
+    await log(db, context.userId, "total_commission", data.userId, { before, after: row });
+    return { ok: true };
+  });
+
 export const saveBonus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>

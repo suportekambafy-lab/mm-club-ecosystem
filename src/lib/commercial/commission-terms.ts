@@ -2,6 +2,8 @@
  * Condições de comissão (pedido do Victor, 22/12/2026). Módulo puro.
  * - Cada pessoa pode ter várias taxas, cada uma a partir de um dia; conta a que valia no dia da venda.
  * - Uma venda pode ter percentagem própria e ser paga noutro mês.
+ * - Quem tem comissão sobre tudo o que é pago no Comercial (ex.: Pablo) recebe essa percentagem de cada venda,
+ *   sinal e parcela, seja quem for que vendeu. As vendas próprias já estão incluídas: não somam outra vez.
  * - Antes da primeira taxa registada, as vendas ficam com a comissão que já tinham gravada.
  */
 import { commissionFor, type CommissionRule } from "./commission-rules";
@@ -14,10 +16,14 @@ export type CommissionOverride = {
   payMonth: string;
   percentBp: number | null;
 };
+/** Percentagem sobre tudo o que é pago no Comercial, a partir de um dia. null = volta a contar só as vendas próprias. */
+export type TotalPeriod = { userId: string; startsOn: string; percentBp: number | null };
 export type CommissionTerms = {
   ready: boolean;
   periods: RatePeriod[];
   overrides: CommissionOverride[];
+  totals: TotalPeriod[];
+  totalsReady: boolean;
 };
 
 const lisbon = new Intl.DateTimeFormat("en-CA", {
@@ -35,6 +41,28 @@ export function ruleOn(periods: RatePeriod[], userId: string, day: string): Comm
   for (const p of periods)
     if (p.userId === userId && p.startsOn <= day && (!best || p.startsOn > best.startsOn)) best = p;
   return best?.rule ?? null;
+}
+
+/** A percentagem sobre o total do Comercial que valia nesse dia, ou null se a pessoa só ganha nas vendas próprias. */
+export function totalOn(totals: TotalPeriod[], userId: string, day: string): number | null {
+  let best: TotalPeriod | null = null;
+  for (const p of totals)
+    if (p.userId === userId && p.startsOn <= day && (!best || p.startsOn > best.startsOn)) best = p;
+  return best?.percentBp ?? null;
+}
+
+/** Uma comissão por cada pagamento do Comercial e por cada pessoa com comissão sobre o total nesse dia. */
+export function totalCommissions<T extends { at: string; cents: number }>(
+  payments: T[],
+  totals: TotalPeriod[],
+): { payment: T; userId: string; percentBp: number }[] {
+  const people = [...new Set(totals.map((t) => t.userId))];
+  return payments.flatMap((payment) =>
+    people.flatMap((userId) => {
+      const percentBp = totalOn(totals, userId, lisbonDay(payment.at));
+      return percentBp === null ? [] : [{ payment, userId, percentBp }];
+    }),
+  );
 }
 
 /** Para comissões que se calculam na leitura: sem taxa nesse dia, usa a mais antiga e, sem nenhuma, a atual. */
