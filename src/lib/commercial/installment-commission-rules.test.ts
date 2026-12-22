@@ -3,7 +3,7 @@ import { installmentCommissions, paymentSaleCommissions, type PaymentSale, subsc
 import type { CommissionRule } from "./commission-rules";
 
 const pct = (bp: number, currency: "EUR" | "BRL" = "EUR"): CommissionRule => ({ kind: "percent", percentBp: bp, fixedCents: null, currency });
-const charge = (over: Partial<InstallmentCharge> = {}): InstallmentCharge => ({ id: "c2", subscriptionId: "s1", at: "2027-01-07T10:00:00.000Z", cents: 35000, cycle: 2, buyer: "Cliente", product: "Loja pronta", closerId: "closer", sdrId: "sdr", ...over });
+const charge = (over: Partial<InstallmentCharge> = {}): InstallmentCharge => ({ id: "c2", subscriptionId: "s1", at: "2027-01-07T10:00:00.000Z", soldAt: null, cents: 35000, cycle: 2, buyer: "Cliente", product: "Loja pronta", closerId: "closer", sdrId: "sdr", ...over });
 
 describe("comissão das prestações", () => {
   it("a segunda prestação dá comissão ao closer e ao SDR, cada um com a sua regra", () => {
@@ -13,6 +13,12 @@ describe("comissão das prestações", () => {
   });
   it("a primeira prestação não entra: fica no lead fechado", () => {
     expect(installmentCommissions([charge({ cycle: 1 })], { closer: pct(700), sdr: pct(500) }, 6)).toEqual([]);
+  });
+  it("a taxa é a do dia da venda, mesmo que a prestação seja paga depois de a taxa mudar", () => {
+    const ruleOnDay = (_: string, at: string) => pct(at < "2026-12-06" ? 1000 : 500);
+    const patricia = charge({ soldAt: "2026-11-23T12:00:00.000Z", at: "2026-12-20T10:00:00.000Z", cents: 33233, closerId: null });
+    expect(installmentCommissions([patricia], ruleOnDay, 6)[0]).toMatchObject({ cents: 3323, at: "2026-12-20T10:00:00.000Z", rateAt: "2026-11-23T12:00:00.000Z" });
+    expect(installmentCommissions([{ ...patricia, soldAt: null }], ruleOnDay, 6)[0].cents).toBe(1662);
   });
   it("comissão em reais usa o câmbio", () => {
     expect(installmentCommissions([charge({ sdrId: null })], { closer: pct(1000, "BRL") }, 6)[0]).toMatchObject({ cents: 21000, currency: "BRL" });

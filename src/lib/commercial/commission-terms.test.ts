@@ -70,7 +70,7 @@ describe("condições de comissão", () => {
       subscriptionId: "s",
       at,
       cents: 10_000,
-      cycle: 2,
+      cycle: 2, soldAt: null,
       buyer: null,
       product: null,
       closerId: null,

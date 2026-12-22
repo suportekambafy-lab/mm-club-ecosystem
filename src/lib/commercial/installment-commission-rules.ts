@@ -4,7 +4,8 @@
  * - A primeira prestação não entra aqui: a comissão dela fica gravada no lead quando é fechado.
  * - Só regras em percentagem: uma comissão fixa "por venda" é paga uma vez, no fecho.
  * - Quando o closer e o SDR são a mesma pessoa, conta só como closer.
- * - Calcula-se com a taxa que a pessoa tinha no dia em que a prestação foi paga (ver commission-terms).
+ * - Calcula-se com a taxa que a pessoa tinha no dia da venda, e não no dia em que a prestação foi paga: uma venda
+ *   feita a 10% continua a 10% até à última prestação (Victor, 22/12/2026; ver commission-terms).
  */
 import { commissionFor, type CommissionRule } from "./commission-rules";
 
@@ -13,6 +14,8 @@ export type InstallmentCharge = {
   subscriptionId: string;
   /** Dia em que a prestação foi paga. */
   at: string;
+  /** Dia da venda que deu origem às prestações: é o que decide a taxa. null = não se sabe, usa o dia do pagamento. */
+  soldAt: string | null;
   cents: number;
   cycle: number;
   buyer: string | null;
@@ -25,6 +28,8 @@ export type InstallmentCommission = {
   chargeId: string;
   subscriptionId: string;
   at: string;
+  /** Dia que decide a taxa: o da venda, ou o do pagamento quando não se sabe o da venda. */
+  rateAt: string;
   cycle: number;
   chargeCents: number;
   buyer: string | null;
@@ -36,7 +41,7 @@ export type InstallmentCommission = {
   currency: string | null;
 };
 
-/** Regras por pessoa, ou uma função que dá a regra dessa pessoa no dia do pagamento. */
+/** Regras por pessoa, ou uma função que dá a regra dessa pessoa num dia. */
 export type RuleSource = Record<string, CommissionRule> | ((personId: string, at: string) => CommissionRule | null);
 const ruleFrom = (rules: RuleSource, personId: string, at: string) => (typeof rules === "function" ? rules(personId, at) : rules[personId] ?? null);
 
@@ -44,13 +49,14 @@ export function installmentCommissions(charges: InstallmentCharge[], rules: Rule
   const out: InstallmentCommission[] = [];
   for (const c of charges) {
     if (c.cycle <= 1) continue;
+    const rateAt = c.soldAt ?? c.at;
     const people: [string | null, "closer" | "sdr"][] = [[c.closerId, "closer"], [c.sdrId && c.sdrId !== c.closerId ? c.sdrId : null, "sdr"]];
     for (const [personId, role] of people) {
       if (!personId) continue;
-      const rule = ruleFrom(rules, personId, c.at);
+      const rule = ruleFrom(rules, personId, rateAt);
       if (rule?.kind === "fixed") continue;
       out.push({
-        chargeId: c.id, subscriptionId: c.subscriptionId, at: c.at, cycle: c.cycle, chargeCents: c.cents, buyer: c.buyer, product: c.product, personId, role,
+        chargeId: c.id, subscriptionId: c.subscriptionId, at: c.at, rateAt, cycle: c.cycle, chargeCents: c.cents, buyer: c.buyer, product: c.product, personId, role,
         cents: rule ? commissionFor(rule, c.cents, eurBrlRate) : null,
         currency: rule ? rule.currency : null,
       });
