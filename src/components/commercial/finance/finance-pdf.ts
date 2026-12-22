@@ -190,7 +190,10 @@ export async function financePdf(
       [cell("Total a pagar"), cell(cash(person.totalCents))],
     );
   } else {
-    const total = d.rows.reduce((t, r) => t + r.totalCents, 0);
+    const sum = (pick: (r: FinanceMonth["rows"][number]) => number) =>
+      d.rows.reduce((t, r) => t + pick(r), 0);
+    const scale = sum((r) => r.scaleCents);
+    const total = sum((r) => r.totalCents);
     const paid = d.rows.reduce((t, r) => t + (r.paidAt ? r.totalCents : 0), 0);
     const cashIn = d.inflow.netCents + d.inflow.recurringCents;
     heading("Resumo");
@@ -204,7 +207,10 @@ export async function financePdf(
         [cell("Líquido do mês (sem parcelas)"), cell(cash(d.inflow.netCents))],
         [cell("Parcelas pagas (Recorrentes)"), cell(cash(d.inflow.recurringCents))],
         [
-          cell("Fixos, comissões, escala e bónus", `Já pago: ${cash(paid)}`),
+          cell(
+            scale ? "Fixos, comissões, escala e bónus" : "Fixos, comissões e bónus",
+            `Já pago: ${cash(paid)}`,
+          ),
           cell(cash(total), `Por pagar: ${cash(total - paid)}`),
         ],
         [cell("Custos fixos"), cell(cash(costs.total))],
@@ -212,16 +218,14 @@ export async function financePdf(
       [cell("Resultado"), cell(cash(cashIn - total - costs.total))],
     );
 
-    const sum = (pick: (r: FinanceMonth["rows"][number]) => number) =>
-      d.rows.reduce((t, r) => t + pick(r), 0);
     const some = (cents: number) => (cents ? cash(cents) : "–");
     heading("Fixos e comissões", 90);
     table(
       [
-        { title: "Pessoa", width: 115 },
+        { title: "Pessoa", width: scale ? 115 : 168 },
         { title: "Fixo", width: 68, right: true },
         { title: "Comissões", width: 98, right: true },
-        { title: "Escala", width: 53, right: true },
+        ...(scale ? [{ title: "Escala", width: 53, right: true }] : []),
         { title: "Bónus", width: 53, right: true },
         { title: "Total a pagar", width: 70, right: true },
         { title: "Estado", width: 58.28, right: true },
@@ -230,7 +234,7 @@ export async function financePdf(
         cell(r.name, r.role),
         cell(r.fixed ? cash(r.fixed.cents, r.fixed.currency) : "–"),
         cell(r.commissionCount ? cashByCurrency(r.commissions) : "–", count(r.commissionCount)),
-        cell(some(r.scaleCents)),
+        ...(scale ? [cell(some(r.scaleCents))] : []),
         cell(some(r.bonusCents)),
         cell(cash(r.totalCents)),
         cell(r.paidAt ? "Pago" : "Por pagar", r.paidAt ? dayOf(r.paidAt) : undefined),
@@ -239,7 +243,7 @@ export async function financePdf(
         cell("Total"),
         cell(cashByCurrency(fixed)),
         cell(cashByCurrency(commissions)),
-        cell(some(sum((r) => r.scaleCents))),
+        ...(scale ? [cell(some(scale))] : []),
         cell(some(sum((r) => r.bonusCents))),
         cell(cash(total)),
         cell(""),

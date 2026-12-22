@@ -558,8 +558,12 @@ export async function buildMonth(monthKey: string, opts: { onlyFor?: string } = 
     ...charges.map((c) => ({ cents: c.cents, sellerId: c.closerId })),
   ];
 
+  // O gestor comercial recebe pela parte da EDA, por isso não tem linha nem escala (Victor, 22/12/2026).
+  // Só volta a aparecer num mês que já tenha sido marcado como pago.
+  const paidIds = new Set(tables.payments.map((p) => p.user_id));
+  const outside = (p: FinancePerson) => p.manager && !paidIds.has(p.id);
   const scales = people
-    .filter((p) => p.manager && totalOn(terms.totals, p.id, ruleDay) === null)
+    .filter((p) => p.manager && !outside(p) && totalOn(terms.totals, p.id, ruleDay) === null)
     .map((p) => {
       const baseCents = scaleBase(cash, p.id, founderIds);
       return { id: p.id, name: p.name, baseCents, ...managerScale(baseCents) };
@@ -568,9 +572,10 @@ export async function buildMonth(monthKey: string, opts: { onlyFor?: string } = 
   const rows: PayRow[] = people
     .filter(
       (p) =>
-        !p.founder ||
-        totalOn(terms.totals, p.id, ruleDay) !== null ||
-        entries.some((e) => e.personId === p.id && e.role === "total"),
+        !outside(p) &&
+        (!p.founder ||
+          totalOn(terms.totals, p.id, ruleDay) !== null ||
+          entries.some((e) => e.personId === p.id && e.role === "total")),
     )
     .flatMap((p): PayRow[] => {
       const mine = entries.filter((e) => e.personId === p.id);
@@ -662,7 +667,7 @@ export async function buildMonth(monthKey: string, opts: { onlyFor?: string } = 
     rows,
     scales,
     team: people
-      .filter((p) => !p.founder)
+      .filter((p) => !p.founder && !p.manager)
       .map((p) => ({ id: p.id, name: p.name, role: p.role }))
       .sort((a, b) => a.name.localeCompare(b.name, "pt")),
     /** Sócios da equipa: só podem ter comissão sobre o total. */

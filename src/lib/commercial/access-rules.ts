@@ -11,7 +11,7 @@
  * - Utilizadores (22/12/2026): toda a equipa (SDR, closers e suporte) vê as contas do MM Club e dá acesso quando é preciso.
  *   Alterar o email, corrigir ou eliminar contas continua com o acesso total.
  * - Financeiro (22/12/2026): só os sócios (fundador e Sócio). O gestor comercial recebe por lá, por isso não o vê.
- * - Financeiro de cada um (22/12/2026): quem não é sócio tem um Financeiro só com os seus pagamentos e os dados para receber.
+ * - Financeiro de cada um (22/12/2026): SDR, closers e suporte têm um Financeiro só com os seus pagamentos e os dados para receber.
  * Quem acumula cargos (ex.: SDR e suporte) vê a soma. O servidor confirma cada pedido; isto decide o menu e as páginas.
  */
 export type AccessFlags = { full: boolean; team: boolean; sdr: boolean; closer: boolean; support: boolean; partner?: boolean };
@@ -26,7 +26,7 @@ export function canSee(key: NavKey, f: AccessFlags): boolean {
     case "alunos": case "recorrentes": return f.full || f.support;
     // Salários, comissões de todos e custos: só os sócios, nem o gestor comercial (Victor, 22/12/2026).
     case "financeiro": return f.full && Boolean(f.partner);
-    case "meufinanceiro": return (f.full || f.team || f.support) && !(f.full && f.partner);
+    case "meufinanceiro": return (f.team || f.support) && !f.full;
     default: return f.full;
   }
 }

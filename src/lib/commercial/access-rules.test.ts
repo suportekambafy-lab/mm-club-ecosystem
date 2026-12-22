@@ -10,7 +10,7 @@ describe("quem vê o quê no Comercial", () => {
     expect(menu({ ...none, full: true, team: true, closer: true, partner: true })).toEqual(ALL.filter(k => k !== "servicos" && k !== "meufinanceiro"));
   });
   it("o gestor comercial vê tudo menos o Financeiro, que é só dos sócios", () => {
-    expect(menu({ ...none, full: true, team: true })).toEqual(ALL.filter(k => k !== "servicos" && k !== "financeiro"));
+    expect(menu({ ...none, full: true, team: true })).toEqual(ALL.filter(k => k !== "servicos" && k !== "meufinanceiro" && k !== "financeiro"));
     expect(canSee("financeiro", { ...none, team: true, partner: true })).toBe(false);
   });
   it("SDR só vê o seu trabalho", () => {

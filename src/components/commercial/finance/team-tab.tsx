@@ -134,6 +134,8 @@ export function TeamTab({
       total: 0,
     },
   );
+  // A escala só aparece quando alguém recebe por ela neste mês.
+  const withScale = d.scales.length > 0 || sums.scale !== 0;
   const allByCurrency = { ...sums.commissions };
   for (const [c, v] of Object.entries(sums.fixed)) addTo(allByCurrency, c, v);
   addTo(allByCurrency, "EUR", sums.scale + sums.bonus);
@@ -169,9 +171,10 @@ export function TeamTab({
               Fixos e comissões · {month.toLocaleLowerCase("pt")}
             </h2>
             <p className="mt-1 max-w-4xl text-[13px] leading-6 text-muted-foreground">
-              O total a pagar é fixo + comissões + escala + bónus. O que é em reais entra no total
-              em euros a {rateText(d)}; no pagamento vale a cotação desse dia. Toque nas comissões
-              para ver de onde vem cada uma. Escala = prémio do gestor sobre o caixa do time.
+              O total a pagar é fixo + comissões + {withScale && "escala + "}bónus. O que é em reais
+              entra no total em euros a {rateText(d)}; no pagamento vale a cotação desse dia. Toque
+              nas comissões para ver de onde vem cada uma.
+              {withScale && " Escala = prémio do gestor sobre o caixa do time."}
             </p>
           </div>
           {d.teamReady && (
@@ -185,7 +188,13 @@ export function TeamTab({
             <thead>
               <tr className="border-b border-border">
                 <th className={cn(TH, "text-left")}>Pessoa</th>
-                {["Fixo", "Comissões", "Escala", "Bónus", "Total a pagar"].map((h) => (
+                {[
+                  "Fixo",
+                  "Comissões",
+                  ...(withScale ? ["Escala"] : []),
+                  "Bónus",
+                  "Total a pagar",
+                ].map((h) => (
                   <th key={h} className={cn(TH, "text-right")}>
                     {h}
                   </th>
@@ -270,13 +279,15 @@ export function TeamTab({
                       )}
                     </div>
                   </td>
-                  <td className={cn(TD, "whitespace-nowrap text-right tabular-nums")}>
-                    {r.scaleCents ? (
-                      cash(r.scaleCents)
-                    ) : (
-                      <span className="text-muted-foreground">–</span>
-                    )}
-                  </td>
+                  {withScale && (
+                    <td className={cn(TD, "whitespace-nowrap text-right tabular-nums")}>
+                      {r.scaleCents ? (
+                        cash(r.scaleCents)
+                      ) : (
+                        <span className="text-muted-foreground">–</span>
+                      )}
+                    </td>
+                  )}
                   <td className={cn(TD, "whitespace-nowrap text-right tabular-nums")}>
                     <div className="flex items-center justify-end gap-2">
                       {r.bonusCents !== 0 && <span>{cash(r.bonusCents)}</span>}
@@ -354,7 +365,7 @@ export function TeamTab({
               ))}
               {!d.rows.length && (
                 <tr>
-                  <td colSpan={7} className="p-8 text-center text-muted-foreground">
+                  <td colSpan={withScale ? 7 : 6} className="p-8 text-center text-muted-foreground">
                     Ainda não há ninguém na equipa. As pessoas adicionam-se em Equipa.
                   </td>
                 </tr>
@@ -370,9 +381,11 @@ export function TeamTab({
                   <td className={cn(TD, "whitespace-nowrap text-right tabular-nums")}>
                     {cashByCurrency(sums.commissions)}
                   </td>
-                  <td className={cn(TD, "whitespace-nowrap text-right tabular-nums")}>
-                    {cash(sums.scale)}
-                  </td>
+                  {withScale && (
+                    <td className={cn(TD, "whitespace-nowrap text-right tabular-nums")}>
+                      {cash(sums.scale)}
+                    </td>
+                  )}
                   <td className={cn(TD, "whitespace-nowrap text-right tabular-nums")}>
                     {cash(sums.bonus)}
                   </td>
@@ -396,30 +409,33 @@ export function TeamTab({
         </div>
       </section>
 
-      <section className={cn(CARD, "p-5")}>
-        <h2 className={LABEL}>Escala do gestor</h2>
-        {d.scales.map((s) => (
-          <p key={s.id} className="mt-3 flex flex-wrap gap-x-8 gap-y-1 text-sm">
-            {d.scales.length > 1 && <b>{s.name}</b>}
-            <span>
-              Base (caixa do time no mês): <b className="tabular-nums">{cash(s.baseCents)}</b>
-            </span>
-            <span>
-              Faixa: <b>{s.percent}%</b>
-            </span>
-            <span>
-              Valor: <b className="tabular-nums">{cash(s.cents)}</b>
-            </span>
+      {withScale && (
+        <section className={cn(CARD, "p-5")}>
+          <h2 className={LABEL}>Escala do gestor</h2>
+          {d.scales.map((s) => (
+            <p key={s.id} className="mt-3 flex flex-wrap gap-x-8 gap-y-1 text-sm">
+              {d.scales.length > 1 && <b>{s.name}</b>}
+              <span>
+                Base (caixa do time no mês): <b className="tabular-nums">{cash(s.baseCents)}</b>
+              </span>
+              <span>
+                Faixa: <b>{s.percent}%</b>
+              </span>
+              <span>
+                Valor: <b className="tabular-nums">{cash(s.cents)}</b>
+              </span>
+            </p>
+          ))}
+          <p className="mt-2 text-[13px] leading-6 text-muted-foreground">
+            Caixa do time = pagamentos e parcelas de Recorrentes do mês, sem as vendas do próprio
+            gestor nem as dos fundadores. Faixas: abaixo de{" "}
+            {cash(SCALE_BANDS[0].fromCents, "EUR", true)} = 0%
+            {SCALE_BANDS.map((b) => ` · ${cash(b.fromCents, "EUR", true)} = ${b.percent}%`).join(
+              "",
+            )}
           </p>
-        ))}
-        {!d.scales.length && <p className="mt-3 text-sm">Ninguém recebe por escala neste mês.</p>}
-        <p className="mt-2 text-[13px] leading-6 text-muted-foreground">
-          Caixa do time = pagamentos e parcelas de Recorrentes do mês, sem as vendas do próprio
-          gestor nem as dos fundadores. Faixas: abaixo de{" "}
-          {cash(SCALE_BANDS[0].fromCents, "EUR", true)} = 0%
-          {SCALE_BANDS.map((b) => ` · ${cash(b.fromCents, "EUR", true)} = ${b.percent}%`).join("")}
-        </p>
-      </section>
+        </section>
+      )}
 
       <Setup d={d} isFounder={isFounder} onBonus={() => setBonusFor("")} />
       <p className="text-[13px] text-muted-foreground">
