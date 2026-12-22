@@ -4,7 +4,7 @@
  * - A primeira prestação não entra aqui: a comissão dela fica gravada no lead quando é fechado.
  * - Só regras em percentagem: uma comissão fixa "por venda" é paga uma vez, no fecho.
  * - Quando o closer e o SDR são a mesma pessoa, conta só como closer.
- * - Calcula-se com a regra atual de cada pessoa (não há registo por prestação na base de dados).
+ * - Calcula-se com a taxa que a pessoa tinha no dia em que a prestação foi paga (ver commission-terms).
  */
 import { commissionFor, type CommissionRule } from "./commission-rules";
 
@@ -36,14 +36,18 @@ export type InstallmentCommission = {
   currency: string | null;
 };
 
-export function installmentCommissions(charges: InstallmentCharge[], rules: Record<string, CommissionRule>, eurBrlRate: number): InstallmentCommission[] {
+/** Regras por pessoa, ou uma função que dá a regra dessa pessoa no dia do pagamento. */
+export type RuleSource = Record<string, CommissionRule> | ((personId: string, at: string) => CommissionRule | null);
+const ruleFrom = (rules: RuleSource, personId: string, at: string) => (typeof rules === "function" ? rules(personId, at) : rules[personId] ?? null);
+
+export function installmentCommissions(charges: InstallmentCharge[], rules: RuleSource, eurBrlRate: number): InstallmentCommission[] {
   const out: InstallmentCommission[] = [];
   for (const c of charges) {
     if (c.cycle <= 1) continue;
     const people: [string | null, "closer" | "sdr"][] = [[c.closerId, "closer"], [c.sdrId && c.sdrId !== c.closerId ? c.sdrId : null, "sdr"]];
     for (const [personId, role] of people) {
       if (!personId) continue;
-      const rule = rules[personId] ?? null;
+      const rule = ruleFrom(rules, personId, c.at);
       if (rule?.kind === "fixed") continue;
       out.push({
         chargeId: c.id, subscriptionId: c.subscriptionId, at: c.at, cycle: c.cycle, chargeCents: c.cents, buyer: c.buyer, product: c.product, personId, role,
@@ -82,13 +86,13 @@ export function subscriptionOwners(input: { payment: { sale_channel: string | nu
  * entrou na venda. As prestações seguintes continuam em installmentCommissions.
  */
 export type PaymentSale = { id: string; kind: string; at: string; commercial: boolean; byLead: boolean; firstCents: number; sellerId: string | null; sdrId: string | null };
-export function paymentSaleCommissions(sales: PaymentSale[], rules: Record<string, CommissionRule>, eurBrlRate: number): { saleId: string; at: string; personId: string; role: "closer" | "sdr"; cents: number; currency: string }[] {
+export function paymentSaleCommissions(sales: PaymentSale[], rules: RuleSource, eurBrlRate: number): { saleId: string; at: string; personId: string; role: "closer" | "sdr"; cents: number; currency: string }[] {
   const out: { saleId: string; at: string; personId: string; role: "closer" | "sdr"; cents: number; currency: string }[] = [];
   for (const s of sales) {
     if (s.kind !== "mmpay" || !s.commercial || s.byLead) continue;
     const people: [string | null, "closer" | "sdr"][] = [[s.sellerId, "closer"], [s.sdrId && s.sdrId !== s.sellerId ? s.sdrId : null, "sdr"]];
     for (const [personId, role] of people) {
-      const rule = personId ? rules[personId] ?? null : null;
+      const rule = personId ? ruleFrom(rules, personId, s.at) : null;
       if (!personId || !rule) continue;
       out.push({ saleId: s.id, at: s.at, personId, role, cents: commissionFor(rule, s.firstCents, eurBrlRate), currency: rule.currency });
     }

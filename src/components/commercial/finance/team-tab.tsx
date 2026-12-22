@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Check, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -12,16 +12,21 @@ import {
 } from "@/components/ui/dialog";
 import { StaffAvatar } from "@/components/commercial/staff-avatar";
 import { describeRule, parsePercent, type CommissionRule } from "@/lib/commercial/commission-rules";
-import { listCommissions, saveCommission } from "@/lib/commercial/commission.functions";
+import {
+  deleteCommissionPeriod,
+  listCommissions,
+  saveCommission,
+} from "@/lib/commercial/commission.functions";
 import {
   deleteBonus,
   deleteSalary,
   markTeamPaid,
   saveBonus,
+  saveCommissionOverride,
   saveSalary,
   unmarkTeamPaid,
 } from "@/lib/commercial/finance.functions";
-import { SCALE_BANDS } from "@/lib/commercial/finance-rules";
+import { SCALE_BANDS, lastDayOfMonth, shiftMonth } from "@/lib/commercial/finance-rules";
 import { parseEuros } from "@/lib/commercial/register-sale-rules";
 import { cn } from "@/lib/utils";
 import {
@@ -46,6 +51,21 @@ import { useFinanceAction } from "./use-finance-action";
 
 type Row = FinanceMonth["rows"][number];
 type Person = FinanceMonth["team"][number];
+type Entry = Row["entries"][number];
+const PILL =
+  "inline-flex h-7 items-center gap-1.5 rounded-full border border-border px-2.5 text-xs font-medium text-muted-foreground hover:border-primary hover:text-primary";
+/** 1050 -> "10,5%" */
+const percentText = (bp: number) =>
+  `${(bp / 100).toLocaleString("pt-PT", { maximumFractionDigits: 2 })}%`;
+/** Ajustar o que vale agora: sugere o dia em que começou, se foi neste mês, para não mexer nos dias de antes. */
+const suggestedStart = (monthKey: string, starts: string[]) =>
+  [`${monthKey}-01`, ...starts.filter((x) => x <= lastDayOfMonth(monthKey))].sort().at(-1)!;
+const ruleText = (r: CommissionRule | null) =>
+  !r
+    ? "Definir %"
+    : r.kind === "percent"
+      ? percentText(r.percentBp ?? 0)
+      : `${cash(r.fixedCents ?? 0, r.currency)}/venda`;
 const ICON =
   "grid h-9 w-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground";
 
@@ -63,7 +83,12 @@ function split(r: Row): string | null {
 export function TeamTab({ d, isFounder }: { d: FinanceMonth; isFounder: boolean }) {
   const { busy, run } = useFinanceAction();
   const [bonusFor, setBonusFor] = useState<string | null>(null);
-  const [detail, setDetail] = useState<Row | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [salaryFor, setSalaryFor] = useState<Row | null>(null);
+  const [rateFor, setRateFor] = useState<Row | null>(null);
+  const [entry, setEntry] = useState<Entry | null>(null);
+  // Lê-se dos dados atuais, para a lista mudar logo depois de se ajustar uma venda.
+  const detail = d.rows.find((r) => r.id === detailId) ?? null;
   const [confirm, setConfirm] = useState<Row | null>(null);
   const month = monthLabel(d.monthKey);
   const paid = d.rows.filter((r) => r.paidAt).length;
@@ -151,29 +176,60 @@ export function TeamTab({ d, isFounder }: { d: FinanceMonth; isFounder: boolean 
                     </div>
                   </td>
                   <td className={cn(TD, "whitespace-nowrap text-right font-medium tabular-nums")}>
-                    {r.fixed ? (
-                      cash(r.fixed.cents, r.fixed.currency)
-                    ) : (
-                      <span className="text-muted-foreground">–</span>
+                    <p>
+                      {r.fixed ? (
+                        cash(r.fixed.cents, r.fixed.currency)
+                      ) : (
+                        <span className="text-muted-foreground">–</span>
+                      )}
+                    </p>
+                    {d.teamReady && !r.paidAt && (
+                      <button
+                        type="button"
+                        className={cn(PILL, "mt-1")}
+                        aria-label={`Ajustar o fixo de ${r.name}`}
+                        onClick={() => setSalaryFor(r)}
+                      >
+                        <Pencil className="h-3 w-3" /> Ajustar
+                      </button>
                     )}
                   </td>
                   <td className={cn(TD, "whitespace-nowrap text-right")}>
-                    {r.commissionCount || r.entries.length ? (
-                      <button
-                        type="button"
-                        onClick={() => setDetail(r)}
-                        className="rounded-lg text-right hover:underline"
-                      >
-                        <span className="block font-medium tabular-nums text-primary">
-                          {cashByCurrency(r.commissions)}
-                        </span>
-                        <span className="block text-xs text-muted-foreground">
-                          {r.commissionCount} {r.commissionCount === 1 ? "pagamento" : "pagamentos"}
-                        </span>
-                      </button>
-                    ) : (
-                      <span className="text-muted-foreground">–</span>
-                    )}
+                    <div className="flex flex-col items-end">
+                      {r.commissionCount || r.entries.length || r.movedOut.length ? (
+                        <button
+                          type="button"
+                          onClick={() => setDetailId(r.id)}
+                          className="rounded-lg text-right hover:underline"
+                        >
+                          <span className="block font-medium tabular-nums text-primary">
+                            {cashByCurrency(r.commissions)}
+                          </span>
+                          <span className="block text-xs text-muted-foreground">
+                            {r.commissionCount}{" "}
+                            {r.commissionCount === 1 ? "pagamento" : "pagamentos"}
+                          </span>
+                        </button>
+                      ) : (
+                        <span className="block text-muted-foreground">–</span>
+                      )}
+                      {isFounder ? (
+                        <button
+                          type="button"
+                          className={cn(PILL, "mt-1")}
+                          aria-label={`Ajustar a comissão de ${r.name}`}
+                          onClick={() => setRateFor(r)}
+                        >
+                          <Pencil className="h-3 w-3" /> {ruleText(r.rule)}
+                        </button>
+                      ) : (
+                        r.rule && (
+                          <span className="block text-xs text-muted-foreground">
+                            {ruleText(r.rule)}
+                          </span>
+                        )
+                      )}
+                    </div>
                   </td>
                   <td className={cn(TD, "whitespace-nowrap text-right tabular-nums")}>
                     {r.scaleCents ? (
@@ -315,31 +371,65 @@ export function TeamTab({ d, isFounder }: { d: FinanceMonth; isFounder: boolean 
         <BonusDialog d={d} person={bonusFor} onClose={() => setBonusFor(null)} />
       )}
       {detail && (
-        <Dialog open onOpenChange={(o) => !o && setDetail(null)}>
+        <Dialog open onOpenChange={(o) => !o && !entry && setDetailId(null)}>
           <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
             <DialogHeader>
               <DialogTitle>Comissões de {detail.name}</DialogTitle>
               <DialogDescription>
                 {month} · {cashByCurrency(detail.commissions)}
+                {isFounder && d.ratesReady && !detail.paidAt
+                  ? ". Toca no lápis para mudar a percentagem de uma venda ou o mês em que se paga."
+                  : ""}
               </DialogDescription>
             </DialogHeader>
             <ul className="divide-y divide-border text-sm">
-              {detail.entries.map((e) => (
-                <li key={e.key} className="flex items-center justify-between gap-4 py-3">
+              {[...detail.entries, ...detail.movedOut].map((e) => (
+                <li key={e.key} className="flex items-center justify-between gap-3 py-3">
                   <div className="min-w-0">
                     <p className="truncate font-medium">{e.label}</p>
                     <p className="text-xs text-muted-foreground">
                       {dayOf(e.at)} · {e.detail} · como {e.role === "sdr" ? "SDR" : "closer"}
+                      {e.percentBp !== null &&
+                        ` · ${percentText(e.percentBp)} de ${cash(e.baseCents)}`}
                     </p>
+                    {e.payMonth !== e.sourceMonth && (
+                      <p className="text-xs font-medium text-primary">
+                        {e.payMonth === d.monthKey
+                          ? `Venda de ${monthLabel(e.sourceMonth).toLocaleLowerCase("pt")}, paga neste mês`
+                          : `Não conta aqui: paga-se em ${monthLabel(e.payMonth).toLocaleLowerCase("pt")}`}
+                      </p>
+                    )}
                   </div>
-                  <span className="shrink-0 font-medium tabular-nums">
-                    {cash(e.cents, e.currency)}
-                  </span>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <span
+                      className={cn(
+                        "font-medium tabular-nums",
+                        e.payMonth !== d.monthKey && "text-muted-foreground line-through",
+                      )}
+                    >
+                      {cash(e.cents, e.currency)}
+                    </span>
+                    {isFounder && d.ratesReady && !detail.paidAt && (
+                      <button
+                        type="button"
+                        className={ICON}
+                        aria-label={`Ajustar a comissão da venda de ${e.label}`}
+                        onClick={() => setEntry(e)}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>
           </DialogContent>
         </Dialog>
+      )}
+      {entry && <EntryDialog entry={entry} onClose={() => setEntry(null)} />}
+      {salaryFor && <SalaryDialog d={d} row={salaryFor} onClose={() => setSalaryFor(null)} />}
+      {rateFor && (
+        <RateDialog d={d} person={rateFor} rule={rateFor.rule} onClose={() => setRateFor(null)} />
       )}
       {confirm && (
         <FormDialog
@@ -360,6 +450,87 @@ export function TeamTab({ d, isFounder }: { d: FinanceMonth; isFounder: boolean 
         />
       )}
     </div>
+  );
+}
+
+/** Ajuste de uma só venda: a percentagem e o mês em que se paga. */
+function EntryDialog({ entry: e, onClose }: { entry: Entry; onClose: () => void }) {
+  const { busy, run } = useFinanceAction();
+  const [percent, setPercent] = useState(
+    e.percentBp === null ? "" : String(e.percentBp / 100).replace(".", ","),
+  );
+  const [payMonth, setPayMonth] = useState(e.payMonth);
+  const months = [...new Set([e.sourceMonth, shiftMonth(e.sourceMonth, 1), e.payMonth])].sort();
+  const base = { entryKey: e.key, userId: e.personId, sourceMonth: e.sourceMonth };
+  async function save() {
+    const typed = percent.trim() ? parsePercent(percent) : null;
+    if (percent.trim() && typed === null)
+      return void toast.error("Indica uma percentagem entre 0 e 100.");
+    // Sem mexer na percentagem de uma venda normal, ela continua a seguir a taxa da pessoa.
+    const percentBp = !e.adjusted && typed === e.percentBp ? null : typed;
+    if (
+      await run(
+        () => saveCommissionOverride({ data: { ...base, payMonth, percentBp } }),
+        "Venda ajustada.",
+      )
+    )
+      onClose();
+  }
+  return (
+    <FormDialog
+      title={`Venda de ${e.label}`}
+      description={`${dayOf(e.at)} · ${cash(e.baseCents)}. Muda só esta venda.`}
+      busy={busy}
+      onClose={onClose}
+      onSubmit={save}
+    >
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Percentagem (%)">
+          <input
+            className={FIELD}
+            inputMode="decimal"
+            placeholder="Taxa normal"
+            value={percent}
+            onChange={(ev) => setPercent(ev.target.value)}
+          />
+        </Field>
+        <Field label="Pagar em">
+          <select
+            className={FIELD}
+            value={payMonth}
+            onChange={(ev) => setPayMonth(ev.target.value)}
+          >
+            {months.map((m) => (
+              <option key={m} value={m}>
+                {monthLabel(m)}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+      {e.adjusted && (
+        <Button
+          type="button"
+          variant="link"
+          className="h-auto p-0"
+          disabled={busy}
+          onClick={async () => {
+            if (
+              await run(
+                () =>
+                  saveCommissionOverride({
+                    data: { ...base, payMonth: e.sourceMonth, percentBp: null },
+                  }),
+                "Venda de volta ao normal.",
+              )
+            )
+              onClose();
+          }}
+        >
+          Voltar à taxa e ao mês normais
+        </Button>
+      )}
+    </FormDialog>
   );
 }
 
@@ -505,7 +676,7 @@ function Setup({
     fixos: "Cada fixo vale a partir do início indicado. Um novo fixo fecha o anterior.",
     bonus: `Bónus e descontos de ${monthLabel(d.monthKey).toLocaleLowerCase("pt")}, em euros.`,
     taxas: isFounder
-      ? "Percentagem ou valor por venda de cada pessoa. Mudar recalcula as vendas deste mês; os meses anteriores ficam como estavam."
+      ? "Percentagem ou valor por venda de cada pessoa. Conta a taxa que valia no dia de cada venda."
       : "Percentagem ou valor por venda de cada pessoa. Só o fundador as altera.",
   };
   return (
@@ -527,7 +698,7 @@ function Setup({
         )}
       </div>
       {tab === "taxas" ? (
-        <Rates team={d.team} isFounder={isFounder} />
+        <Rates d={d} isFounder={isFounder} />
       ) : (
         <ul className="mt-2 divide-y divide-border text-sm">
           {tab === "fixos" &&
@@ -621,12 +792,30 @@ function Setup({
   );
 }
 
-function SalaryDialog({ d, onClose }: { d: FinanceMonth; onClose: () => void }) {
+function SalaryDialog({
+  d,
+  row,
+  onClose,
+}: {
+  d: FinanceMonth;
+  /** Pessoa cujo fixo se ajusta; sem ela, escolhe-se na lista. */
+  row?: Row;
+  onClose: () => void;
+}) {
   const { busy, run } = useFinanceAction();
-  const [userId, setUserId] = useState("");
-  const [amount, setAmount] = useState("");
-  const [currency, setCurrency] = useState<"BRL" | "EUR">("BRL");
-  const [startsOn, setStartsOn] = useState(`${d.monthKey}-01`);
+  const [userId, setUserId] = useState(row?.id ?? "");
+  const [amount, setAmount] = useState(
+    row?.fixed ? String(row.fixed.cents / 100).replace(".", ",") : "",
+  );
+  const [currency, setCurrency] = useState<"BRL" | "EUR">(
+    row?.fixed?.currency === "EUR" ? "EUR" : "BRL",
+  );
+  const [startsOn, setStartsOn] = useState(() =>
+    suggestedStart(
+      d.monthKey,
+      d.salaries.filter((x) => x.user_id === row?.id).map((x) => x.starts_on),
+    ),
+  );
   const [note, setNote] = useState("");
   async function save() {
     const cents = parseEuros(amount.replace(/R\$/g, ""));
@@ -642,15 +831,21 @@ function SalaryDialog({ d, onClose }: { d: FinanceMonth; onClose: () => void }) 
   }
   return (
     <FormDialog
-      title="Novo fixo"
-      description="Um novo fixo fecha o anterior da mesma pessoa."
+      title={row ? `Ajustar o fixo de ${row.name}` : "Novo fixo"}
+      description={
+        row
+          ? "Vale a partir do dia indicado. Os meses anteriores ficam como estavam."
+          : "Um novo fixo fecha o anterior da mesma pessoa."
+      }
       busy={busy}
       onClose={onClose}
       onSubmit={save}
     >
-      <Field label="Pessoa">
-        <PersonSelect people={d.team} value={userId} onChange={setUserId} />
-      </Field>
+      {!row && (
+        <Field label="Pessoa">
+          <PersonSelect people={d.team} value={userId} onChange={setUserId} />
+        </Field>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <Field label="Valor por mês">
           <input
@@ -694,8 +889,9 @@ function SalaryDialog({ d, onClose }: { d: FinanceMonth; onClose: () => void }) 
   );
 }
 
-function Rates({ team, isFounder }: { team: Person[]; isFounder: boolean }) {
-  const qc = useQueryClient();
+function Rates({ d, isFounder }: { d: FinanceMonth; isFounder: boolean }) {
+  const { busy, run } = useFinanceAction();
+  const [removing, setRemoving] = useState<{ person: Person; startsOn: string } | null>(null);
   // A mesma lista (e a mesma cache) da página Equipa.
   const q = useQuery({ queryKey: ["commercial-commissions"], queryFn: () => listCommissions() });
   const [editing, setEditing] = useState<Person | null>(null);
@@ -708,36 +904,75 @@ function Rates({ team, isFounder }: { team: Person[]; isFounder: boolean }) {
   return (
     <>
       <ul className="mt-2 divide-y divide-border text-sm">
-        {team.map((p) => (
-          <li key={p.id} className="flex items-center justify-between gap-4 py-3">
-            <div>
-              <p className="font-medium">{p.name}</p>
-              <p className="text-[13px] text-muted-foreground">{p.role}</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-right font-medium">
-                {describeRule(q.data.rules[p.id] ?? null)}
-              </span>
-              {isFounder && (
-                <button
-                  type="button"
-                  className={ICON}
-                  aria-label={`Alterar a comissão de ${p.name}`}
-                  onClick={() => setEditing(p)}
-                >
-                  <Pencil className="h-4 w-4" />
-                </button>
-              )}
-            </div>
-          </li>
-        ))}
+        {d.team.map((p) => {
+          const periods = d.periods
+            .filter((x) => x.userId === p.id)
+            .sort((a, b) => b.startsOn.localeCompare(a.startsOn));
+          return (
+            <li key={p.id} className="flex items-center justify-between gap-4 py-3">
+              <div>
+                <p className="font-medium">{p.name}</p>
+                <p className="text-[13px] text-muted-foreground">{p.role}</p>
+                {periods.map((x) => (
+                  <p key={x.startsOn} className="flex items-center gap-1 text-[13px]">
+                    {describeRule(x.rule)} desde {dayLabel(x.startsOn)}
+                    {isFounder && periods.length > 1 && (
+                      <button
+                        type="button"
+                        className="grid h-7 w-7 place-items-center text-muted-foreground hover:text-foreground"
+                        aria-label={`Apagar a taxa de ${p.name} desde ${dayLabel(x.startsOn)}`}
+                        onClick={() => setRemoving({ person: p, startsOn: x.startsOn })}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </p>
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-right font-medium">
+                  {describeRule(q.data.rules[p.id] ?? null)}
+                </span>
+                {isFounder && (
+                  <button
+                    type="button"
+                    className={ICON}
+                    aria-label={`Alterar a comissão de ${p.name}`}
+                    onClick={() => setEditing(p)}
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+            </li>
+          );
+        })}
       </ul>
       {editing && (
         <RateDialog
+          d={d}
           person={editing}
           rule={q.data.rules[editing.id] ?? null}
           onClose={() => setEditing(null)}
-          onSaved={() => qc.invalidateQueries({ queryKey: ["commercial-commissions"] })}
+        />
+      )}
+      {removing && (
+        <FormDialog
+          title={`Apagar a taxa de ${removing.person.name}?`}
+          description={`A que começa a ${dayLabel(removing.startsOn)}. As vendas desde esse dia passam a contar com a taxa anterior.`}
+          submit="Apagar"
+          busy={busy}
+          onClose={() => setRemoving(null)}
+          onSubmit={async () => {
+            await run(
+              () =>
+                deleteCommissionPeriod({
+                  data: { userId: removing.person.id, startsOn: removing.startsOn },
+                }),
+              "Taxa apagada.",
+            );
+            setRemoving(null);
+          }}
         />
       )}
     </>
@@ -745,15 +980,15 @@ function Rates({ team, isFounder }: { team: Person[]; isFounder: boolean }) {
 }
 
 function RateDialog({
+  d,
   person,
   rule,
   onClose,
-  onSaved,
 }: {
-  person: Person;
+  d: FinanceMonth;
+  person: Pick<Person, "id" | "name">;
   rule: CommissionRule | null;
   onClose: () => void;
-  onSaved: () => void;
 }) {
   const { busy, run } = useFinanceAction();
   const [kind, setKind] = useState<CommissionRule["kind"]>(rule?.kind ?? "percent");
@@ -766,6 +1001,12 @@ function RateDialog({
         )
       : "",
   );
+  const [startsOn, setStartsOn] = useState(() =>
+    suggestedStart(
+      d.monthKey,
+      d.periods.filter((x) => x.userId === person.id).map((x) => x.startsOn),
+    ),
+  );
   async function save() {
     const percentBp = kind === "percent" ? parsePercent(value) : null;
     const fixedCents = kind === "fixed" ? parseEuros(value.replace(/R\$/g, "")) : null;
@@ -776,18 +1017,29 @@ function RateDialog({
     if (
       await run(
         () =>
-          saveCommission({ data: { userId: person.id, kind, percentBp, fixedCents, currency } }),
+          saveCommission({
+            data: {
+              userId: person.id,
+              kind,
+              percentBp,
+              fixedCents,
+              currency,
+              ...(d.ratesReady ? { startsOn } : {}),
+            },
+          }),
         "Comissão guardada.",
       )
-    ) {
-      onSaved();
+    )
       onClose();
-    }
   }
   return (
     <FormDialog
       title={`Comissão de ${person.name}`}
-      description="As vendas deste mês são recalculadas; as dos meses anteriores ficam como estavam."
+      description={
+        d.ratesReady
+          ? "Conta nas vendas a partir do dia indicado. As de antes ficam com a taxa que tinham."
+          : "As vendas deste mês são recalculadas; as dos meses anteriores ficam como estavam."
+      }
       busy={busy}
       onClose={onClose}
       onSubmit={save}
@@ -823,6 +1075,17 @@ function RateDialog({
           </select>
         </Field>
       </div>
+      {d.ratesReady && (
+        <Field label="A partir de">
+          <input
+            className={FIELD}
+            required
+            type="date"
+            value={startsOn}
+            onChange={(e) => setStartsOn(e.target.value)}
+          />
+        </Field>
+      )}
     </FormDialog>
   );
 }

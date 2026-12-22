@@ -2,7 +2,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { dayBefore } from "./finance-rules";
+import { dayBefore, type Salary } from "./finance-rules";
 
 type Ctx = { supabase: any; userId: string; claims?: unknown };
 const monthKey = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
@@ -129,7 +129,7 @@ export const unmarkTeamPaid = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Um novo fixo fecha o anterior na véspera do início. */
+/** Um novo fixo fecha o anterior na véspera do início. Com o mesmo início, corrige o que já lá está. */
 export const saveSalary = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
@@ -147,15 +147,26 @@ export const saveSalary = createServerFn({ method: "POST" })
     const db = await partnerDb(context as Ctx);
     const { data: existing, error: readError } = await db
       .from("commercial_team_salaries")
-      .select("id, starts_on, ends_on")
+      .select("id, starts_on, ends_on, amount_cents, currency, note")
       .eq("user_id", data.userId)
       .order("starts_on");
     await fail(readError, "Não foi possível guardar o fixo.");
-    const rows = (existing ?? []) as { id: string; starts_on: string; ends_on: string | null }[];
-    if (rows.some((r) => r.starts_on === data.startsOn))
-      throw new Error(
-        "Esta pessoa já tem um fixo com esse início. Apaga-o primeiro ou escolhe outra data.",
-      );
+    const rows = (existing ?? []) as Pick<Salary, "id" | "starts_on" | "ends_on" | "note">[];
+    const same = rows.find((r) => r.starts_on === data.startsOn);
+    if (same) {
+      const change = {
+        amount_cents: data.amountCents,
+        currency: data.currency,
+        note: data.note || same.note,
+      };
+      const { error: changeError } = await db
+        .from("commercial_team_salaries")
+        .update(change)
+        .eq("id", same.id);
+      await fail(changeError, "Não foi possível guardar o fixo.");
+      await log(db, context.userId, "salary_changed", same.id, { before: same, after: change });
+      return { ok: true };
+    }
     const next = rows.find((r) => r.starts_on > data.startsOn);
     const row = {
       user_id: data.userId,
@@ -197,6 +208,72 @@ export const deleteSalary = createServerFn({ method: "POST" })
   .handler(({ context, data }) =>
     remove(context as Ctx, "commercial_team_salaries", data.id, "salary_deleted"),
   );
+
+/** Percentagem própria de uma venda e mês em que se paga. Voltar ao normal apaga o ajuste. */
+export const saveCommissionOverride = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        entryKey: z.string().min(1).max(200),
+        userId: z.string().uuid(),
+        sourceMonth: monthKey,
+        payMonth: monthKey,
+        percentBp: z.number().int().min(0).max(10000).nullable(),
+      })
+      .refine((v) => v.payMonth >= v.sourceMonth, "Não se pode pagar antes do mês da venda.")
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const { assertCommercialFounder } = await import("./super-admin");
+    await assertCommercialFounder(context as any, "Só o fundador altera comissões.");
+    const db = await partnerDb(context as Ctx);
+    const { buildMonth } = await import("./finance.server");
+    const person = (await buildMonth(data.sourceMonth)).rows.find((r) => r.id === data.userId);
+    if (
+      ![...(person?.entries ?? []), ...(person?.movedOut ?? [])].some(
+        (e) => e.key === data.entryKey && e.sourceMonth === data.sourceMonth,
+      )
+    )
+      throw new Error("Essa venda já não está nas comissões desta pessoa.");
+    const { data: before, error: readError } = await db
+      .from("commercial_commission_overrides")
+      .select("*")
+      .eq("entry_key", data.entryKey)
+      .maybeSingle();
+    await fail(readError, "Não foi possível guardar.");
+    // Um mês já pago fica como foi pago: primeiro anula-se o pagamento.
+    const { data: paid, error: paidError } = await db
+      .from("commercial_team_payments")
+      .select("month_key")
+      .eq("user_id", data.userId)
+      .in("month_key", [...new Set([data.payMonth, before?.pay_month ?? data.sourceMonth])]);
+    await fail(paidError, "Não foi possível guardar.");
+    if (paid?.length)
+      throw new Error(
+        "Esta pessoa já está marcada como paga nesse mês. Anula primeiro o pagamento.",
+      );
+    const table = db.from("commercial_commission_overrides");
+    const normal = data.percentBp === null && data.payMonth === data.sourceMonth;
+    const row = {
+      entry_key: data.entryKey,
+      user_id: data.userId,
+      source_month: data.sourceMonth,
+      pay_month: data.payMonth,
+      percent_bp: data.percentBp,
+      updated_by: context.userId,
+      updated_at: new Date().toISOString(),
+    };
+    const { error } = normal
+      ? await table.delete().eq("entry_key", data.entryKey)
+      : await table.upsert(row);
+    await fail(error, "Não foi possível guardar.");
+    await log(db, context.userId, "commission_adjusted", data.entryKey, {
+      before,
+      after: normal ? null : row,
+    });
+    return { ok: true };
+  });
 
 export const saveBonus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

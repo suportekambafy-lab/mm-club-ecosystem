@@ -1,0 +1,51 @@
+/** Leitura das taxas por período e dos ajustes por venda. Só para o servidor. */
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import type { CommissionTerms } from "./commission-terms";
+
+/** A migração ainda não foi aplicada (falta a tabela ou uma coluna). */
+export const notReady = (error: { code?: string; message?: string } | null) =>
+  Boolean(
+    error &&
+    (["42P01", "42703", "PGRST204", "PGRST205"].includes(error.code ?? "") ||
+      /does not exist|schema cache/i.test(error.message ?? "")),
+  );
+
+export async function loadCommissionTerms(): Promise<CommissionTerms> {
+  const db = supabaseAdmin as any;
+  const [rates, overrides] = await Promise.all([
+    db
+      .from("commercial_commission_rates")
+      .select("user_id, starts_on, kind, percent_bp, fixed_cents, currency")
+      .order("starts_on")
+      .limit(1000),
+    // Os mais recentes primeiro: o Supabase devolve no máximo 1000 linhas.
+    db
+      .from("commercial_commission_overrides")
+      .select("entry_key, user_id, source_month, pay_month, percent_bp")
+      .order("source_month", { ascending: false })
+      .limit(1000),
+  ]);
+  const failed = rates.error ?? overrides.error;
+  if (failed && !notReady(failed)) throw new Error("Não foi possível carregar as comissões.");
+  if (failed) return { ready: false, periods: [], overrides: [] };
+  return {
+    ready: true,
+    periods: rates.data.map((r: any) => ({
+      userId: r.user_id,
+      startsOn: r.starts_on,
+      rule: {
+        kind: r.kind,
+        percentBp: r.percent_bp,
+        fixedCents: r.fixed_cents === null ? null : Number(r.fixed_cents),
+        currency: r.currency,
+      },
+    })),
+    overrides: overrides.data.map((o: any) => ({
+      entryKey: o.entry_key,
+      userId: o.user_id,
+      sourceMonth: o.source_month,
+      payMonth: o.pay_month,
+      percentBp: o.percent_bp,
+    })),
+  };
+}

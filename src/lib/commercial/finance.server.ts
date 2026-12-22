@@ -3,16 +3,27 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { SAFE_MODE_PUBLIC_READ_HEADER } from "@/lib/outbound-shim.server";
 import { isCommercial } from "./commercial-scope-rules";
 import { monthlyWindow } from "./goal-rules";
+import type { CommissionRule } from "./commission-rules";
 import { installmentCommissions, paymentSaleCommissions } from "./installment-commission-rules";
 import {
   loadCommissionRules,
   loadInstallmentCharges,
   resolveSubscriptionOwners,
 } from "./installment-commissions.server";
+import {
+  commissionWith,
+  lisbonDay,
+  liveRule,
+  overrideFor,
+  ruleOn,
+  type CommissionTerms,
+} from "./commission-terms";
+import { loadCommissionTerms, notReady } from "./commission-terms.server";
 import { loadSales } from "./commercial-sales.server";
 import { isSuperAdminClaims } from "./super-admin";
 import {
   installmentsDue,
+  lastDayOfMonth,
   managerScale,
   parseEcb,
   salaryFor,
@@ -24,14 +35,7 @@ import {
 } from "./finance-rules";
 
 const db = supabaseAdmin as any;
-
-/** A migração 0055 ainda não foi aplicada (falta a tabela ou uma coluna). */
-export const notReady = (error: { code?: string; message?: string } | null) =>
-  Boolean(
-    error &&
-    (["42P01", "42703", "PGRST204", "PGRST205"].includes(error.code ?? "") ||
-      /does not exist|schema cache/i.test(error.message ?? "")),
-  );
+export { notReady };
 
 /** O PostgREST devolve no máximo 1000 linhas: lê-se em páginas. */
 async function allRows<T>(
@@ -242,10 +246,21 @@ export type CommissionEntry = {
   detail: string;
   cents: number;
   currency: string;
+  /** Sobre que valor da venda se calcula, em euros. */
+  baseCents: number;
+  percentBp: number | null;
+  /** Mês da venda e mês em que se paga (diferentes quando a venda foi passada para outro mês). */
+  sourceMonth: string;
+  payMonth: string;
+  adjusted: boolean;
 };
+type RawEntry = Omit<
+  CommissionEntry,
+  "cents" | "currency" | "percentBp" | "sourceMonth" | "payMonth" | "adjusted"
+> & { recorded: { cents: number | null; currency: string | null } };
 
 /** Vendas, prestações e cada comissão de um mês. Mesmas regras das comissões que a equipa vê. */
-async function loadMonthMoney(monthKey: string) {
+async function loadMonthMoney(monthKey: string, terms: CommissionTerms) {
   const { startIso: from, endIso: to } = monthlyWindow(new Date(`${monthKey}-15T12:00:00Z`));
   const [rows, charges, { rules, eurBrlRate }, leads] = await Promise.all([
     loadSales(from, to),
@@ -255,7 +270,7 @@ async function loadMonthMoney(monthKey: string) {
       db
         .from("leads")
         .select(
-          "id, nome, sale_closed_at, sale_closed_by, call_scheduled_by, sale_commission_cents, sale_commission_currency, sdr_commission_cents, sdr_commission_currency",
+          "id, nome, sale_amount_cents, sale_closed_at, sale_closed_by, call_scheduled_by, sale_commission_cents, sale_commission_currency, sdr_commission_cents, sdr_commission_currency",
         )
         .eq("status", "fechou")
         .gte("sale_closed_at", from)
@@ -266,30 +281,31 @@ async function loadMonthMoney(monthKey: string) {
   ]);
   const sales = rows.filter((r) => isCommercial(r.origin));
   const byId = new Map(sales.map((r) => [r.id, r]));
-  const entries: CommissionEntry[] = [];
+  const raw: RawEntry[] = [];
+  const ruleAt = (id: string, at: string) => liveRule(terms.periods, rules, id, at);
   for (const l of leads) {
     const label = l.nome ?? "Venda";
-    if (l.sale_closed_by && l.sale_commission_cents && l.sale_commission_currency)
-      entries.push({
+    if (l.sale_closed_by)
+      raw.push({
         key: `lead-${l.id}-closer`,
         personId: l.sale_closed_by,
         role: "closer",
         at: l.sale_closed_at,
         label,
         detail: "Venda fechada",
-        cents: l.sale_commission_cents,
-        currency: l.sale_commission_currency,
+        baseCents: l.sale_amount_cents ?? 0,
+        recorded: { cents: l.sale_commission_cents, currency: l.sale_commission_currency },
       });
-    if (l.call_scheduled_by && l.sdr_commission_cents && l.sdr_commission_currency)
-      entries.push({
+    if (l.call_scheduled_by && l.call_scheduled_by !== l.sale_closed_by)
+      raw.push({
         key: `lead-${l.id}-sdr`,
         personId: l.call_scheduled_by,
         role: "sdr",
         at: l.sale_closed_at,
         label,
         detail: "Venda fechada",
-        cents: l.sdr_commission_cents,
-        currency: l.sdr_commission_currency,
+        baseCents: l.sale_amount_cents ?? 0,
+        recorded: { cents: l.sdr_commission_cents, currency: l.sdr_commission_currency },
       });
   }
   for (const c of paymentSaleCommissions(
@@ -303,35 +319,56 @@ async function loadMonthMoney(monthKey: string) {
       sellerId: r.sellerId,
       sdrId: r.sdrId ?? null,
     })),
-    rules,
+    ruleAt,
     eurBrlRate,
   )) {
     const sale = byId.get(c.saleId);
-    if (c.cents)
-      entries.push({
+    if (sale)
+      raw.push({
         key: `sale-${c.saleId}-${c.role}`,
         personId: c.personId,
         role: c.role,
         at: c.at,
-        label: sale?.buyer ?? sale?.email ?? "Venda",
-        detail: sale?.product ?? "Venda",
-        cents: c.cents,
-        currency: c.currency,
+        label: sale.buyer ?? sale.email ?? "Venda",
+        detail: sale.product ?? "Venda",
+        baseCents: sale.firstCents ?? sale.cents,
+        recorded: { cents: c.cents, currency: c.currency },
       });
   }
-  for (const c of installmentCommissions(charges, rules, eurBrlRate))
-    if (c.cents && c.currency)
-      entries.push({
+  for (const c of installmentCommissions(charges, ruleAt, eurBrlRate))
+    if (c.cents !== null && c.currency)
+      raw.push({
         key: `charge-${c.chargeId}-${c.role}`,
         personId: c.personId,
         role: c.role,
         at: c.at,
         label: c.buyer ?? "Prestação",
         detail: `Prestação ${c.cycle}`,
+        baseCents: c.chargeCents,
+        recorded: { cents: c.cents, currency: c.currency },
+      });
+  const entries = raw.flatMap(({ recorded, ...e }): CommissionEntry[] => {
+    const override = overrideFor(terms.overrides, e.key, e.personId);
+    const c = commissionWith(
+      { userId: e.personId, at: e.at, baseCents: e.baseCents, recorded, override },
+      terms.periods,
+      eurBrlRate,
+    );
+    // Sem comissão não há linha, a não ser que tenha sido posta a 0% à mão (para se poder voltar atrás).
+    if (!c.currency || c.cents === null || (!c.cents && !override)) return [];
+    return [
+      {
+        ...e,
         cents: c.cents,
         currency: c.currency,
-      });
-  return { sales, charges, entries: entries.sort((a, b) => b.at.localeCompare(a.at)) };
+        percentBp: c.percentBp,
+        sourceMonth: monthKey,
+        payMonth: override?.payMonth ?? monthKey,
+        adjusted: Boolean(override),
+      },
+    ];
+  });
+  return { sales, charges, rules, entries };
 }
 
 /* ---------- parcelas por receber (hoje) ---------- */
@@ -388,6 +425,10 @@ export type PayRow = PayParts & {
   role: string;
   totalCents: number;
   entries: CommissionEntry[];
+  /** Vendas deste mês passadas para outro mês de pagamento. */
+  movedOut: CommissionEntry[];
+  /** Taxa de comissão que vale neste mês (hoje, se for o mês atual). */
+  rule: CommissionRule | null;
   paidAt: string | null;
   rate: number;
   /** Já pago: diferença entre as contas de agora e o que ficou gravado (ex.: uma venda que entrou depois). */
@@ -395,17 +436,37 @@ export type PayRow = PayParts & {
 };
 
 export async function buildMonth(monthKey: string) {
-  const [money, due, costs, tables, rate] = await Promise.all([
-    loadMonthMoney(monthKey),
+  const terms = await loadCommissionTerms();
+  // Vendas de outros meses que se pagam neste.
+  const otherMonths = [
+    ...new Set(
+      terms.overrides
+        .filter((o) => o.payMonth === monthKey && o.sourceMonth !== monthKey)
+        .map((o) => o.sourceMonth),
+    ),
+  ];
+  const [money, others, due, costs, tables, rate] = await Promise.all([
+    loadMonthMoney(monthKey, terms),
+    Promise.all(otherMonths.map((m) => loadMonthMoney(m, terms))),
     loadDue(),
     loadCosts(),
     loadTeamTables(monthKey),
     loadRates(),
   ]);
-  const { sales, charges, entries } = money;
+  const { sales, charges, rules } = money;
+  const all = [money, ...others].flatMap((m) => m.entries);
+  const entries = all
+    .filter((e) => e.payMonth === monthKey)
+    .sort((a, b) => b.at.localeCompare(a.at));
+  /** Vendas deste mês que se pagam noutro: mostram-se, mas não contam aqui. */
+  const movedOut = all.filter((e) => e.sourceMonth === monthKey && e.payMonth !== monthKey);
+  const today = lisbonDay(new Date());
+  const lastDay = lastDayOfMonth(monthKey);
+  const ruleDay = today < lastDay ? today : lastDay;
   const people = await loadPeople(
     [
       ...entries.map((e) => e.personId),
+      ...movedOut.map((e) => e.personId),
       ...sales.map((s) => s.sellerId),
       ...charges.map((c) => c.closerId),
       ...tables.salaries.map((s) => s.user_id),
@@ -459,7 +520,14 @@ export async function buildMonth(monthKey: string) {
         live.bonusCents;
       // Quem já saiu da equipa só aparece nos meses em que tem alguma coisa a receber.
       if (p.role === "Fora da equipa" && !paid && !liveAt(rate.rates.BRL)) return [];
-      const base = { id: p.id, name: p.name, role: p.role, entries: mine };
+      const base = {
+        id: p.id,
+        name: p.name,
+        role: p.role,
+        entries: mine,
+        movedOut: movedOut.filter((e) => e.personId === p.id),
+        rule: ruleOn(terms.periods, p.id, ruleDay) ?? rules[p.id] ?? null,
+      };
       // Pago: mostra os valores e a cotação do dia do pagamento, mesmo que as contas mudem depois.
       if (paid)
         return [
@@ -494,6 +562,8 @@ export async function buildMonth(monthKey: string) {
     monthKey,
     rate,
     teamReady: tables.ready,
+    ratesReady: terms.ready,
+    periods: terms.periods,
     costsReady: costs.ready,
     inflow: {
       grossCents: sales.reduce((t, s) => t + s.grossCents, 0),

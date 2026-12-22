@@ -17,7 +17,10 @@ export function useFinanceAction() {
       toast.error(e instanceof Error ? e.message : "Não foi possível guardar.");
       return false;
     } finally {
-      await qc.invalidateQueries({ queryKey: ["commercial-finance"] });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["commercial-finance"] }),
+        qc.invalidateQueries({ queryKey: ["commercial-commissions"] }),
+      ]);
       setBusy(false);
     }
   }
