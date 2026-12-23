@@ -197,7 +197,7 @@ function PasswordDialog({ member, onClose }: { member: Member; onClose: () => vo
     try {
       await setTeamMemberPassword({ data: { userId: member.id, password } });
       setPassword("");
-      toast.success(`Palavra-passe de ${member.name ?? member.email} alterada. Já pode entrar com ela.`);
+      toast.success(`Palavra-passe de ${member.name ?? member.email} alterada e testada. Já pode entrar com ${member.email ?? "o email da conta"}.`);
       onClose();
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   }

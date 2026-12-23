@@ -218,12 +218,18 @@ export const addCommercialTeamMember = createServerFn({ method: "POST" }).middle
       }
     } else if (data.password) {
       await assertNotAdminTarget(context as Ctx, userId);
-      const { error } = await db.auth.admin.updateUserById(userId, { password: data.password });
+      const { passwordAttributes } = await import("./team-login.server");
+      const { error } = await db.auth.admin.updateUserById(userId, passwordAttributes(data.password));
       if (error) throw new Error(passwordSaveError(error));
       passwordSet = true;
       await logPasswordSet(db, context.userId, userId, false);
+    } else {
+      // Quem saiu da equipa ficou com o login bloqueado: ao voltar, tem de poder entrar.
+      const { error } = await db.auth.admin.updateUserById(userId, { ban_duration: "none" });
+      if (error) throw new Error("Não foi possível desbloquear o login desta conta.");
     }
     await applyRoles(context as Ctx, db, userId, data.roles);
+    if (data.password) { const { assertCanSignIn } = await import("./team-login.server"); await assertCanSignIn(email, data.password); }
     return { ok: true, invited, created, passwordSet };
   });
 
@@ -250,9 +256,11 @@ export const setTeamMemberPassword = createServerFn({ method: "POST" }).middlewa
       supportAgentIds(db),
     ]);
     if (!(roles ?? []).length && !agents.includes(data.userId)) throw new Error("Esta pessoa não está na equipa.");
-    const { error } = await db.auth.admin.updateUserById(data.userId, { password: data.password });
+    const { passwordAttributes, assertCanSignIn } = await import("./team-login.server");
+    const { data: saved, error } = await db.auth.admin.updateUserById(data.userId, passwordAttributes(data.password));
     if (error) throw new Error(passwordSaveError(error));
     await logPasswordSet(db, context.userId, data.userId, false);
+    await assertCanSignIn(saved.user?.email, data.password);
     return { ok: true };
   });
 

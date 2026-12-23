@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, ArrowRight, Loader2, Lock, Mail } from "lucide-react";
 import { PasswordInput } from "@/components/ui/password-input";
+import { loginErrorMessage } from "@/lib/commercial/login-error";
 import { supabase } from "@/integrations/supabase/client";
 import { commercialSession } from "@/lib/commercial/commercial.functions";
 import { commercialDestination } from "@/lib/commercial/login-rules";
@@ -48,7 +49,7 @@ function CommercialLogin() {
     try {
       if (!existing) {
         const { data, error: authError } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
-        if (authError || !data.session) { setError("Email ou palavra-passe incorretos, ou email ainda por confirmar."); return; }
+        if (authError || !data.session) { setError(loginErrorMessage(authError)); return; }
         setHasSession(true);
       }
       try { await checkAccess(); }

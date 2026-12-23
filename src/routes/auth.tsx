@@ -251,6 +251,9 @@ function getAuthErrorMessage(err: unknown) {
   if (normalized.includes("invalid login credentials")) {
     return "Email ou palavra-passe incorretos. Confirma os dados e tenta novamente.";
   }
+  if (normalized.includes("banned")) {
+    return "Esta conta está bloqueada. Fala connosco em mmclub.pt/suporte.";
+  }
   if (normalized.includes("email not confirmed")) {
     return "Confirma o teu email antes de entrar.";
   }
