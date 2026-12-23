@@ -4,7 +4,6 @@ import { COUNTRIES, countryFlag, findCountry } from "@/lib/mmpay/countries";
 
 export const APLICACAO_LINKS = {
   instagram: "https://instagram.com/SEU_INSTAGRAM",
-  youtubeVideoId: "VIDEO_ID",
   metaPixelId: "993683323010678",
 };
 
@@ -95,6 +94,19 @@ export function classificar(r: Respostas): "A" | "B" | "C" {
   if (r.idade === "Menos de 18") return "C";
   const p = pontuar(r);
   return p >= CORTES.A ? "A" : p >= CORTES.B ? "B" : "C";
+}
+
+/** Estado com que uma aplicação completa é guardada: A e B entram no Pipeline ("novo"), C fica fora dele. */
+export function estadoFinal(classificacao: "A" | "B" | "C"): "novo" | "incompleto" {
+  return classificacao === "C" ? "incompleto" : "novo";
+}
+
+/** Página do workshop para quem fica com perfil C; mantém as UTMs do anúncio ou, sem elas, marca a origem. */
+export function workshopUrlFor(utm: Record<string, string | undefined>): string {
+  const q = new URLSearchParams();
+  for (const k of ["utm_source", "utm_medium", "utm_campaign", "utm_content"]) if (utm[k]) q.set(k, utm[k]!);
+  if (![...q.keys()].length) { q.set("utm_source", "aplicacao"); q.set("utm_medium", "perfil_c"); }
+  return `/workshop?${q.toString()}`;
 }
 
 export const PAISES_TEL = [

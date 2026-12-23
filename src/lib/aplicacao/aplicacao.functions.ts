@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { classificar } from "./config";
+import { classificar, estadoFinal } from "./config";
 import { leadSchema } from "./validation";
 import { contactOutcomeStatusPatch, leadUpdateSchema } from "./sale-rules";
 import { canScheduleCall } from "./lead-presentation";
@@ -27,8 +27,10 @@ export const saveLead = createServerFn({ method: "POST" })
     const row: Record<string, unknown> = { ...fields, updated_at: new Date().toISOString() };
     if (final) {
       row.classificacao = classificar(fields as Record<string, string | undefined>);
-      row.status = "novo";
+      // Perfil C não entra no Pipeline (pedido do victor, 23/12/2026): fica guardado fora dele e a pessoa vai para o /workshop.
+      row.status = estadoFinal(row.classificacao as "A" | "B" | "C");
     }
+    const toPipeline = row.status === "novo";
     if (final) {
       // Não duplicar: se já existe aplicação completa com o mesmo email/telemóvel, atualiza essa.
       const email = normEmail(fields.email as string | null);
@@ -52,13 +54,14 @@ export const saveLead = createServerFn({ method: "POST" })
     if (id) {
       const { data: ex } = await db.from("leads").select("id, status").eq("id", id).maybeSingle();
       if (ex) {
-        if (!final && ex.status !== "incompleto") delete row.status;
+        if (ex.status !== "incompleto" && !toPipeline) delete row.status;
         if (final && ex.status === "incompleto") {
           // Passagem de incompleto para novo feita de forma atómica: só um pedido avisa a equipa.
           const { data: became, error } = await db.from("leads").update(row as never).eq("id", id).eq("status", "incompleto").select("id");
           if (error) throw new Error("Não foi possível guardar.");
-          if (became?.length) await notifyNewLead(id);
+          if (became?.length) { if (toPipeline) await notifyNewLead(id); }
           else {
+            if (!toPipeline) delete row.status;
             const { error: e2 } = await db.from("leads").update(row as never).eq("id", id);
             if (e2) throw new Error("Não foi possível guardar.");
           }
@@ -69,9 +72,9 @@ export const saveLead = createServerFn({ method: "POST" })
         return { id, classificacao: (row.classificacao as string) ?? null };
       }
     }
-    const { data: ins, error } = await db.from("leads").insert({ ...row, status: final ? "novo" : "incompleto" } as never).select("id").single();
+    const { data: ins, error } = await db.from("leads").insert({ ...row, status: toPipeline ? "novo" : "incompleto" } as never).select("id").single();
     if (error) throw new Error("Não foi possível guardar.");
-    if (final) await notifyNewLead(ins.id as string);
+    if (toPipeline) await notifyNewLead(ins.id as string);
     return { id: ins.id as string, classificacao: (row.classificacao as string) ?? null };
   });
 
@@ -93,7 +96,7 @@ export const listApplicationNotifications = createServerFn({ method: "GET" })
     const { data: roleRows } = await context.supabase.from("user_roles").select("role").eq("user_id", context.userId);
     if (!canScheduleCall((roleRows ?? []).map((r: { role: string }) => r.role))) return [];
     const { data, error } = await context.supabase.from("leads")
-      .select("id, nome, classificacao").not("classificacao", "is", null)
+      .select("id, nome, classificacao").not("classificacao", "is", null).neq("status", "incompleto")
       .order("updated_at", { ascending: false }).limit(2000);
     if (error) throw new Error("Não foi possível consultar as aplicações.");
     return data ?? [];
