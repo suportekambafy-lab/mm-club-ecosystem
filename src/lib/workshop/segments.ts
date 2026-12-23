@@ -6,12 +6,13 @@
 import { sessionDayMonth } from "./session";
 import { WORKSHOP_REPLAY_URL, WORKSHOP_ROOM_URL } from "./whatsapp-rules";
 
+/** Pela ordem em que aparecem na página. "Não posso" fica no fim, para não ser a primeira coisa em que se toca. */
 export const WORKSHOP_INVESTMENTS = [
-  { id: "nada", label: "Neste momento não posso investir", segment: "a" },
   { id: "ate_300", label: "Até 300 €", segment: "a" },
   { id: "300_1000", label: "De 300 € a 1000 €", segment: "b" },
   { id: "1000_3000", label: "De 1000 € a 3000 €", segment: "c" },
   { id: "mais_3000", label: "Mais de 3000 €", segment: "c" },
+  { id: "nada", label: "Neste momento não posso investir", segment: "a" },
 ] as const;
 
 export type WorkshopInvestmentId = (typeof WORKSHOP_INVESTMENTS)[number]["id"];

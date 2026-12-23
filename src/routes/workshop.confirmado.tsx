@@ -82,6 +82,8 @@ function ConfirmadoPage() {
   const [info, setInfo] = useState<WorkshopConfirmInfo | null>(null);
   const [left, setLeft] = useState(REDIRECT_SECONDS);
   const [goal, setGoal] = useState<WorkshopGoalId | null>(null);
+  /** Opção marcada, ainda por confirmar em "Continuar". */
+  const [choice, setChoice] = useState<WorkshopInvestmentId | null>(null);
   const [picked, setPicked] = useState<WorkshopInvestmentId | null>(null);
   const [goalSaving, setGoalSaving] = useState(false);
 
@@ -176,25 +178,34 @@ function ConfirmadoPage() {
           <h1 id="ws-inv-title" className="mt-5 text-center text-[24px] font-extrabold leading-tight text-white sm:text-[28px]">
             Quanto podes investir para começar o teu <span className="ws-gold-text">negócio online</span>?
           </h1>
-          <p className="mx-auto mt-3 max-w-sm text-center text-sm text-white/60">O workshop é gratuito. A tua resposta serve para te enviarmos o acesso certo para ti.</p>
-          <div role="group" aria-labelledby="ws-inv-title" className="mt-7 grid gap-3">
+          <p className="mx-auto mt-3 max-w-sm text-center text-sm text-white/60">Pensa no total para arrancar: loja, produtos e anúncios. Não pagas nada agora, o workshop é gratuito. Responde com o valor real, para receberes o acesso certo para ti.</p>
+          <div role="radiogroup" aria-labelledby="ws-inv-title" className="mt-7 grid gap-3">
             {WORKSHOP_INVESTMENTS.map((o) => {
-              const on = picked === o.id;
+              const on = choice === o.id;
               return (
                 <button
                   key={o.id}
                   type="button"
-                  onClick={() => void chooseInvestment(o.id)}
+                  role="radio"
+                  onClick={() => setChoice(o.id)}
                   disabled={!!picked}
-                  aria-pressed={on}
+                  aria-checked={on}
                   className={`flex min-h-[60px] items-center justify-between gap-3 rounded-2xl border px-5 py-4 text-left text-base font-semibold transition ${on ? "border-[#C5A059] bg-[#C5A059]/15 text-white" : "border-white/12 bg-white/[0.04] text-white/90 hover:border-[#C5A059]/60 disabled:opacity-45"}`}
                 >
                   {o.label}
-                  {on ? <Loader2 className="h-5 w-5 shrink-0 animate-spin text-[#C5A059]" /> : <span className="h-5 w-5 shrink-0 rounded-full border border-white/30" />}
+                  {on ? <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#C5A059] text-black"><Check className="h-3 w-3" strokeWidth={3} /></span> : <span className="h-5 w-5 shrink-0 rounded-full border border-white/30" />}
                 </button>
               );
             })}
           </div>
+          <button
+            type="button"
+            onClick={() => choice && void chooseInvestment(choice)}
+            disabled={!choice || !!picked}
+            className="ws-btn mt-6 flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-[18px] text-[15px] font-extrabold uppercase tracking-wide disabled:opacity-45"
+          >
+            {picked ? <Loader2 className="h-5 w-5 animate-spin" /> : "Continuar"}
+          </button>
         </div>
       </div>
     );
