@@ -80,14 +80,13 @@ export function resolveLinks(rows: SegmentLinkRow[], segment: WorkshopSegment | 
   };
 }
 
-/** Há algum grupo de WhatsApp próprio nesta sessão? Se sim, vale a pena esperar pela resposta antes das boas-vindas. */
-export function hasSegmentGroups(rows: SegmentLinkRow[], sessionDate: string): boolean {
-  const tag = sessionDayMonth(sessionDate);
-  return rows.some((r) => r.group_url && (r.session_tag === ALL_SESSIONS || r.session_tag === tag));
-}
+/** Quanto tempo as boas-vindas (SMS e email 1) esperam pela resposta ao orçamento (victor, 23/12/2026: 5 min). */
+export const ANSWER_WAIT_MS = 5 * 60_000;
 
-/** Quanto tempo as boas-vindas esperam pela resposta. Sem resposta, seguem com o link normal. */
-export const ANSWER_WAIT_MS = 3 * 60_000;
+/** Quando saem as boas-vindas: com resposta, logo; sem resposta, 5 min depois da inscrição, com os links da Sala A. */
+export function welcomeAt(createdAt: string, answered: boolean): number {
+  return new Date(createdAt).getTime() + (answered ? 0 : ANSWER_WAIT_MS);
+}
 
 /** O replay pode ser um pouco mais comprido (leva ?teste=1&replay=1). */
 export const REPLAY_MAX = 120;

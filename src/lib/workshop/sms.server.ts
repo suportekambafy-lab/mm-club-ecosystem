@@ -13,7 +13,7 @@ import { RECOVERY_KINDS, WA_KIND_LABEL, sendDeadline, type MessageContext, type 
 import {
   SMS_BATCH_MAX, SMS_MAX_RETRIES, classifySmsError, manualSmsText, parseSmsKinds, planSmsMessages, integraxError, parseBatchIds, parseInvalidIndexes, smsPhone, smsSegments, smsText,
 } from "./sms-rules";
-import { ANSWER_WAIT_MS, hasSegmentGroups, resolveLinks, segmentOf } from "./segments";
+import { resolveLinks, segmentOf, welcomeAt } from "./segments";
 import { loadInvestments, loadSegmentLinks } from "./segments.server";
 import { RES_COLS, contextFor, findBuyers, groupUrlFor, type Reservation } from "./whatsapp.server";
 
@@ -77,11 +77,9 @@ export async function scheduleWorkshopSms(reservationId: string, cache?: Map<str
   const hasGroup = Boolean(await groupUrlFor(r.session_date, cache));
   const plan = planSmsMessages({ createdAt: r.created_at, sessionAt: r.session_at, sessionDate: r.session_date }, hasGroup, smsConfig().kinds);
   if (!plan.length) return { ok: true, queued: 0 };
-  // Com grupos de WhatsApp por investimento, as boas-vindas esperam pela resposta (saem logo que ela chega).
+  // Sem resposta ao orçamento, as boas-vindas esperam 5 min (saem logo que ela chega: releaseWelcomeSms).
   const welcome = plan.find((m) => m.kind === "welcome");
-  if (welcome && hasSegmentGroups(await loadSegmentLinks(), r.session_date) && !(await loadInvestments([r.id])).has(r.id)) {
-    welcome.scheduledFor = new Date(new Date(r.created_at).getTime() + ANSWER_WAIT_MS).toISOString();
-  }
+  if (welcome) welcome.scheduledFor = new Date(welcomeAt(r.created_at, (await loadInvestments([r.id])).has(r.id))).toISOString();
   const rows = plan.map((m) => ({ reservation_id: r.id, phone: r.phone, kind: m.kind, scheduled_for: m.scheduledFor, payload: { has_group: hasGroup } }));
   const ins = await db.from("sms_messages").upsert(rows, { onConflict: "reservation_id,kind", ignoreDuplicates: true });
   if (ins.error) {

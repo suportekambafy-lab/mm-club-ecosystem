@@ -6,7 +6,7 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { WORKSHOP_SEQ_EMAILS } from "./seq-emails";
-import { ANSWER_WAIT_MS, checkoutCode, hasSegmentGroups, resolveLinks, segmentOf } from "./segments";
+import { checkoutCode, resolveLinks, segmentOf, welcomeAt } from "./segments";
 import { loadCheckoutPrices, loadInvestments, loadSegmentLinks } from "./segments.server";
 import { WORKSHOP_CHECKOUT_URL, WORKSHOP_REPLAY_URL, WORKSHOP_ROOM_URL } from "./whatsapp-rules";
 
@@ -130,8 +130,8 @@ export async function runWorkshopSeqTick(opts: { dryRun?: boolean } = {}) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) continue;
     const own = resolveLinks(segLinks, segmentOf(investments.get(r.id)), r.session_date);
     const group = own.groupUrl ?? groups.get(r.session_date) ?? null;
-    // O email 1 leva o link do grupo: espera uns minutos pela resposta, se houver grupos por investimento.
-    const waiting = !investments.has(r.id) && now < new Date(r.created_at).getTime() + ANSWER_WAIT_MS && hasSegmentGroups(segLinks, r.session_date);
+    // O email 1 leva o link do grupo: espera 5 min pela resposta, como o SMS.
+    const waiting = now < welcomeAt(r.created_at, investments.has(r.id));
     for (const n of dueEmail(r, now, !!group)) {
       if (waiting && (n === "1" || n === "1b")) continue;
       if (r.session_date < FIRST_SESSION && !OFFER.has(n)) continue;

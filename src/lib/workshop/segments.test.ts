@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {} }));
-import { WORKSHOP_SEGMENTS, hasSegmentGroups, parseCheckoutUrl, parseRoomUrl, resolveLinks, roomOf, segmentOf, type SegmentLinkRow } from "./segments";
+import { WORKSHOP_SEGMENTS, parseCheckoutUrl, parseRoomUrl, resolveLinks, roomOf, segmentOf, welcomeAt, type SegmentLinkRow } from "./segments";
 import { SMS_MANUAL_PRESETS, manualSmsText, smsText } from "./sms-rules";
 import { ownCheckout, ownLinks } from "./seq-tick.server";
 import { WORKSHOP_SEQ_EMAILS } from "./seq-emails";
@@ -41,9 +41,10 @@ describe("grupos de investimento", () => {
     expect(sms).toContain(max);
     expect(sms.length).toBeLessThanOrEqual(160);
   });
-  it("só espera pela resposta quando há grupos próprios", () => {
-    expect(hasSegmentGroups(rows, "2026-12-23")).toBe(true);
-    expect(hasSegmentGroups([{ ...rows[0]!, group_url: null }], "2026-12-23")).toBe(false);
+  it("boas-vindas: logo com resposta, 5 min depois sem resposta", () => {
+    const at = (answered: boolean) => new Date(welcomeAt("2026-12-23T13:00:00Z", answered)).toISOString();
+    expect(at(true)).toBe("2026-12-23T13:00:00.000Z");
+    expect(at(false)).toBe("2026-12-23T13:05:00.000Z");
   });
   it("valida o link da live", () => {
     expect(parseRoomUrl(` ${room} `)).toBe(room);
