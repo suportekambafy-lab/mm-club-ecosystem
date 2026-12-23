@@ -9,7 +9,7 @@ import { Accent, NAVY } from "@/components/landing/programs-landing";
 import { cn } from "@/lib/utils";
 import mmWatermark from "@/assets/mm-watermark.png";
 import {
-  APLICACAO_LINKS, OPCOES, PAISES_TEL_TODOS, classificar, validarTelefone,
+  APLICACAO_LINKS, OPCOES, PAISES_TEL_TODOS, classificar, validarTelefone, workshopUrlFor,
 } from "@/lib/aplicacao/config";
 import { META_ALL_PIXEL_IDS, trackMeta } from "@/lib/meta/pixel";
 import { saveLead } from "@/lib/aplicacao/aplicacao.functions";
@@ -136,6 +136,8 @@ function AplicacaoPage() {
       try {
         const c = (await persist(next, true)) ?? classificar(next);
         setCls(c); track("Lead", next as Record<string, any>); setStep(QUESTIONS.length);
+        // Perfil C: segue logo para o workshop. A pausa curta deixa sair o evento da Meta.
+        if (c === "C") setTimeout(() => window.location.assign(workshopUrlFor(utm)), 1200);
       } catch { setErr("Não foi possível enviar. Tenta novamente."); }
       finally { setBusy(false); }
       return;
@@ -224,7 +226,7 @@ function AplicacaoPage() {
             <Final title="Recebemos a tua aplicação." text="Alguém da nossa equipa vai falar contigo no WhatsApp nas próximas horas para perceber melhor o teu momento." cta="Seguir o MM Club no Instagram" />
           )}
           {step === QUESTIONS.length && cls === "C" && (
-            <Final title="Obrigado pela tua aplicação." video cta="Conhecer o MM Club no Instagram" />
+            <FinalC href={workshopUrlFor(utm)} />
           )}
         </div>
         {step === QUESTIONS.length && (
@@ -394,19 +396,31 @@ function TextQ({ q, initial, onSubmit, busy, country, setCountry }: {
   );
 }
 
-function Final({ title, text, video, cta }: { title: string; text?: string; video?: boolean; cta: string }) {
+function Final({ title, text, cta }: { title: string; text?: string; cta: string }) {
   return (
     <div className="flex flex-1 flex-col justify-center text-center">
       <MMIcon size={48} gold className="mx-auto" />
       <h1 className="mt-6 font-display text-3xl leading-tight md:text-4xl">{title}</h1>
       {text && <p className="mt-4 text-base leading-relaxed text-muted-foreground">{text}</p>}
-      {video && (
-        <div className="mt-8 aspect-video overflow-hidden rounded-[14px] ring-1 ring-border">
-          <iframe className="h-full w-full" src={`https://www.youtube.com/embed/${APLICACAO_LINKS.youtubeVideoId}`} title="MM Club" allow="accelerometer; encrypted-media; picture-in-picture" allowFullScreen />
-        </div>
-      )}
       <a href={APLICACAO_LINKS.instagram} target="_blank" rel="noreferrer" className="mx-auto mt-8 inline-flex min-h-12 items-center rounded-full px-6 text-sm font-medium ring-1 ring-border transition hover:ring-primary">
         {cta}
+      </a>
+    </div>
+  );
+}
+
+function FinalC({ href }: { href: string }) {
+  return (
+    <div className="flex flex-1 flex-col justify-center text-center">
+      <MMIcon size={48} gold className="mx-auto" />
+      <h1 className="mt-6 font-display text-3xl leading-tight md:text-4xl">
+        O teu próximo passo é o <Accent>workshop gratuito.</Accent>
+      </h1>
+      <p className="mt-4 text-base leading-relaxed text-muted-foreground">
+        Recebemos as tuas respostas. Para começares, reserva a tua vaga no workshop online do Victor Muabi. Estamos a levar-te para lá.
+      </p>
+      <a href={href} className="mx-auto mt-8 inline-flex min-h-12 items-center gap-2 rounded-[6px] bg-primary px-6 text-sm font-semibold text-primary-foreground transition hover:bg-gold-soft">
+        Ir para o workshop <ArrowRight className="h-4 w-4" />
       </a>
     </div>
   );
