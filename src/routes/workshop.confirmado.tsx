@@ -56,7 +56,7 @@ function Countdown({ startsAt }: { startsAt: string }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
   const phase = sessionPhase(startsAt, now);
-  if (phase === "live") return <p className="mt-4 text-center text-sm font-bold text-red-300">A sessão está a decorrer agora. Abre o link que recebeste no WhatsApp.</p>;
+  if (phase === "live") return <p className="mt-4 text-center text-sm font-bold text-red-300">A sessão está a decorrer agora. Abre o link que recebeste por SMS ou email.</p>;
   if (phase === "ended") return <p className="mt-4 text-center text-sm text-white/60">Esta sessão já terminou.</p>;
   const c = countdownParts(startsAt, now);
   const cells = [...(c.days ? [{ v: c.days, l: c.days === 1 ? "dia" : "dias" }] : []), { v: c.hours, l: "horas" }, { v: c.minutes, l: "min" }, { v: c.seconds, l: "seg" }];
@@ -245,7 +245,7 @@ function ConfirmadoPage() {
             <CalendarClock className="h-5 w-5 text-[#C5A059]" /> {label} <span className="text-sm font-medium text-white/55">Lisboa</span>
           </p>
           <Countdown startsAt={res.sessionStartsAt} />
-          <p className="mt-5 text-[13px] text-white/55">O link de acesso chega ao teu WhatsApp <span className="text-white/80">{res.phone}</span>.</p>
+          <p className="mt-5 text-[13px] text-white/55">O link de acesso chega por SMS e email{info?.vipUrl ? ", e também no grupo" : ""}.</p>
         </div>
 
         {/* Botão do Grupo VIP, logo a seguir ao bilhete */}

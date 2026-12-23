@@ -28,7 +28,7 @@ export const Route = createFileRoute("/workshop/")({
 
 const STEPS = [
   { icon: CalendarCheck, title: "Reserva a vaga", text: "Preenche o formulário em 30 segundos. É gratuito." },
-  { icon: Bell, title: "Recebe os lembretes", text: "Enviamos o link e os lembretes para o teu WhatsApp." },
+  { icon: Bell, title: "Recebe os lembretes", text: "Enviamos o link e os lembretes por SMS e email." },
   { icon: MonitorPlay, title: "Assiste ao workshop", text: "Entra pelo link, ao vivo, a partir do telemóvel ou do computador." },
 ];
 
@@ -63,7 +63,7 @@ function CTA({ onClick, className = "" }: { onClick: () => void; className?: str
       <button type="button" onClick={onClick} className="ws-btn flex w-full max-w-md items-center justify-center gap-2 rounded-2xl px-6 py-[18px] text-[15px] font-extrabold uppercase tracking-wide sm:text-base">
         Reservar a minha vaga gratuita <ArrowRight className="h-5 w-5" />
       </button>
-      <p className="mt-3 text-center text-[12px] font-medium text-white/55 sm:text-[13px]">100% Online • Gratuito • Link enviado no WhatsApp</p>
+      <p className="mt-3 text-center text-[12px] font-medium text-white/55 sm:text-[13px]">100% Online • Gratuito • Link por SMS e email</p>
     </div>
   );
 }
