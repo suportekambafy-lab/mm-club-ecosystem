@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { accessTitle, blockedForSupport, canSee, viewFlags, type AccessFlags, type NavKey } from "./access-rules";
 
 const none: AccessFlags = { full: false, team: false, sdr: false, closer: false, support: false };
-const ALL: NavKey[] = ["inicio", "visao", "leads", "agenda", "servicos", "vendas", "transacoes", "pagamentos", "alunos", "utilizadores", "recorrentes", "equipa", "metas", "materiais", "meufinanceiro", "financeiro", "configuracoes", "candidaturas", "recuperacao"];
+const ALL: NavKey[] = ["inicio", "visao", "leads", "agenda", "workshop", "servicos", "vendas", "transacoes", "pagamentos", "alunos", "utilizadores", "recorrentes", "equipa", "metas", "materiais", "meufinanceiro", "financeiro", "configuracoes", "candidaturas", "recuperacao"];
 const menu = (f: AccessFlags) => ALL.filter(k => canSee(k, f));
 
 describe("quem vê o quê no Comercial", () => {
@@ -14,16 +14,16 @@ describe("quem vê o quê no Comercial", () => {
     expect(canSee("financeiro", { ...none, team: true, partner: true })).toBe(false);
   });
   it("SDR só vê o seu trabalho", () => {
-    expect(menu({ ...none, team: true, sdr: true })).toEqual(["inicio", "leads", "agenda", "servicos", "vendas", "utilizadores", "materiais", "meufinanceiro"]);
+    expect(menu({ ...none, team: true, sdr: true })).toEqual(["inicio", "leads", "agenda", "workshop", "servicos", "vendas", "utilizadores", "materiais", "meufinanceiro"]);
   });
   it("closer vê o mesmo e os Pagamentos", () => {
-    expect(menu({ ...none, team: true, closer: true })).toEqual(["inicio", "leads", "agenda", "servicos", "vendas", "pagamentos", "utilizadores", "materiais", "meufinanceiro"]);
+    expect(menu({ ...none, team: true, closer: true })).toEqual(["inicio", "leads", "agenda", "workshop", "servicos", "vendas", "pagamentos", "utilizadores", "materiais", "meufinanceiro"]);
   });
   it("suporte vê Início, Vendas, Alunos, Utilizadores e Recorrentes", () => {
     expect(menu({ ...none, support: true })).toEqual(["inicio", "vendas", "alunos", "utilizadores", "recorrentes", "meufinanceiro"]);
   });
   it("SDR que também é suporte vê a soma", () => {
-    expect(menu({ ...none, team: true, sdr: true, support: true })).toEqual(["inicio", "leads", "agenda", "servicos", "vendas", "alunos", "utilizadores", "recorrentes", "materiais", "meufinanceiro"]);
+    expect(menu({ ...none, team: true, sdr: true, support: true })).toEqual(["inicio", "leads", "agenda", "workshop", "servicos", "vendas", "alunos", "utilizadores", "recorrentes", "materiais", "meufinanceiro"]);
   });
   it("suporte sem cargo comercial não abre mais nada pelo endereço", () => {
     const f = { ...none, support: true };
@@ -37,7 +37,7 @@ describe("quem vê o quê no Comercial", () => {
   });
   it("ver como só funciona para quem tem acesso total", () => {
     const full = { ...none, full: true, team: true };
-    expect(menu(viewFlags(full, "sdr"))).toEqual(["inicio", "leads", "agenda", "servicos", "vendas", "utilizadores", "materiais", "meufinanceiro"]);
+    expect(menu(viewFlags(full, "sdr"))).toEqual(["inicio", "leads", "agenda", "workshop", "servicos", "vendas", "utilizadores", "materiais", "meufinanceiro"]);
     expect(menu(viewFlags(full, "support"))).toEqual(["inicio", "vendas", "alunos", "utilizadores", "recorrentes", "meufinanceiro"]);
     expect(viewFlags(full, "real")).toBe(full);
     const sdr = { ...none, team: true, sdr: true };
