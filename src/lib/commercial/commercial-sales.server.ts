@@ -63,16 +63,6 @@ async function byChunks<T>(values: string[], fetch: (chunk: string[]) => Promise
   return out;
 }
 
-/** Dinheiro que entrou no intervalo, pela data do pagamento: pagamentos MMpay e prestações seguintes. Para o Live View. */
-export async function loadReceived(from: string, to: string): Promise<{ at: string; cents: number }[]> {
-  const db = supabaseAdmin as any;
-  const [payments, charges] = await Promise.all([
-    collect<any>((o, l) => db.from("mmpay_payments").select("amount_cents, paid_at").eq("status", "paid").gte("paid_at", from).lt("paid_at", to).order("id").range(o, o + l - 1)),
-    collect<any>((o, l) => db.from("mmpay_subscription_charges").select("amount_cents, finished_at").eq("status", "paid").gt("cycle_number", 1).gte("finished_at", from).lt("finished_at", to).order("id").range(o, o + l - 1)),
-  ]);
-  return [...payments.map(p => ({ at: p.paid_at as string, cents: p.amount_cents as number })), ...charges.map(c => ({ at: c.finished_at as string, cents: c.amount_cents as number }))];
-}
-
 /**
  * Vendas do intervalo, cada uma uma só vez. Só para o super admin: quem chama confirma a permissão antes.
  * - Lead fechado: é venda do Comercial. Se está ligado a um pagamento MMpay, o valor vem do pagamento

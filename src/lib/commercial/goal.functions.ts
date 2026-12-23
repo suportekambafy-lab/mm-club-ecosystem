@@ -46,8 +46,7 @@ async function loadPaid(from: string, to: string) {
  * tem que aparecer o bruto, não é o líquido"): `revenueCents` é o valor contratado das vendas do mês, o mesmo
  * número de "Faturamento bruto" em Vendas (igual a `contractCents`). `paidCents` é o que entrou no mês
  * (entradas das vendas do mês e prestações pagas no mês, `installmentsCents`), só para explicar por baixo.
- * `cashCents` é o que já entrou das vendas do mês e `companyRevenueCents` todo o dinheiro que entrou no mês,
- * para o Live View.
+ * `cashCents` é o que já entrou das vendas do mês.
  */
 export const monthlyGoalProgress = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -58,8 +57,7 @@ export const monthlyGoalProgress = createServerFn({ method: "GET" })
     const now = new Date();
     const window = monthlyWindow(now);
     const from = previousMonthWindow(now).startIso, to = window.endIso;
-    const { loadReceived } = await import("./commercial-sales.server");
-    const [{ rows, entries }, received, goals] = await Promise.all([sw.time("loadPaid", loadPaid(from, to)), sw.time("received", loadReceived(window.startIso, window.endIso)), sw.time("goals", goalsFor(context.supabase, window.monthKey))]);
+    const [{ rows, entries }, goals] = await Promise.all([sw.time("loadPaid", loadPaid(from, to)), sw.time("goals", goalsFor(context.supabase, window.monthKey))]);
     sw.done();
 
     const month = totalsByOrigin(rows.filter(r => r.at >= window.startIso && r.at < window.endIso));
@@ -77,7 +75,6 @@ export const monthlyGoalProgress = createServerFn({ method: "GET" })
       installmentsCents: paid.installmentsCents,
       installments: paid.installments,
       cashCents: month.cashCents,
-      companyRevenueCents: received.reduce((t, r) => t + r.cents, 0),
       breakdown: { closerCents: month.closer.cents, manualCents: month.manual.cents },
       outside: { directCents: month.direta.cents, supportCents: month.suporte.cents, installmentsCents: month.prestacao.cents, totalCents: month.outsideCents },
     };
@@ -197,12 +194,12 @@ export const revenueDaily = createServerFn({ method: "GET" })
   .handler(async ({ context, data: { scope, ...range } }) => {
     { const { assertWebinarAccess } = await import("./super-admin"); await assertWebinarAccess(context); } // também é o gráfico do Live View no /webinar
     const { bucketByDay, previousRange } = await import("./dashboard-rules");
-    const { loadReceived } = await import("./commercial-sales.server");
+    const { loadSales } = await import("./commercial-sales.server");
     const prev = previousRange(range);
     // Comercial: o que entrou no dia (entrada da venda na data da venda, prestação no dia em que foi paga).
-    // Tudo: dinheiro que entrou, pela data do pagamento.
+    // Tudo: as mesmas vendas e valores do banner do /webinar (grossCents: contratado no Comercial, pago nas restantes).
     const load = (from: string, to: string) => scope === "all"
-      ? loadReceived(from, to).then(rows => rows.map(r => ({ ...r, installment: false })))
+      ? loadSales(from, to, { detail: "totals" }).then(rows => rows.map(r => ({ at: r.at, cents: r.grossCents, installment: r.kind === "charge" })))
       : loadPaid(from, to).then(p => p.entries);
     const [cur, before] = await Promise.all([load(range.fromIso, range.toIso), load(prev.fromIso, prev.toIso)]);
     const sum = (rows: { cents: number }[]) => rows.reduce((t, r) => t + r.cents, 0);
