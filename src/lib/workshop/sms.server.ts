@@ -9,6 +9,7 @@
  *   SMS_DISPATCH_ENABLED=1  liga o envio. Sem isto as mensagens ficam agendadas e nada sai.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { attendedLive, isOfferText } from "./attendance";
 import { RECOVERY_KINDS, WA_KIND_LABEL, sendDeadline, type MessageContext, type WaKind } from "./whatsapp-rules";
 import {
   SMS_BATCH_MAX, SMS_MAX_RETRIES, classifySmsError, manualSmsText, parseSmsKinds, planSmsMessages, integraxError, parseBatchIds, parseInvalidIndexes, smsPhone, smsSegments, smsText,
@@ -200,6 +201,7 @@ export async function runSmsDispatch() {
     if (!r) { await update(m.id, { status: "cancelled", error: "Inscrição apagada" }); counts.cancelled++; continue; }
     if (!cfg.kinds.has(m.kind)) { await update(m.id, { status: "skipped", error: "Este tipo de SMS está desligado" }); counts.skipped++; continue; }
     if (RECOVERY_KINDS.has(m.kind) && (r.purchased || buyers.has(r.id))) { await update(m.id, { status: "cancelled", error: "Já comprou" }); counts.cancelled++; continue; }
+    if (RECOVERY_KINDS.has(m.kind) && !attendedLive(r.attended_at, r.session_at)) { await update(m.id, { status: "skipped", error: "Não participou na live" }); counts.skipped++; continue; }
     if (r.messages_paused) { await update(m.id, { status: "skipped", error: "Mensagens em pausa para esta pessoa" }); counts.skipped++; continue; }
     if (now > sendDeadline(m.kind, m.scheduled_for, r.session_at)) { await update(m.id, { status: "skipped", error: "Expirou (passou a hora de enviar)" }); counts.skipped++; continue; }
     const to = smsPhone(r.phone);
@@ -230,7 +232,7 @@ export async function sendSmsTest(phone: string, kind: WaKind, name: string) {
   return res.ok ? { ok: true as const, segments: smsSegments(text) } : { ok: false as const, error: `${res.status || "rede"}: ${res.message}` };
 }
 
-type ManualTarget = { id: string; full_name: string; phone: string };
+type ManualTarget = { id: string; full_name: string; phone: string; attended: boolean };
 
 /** A pessoa respondeu: se as boas-vindas ainda estavam à espera, saem já. */
 export async function releaseWelcomeSms(reservationId: string) {
@@ -242,27 +244,31 @@ export async function releaseWelcomeSms(reservationId: string) {
 export async function manualSmsTargets(): Promise<ManualTarget[]> {
   const { lisbonToday } = await import("./session");
   const out: ManualTarget[] = [];
-  const seen = new Set<string>();
+  const seen = new Map<string, ManualTarget>();
   for (let off = 0; off < 20_000; off += 1000) {
-    const { data, error } = await db.from("workshop_reservations").select("id, full_name, phone, messages_paused")
+    const { data, error } = await db.from("workshop_reservations").select("id, full_name, phone, messages_paused, session_at, attended_at")
       .eq("session_date", lisbonToday()).order("created_at").range(off, off + 999);
     if (error) throw new Error("Não foi possível ler as inscrições.");
-    for (const r of (data ?? []) as Array<ManualTarget & { messages_paused: boolean }>) {
+    for (const r of (data ?? []) as Array<{ id: string; full_name: string; phone: string; messages_paused: boolean; session_at: string; attended_at: string | null }>) {
       const to = smsPhone(r.phone);
-      if (!to || r.messages_paused || seen.has(to)) continue;
-      seen.add(to);
-      out.push({ id: r.id, full_name: r.full_name, phone: to });
+      if (!to || r.messages_paused) continue;
+      const attended = attendedLive(r.attended_at, r.session_at);
+      const same = seen.get(to);
+      if (same) { same.attended ||= attended; continue; }
+      const t: ManualTarget = { id: r.id, full_name: r.full_name, phone: to, attended };
+      seen.set(to, t);
+      out.push(t);
     }
     if (!data || data.length < 1000) break;
   }
   return out;
 }
 
-/** Disparo manual para os inscritos de hoje (botão no painel). Não depende das automações. */
+/** Disparo manual para os inscritos de hoje (botão no painel). Com vagas ou link de pagamento, só para quem participou na live. */
 export async function sendManualSms(template: string) {
   const cfg = smsConfig();
   if (!cfg.token || !cfg.from) return { ok: false as const, error: "Faltam INTEGRAX_TOKEN / INTEGRAX_SMS_FROM na Vercel" };
-  const targets = await manualSmsTargets();
+  const targets = (await manualSmsTargets()).filter((t) => t.attended || !isOfferText(template));
   const { lisbonToday } = await import("./session");
   const today = lisbonToday();
   const [segLinks, investments] = await Promise.all([loadSegmentLinks(), loadInvestments(targets.map((t) => t.id))]);

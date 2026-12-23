@@ -4,6 +4,7 @@
  * e envia-o uma única vez (email_log kind workshop_seq_N). Sessões de 13/12 ou antes ficam de fora
  * (essas tiveram envio manual); a de 13/12 recebe só os emails 7 a 10. Para desligar: WORKSHOP_SEQ_DISABLED=1 na Vercel.
  */
+import { attendedLive } from "./attendance";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { WORKSHOP_SEQ_EMAILS } from "./seq-emails";
 import { checkoutCode, resolveLinks, segmentOf, welcomeAt } from "./segments";
@@ -19,7 +20,7 @@ const CHECKOUT_CODES = ["4q9e2a65", "8hdsbqe6", "m8syez5b"];
 const MIN = 60_000;
 const H = 60 * MIN;
 
-type Res = { id: string; email: string; full_name: string; session_date: string; session_time: string; session_at: string; created_at: string };
+type Res = { id: string; email: string; full_name: string; session_date: string; session_time: string; session_at: string; created_at: string; attended_at: string | null };
 
 function firstName(full: string | null | undefined): string {
   const f = (full ?? "").trim().split(/\s+/)[0] ?? "";
@@ -80,13 +81,15 @@ export function ownCheckout(html: string, checkoutUrl: string | null, cents: num
 }
 
 const OFFER = new Set(["7", "8", "9", "10"]);
+/** Emails com as vagas e o link de pagamento: só para quem participou na live. O 7 (gravação) vai para todos. */
+const SALES = new Set(["8", "9", "10"]);
 
 export async function runWorkshopSeqTick(opts: { dryRun?: boolean } = {}) {
   if (process.env.WORKSHOP_SEQ_DISABLED === "1") return { ok: true, disabled: true };
   const now = Date.now();
   const { data: rows, error } = await supabaseAdmin
     .from("workshop_reservations" as never)
-    .select("id, email, full_name, session_date, session_time, session_at, created_at")
+    .select("id, email, full_name, session_date, session_time, session_at, created_at, attended_at")
     .gte("session_date", OFFER_ONLY_SESSION)
     .gte("session_at", new Date(now - 5 * 24 * H).toISOString())
     .lte("created_at", new Date(now).toISOString())
@@ -136,6 +139,7 @@ export async function runWorkshopSeqTick(opts: { dryRun?: boolean } = {}) {
       if (waiting && (n === "1" || n === "1b")) continue;
       if (r.session_date < FIRST_SESSION && !OFFER.has(n)) continue;
       if (OFFER.has(n) && buyers.has(to)) continue;
+      if (SALES.has(n) && !attendedLive(r.attended_at, r.session_at)) continue;
       const kind = `workshop_seq_${n === "1b" ? "1" : n}`;
       const ref = ["8", "9", "10"].includes(n) ? "oferta" : r.session_date;
       const key = `${kind}|${ref}|${to}`;

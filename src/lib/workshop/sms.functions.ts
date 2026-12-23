@@ -161,13 +161,14 @@ export const smsCancelAllPending = createServerFn({ method: "POST" })
     return { ok: true, cancelled: (data ?? []).length };
   });
 
-/** Quantos inscritos de hoje recebem o disparo manual. */
+/** Quantos inscritos de hoje recebem o disparo manual, e quantos deles participaram na live. */
 export const smsManualCount = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAccess(context);
     const { manualSmsTargets } = await import("./sms.server");
-    return { count: (await manualSmsTargets()).length };
+    const t = await manualSmsTargets();
+    return { count: t.length, attended: t.filter((x) => x.attended).length };
   });
 
 /** Disparo manual agora para os inscritos de hoje (texto com {nome}). */

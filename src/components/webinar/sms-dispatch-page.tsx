@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { smsCancelAllPending, smsDispatchOverview, smsManualCount, smsManualSend, smsMessageAction, smsScheduleUpcoming, smsSendTest, type SmsRow } from "@/lib/workshop/sms.functions";
 import { whatsappSetPaused } from "@/lib/workshop/whatsapp.functions";
 import { WA_KINDS, WA_KIND_LABEL, type WaKind, type WaStatus } from "@/lib/workshop/whatsapp-rules";
+import { isOfferText } from "@/lib/workshop/attendance";
 import { SMS_MANUAL_PRESETS, manualSmsText } from "@/lib/workshop/sms-rules";
 
 type Period = "today" | "7d" | "30d" | "all";
@@ -98,6 +99,9 @@ export function SmsDispatchPage() {
   const [manualText, setManualText] = useState<string>(SMS_MANUAL_PRESETS[0].text);
   const [confirming, setConfirming] = useState(false);
   const mc = useQuery({ queryKey: ["sms-manual-count"], queryFn: () => manualCount(), refetchInterval: 60_000 });
+  // Regra do victor: vagas ou link de pagamento só para quem participou na live (o servidor também garante).
+  const offer = isOfferText(manualText);
+  const manualTo = (offer ? mc.data?.attended : mc.data?.count) ?? 0;
   const manual = useMutation({
     mutationFn: () => manualSend({ data: { text: manualText } }),
     onSuccess: (r) => { setConfirming(false); if ("total" in r && r.ok) toast.success(`Disparo enviado: ${r.sent} de ${r.total} SMS.`); else toast.error(("error" in r && r.error) || "Falhou."); },
@@ -137,20 +141,21 @@ export function SmsDispatchPage() {
 
       <section className="rounded-2xl border border-primary/40 bg-card p-5">
         <h2 className="font-semibold">Disparo manual para os inscritos de hoje</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Envia agora um SMS a todos os inscritos da sessão de hoje ({mc.data ? `${mc.data.count} pessoas` : "a contar…"}). {"{nome}"} é trocado pelo primeiro nome e os links normais pelos do orçamento de cada pessoa. Máximo 160 caracteres.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Envia agora um SMS {offer ? "só a quem participou na live de hoje" : "a todos os inscritos da sessão de hoje"} ({mc.data ? `${manualTo} pessoas` : "a contar…"}). {"{nome}"} é trocado pelo primeiro nome e os links normais pelos do orçamento de cada pessoa. Máximo 160 caracteres.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {SMS_MANUAL_PRESETS.map((p) => <Button key={p.id} size="sm" variant={manualText === p.text ? "default" : "outline"} onClick={() => { setManualText(p.text); setConfirming(false); }}>{p.label}</Button>)}
         </div>
+        {offer && mc.data && <p className="mt-3 rounded-lg border border-primary/40 bg-primary/5 px-3 py-2 text-sm">Este texto fala das vagas: só vai para quem participou na live ({manualTo} de {mc.data.count} inscritos). Quem não participou não recebe.</p>}
         <textarea value={manualText} onChange={(e) => { setManualText(e.target.value); setConfirming(false); }} rows={3} className="mt-3 w-full rounded-lg border border-border bg-background p-3 text-sm" />
         <p className="mt-1 text-xs text-muted-foreground">Exemplo: {manualSmsText(manualText, "Ana")} ({manualSmsText(manualText, "Ana").length} caracteres)</p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {!confirming
-            ? <Button disabled={!mc.data?.count || manual.isPending || !cfg?.hasToken} onClick={() => setConfirming(true)}><Send />Enviar a {mc.data?.count ?? 0} inscritos</Button>
+            ? <Button disabled={!manualTo || manual.isPending || !cfg?.hasToken} onClick={() => setConfirming(true)}><Send />Enviar a {manualTo} {offer ? "participantes" : "inscritos"}</Button>
             : <>
-                <Button variant="destructive" disabled={manual.isPending} onClick={() => manual.mutate()}>{manual.isPending ? <Loader2 className="animate-spin" /> : <Send />}Confirmar envio a {mc.data?.count ?? 0}</Button>
+                <Button variant="destructive" disabled={manual.isPending} onClick={() => manual.mutate()}>{manual.isPending ? <Loader2 className="animate-spin" /> : <Send />}Confirmar envio a {manualTo}</Button>
                 <Button variant="ghost" disabled={manual.isPending} onClick={() => setConfirming(false)}>Cancelar</Button>
               </>}
-          {credits?.ok && credits.value !== null && mc.data && credits.value < mc.data.count * 0.1 && <span className="text-sm text-red-600">Saldo ({credits.value.toFixed(2)}) pode não chegar para {mc.data.count} SMS (~0,10 cada).</span>}
+          {credits?.ok && credits.value !== null && mc.data && credits.value < manualTo * 0.1 && <span className="text-sm text-red-600">Saldo ({credits.value.toFixed(2)}) pode não chegar para {manualTo} SMS (~0,10 cada).</span>}
         </div>
       </section>
 
