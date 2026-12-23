@@ -15,6 +15,7 @@
  *   WHATSAPP_RECOVERY_D1_IMAGE_URL  imagem do cabeçalho do recovery_d1_v3
  *   WHATSAPP_GRAPH_VERSION       versão da Graph API (por defeito v23.0)
  */
+import { attendedLive } from "./attendance";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   RECOVERY_KINDS, WA_DEFAULT_TEMPLATES, WA_KINDS, WA_KIND_LABEL, WA_MAX_RETRIES,
@@ -88,9 +89,9 @@ export async function groupUrlFor(sessionDate: string, cache?: Map<string, strin
 
 export type Reservation = {
   id: string; full_name: string; email: string; phone: string; session_date: string; session_at: string; created_at: string;
-  whatsapp_window_expires_at: string | null; purchased: boolean; messages_paused: boolean;
+  whatsapp_window_expires_at: string | null; purchased: boolean; messages_paused: boolean; attended_at: string | null;
 };
-export const RES_COLS = "id, full_name, email, phone, session_date, session_at, created_at, whatsapp_window_expires_at, purchased, messages_paused";
+export const RES_COLS = "id, full_name, email, phone, session_date, session_at, created_at, whatsapp_window_expires_at, purchased, messages_paused, attended_at";
 
 /** Dados de uma mensagem, com os links do grupo de investimento da pessoa (ou os normais). */
 export async function contextFor(
@@ -140,6 +141,8 @@ async function alertLiveFailure(m: MsgRow, r: Reservation, error: string) {
 
 /** Envia uma mensagem já apanhada (status "sending"). Janela aberta = texto livre; fechada = template. */
 async function deliver(m: MsgRow, r: Reservation, ctx: MessageContext, now: number): Promise<"sent" | "failed" | "retry" | "skipped"> {
+  // As mensagens com vagas/pagamento só vão para quem participou na live.
+  if (RECOVERY_KINDS.has(m.kind) && !attendedLive(r.attended_at, r.session_at)) { await update(m.id, { status: "skipped", error: "Não participou na live" }); return "skipped"; }
   const cfg = whatsappConfig();
   const sender = senderFor(r.id, cfg.senders);
   const from = sender?.id ?? null;

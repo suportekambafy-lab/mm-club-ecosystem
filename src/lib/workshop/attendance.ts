@@ -98,3 +98,20 @@ export function isAttendanceEvent(event: string | null): boolean {
   if (!event) return true;
   return !NOT_ATTENDANCE.test(event);
 }
+
+/**
+ * Regra do victor (23/12/2026): as "vagas abertas" (ou qualquer link de pagamento) nunca vão para quem não participou.
+ * Participar = ter estado na live da própria sessão: de 1 h antes do início até 2 h depois (quando sai a gravação).
+ * Quem só viu a gravação não conta. Sem registo de presença, não conta.
+ */
+export function attendedLive(attendedAt: string | null | undefined, sessionAt: string): boolean {
+  if (!attendedAt) return false;
+  const at = new Date(attendedAt).getTime();
+  const start = new Date(sessionAt).getTime();
+  return at >= start - 3600_000 && at <= start + 2 * 3600_000;
+}
+
+/** O texto de um disparo manual fala das vagas ou leva um link de pagamento? */
+export function isOfferText(text: string): boolean {
+  return /\/pagar\/|\bvagas\b|checkout/i.test(text);
+}
