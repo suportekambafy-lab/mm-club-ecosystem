@@ -27,6 +27,10 @@ const WEEKDAY = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "S
 const weekday = (iso: string) => WEEKDAY[new Date(`${iso}T12:00:00Z`).getUTCDay()];
 const toIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
+const roomLabel = (id: string | null | undefined) => {
+  const room = WORKSHOP_SEGMENTS.find((s) => s.id === segmentOf(id));
+  return room ? `${room.label} · ` : "";
+};
 const investmentLabel = (id: string | null | undefined) => WORKSHOP_INVESTMENTS.find((i) => i.id === id)?.label ?? "—";
 const goalLabel = (id: string | null) => WORKSHOP_GOALS.find((g) => g.id === id)?.label ?? "—";
 
@@ -217,9 +221,9 @@ export function WorkshopAdminPage() {
               <option value="yes">Pagou ({paidCount})</option>
               <option value="no">Não pagou ({rows.length - paidCount})</option>
             </select>
-            <select value={segF} onChange={(e) => setSegF(e.target.value)} aria-label="Investimento" className="h-10 rounded-md border border-input bg-background px-3 text-sm">
-              <option value="all">Investimento: todos</option>
-              {WORKSHOP_SEGMENTS.map((s) => <option key={s.id} value={s.id}>{s.label} ({segCount(s.id)})</option>)}
+            <select value={segF} onChange={(e) => setSegF(e.target.value)} aria-label="Sala" className="h-10 rounded-md border border-input bg-background px-3 text-sm">
+              <option value="all">Sala: todas</option>
+              {WORKSHOP_SEGMENTS.map((s) => <option key={s.id} value={s.id}>{s.label} · {s.range.charAt(0).toLowerCase() + s.range.slice(1)} ({segCount(s.id)})</option>)}
               <option value="">Sem resposta ({segCount("")})</option>
             </select>
             <select value={goalF} onChange={(e) => setGoalF(e.target.value)} aria-label="Objetivo" className="h-10 rounded-md border border-input bg-background px-3 text-sm">
@@ -255,7 +259,7 @@ export function WorkshopAdminPage() {
                   <td className="whitespace-nowrap px-4 py-2.5"><a className="text-primary hover:underline" href={`https://wa.me/${r.phone.replace(/\D/g, "")}`} target="_blank" rel="noreferrer">{r.phone}</a></td>
                   <td className="px-4 py-2.5">{r.email}</td>
                   <td className="whitespace-nowrap px-4 py-2.5">{sessionDayMonth(r.session_date)} {r.session_time}</td>
-                  <td className="whitespace-nowrap px-4 py-2.5">{investmentLabel(r.investment)}</td>
+                  <td className="whitespace-nowrap px-4 py-2.5">{roomLabel(r.investment)}{investmentLabel(r.investment)}</td>
                   <td className="px-4 py-2.5">{goalLabel(r.goal)}</td>
                   <td className="px-4 py-2.5 text-muted-foreground">{[r.utm_source, r.utm_campaign].filter(Boolean).join(" · ") || "—"}</td>
                   <td className="whitespace-nowrap px-4 py-2.5 text-muted-foreground">{new Date(r.created_at).toLocaleString("pt-PT", { timeZone: "Europe/Lisbon", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>

@@ -20,7 +20,7 @@ export function WorkshopSegmentLinks({ links, missing, replayMissing, checkoutMi
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-2xl">
           <h2 className="font-semibold">Links por orçamento</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Depois da inscrição, a pessoa diz quanto pode investir e recebe os links do grupo dela nos emails, nos SMS e na página de confirmação. Campo vazio = link normal.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Depois da inscrição, a pessoa diz quanto pode investir e recebe os links da sala dela nos emails, nos SMS e na página de confirmação. Campo vazio ou pessoa sem resposta = link normal.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select value={scope} onChange={(e) => setScope(e.target.value as typeof scope)} aria-label="Sessões" className="h-10 rounded-md border border-input bg-background px-3 text-sm">
@@ -72,14 +72,14 @@ function SegmentCard({ segment, tag, row, replayMissing, checkoutMissing, onSave
   const changed = room.trim() !== (row?.room_url ?? "") || replay.trim() !== (row?.replay_url ?? "") || checkout.trim() !== (row?.checkout_url ?? "") || group.trim() !== (row?.group_url ?? "");
   const mut = useMutation({
     mutationFn: () => save({ data: { segment: segment.id, sessionTag: tag, roomUrl: room, replayUrl: replay, checkoutUrl: checkout, groupUrl: group } }),
-    onSuccess: () => { toast.success(`Links do grupo ${segment.label} guardados.`); onSaved(); },
+    onSuccess: () => { toast.success(`Links da ${segment.label} guardados.`); onSaved(); },
     onError: (e: Error) => toast.error(e.message),
   });
   const icon = "h-4 w-4 shrink-0 text-primary";
   return (
     <div className="flex flex-col rounded-xl border border-border p-4">
-      <p className="text-base font-semibold">{segment.range}</p>
-      <p className="text-xs text-muted-foreground">Grupo {segment.label}</p>
+      <p className="text-base font-semibold">{segment.label}</p>
+      <p className="text-sm text-muted-foreground">{segment.range}</p>
       <div className="mb-4 mt-4 grid gap-4">
         <LinkField icon={<Radio className={icon} />} label="Live" when="Antes e durante o workshop" value={room} onChange={setRoom} placeholder="Link normal" error={roomErr} />
         <LinkField icon={<PlayCircle className={icon} />} label="Replay" when="Depois do workshop" value={replay} onChange={setReplay} disabled={replayMissing}

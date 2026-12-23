@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {} }));
-import { hasSegmentGroups, parseCheckoutUrl, parseRoomUrl, resolveLinks, segmentOf, type SegmentLinkRow } from "./segments";
+import { WORKSHOP_SEGMENTS, hasSegmentGroups, parseCheckoutUrl, parseRoomUrl, resolveLinks, segmentOf, type SegmentLinkRow } from "./segments";
 import { SMS_MANUAL_PRESETS, manualSmsText, smsText } from "./sms-rules";
 import { ownCheckout, ownLinks } from "./seq-tick.server";
 import { WORKSHOP_SEQ_EMAILS } from "./seq-emails";
@@ -47,6 +47,13 @@ describe("grupos de investimento", () => {
     expect(parseRoomUrl(` ${room} `)).toBe(room);
     expect(parseRoomUrl("http://x.pt")).toBeNull();
     expect(parseRoomUrl(`https://x.pt/${"a".repeat(100)}`)).toBeNull();
+  });
+});
+
+describe("salas", () => {
+  it("Sala A = maior orçamento, C = menor, sem mexer nos ids guardados", () => {
+    const room = (i: string) => WORKSHOP_SEGMENTS.find((s) => s.id === segmentOf(i))?.label;
+    expect(["mais_3000", "1000_3000", "300_1000", "ate_300", "nada"].map(room)).toEqual(["Sala A", "Sala A", "Sala B", "Sala C", "Sala C"]);
   });
 });
 

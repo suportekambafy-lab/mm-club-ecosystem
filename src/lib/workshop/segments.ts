@@ -17,11 +17,15 @@ export const WORKSHOP_INVESTMENTS = [
 export type WorkshopInvestmentId = (typeof WORKSHOP_INVESTMENTS)[number]["id"];
 export type WorkshopSegment = "a" | "b" | "c";
 
-/** Nomes só para a equipa: nunca aparecem ao inscrito. */
+/**
+ * Nomes só para a equipa: nunca aparecem ao inscrito. Salas do victor (23/12/2026): A = maior orçamento, C = menor.
+ * Atenção: o id interno é o contrário da letra da sala (c = Sala A). Não trocar os ids: estão guardados
+ * nos links da base de dados e nos endereços /api/public/g/DDMMx já enviados por SMS.
+ */
 export const WORKSHOP_SEGMENTS: { id: WorkshopSegment; label: string; range: string }[] = [
-  { id: "a", label: "Inicial", range: "Até 300 € ou sem orçamento" },
-  { id: "b", label: "Intermédio", range: "De 300 € a 1000 €" },
-  { id: "c", label: "Avançado", range: "Mais de 1000 €" },
+  { id: "c", label: "Sala A", range: "Mais de 1000 €" },
+  { id: "b", label: "Sala B", range: "De 300 € a 1000 €" },
+  { id: "a", label: "Sala C", range: "Até 300 € ou sem orçamento" },
 ];
 
 export const INVESTMENT_IDS = WORKSHOP_INVESTMENTS.map((i) => i.id) as [WorkshopInvestmentId, ...WorkshopInvestmentId[]];
