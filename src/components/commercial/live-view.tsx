@@ -82,7 +82,7 @@ export function LiveView({ scope = "comercial" }: { scope?: "comercial" | "all" 
   const [full, setFull] = useState(false);
   useEffect(() => { const on = () => setFull(Boolean(document.fullscreenElement)); document.addEventListener("fullscreenchange", on); return () => document.removeEventListener("fullscreenchange", on); }, []);
 
-  const goal = useQuery({ ...monthlyGoalOptions, refetchInterval: 20_000 });
+  const goal = useQuery({ ...monthlyGoalOptions, refetchInterval: 20_000, enabled: !all });
   // No /webinar (todas as vendas) a percentagem é contra a meta própria do Webinar, não a do Comercial.
   const webinarGoal = useQuery({ ...webinarGoalOptions, enabled: all });
   const goalCents = all ? webinarGoal.data?.goalCents : goal.data?.goalCents;
@@ -93,8 +93,10 @@ export function LiveView({ scope = "comercial" }: { scope?: "comercial" | "all" 
   const today = lisbonDay(new Date(now));
   const salesToday = sales.filter(s => lisbonDay(s.at) === today);
   const todayCents = salesToday.reduce((t, s) => t + s.amountCents, 0);
-  // Só vendas do Comercial (pedido do victor, 10/12): o mesmo valor da meta do mês.
-  const monthCents = (all ? goal.data?.companyRevenueCents : goal.data?.revenueCents) ?? sales.reduce((t, s) => t + s.amountCents, 0);
+  // Comercial: o mesmo valor da meta do mês. Webinar: a soma das vendas do mês, igual ao banner da Visão geral
+  // (Comercial pelo valor contratado, incluindo fechos à mão; o resto pelo valor pago).
+  const salesCents = sales.reduce((t, s) => t + s.amountCents, 0);
+  const monthCents = all ? salesCents : goal.data?.revenueCents ?? salesCents;
   const latest = sales[0];
   const fresh = latest && now - Date.parse(latest.at) < 6 * 3_600_000 ? latest : null;
   const count = (st: keyof typeof stages) => stages[st];
@@ -144,10 +146,10 @@ export function LiveView({ scope = "comercial" }: { scope?: "comercial" | "all" 
             <span className="whitespace-nowrap text-[clamp(2rem,14cqi,3.75rem)] font-bold leading-none tabular-nums tracking-tight">{goal.data || live.data ? fmt(monthCents) : "…"}</span>
             {fresh && <span className="mt-2 text-lg font-bold text-[#E2C389]">+{fmt(fresh.amountCents, fresh.currency)}</span>}
           </div>
-          {goal.data && goalCents != null && <p className="mt-2 text-[13px] text-[#a9b8c6]">{goalCents > 0 ? `${Math.min(100, Math.floor((monthCents / goalCents) * 100))}% da meta de ${fmt(goalCents)}` : "Sem meta definida"}</p>}
+          {(all ? live.data : goal.data) && goalCents != null && <p className="mt-2 text-[13px] text-[#a9b8c6]">{goalCents > 0 ? `${Math.min(100, Math.floor((monthCents / goalCents) * 100))}% da meta de ${fmt(goalCents)}` : "Sem meta definida"}</p>}
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Stat label="Vendas no mês" value={String(sales.length)} sub={sales.length ? `ticket médio ${fmt(Math.round(sales.reduce((t, s) => t + s.amountCents, 0) / sales.length))}` : "—"} />
+          <Stat label="Vendas no mês" value={String(sales.length)} sub={sales.length ? `ticket médio ${fmt(Math.round(salesCents / sales.length))}` : "—"} />
           <Stat label="Vendas hoje" value={fmt(todayCents)} sub={`${salesToday.length} ${salesToday.length === 1 ? "venda" : "vendas"}`} />
           <Stat label="Visitantes agora" value={String(people.length + extraPaying.length)} sub={`${count("paying")} a pagar`} />
           <Stat label="Última venda" value={latest ? ago(latest.at, now) : "—"} sub={latest ? fmt(latest.amountCents, latest.currency) : "ainda sem vendas"} />
