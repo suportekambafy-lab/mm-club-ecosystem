@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {} }));
-import { WORKSHOP_SEGMENTS, hasSegmentGroups, parseCheckoutUrl, parseRoomUrl, resolveLinks, segmentOf, type SegmentLinkRow } from "./segments";
+import { WORKSHOP_SEGMENTS, hasSegmentGroups, parseCheckoutUrl, parseRoomUrl, resolveLinks, roomOf, segmentOf, type SegmentLinkRow } from "./segments";
 import { SMS_MANUAL_PRESETS, manualSmsText, smsText } from "./sms-rules";
 import { ownCheckout, ownLinks } from "./seq-tick.server";
 import { WORKSHOP_SEQ_EMAILS } from "./seq-emails";
@@ -18,6 +18,8 @@ const sessionAt = "2026-12-23T20:30:00.000Z";
 describe("grupos de investimento", () => {
   it("cada resposta vai para o seu grupo", () => {
     expect(["nada", "ate_300", "300_1000", "1000_3000", "mais_3000", null, "x"].map(segmentOf)).toEqual(["a", "a", "b", "c", "c", null, null]);
+    // Sem resposta = links normais = Sala A (id interno "c").
+    expect(["nada", "300_1000", "mais_3000", null, undefined].map(roomOf)).toEqual(["a", "b", "c", "c", "c"]);
   });
   it("data específica ganha a todas as sessões; sem links fica o normal", () => {
     expect(resolveLinks(rows, "c", "2026-12-23")).toEqual({ roomUrl: room, replayUrl: `${room}?teste=1&replay=1`, groupUrl: group, checkoutUrl: null });

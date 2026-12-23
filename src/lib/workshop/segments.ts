@@ -34,6 +34,11 @@ export function segmentOf(investment: string | null | undefined): WorkshopSegmen
   return WORKSHOP_INVESTMENTS.find((i) => i.id === investment)?.segment ?? null;
 }
 
+/** Sala onde a pessoa fica: quem não respondeu recebe os links normais, que são os da Sala A. */
+export function roomOf(investment: string | null | undefined): WorkshopSegment {
+  return segmentOf(investment) ?? "c";
+}
+
 /** Vale para todas as sessões. */
 export const ALL_SESSIONS = "*";
 
