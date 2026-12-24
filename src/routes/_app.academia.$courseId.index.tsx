@@ -348,6 +348,7 @@ function ModuleAccordion({
                 course={course}
                 index={li}
                 locked={locked}
+                completed={Boolean(completedLessons?.has(l.id) || l.completed)}
               />
             ))}
           </ul>
@@ -376,11 +377,13 @@ function CourseLessonRow({
   course,
   index,
   locked,
+  completed,
 }: {
   lesson: Lesson;
   course: Course;
   index: number;
   locked?: boolean;
+  completed: boolean;
 }) {
   const syncThumb = lessonThumb(lesson, course);
   const { thumb: oembedThumb } = useBunnyThumb(syncThumb ? null : lesson.videoUrl);
@@ -401,7 +404,7 @@ function CourseLessonRow({
             <Play className="h-4 w-4 fill-white text-white" />
           )}
         </span>
-        {lesson.completed && (
+        {completed && (
           <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
             <Check className="h-2.5 w-2.5" />
           </span>

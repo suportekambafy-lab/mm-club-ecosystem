@@ -23,6 +23,8 @@ import { cn } from "@/lib/utils";
 import { parseVideoUrl } from "@/lib/video-source";
 import { attachVideoSource } from "@/lib/attach-video-source";
 import { useLessonProgress } from "@/hooks/use-lesson-progress";
+import { useCompletedLessons } from "@/hooks/use-completed-lessons";
+import { firstPendingLesson } from "@/lib/module-pending";
 import { lessonThumb } from "@/lib/course-duration";
 import { useBunnyThumb } from "@/hooks/use-bunny-thumb";
 import { TranscriptProgress } from "@/components/mm/transcript-progress";
@@ -163,6 +165,25 @@ function LessonPlayer() {
       (currentModuleState?.questionsAvailable ?? 0) > 0 &&
       !currentModuleState?.passed,
   );
+  // O teste só abre com todas as aulas do módulo concluídas. Se ficou uma para
+  // trás, o botão leva a essa aula em vez de a um teste ainda bloqueado.
+  const completedLessons = useCompletedLessons(
+    courseIdForProgress,
+    quizPending,
+    `${currentLessonId}:${completed}`,
+  );
+  const missingLesson =
+    quizPending && data && completedLessons
+      ? firstPendingLesson(data.current.module.lessons, completedLessons, currentLessonId)
+      : null;
+  const missingLessonId = missingLesson?.id;
+  const goToMissingLesson = useCallback(() => {
+    if (!missingLessonId) return;
+    void navigate({
+      to: "/academia/$courseId/$lessonId",
+      params: { courseId, lessonId: missingLessonId },
+    });
+  }, [courseId, missingLessonId, navigate]);
   const goToModuleQuiz = useCallback(() => {
     if (!currentModuleId) return;
     void navigate({
@@ -295,12 +316,16 @@ function LessonPlayer() {
                 saveProgress={trackedSaveProgress}
                 seekRef={seekRef}
                 nextTitle={
-                  quizPending
+                  missingLesson
+                    ? `Falta concluir · ${missingLesson.title}`
+                    : quizPending
                     ? `Teste do módulo · ${current.module.title}`
                     : (nextOpen?.lesson.title ?? null)
                 }
                 onAdvance={
-                  quizPending
+                  missingLesson
+                    ? goToMissingLesson
+                    : quizPending
                     ? goToModuleQuiz
                     : nextOpen
                       ? () =>
@@ -310,7 +335,7 @@ function LessonPlayer() {
                           })
                       : undefined
                 }
-                  advanceLabel={quizPending ? "Fazer teste" : undefined}
+                  advanceLabel={missingLesson ? "Ver aula em falta" : quizPending ? "Fazer teste" : undefined}
                 />
                 <ShopifyVideoAd
                   lessonId={current.lesson.id}
@@ -389,7 +414,19 @@ function LessonPlayer() {
                   <span className="hidden whitespace-nowrap sm:inline">Sala de discussão</span>
                 </Link>
 
-                {quizPending ? (
+                {missingLesson ? (
+                  <Link
+                    to="/academia/$courseId/$lessonId"
+                    params={{ courseId: course.id, lessonId: missingLesson.id }}
+                    aria-label={`Ver a aula em falta: ${missingLesson.title}`}
+                    className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground transition hover:bg-gold-soft sm:px-5"
+                  >
+                    <span className="max-w-[220px] truncate whitespace-nowrap">
+                      Falta ver: {missingLesson.title}
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                ) : quizPending ? (
                   <Link
                     to="/academia/$courseId"
                     params={{ courseId: course.id }}

@@ -146,6 +146,9 @@ export function ModuleQuiz({
     if (moduleLessonsCompleted) return null;
     const falta = pendingLessons.length;
     const aulas = falta === 1 ? "1 aula" : `${falta} aulas`;
+    if (falta === 1) {
+      return `Falta concluir a aula “${pendingLessons[0].title.trim()}” para desbloquear o teste.`;
+    }
     if (total > 0) {
       return `Já assististe ${progressPct}% do módulo. Assiste mais ${remainingPct}% (${aulas}) para desbloquear o teste.`;
     }
@@ -323,31 +326,42 @@ export function ModuleQuiz({
               )}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={start}
-            disabled={blocked}
-            aria-disabled={blocked}
-            className={cn(
-              "inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold transition",
-              blocked
-                ? "cursor-not-allowed border border-border bg-surface-2 text-muted-foreground"
-                : "hover:scale-[1.02]",
-              !blocked &&
-                (passed
-                  ? "border border-border bg-surface-1 text-foreground hover:bg-surface-3"
-                  : "bg-primary text-primary-foreground shadow-lg shadow-primary/20 hover:bg-gold-soft"),
-            )}
-          >
-            {blocked ? (
-              <Lock className="h-3.5 w-3.5" />
-            ) : passed ? (
-              <RotateCcw className="h-3.5 w-3.5" />
-            ) : (
-              <Sparkles className="h-3.5 w-3.5" />
-            )}
-            {blocked ? "Teste bloqueado" : passed ? "Repetir teste" : "Começar teste"}
-          </button>
+          {blocked && pendingLessons.length > 0 ? (
+            <Link
+              to="/academia/$courseId/$lessonId"
+              params={{ courseId, lessonId: pendingLessons[0].id }}
+              className="inline-flex shrink-0 items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground transition hover:bg-gold-soft"
+            >
+              Ver aula em falta
+              <ChevronRight className="h-3.5 w-3.5" />
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={start}
+              disabled={blocked}
+              aria-disabled={blocked}
+              className={cn(
+                "inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold transition",
+                blocked
+                  ? "cursor-not-allowed border border-border bg-surface-2 text-muted-foreground"
+                  : "hover:scale-[1.02]",
+                !blocked &&
+                  (passed
+                    ? "border border-border bg-surface-1 text-foreground hover:bg-surface-3"
+                    : "bg-primary text-primary-foreground shadow-lg shadow-primary/20 hover:bg-gold-soft"),
+              )}
+            >
+              {blocked ? (
+                <Lock className="h-3.5 w-3.5" />
+              ) : passed ? (
+                <RotateCcw className="h-3.5 w-3.5" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" />
+              )}
+              {blocked ? "Teste bloqueado" : passed ? "Repetir teste" : "Começar teste"}
+            </button>
+          )}
         </div>
       </div>
 
