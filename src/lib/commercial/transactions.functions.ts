@@ -102,10 +102,9 @@ export const listLiveSales = createServerFn({ method: "GET" }).middleware([requi
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const { monthlyWindow } = await import("./goal-rules");
   const { loadSales } = await import("./commercial-sales.server");
-  const { loadAllSales } = await import("./all-sales.server");
   const { isCommercial } = await import("./commercial-scope-rules");
   const w = monthlyWindow(new Date());
-  const rows = scope === "all" ? await loadAllSales(w.startIso, w.endIso, "full") : (await loadSales(w.startIso, w.endIso)).filter(r => isCommercial(r.origin));
+  const rows = (await loadSales(w.startIso, w.endIso)).filter(r => scope === "all" || isCommercial(r.origin));
   // Cidade de quem pagou (para o globo), quando a base já tem essas colunas.
   const ids = rows.filter(r => r.kind === "mmpay").map(r => r.id);
   const geo = new Map<string, any>();

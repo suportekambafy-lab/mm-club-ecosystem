@@ -199,12 +199,12 @@ export const revenueDaily = createServerFn({ method: "GET" })
   .handler(async ({ context, data: { scope, ...range } }) => {
     { const { assertWebinarAccess } = await import("./super-admin"); await assertWebinarAccess(context); } // também é o gráfico do Live View no /webinar
     const { bucketByDay, previousRange } = await import("./dashboard-rules");
-    const { loadAllSales } = await import("./all-sales.server");
+    const { loadSales } = await import("./commercial-sales.server");
     const prev = previousRange(range);
     // Comercial: o que entrou no dia (entrada da venda na data da venda, prestação no dia em que foi paga).
     // Tudo: as mesmas vendas e valores do banner do /webinar (grossCents: contratado no Comercial, pago nas restantes).
     const load = (from: string, to: string) => scope === "all"
-      ? loadAllSales(from, to, "totals").then(rows => rows.map(r => ({ at: r.at, cents: r.grossCents, installment: r.kind === "charge" })))
+      ? loadSales(from, to, { detail: "totals" }).then(rows => rows.map(r => ({ at: r.at, cents: r.grossCents, installment: r.kind === "charge" })))
       : loadPaid(from, to).then(p => p.entries);
     const [cur, before] = await Promise.all([load(range.fromIso, range.toIso), load(prev.fromIso, prev.toIso)]);
     const sum = (rows: { cents: number }[]) => rows.reduce((t, r) => t + r.cents, 0);

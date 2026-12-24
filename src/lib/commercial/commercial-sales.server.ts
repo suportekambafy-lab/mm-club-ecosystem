@@ -36,8 +36,6 @@ export type SaleRow = {
   leadId: string | null;
   /** A venda conta por o lead estar fechado no CRM (e não por marcação no pagamento). */
   byLead: boolean;
-  /** Prestação do Comercial de uma venda de um mês anterior (só vem do loadAllSales): soma no faturamento, não é uma venda nova. */
-  laterInstallment?: boolean;
 };
 
 const BATCH = 500;
