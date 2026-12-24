@@ -32,14 +32,14 @@ export function WebinarDashboard() {
     { label: "Webinar", value: money(d?.direct.cents), hint: `${pct(d?.direct.cents, d?.totalCents)} do total · ${num(d?.direct.sales)} vendas` },
     { label: "Cash collect", value: money(d?.cashCents), hint: "O que já entrou" },
     { label: "Vendas", value: num(d?.sales), hint: d ? `${d.previous.sales} no período anterior` : "Todas as vendas pagas" },
-    { label: "Ticket médio", value: d ? (d.sales ? formatSaleAmount(Math.round(d.totalCents / d.sales)) : "—") : num(null), hint: "Faturamento ÷ vendas" },
+    { label: "Ticket médio", value: d ? (d.sales ? formatSaleAmount(Math.round((d.totalCents - d.commercial.later.cents) / d.sales)) : "—") : num(null), hint: "Faturamento ÷ vendas" },
     { label: "Links diretos e lives", value: money(d?.direct.direta.cents), hint: `${num(d?.direct.direta.count)} vendas` },
     { label: "Suporte e prestações", value: money(d ? d.direct.suporte.cents + d.direct.prestacao.cents : null), hint: d ? `${d.direct.suporte.count} suporte · ${d.direct.prestacao.count} prestações` : "" },
   ];
   const maxDay = Math.max(1, ...(d?.days.map(x => x.cents) ?? [1]));
   const latest = (d?.list ?? []).slice(0, 6);
   const split = [
-    { name: "Comercial", cents: d?.commercial.grossCents ?? 0, rows: [["Vendas de closer", d?.commercial.closer], ["Fechos à mão", d?.commercial.manual]] as const },
+    { name: "Comercial", cents: d?.commercial.grossCents ?? 0, rows: [["Vendas de closer", d?.commercial.closer], ["Fechos à mão", d?.commercial.manual], ["Prestações de meses anteriores", d?.commercial.later]] as const },
     { name: "Webinar", cents: d?.direct.cents ?? 0, rows: [["Links diretos e lives", d?.direct.direta], ["Suporte", d?.direct.suporte], ["Prestações", d?.direct.prestacao]] as const },
   ];
   const topProduct = Math.max(1, ...(d?.products.map(p => p.cents) ?? [1]));

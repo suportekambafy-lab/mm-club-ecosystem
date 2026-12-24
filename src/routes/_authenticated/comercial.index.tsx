@@ -56,15 +56,16 @@ function SupportHome({ displayName }: { displayName?: string | null }) {
   const range = useMemo(() => { const d = periodDays("month"); return daysToRange(d.from, d.to)!; }, []);
   const q = useQuery({ queryKey: ["commercial-sales-list", range.fromIso, range.toIso], queryFn: () => listCommercialSales({ data: range }), refetchInterval: 120_000 });
   const sales = (q.data?.sales ?? []).filter(s => s.counts);
-  const gross = sales.reduce((t, s) => t + s.grossCents, 0);
+  const contract = sales.reduce((t, s) => t + s.grossCents, 0);
+  const gross = contract + (q.data?.laterInstallmentsCents ?? 0);
   const received = sales.reduce((t, s) => t + Math.min(s.cents, s.grossCents), 0);
   const v = (text: string) => (q.isError ? "Erro" : q.data ? text : "…");
   return <div className="commercial-enter space-y-6">
     <section><p className="text-sm text-muted-foreground">Olá{displayName ? `, ${displayName.split(" ")[0]}` : ""}</p><h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Início</h1><p className="mt-1 text-sm text-muted-foreground">As vendas do Comercial deste mês. Em Vendas, Alunos e Recorrentes consultas quem comprou e o que falta pagar.</p></section>
     <Tiles items={[
-      ["Faturamento bruto", v(formatSaleAmount(gross)), "vendas do Comercial neste mês"],
+      ["Faturamento bruto", v(formatSaleAmount(gross)), "vendas e prestações deste mês"],
       ["Já recebido", v(formatSaleAmount(received)), "destas vendas"],
-      ["Por receber", v(formatSaleAmount(gross - received)), "prestações por pagar"],
+      ["Por receber", v(formatSaleAmount(contract - received)), "prestações por pagar"],
       ["Vendas", v(String(sales.length)), "neste mês"],
     ]} />
     <section className="overflow-hidden rounded-2xl border border-border bg-card">
@@ -113,11 +114,11 @@ function CommercialHome() {
   const pct = (a: number, b: number) => b ? `${((a / b) * 100).toLocaleString("pt-PT", { maximumFractionDigits: 1 })}%` : "—";
 
   const tiles: { label: string; value: string; hint: string; tone?: "soft" | "solid" }[] = [
-    { label: "Faturamento bruto", value: money(v?.totalCents), hint: "Valor contratado das vendas fechadas", tone: "soft" },
+    { label: "Faturamento bruto", value: money(v?.totalCents), hint: "Vendas fechadas e prestações de meses anteriores", tone: "soft" },
     // Pelo mês pago (Victor, 16/12/2026): entradas das vendas do período e prestações pagas nele, mesmo de vendas antigas.
     { label: "Recebido (líquido)", value: money(v?.paidCents), hint: v && v.installments ? `Inclui ${formatSaleAmount(v.installmentsCents)} de ${v.installments} ${v.installments === 1 ? "prestação paga" : "prestações pagas"}` : "Entradas das vendas e prestações pagas no período", tone: "solid" },
     { label: "Vendas fechadas", value: v ? String(v.sales) : split.isError ? "Erro" : "…", hint: "Só vendas do Comercial" },
-    { label: "Ticket médio", value: v ? (v.sales ? formatSaleAmount(Math.round(v.totalCents / v.sales)) : "—") : split.isError ? "Erro" : "…", hint: "Valor contratado ÷ vendas" },
+    { label: "Ticket médio", value: v ? (v.sales ? formatSaleAmount(Math.round(v.contractCents / v.sales)) : "—") : split.isError ? "Erro" : "…", hint: "Valor contratado ÷ vendas" },
     { label: "Calls marcadas", value: String(calls.calls), hint: `Pela data da call · ${calls.pending} sem resultado · ${calls.upcoming} por acontecer` },
     { label: "Calls realizadas", value: String(held), hint: "O lead apareceu" },
     { label: "Realizadas por dia", value: workDays ? (held / workDays).toLocaleString("pt-PT", { maximumFractionDigits: 1 }) : "—", hint: `Média em ${workDays} ${workDays === 1 ? "dia" : "dias"} (seg. a sáb.)` },

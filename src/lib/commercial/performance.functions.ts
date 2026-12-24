@@ -95,7 +95,7 @@ export const teamOverview = createServerFn({ method: "GET" })
       leads: created.map((l: any) => ({ id: l.id as string, createdAt: l.created_at as string, sdrId: (l.call_scheduled_by as string | null) ?? null, closerId: (l.responsavel_id as string | null) ?? null, hasCall: Boolean(l.call_booked_at || l.call_scheduled_at), grade: (l.classificacao as string | null) ?? null })),
       contacts: contacts.map((c: any) => ({ actorId: (c.actor_id as string | null) ?? null, leadId: (c.entity_id as string | null) ?? null, at: c.created_at as string, outcome: typeof c.after?.outcome === "string" ? (c.after.outcome as string) : null })),
       sales: sales.map(r => ({ at: r.at, grossCents: r.grossCents, cents: r.cents, firstCents: r.firstCents ?? r.cents, closerId: r.sellerId ?? null, sdrId: r.sdrId ?? null })),
-      installments: installments.map(i => ({ at: i.at, cents: i.cents, closerId: i.closerId ?? null, sdrId: i.sdrId ?? null })),
+      installments: installments.map(i => ({ at: i.at, cents: i.cents, laterMonth: i.laterMonth, closerId: i.closerId ?? null, sdrId: i.sdrId ?? null })),
       open,
       campaigns: campaignStats(created.filter((l: any) => l.classificacao !== null) as CreatedLead[]),
       lostReasons: lostReasons(lost),

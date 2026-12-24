@@ -166,6 +166,7 @@ export function SalesBoard({ tab, readOnly = false, canOpenLead = !readOnly }: {
   const [open, setOpen] = useState<Sale | null>(null);
   const t = summarizeSales(filtered);
   const outside = q.data?.totals;
+  const laterCents = filtered.length === commercial.length ? q.data?.laterInstallmentsCents ?? 0 : 0;
   // Caixa do período: o que entrou de facto nestas datas, separando as vendas do período das prestações de meses anteriores.
   const flowFn = useServerFn(recurringCashflowReport);
   const flow = useQuery({ queryKey: ["commercial-recurring-cashflow", range?.fromIso, range?.toIso], queryFn: () => flowFn({ data: range! }), enabled: Boolean(range) && tab === "geral", refetchInterval: 60_000 });
@@ -177,7 +178,8 @@ export function SalesBoard({ tab, readOnly = false, canOpenLead = !readOnly }: {
   const paidItems = f ? f.items.filter(i => i.kind === "recebida").length : 0;
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const tiles: TileItem[] = [
-    ["Faturamento bruto", q.data ? formatSaleAmount(t.grossCents) : "…", "valor contratado"],
+    // Prestações de vendas de meses anteriores também somam no bruto (Victor, 24/12/2026); com um filtro ligado, só as vendas filtradas.
+    ["Faturamento bruto", q.data ? formatSaleAmount(t.grossCents + laterCents) : "…", laterCents > 0 ? `inclui ${formatSaleAmount(laterCents)} de prestações` : "valor contratado", "Valor contratado das vendas e prestações pagas neste período de vendas de meses anteriores"],
     // Igual ao "Recebido (líquido)" do Início (Victor, 17/12/2026): o que entrou no período = entradas das vendas
     // do período + prestações pagas no período (também as de vendas de meses anteriores).
     ["Líquido (já recebido)", q.data && f ? formatSaleAmount(entryCents + f.receivedSameCents + f.receivedOlderCents) : flow.isError ? "Erro" : "…", t.pendingCents > 0 ? `faltam ${formatSaleAmount(t.pendingCents)} destas vendas` : "tudo recebido", "Entradas das vendas deste período e prestações pagas nele, como no Início"],

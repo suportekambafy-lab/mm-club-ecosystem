@@ -16,7 +16,7 @@ export type OvContact = { actorId: string | null; leadId: string | null; at: str
 /** Venda do Comercial (as mesmas da página Vendas). */
 export type OvSale = { at: string; grossCents: number; cents: number; firstCents: number; closerId: string | null; sdrId: string | null };
 /** Prestação (da segunda em diante) paga no período. */
-export type OvInstallment = { at: string; cents: number; closerId: string | null; sdrId: string | null };
+export type OvInstallment = { at: string; cents: number; /** De uma venda de um mês anterior: soma também no bruto. */ laterMonth?: boolean; closerId: string | null; sdrId: string | null };
 export type OvData = { calls: OvCall[]; leads: OvLead[]; contacts: OvContact[]; sales: OvSale[]; installments: OvInstallment[] };
 
 export const ratio = (a: number, b: number): number | null => (b > 0 ? a / b : null);
@@ -49,12 +49,13 @@ export function contactCounts(contacts: OvContact[]) {
   };
 }
 
-/** Dinheiro: bruto = valor contratado das vendas; líquido = entradas dessas vendas + prestações pagas no período. */
+/** Dinheiro: bruto = valor contratado das vendas + prestações pagas de vendas de meses anteriores; líquido = entradas dessas vendas + prestações pagas no período. */
 export function money(d: Pick<OvData, "sales" | "installments">) {
-  const grossCents = sum(d.sales, s => s.grossCents);
+  const contractCents = sum(d.sales, s => s.grossCents);
+  const grossCents = contractCents + sum(d.installments, i => (i.laterMonth ? i.cents : 0));
   const cashCents = sum(d.sales, s => s.firstCents) + sum(d.installments, i => i.cents);
   const partial = d.sales.filter(s => s.cents < s.grossCents);
-  return { sales: d.sales.length, grossCents, cashCents, ticketCents: d.sales.length ? Math.round(grossCents / d.sales.length) : null, signals: partial.length, signalsCents: sum(partial, s => s.cents) };
+  return { sales: d.sales.length, grossCents, cashCents, ticketCents: d.sales.length ? Math.round(contractCents / d.sales.length) : null, signals: partial.length, signalsCents: sum(partial, s => s.cents) };
 }
 
 export type FunnelStep = { label: string; n: number; rate: number | null };
@@ -115,7 +116,7 @@ export function dayByDay(d: OvData, now = Date.now()): WeekBlock[] {
     if (result === "held") r.held += 1; else if (result === "noShow") r.noShow += 1; else if (result === "rescheduled") r.rescheduled += 1;
   }
   for (const s of d.sales) { const r = at(s.at); r.sales += 1; r.grossCents += s.grossCents; r.cashCents += s.firstCents; }
-  for (const i of d.installments) at(i.at).cashCents += i.cents;
+  for (const i of d.installments) { const r = at(i.at); r.cashCents += i.cents; if (i.laterMonth) r.grossCents += i.cents; }
   const weeks = new Map<string, WeekBlock>();
   for (const day of [...days.keys()].sort().reverse()) {
     const [y, m, dd] = day.split("-").map(Number);

@@ -46,6 +46,10 @@ describe("contactCounts", () => {
 describe("money", () => {
   it("bruto é o contratado; líquido é a entrada das vendas mais as prestações pagas no período", () => {
     expect(money(data)).toEqual({ sales: 2, grossCents: 149400, cashCents: 16800 + 49700 + 33233, ticketCents: 74700, signals: 1, signalsCents: 16800 });
+    // Prestação de uma venda de outro mês: soma no bruto, sem mexer no ticket médio nem nas vendas.
+    const later = { ...data, installments: data.installments.map(i => ({ ...i, laterMonth: true })) };
+    expect(money(later)).toMatchObject({ sales: 2, grossCents: 149400 + 33233, cashCents: 16800 + 49700 + 33233, ticketCents: 74700 });
+    expect(dayByDay(later, NOW).reduce((t, w) => t + w.total.grossCents, 0)).toBe(149400 + 33233);
   });
 });
 

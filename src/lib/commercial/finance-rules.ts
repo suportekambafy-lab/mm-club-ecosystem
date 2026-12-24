@@ -179,13 +179,16 @@ export function installmentsDue(
 export type YearMonth = {
   monthKey: string;
   sales: number;
+  /** Vendas do mês (valor contratado) e prestações pagas no mês de vendas de meses anteriores. */
   grossCents: number;
+  /** Parte do bruto que são prestações de vendas do mesmo ano: já conta no mês da venda. */
+  laterCents?: number;
   netCents: number;
   recurringCents: number;
   goalCents: number;
 };
 export function summarizeYear(months: YearMonth[], nowKey: string) {
-  const grossCents = months.reduce((t, m) => t + m.grossCents, 0);
+  const grossCents = months.reduce((t, m) => t + m.grossCents - (m.laterCents ?? 0), 0);
   const netCents = months.reduce((t, m) => t + m.netCents, 0);
   // A média conta os meses já fechados, a partir do primeiro com vendas.
   const first = months.findIndex((m) => m.sales > 0);

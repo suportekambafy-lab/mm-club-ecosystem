@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contractCents, isCommercial, isCommercialPayment, paidEntries, paidTotals, paymentOrigin, recoveryFor, saleCountsAt, totalsByOrigin, type RecoveryContact } from "./commercial-scope-rules";
+import { contractCents, isCommercial, isCommercialPayment, isLaterMonthInstallment, paidEntries, paidTotals, paymentOrigin, recoveryFor, saleCountsAt, totalsByOrigin, type RecoveryContact } from "./commercial-scope-rules";
 
 const contacts = new Map<string, RecoveryContact>([
   ["ana@x.pt", { outcome: "vai_comprar", contacted_at: "2026-12-02T10:00:00.000Z", contacted_by: "daniel" }],
@@ -101,5 +101,16 @@ describe("filtro Comercial/Webinar das transações", () => {
   it("por pagar: o link aberto a partir de um lead é do Comercial", () => {
     expect(isCommercialPayment(pay({ status: "pending", lead_id: "l1" }), false)).toBe(true);
     expect(isCommercialPayment(pay({ status: "pending" }), false)).toBe(false);
+  });
+});
+
+describe("isLaterMonthInstallment", () => {
+  it("soma no bruto só a prestação paga num mês depois do da venda (hora de Lisboa)", () => {
+    expect(isLaterMonthInstallment("2026-12-16T16:09:00Z", "2026-11-23T18:15:00Z")).toBe(true);
+    // Vendida e paga em dezembro: o valor contratado já conta inteiro em dezembro.
+    expect(isLaterMonthInstallment("2026-12-11T17:04:00Z", "2026-12-07T16:40:00Z")).toBe(false);
+    expect(isLaterMonthInstallment("2027-01-07T10:00:00Z", "2026-12-07T10:00:00Z")).toBe(true);
+    expect(isLaterMonthInstallment("2026-07-31T23:30:00Z", "2026-07-02T10:00:00Z")).toBe(true);
+    expect(isLaterMonthInstallment("2026-12-16T16:09:00Z", null)).toBe(true);
   });
 });

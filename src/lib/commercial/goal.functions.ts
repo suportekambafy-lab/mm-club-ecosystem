@@ -37,14 +37,17 @@ async function loadPaid(from: string, to: string) {
   // Uma prestação que conta para o Comercial não aparece outra vez em "fora do Comercial".
   const counted = new Set(installments.map(i => i.id));
   const rows = sales.filter(r => !(r.kind === "charge" && counted.has(r.id)));
-  return { rows, entries: paidEntries(rows, installments) };
+  // Prestações de vendas de meses anteriores: somam também no bruto do mês em que foram pagas (Victor, 24/12/2026).
+  const later = installments.filter(i => i.laterMonth).map(i => ({ at: i.at, cents: i.cents }));
+  return { rows, later, entries: paidEntries(rows, installments) };
 }
 
 /**
  * Meta do mês e faturamento hoje / 7 dias / mês / mês anterior, só com vendas do Comercial
  * (leads fechados e pagamentos de closer). A meta conta o faturamento BRUTO (Victor, 17/12/2026: "na meta
- * tem que aparecer o bruto, não é o líquido"): `revenueCents` é o valor contratado das vendas do mês, o mesmo
- * número de "Faturamento bruto" em Vendas (igual a `contractCents`). `paidCents` é o que entrou no mês
+ * tem que aparecer o bruto, não é o líquido"): `revenueCents` é o valor contratado das vendas do mês
+ * (`contractCents`) mais as prestações pagas no mês de vendas de meses anteriores (Victor, 24/12/2026), o mesmo
+ * número de "Faturamento bruto" em Vendas. `paidCents` é o que entrou no mês
  * (entradas das vendas do mês e prestações pagas no mês, `installmentsCents`), só para explicar por baixo.
  * `cashCents` é o que já entrou das vendas do mês.
  */
@@ -57,14 +60,15 @@ export const monthlyGoalProgress = createServerFn({ method: "GET" })
     const now = new Date();
     const window = monthlyWindow(now);
     const from = previousMonthWindow(now).startIso, to = window.endIso;
-    const [{ rows, entries }, goals] = await Promise.all([sw.time("loadPaid", loadPaid(from, to)), sw.time("goals", goalsFor(context.supabase, window.monthKey))]);
+    const [{ rows, later, entries }, goals] = await Promise.all([sw.time("loadPaid", loadPaid(from, to)), sw.time("goals", goalsFor(context.supabase, window.monthKey))]);
     sw.done();
 
     const month = totalsByOrigin(rows.filter(r => r.at >= window.startIso && r.at < window.endIso));
     const paid = paidTotals(entries, window.startIso, window.endIso);
-    const revenueCents = month.commercialCents;
-    // "Faturamento hoje / 7 dias / este mês" acompanham a meta: valor contratado, na data da venda.
-    const periods = bucketRevenue(rows.filter(r => isCommercial(r.origin)).map(r => ({ at: r.at, cents: r.grossCents })), now);
+    const laterCents = later.reduce((t, i) => t + (i.at >= window.startIso && i.at < window.endIso ? i.cents : 0), 0);
+    const revenueCents = month.commercialCents + laterCents;
+    // "Faturamento hoje / 7 dias / este mês" acompanham a meta: valor contratado, na data da venda, e prestações de meses anteriores, no dia em que foram pagas.
+    const periods = bucketRevenue([...rows.filter(r => isCommercial(r.origin)).map(r => ({ at: r.at, cents: r.grossCents })), ...later], now);
     const goalCents = goals.revenueGoalCents;
     return {
       ...window, goalCents, revenueCents, periods, ...summarizeGoal(revenueCents, goalCents),
@@ -140,7 +144,8 @@ export const saveCommercialGoals = createServerFn({ method: "POST" })
 
 /**
  * Faturamento do Comercial num intervalo escolhido, por origem, e o que ficou de fora.
- * `totalCents` é o valor contratado das vendas do intervalo e `cashCents` o que já entrou dessas vendas;
+ * `contractCents` é o valor contratado das vendas do intervalo; `totalCents` (bruto) junta-lhe as prestações pagas
+ * nele de vendas de meses anteriores; `cashCents` é o que já entrou dessas vendas;
  * `paidCents` é o que entrou no intervalo (entradas das vendas e prestações pagas nele, `installmentsCents`).
  */
 export const revenueInRange = createServerFn({ method: "GET" })
@@ -148,11 +153,11 @@ export const revenueInRange = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object({ fromIso: z.string().datetime(), toIso: z.string().datetime() }).parse(d))
   .handler(async ({ context, data: { fromIso: from, toIso: to } }) => {
     await assertSuper(context);
-    const { rows, entries } = await loadPaid(from, to);
+    const { rows, later, entries } = await loadPaid(from, to);
     const t = totalsByOrigin(rows);
     return {
       ...paidTotals(entries, from, to),
-      totalCents: t.commercialCents, cashCents: t.cashCents, sales: t.commercialCount,
+      totalCents: t.commercialCents + later.reduce((sum, i) => sum + i.cents, 0), contractCents: t.commercialCents, cashCents: t.cashCents, sales: t.commercialCount,
       closerCents: t.closer.cents, manualCents: t.manual.cents,
       outside: { directCents: t.direta.cents, supportCents: t.suporte.cents, installmentsCents: t.prestacao.cents, totalCents: t.outsideCents },
     };
@@ -194,12 +199,12 @@ export const revenueDaily = createServerFn({ method: "GET" })
   .handler(async ({ context, data: { scope, ...range } }) => {
     { const { assertWebinarAccess } = await import("./super-admin"); await assertWebinarAccess(context); } // também é o gráfico do Live View no /webinar
     const { bucketByDay, previousRange } = await import("./dashboard-rules");
-    const { loadSales } = await import("./commercial-sales.server");
+    const { loadAllSales } = await import("./all-sales.server");
     const prev = previousRange(range);
     // Comercial: o que entrou no dia (entrada da venda na data da venda, prestação no dia em que foi paga).
     // Tudo: as mesmas vendas e valores do banner do /webinar (grossCents: contratado no Comercial, pago nas restantes).
     const load = (from: string, to: string) => scope === "all"
-      ? loadSales(from, to, { detail: "totals" }).then(rows => rows.map(r => ({ at: r.at, cents: r.grossCents, installment: r.kind === "charge" })))
+      ? loadAllSales(from, to, "totals").then(rows => rows.map(r => ({ at: r.at, cents: r.grossCents, installment: r.kind === "charge" })))
       : loadPaid(from, to).then(p => p.entries);
     const [cur, before] = await Promise.all([load(range.fromIso, range.toIso), load(prev.fromIso, prev.toIso)]);
     const sum = (rows: { cents: number }[]) => rows.reduce((t, r) => t + r.cents, 0);

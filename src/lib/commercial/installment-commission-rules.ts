@@ -16,6 +16,8 @@ export type InstallmentCharge = {
   at: string;
   /** Dia da venda que deu origem às prestações: é o que decide a taxa. null = não se sabe, usa o dia do pagamento. */
   soldAt: string | null;
+  /** Paga num mês posterior ao mês em que a venda conta: soma no faturamento bruto (isLaterMonthInstallment). */
+  laterMonth?: boolean;
   cents: number;
   cycle: number;
   buyer: string | null;

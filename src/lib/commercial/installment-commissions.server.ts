@@ -3,12 +3,12 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { stopwatch } from "@/lib/perf.server";
 import { isManualSubscription } from "@/lib/mmpay/subscription-rules";
 import type { CommissionRule } from "./commission-rules";
-import { normalizeEmail } from "./commercial-scope-rules";
+import { isLaterMonthInstallment, normalizeEmail, saleCountsAt } from "./commercial-scope-rules";
 import { subscriptionOwners, type InstallmentCharge } from "./installment-commission-rules";
 
 type SubRef = { id: string; viva_initial_order_code: string | null; customer_email: string | null };
 /** `byLead`: a venda foi fechada num lead (o responsável é quem fechou); `hasPayment`: há um primeiro pagamento MMpay a que ligar o responsável. */
-export type SubscriptionOwners = { commercial: boolean; closerId: string | null; sdrId: string | null; byLead: boolean; hasPayment: boolean };
+export type SubscriptionOwners = { commercial: boolean; closerId: string | null; sdrId: string | null; byLead: boolean; hasPayment: boolean; /** Dia em que a venda conta (saleCountsAt); null = não se sabe. */ countsAt?: string | null };
 
 async function byChunks<T>(values: string[], fetch: (chunk: string[]) => PromiseLike<{ data: unknown[] | null; error: unknown }>): Promise<T[]> {
   const out: T[] = [];
@@ -28,7 +28,7 @@ export async function resolveSubscriptionOwners(subs: SubRef[], opts: { withSdr?
   const sw = stopwatch(`subscriptionOwners(${subs.length})`);
   const codeOf = (s: SubRef) => (s.viva_initial_order_code && !isManualSubscription(s.viva_initial_order_code) ? s.viva_initial_order_code : null);
   const codes = [...new Set(subs.map(codeOf).filter((v): v is string => Boolean(v)))];
-  const payments = await sw.time("payments", byChunks<any>(codes.map(c => `vvo_${c}`), chunk => db.from("mmpay_payments").select("id, sale_channel, seller_id, stripe_session_id").in("stripe_session_id", chunk)));
+  const payments = await sw.time("payments", byChunks<any>(codes.map(c => `vvo_${c}`), chunk => db.from("mmpay_payments").select("id, sale_channel, seller_id, stripe_session_id, paid_at").in("stripe_session_id", chunk)));
   const paymentByCode = new Map<string, any>(payments.map(p => [String(p.stripe_session_id).slice(4), p]));
   const { loadSdrOverrides } = await import("./commercial-sales.server");
   const { leadOfManualCode } = await import("./register-sale-rules");
@@ -42,14 +42,14 @@ export async function resolveSubscriptionOwners(subs: SubRef[], opts: { withSdr?
   const [pickedSdr, closedLeads, emailRows, saleLeadRows] = await Promise.all([
     // O SDR escolhido à mão só interessa às comissões; os totais de faturamento dispensam esta leitura.
     opts.withSdr === false ? Promise.resolve(new Map<string, string | null>()) : sw.time("sdrOverrides", loadSdrOverrides(payments.map(p => p.id as string))),
-    sw.time("closedLeads", byChunks<any>(payments.map(p => p.id), chunk => db.from("leads").select("sale_payment_id, status, sale_closed_by, call_scheduled_by").eq("status", "fechou").in("sale_payment_id", chunk))),
+    sw.time("closedLeads", byChunks<any>(payments.map(p => p.id), chunk => db.from("leads").select("sale_payment_id, status, sale_closed_by, sale_closed_at, call_scheduled_by").eq("status", "fechou").in("sale_payment_id", chunk))),
     sw.time(`emailLeads(${emailBatches.length})`, Promise.all(emailBatches.map(async batch => {
       const { data, error } = await db.from("leads").select("email, status, sale_closed_by, call_scheduled_by, created_at").neq("status", "incompleto")
         .or(batch.map(e => `email.ilike.${e}`).join(",")).order("created_at", { ascending: false }).limit(1000);
       if (error) throw new Error("Não foi possível consultar as comissões das prestações.");
       return (data ?? []) as any[];
     }))),
-    sw.time("saleLeads", byChunks<any>(saleLeadIds, chunk => db.from("leads").select("id, status, sale_closed_by, call_scheduled_by").in("id", chunk))),
+    sw.time("saleLeads", byChunks<any>(saleLeadIds, chunk => db.from("leads").select("id, status, sale_closed_by, sale_closed_at, call_scheduled_by").in("id", chunk))),
   ]);
   const closedByPayment = new Map<string, any>(closedLeads.map(l => [l.sale_payment_id, l]));
   const emailLeads = new Map<string, any>();
@@ -65,7 +65,7 @@ export async function resolveSubscriptionOwners(subs: SubRef[], opts: { withSdr?
     const saleLead = saleLeads.get(leadOfManualCode(s.viva_initial_order_code) ?? "") ?? null;
     if (saleLead) {
       const owners = subscriptionOwners({ payment: null, closedLead: null, emailLead: saleLead });
-      out.set(s.id, { ...owners, byLead: owners.commercial, hasPayment: false });
+      out.set(s.id, { ...owners, byLead: owners.commercial, hasPayment: false, countsAt: saleLead.sale_closed_at ?? null });
       continue;
     }
     const payment = code ? paymentByCode.get(code) ?? null : null;
@@ -76,7 +76,7 @@ export async function resolveSubscriptionOwners(subs: SubRef[], opts: { withSdr?
     const owners = subscriptionOwners({ payment, closedLead, emailLead });
     // Sem lead, o SDR é o que foi escolhido à mão na venda (se houver).
     const sdrId = !closedLead && !emailLead && payment && owners.commercial && pickedSdr.has(payment.id) ? pickedSdr.get(payment.id) ?? null : owners.sdrId;
-    out.set(s.id, { ...owners, sdrId, byLead: Boolean(closedLead), hasPayment: Boolean(payment) });
+    out.set(s.id, { ...owners, sdrId, byLead: Boolean(closedLead), hasPayment: Boolean(payment), countsAt: payment?.paid_at ? saleCountsAt(payment.paid_at, closedLead?.sale_closed_at) : null });
   }
   sw.done(`emails=${emails.length}`);
   return out;
@@ -100,7 +100,7 @@ export async function loadInstallmentCharges(from: string, to: string, opts: { w
   return rows.flatMap((r): InstallmentCharge[] => {
     const who = owners.get(r.subscription_id);
     if (!who?.commercial) return [];
-    return [{ id: r.id, subscriptionId: r.subscription_id, at: r.finished_at, soldAt: r.mmpay_subscriptions?.started_at ?? null, cents: r.amount_cents, cycle: r.cycle_number, buyer: r.mmpay_subscriptions?.customer_name ?? null, product: r.mmpay_subscriptions?.product_title ?? null, closerId: who.closerId, sdrId: who.sdrId }];
+    return [{ id: r.id, subscriptionId: r.subscription_id, at: r.finished_at, soldAt: r.mmpay_subscriptions?.started_at ?? null, laterMonth: isLaterMonthInstallment(r.finished_at, who.countsAt ?? r.mmpay_subscriptions?.started_at), cents: r.amount_cents, cycle: r.cycle_number, buyer: r.mmpay_subscriptions?.customer_name ?? null, product: r.mmpay_subscriptions?.product_title ?? null, closerId: who.closerId, sdrId: who.sdrId }];
   });
 }
 

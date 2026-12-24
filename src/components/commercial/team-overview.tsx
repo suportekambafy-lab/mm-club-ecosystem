@@ -170,7 +170,7 @@ export function TeamOverview() {
       {showClosers && <section className="space-y-3">
         <p className={SECTION}>Fecho (closers)</p>
         <Tiles items={[
-          { label: "Faturamento bruto", value: eur(v.m.grossCents), hint: "Valor das vendas fechadas", tone: "soft" },
+          { label: "Faturamento bruto", value: eur(v.m.grossCents), hint: "Vendas fechadas e prestações de meses anteriores", tone: "soft" },
           { label: "Cash collect (líquido)", value: eur(v.m.cashCents), hint: `O que já entrou no caixa · ${p1(ratio(v.m.cashCents, v.m.grossCents))} do bruto`, tone: "solid" },
           { label: "Valor em oportunidade", value: eur(v.open.total), hint: `Recorrentes por receber ${eur(v.open.recurring)} · Pago em parte ${eur(v.open.total - v.open.recurring)} · em aberto hoje`, tone: "accent" },
           { label: "Vendas fechadas", value: String(v.m.sales), hint: "Só vendas do Comercial" },

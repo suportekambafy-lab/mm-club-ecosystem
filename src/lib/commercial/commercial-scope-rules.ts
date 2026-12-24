@@ -119,6 +119,17 @@ export function totalsByOrigin(rows: { origin: SaleOrigin; cents: number; grossC
 }
 
 /**
+ * Prestação paga num mês posterior ao da venda (pedido do Victor, 24/12/2026: "tudo que for de prestação paga
+ * também entra" no bruto). Soma no faturamento bruto do mês em que foi paga. A prestação paga no próprio mês da
+ * venda não soma: o valor contratado dessa venda já conta inteiro nesse mês. Sem data da venda, conta como posterior.
+ */
+export function isLaterMonthInstallment(paidAt: string, saleAt: string | null | undefined, timeZone = "Europe/Lisbon"): boolean {
+  if (!saleAt) return true;
+  const month = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone }).slice(0, 7);
+  return month(paidAt) > month(saleAt);
+}
+
+/**
  * Faturamento pelo mês pago (pedido do Victor, 16/12/2026): numa venda parcelada ou por assinatura só se
  * recebe a prestação, por isso o faturamento da meta conta o dinheiro no mês em que entrou.
  * - Cada venda do Comercial conta, na data em que conta (saleCountsAt), o que entrou no momento da venda:

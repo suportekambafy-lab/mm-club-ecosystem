@@ -19,10 +19,12 @@ export const listCommercialSales = createServerFn({ method: "GET" })
     await sw.time("permission", assertSalesReader(context));
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const { loadSales } = await import("./commercial-sales.server");
-    const [rows, roles, agents] = await Promise.all([
+    const { loadInstallmentCharges } = await import("./installment-commissions.server");
+    const [rows, roles, agents, charges] = await Promise.all([
       sw.time("loadSales", loadSales(data.fromIso, data.toIso)),
       db.from("user_roles").select("user_id, role").in("role", ["sdr", "closer"]),
       (db as any).from("support_agents").select("user_id").eq("active", true),
+      sw.time("installments", loadInstallmentCharges(data.fromIso, data.toIso, { withSdr: false })),
     ]);
     // Quem pode ser responsável por uma venda: SDR, closers e o suporte ativo (recuperação de vendas).
     const staffIds = [...new Set([...((roles.data ?? []) as { user_id: string }[]), ...((agents.data ?? []) as { user_id: string }[])].map(r => r.user_id))];
@@ -32,6 +34,8 @@ export const listCommercialSales = createServerFn({ method: "GET" })
     sw.done();
     return {
       totals: totalsByOrigin(rows),
+      /** Prestações pagas no período de vendas de meses anteriores: somam no faturamento bruto. */
+      laterInstallmentsCents: charges.reduce((t, c) => t + (c.laterMonth ? c.cents : 0), 0),
       sales: rows.map(r => ({ ...r, counts: isCommercial(r.origin), seller: nameOf(r.sellerId), sdr: nameOf(r.sdrId ?? null), contacted: nameOf(r.contactedBy) })).sort((a, b) => b.at.localeCompare(a.at)),
       staff: staffIds.map(id => ({ id, name: nameOf(id) ?? "Membro", kind: staffKind((roles.data ?? []) as { user_id: string; role: string }[], id) })).sort((a, b) => a.name.localeCompare(b.name, "pt")),
     };

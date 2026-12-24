@@ -168,6 +168,17 @@ describe("financeiro do Comercial", () => {
       best: { monthKey: "2026-11", grossCents: 2000 },
     });
   });
+  it("resumo do ano: a prestação soma no mês, mas não repete a venda do mesmo ano no total", () => {
+    const base = { sales: 1, netCents: 0, goalCents: 0 };
+    const s = summarizeYear(
+      [
+        { ...base, monthKey: "2026-11", grossCents: 99700, recurringCents: 0 },
+        { ...base, monthKey: "2026-12", grossCents: 50000 + 33233, laterCents: 33233, recurringCents: 33233 },
+      ],
+      "2026-12",
+    );
+    expect(s.grossCents).toBe(99700 + 50000);
+  });
   it("lê a cotação do BCE", () => {
     expect(
       parseEcb(

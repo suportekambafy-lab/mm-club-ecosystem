@@ -97,12 +97,15 @@ export const goalsAndRecords = createServerFn({ method: "GET" })
     const db = await adminDb();
     const { loadSales } = await import("./commercial-sales.server");
     const { bestPeriod, biggest, rankMonth, periodKey } = await import("./records-rules");
-    const { goalTiers, monthlyGoalEurCents } = await import("./goal-rules");
-    const [rows, leads, goal] = await Promise.all([
+    const { goalTiers, monthlyGoalEurCents, monthlyWindow } = await import("./goal-rules");
+    const { loadInstallmentCharges } = await import("./installment-commissions.server");
+    const month = monthlyWindow(new Date(`${monthKey}-15T12:00:00Z`));
+    const [rows, leads, goal, charges] = await Promise.all([
       // Recordes: só data, valor e quem vendeu; não precisa dos detalhes de cada venda.
       loadSales("2020-01-01T00:00:00.000Z", new Date(Date.now() + 86_400_000).toISOString(), { detail: "totals" }),
       db.from("leads").select("call_booked_at, call_scheduled_by, status, sale_closed_at, sale_amount_cents").or("call_booked_at.not.is.null,status.eq.fechou").limit(10000),
       db.from("commercial_goals").select("revenue_goal_cents").eq("month_key", monthKey).maybeSingle(),
+      loadInstallmentCharges(month.startIso, month.endIso, { withSdr: false }),
     ]);
     if (leads.error) throw new Error("Não foi possível consultar as calls.");
     const sold = rows.filter(r => isCommercial(r.origin));
@@ -145,7 +148,8 @@ export const goalsAndRecords = createServerFn({ method: "GET" })
     const base = Number(goal.data?.revenue_goal_cents ?? monthlyGoalEurCents(monthKey));
     return {
       monthKey,
-      month: { grossCents: monthSales.reduce((t, r) => t + r.grossCents, 0), sales: monthSales.length, tiers: goalTiers(base) },
+      // Como na meta do Início: vendas do mês e prestações pagas no mês de vendas de meses anteriores.
+      month: { grossCents: monthSales.reduce((t, r) => t + r.grossCents, 0) + charges.reduce((t, c) => t + (c.laterMonth ? c.cents : 0), 0), sales: monthSales.length, tiers: goalTiers(base) },
       closers: closers.map(r => ({ id: r.who, name: name(r.who)!, cents: r.value, sales: r.count })),
       sdrs: sdrs.map(r => ({ id: r.who, name: name(r.who)!, calls: r.calls, sales: r.sales, cents: r.cents })),
       records: Object.fromEntries(Object.entries(records).map(([group, list]) => [group, list.map(r => ({ title: r.title, kind: r.kind as "money" | "count", detail: ("detail" in r ? r.detail : null) ?? null, best: r.best ? { ...r.best, name: name(r.best.who) } : null }))])) as Record<"company" | "closers" | "sdrs", { title: string; kind: "money" | "count"; detail: string | null; best: { who: string | null; name: string | null; period: string; value: number; count: number } | null }[]>,

@@ -180,7 +180,7 @@ function Summary({ d }: { d: FinanceMonth }) {
           <Tile
             label="Bruto do mês"
             value={cash(inflow.grossCents, "EUR", inflow.grossCents % 100 === 0)}
-            hint={`${inflow.sales} ${inflow.sales === 1 ? "venda fechada" : "vendas fechadas"} no mês (valor contratado)`}
+            hint={`${inflow.sales} ${inflow.sales === 1 ? "venda fechada" : "vendas fechadas"} no mês (valor contratado) e parcelas de meses anteriores`}
           />
           <Tile
             label="Líquido do mês"

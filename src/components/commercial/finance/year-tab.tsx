@@ -66,7 +66,7 @@ export function YearTab({
               label="Bruto do ano"
               value={cash(s.grossCents, "EUR", true)}
               tone="text-primary"
-              hint="Valor das vendas fechadas"
+              hint="Valor das vendas fechadas. As parcelas somam no mês, sem repetir no total"
             />
             <Tile
               label="Líquido do ano"

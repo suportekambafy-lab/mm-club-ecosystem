@@ -203,7 +203,7 @@ export async function financePdf(
         { title: "Valor", width: 140.28, right: true },
       ],
       [
-        [cell("Bruto do mês (valor contratado)"), cell(cash(d.inflow.grossCents))],
+        [cell("Bruto do mês (vendas e parcelas de meses anteriores)"), cell(cash(d.inflow.grossCents))],
         [cell("Líquido do mês (sem parcelas)"), cell(cash(d.inflow.netCents))],
         [cell("Parcelas pagas (Recorrentes)"), cell(cash(d.inflow.recurringCents))],
         [

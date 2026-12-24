@@ -658,7 +658,10 @@ export async function buildMonth(monthKey: string, opts: { onlyFor?: string } = 
     totalsReady: terms.totalsReady,
     costsReady: costs.ready,
     inflow: {
-      grossCents: sales.reduce((t, s) => t + s.grossCents, 0),
+      // Prestações de vendas de meses anteriores somam no bruto do mês em que foram pagas (Victor, 24/12/2026).
+      grossCents:
+        sales.reduce((t, s) => t + s.grossCents, 0) +
+        charges.reduce((t, c) => t + (c.laterMonth ? c.cents : 0), 0),
       sales: sales.length,
       netCents: sales.reduce((t, s) => t + (s.firstCents ?? s.cents), 0),
       recurringCents: charges.reduce((t, c) => t + c.cents, 0),
@@ -720,6 +723,7 @@ export async function buildYear(year: number) {
     monthKey: w.monthKey,
     sales: 0,
     grossCents: 0,
+    laterCents: 0,
     netCents: 0,
     recurringCents: 0,
     goalCents: goalOf.get(w.monthKey) ?? monthlyGoalEurCents(w.monthKey),
@@ -734,7 +738,12 @@ export async function buildYear(year: number) {
   }
   for (const c of charges) {
     const m = at(c.at);
-    if (m) m.recurringCents += c.cents;
+    if (!m) continue;
+    m.recurringCents += c.cents;
+    if (!c.laterMonth) continue;
+    m.grossCents += c.cents;
+    // A venda é deste ano: o valor contratado já está no mês dela, não soma outra vez no total do ano.
+    if (c.soldAt && c.soldAt >= from) m.laterCents += c.cents;
   }
   return { year, months };
 }
