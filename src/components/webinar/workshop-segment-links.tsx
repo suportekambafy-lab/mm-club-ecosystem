@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { adminSaveSegmentLinks } from "@/lib/workshop/workshop.functions";
 import { ALL_SESSIONS, REPLAY_MAX, WORKSHOP_SEGMENTS, parseCheckoutUrl, parseRoomUrl, replayUrlFor, type SegmentLinkRow, type WorkshopSegment } from "@/lib/workshop/segments";
+import { testPriceFor } from "@/lib/workshop/price-test";
 import { parseWhatsappGroupUrl, sessionDayMonth } from "@/lib/workshop/session";
 
 /** Link da live, do replay, do pagamento e do grupo de WhatsApp para cada grupo de investimento (victor, 22/12/2026). */
@@ -21,6 +22,8 @@ export function WorkshopSegmentLinks({ links, missing, replayMissing, checkoutMi
         <div className="max-w-2xl">
           <h2 className="font-semibold">Links por orçamento</h2>
           <p className="mt-1 text-sm text-muted-foreground">Depois da inscrição, a pessoa diz quanto pode investir e recebe os links da sala dela nos emails, nos SMS e na página de confirmação. Campo vazio ou pessoa sem resposta = link normal.</p>
+          {scope === "day" && testPriceFor(date) && <p className="mt-1 text-sm">Teste de preços: nesta sessão toda a gente recebe o link de {testPriceFor(date)} €, mesmo com outro link em Pagamento.</p>}
+          {scope === "all" && <p className="mt-1 text-sm">Teste de preços até 7 de janeiro: o link de pagamento muda conforme o dia e é igual para todos.</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select value={scope} onChange={(e) => setScope(e.target.value as typeof scope)} aria-label="Sessões" className="h-10 rounded-md border border-input bg-background px-3 text-sm">

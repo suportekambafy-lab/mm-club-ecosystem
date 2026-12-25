@@ -397,13 +397,13 @@ export async function resolveVivaReturn(
   return { code: link?.code ?? null };
 }
 
-/** Este pagamento dá acesso ao clube? Abaixo de 197 € é um sinal, exceto quando completa sinais anteriores do mesmo cliente. */
+/** Este pagamento dá acesso ao clube? Abaixo de 197 € é um sinal, exceto num link de adesão completa (FULL_ACCESS_LINK_CODES) ou quando completa sinais anteriores do mesmo cliente. */
 export async function paymentGivesClubAccess(pay: { id: string; link_id: string; email: string | null; amount_cents: number; paid_at: string | null }): Promise<boolean> {
   const { saleGivesAccess, depositsComplete } = await import("@/lib/mmpay/deposit-rules");
   if (saleGivesAccess(pay.amount_cents, null)) return true;
-  const { data: link, error } = await supabaseAdmin.from("mmpay_links").select("billing_type,total_amount_cents,unlocks_feature").eq("id", pay.link_id).maybeSingle();
+  const { data: link, error } = await supabaseAdmin.from("mmpay_links").select("code,billing_type,total_amount_cents,unlocks_feature").eq("id", pay.link_id).maybeSingle();
   if (error) throw error;
-  if (saleGivesAccess(pay.amount_cents, link ? { billingType: link.billing_type, totalCents: link.total_amount_cents, unlocksFeature: link.unlocks_feature } : null)) return true;
+  if (saleGivesAccess(pay.amount_cents, link ? { billingType: link.billing_type, totalCents: link.total_amount_cents, unlocksFeature: link.unlocks_feature, code: link.code } : null)) return true;
   if (link?.billing_type === "subscription" || !pay.email) return false;
   const { data: rows, error: rowsError } = await supabaseAdmin
     .from("mmpay_payments")

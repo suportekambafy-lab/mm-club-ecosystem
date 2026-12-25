@@ -3,6 +3,7 @@
  * A pergunta aparece logo depois da inscrição; a resposta decide o link da live e do grupo.
  * Regras puras (browser e servidor). A base de dados está em segments.server.ts.
  */
+import { testCheckoutFor } from "./price-test";
 import { sessionDayMonth } from "./session";
 import { WORKSHOP_REPLAY_URL, WORKSHOP_ROOM_URL } from "./whatsapp-rules";
 
@@ -77,7 +78,8 @@ export function resolveLinks(rows: SegmentLinkRow[], segment: WorkshopSegment | 
     // O replay escrito ganha; sem ele, tenta-se a gravação da sala desse mesmo nível (data, depois todas).
     replayUrl: day?.replay_url || replayUrlFor(day?.room_url) || all?.replay_url || replayUrlFor(all?.room_url) || WORKSHOP_REPLAY_URL,
     groupUrl: day?.group_url || all?.group_url || null,
-    checkoutUrl: day?.checkout_url || all?.checkout_url || null,
+    // Nas datas do teste de preços o link é o do dia, igual para todos.
+    checkoutUrl: testCheckoutFor(sessionDate) ?? (day?.checkout_url || all?.checkout_url || null),
   };
 }
 

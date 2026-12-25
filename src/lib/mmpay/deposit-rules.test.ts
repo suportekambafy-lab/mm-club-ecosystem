@@ -19,6 +19,11 @@ describe("sinal não dá acesso", () => {
   it("extras continuam a desbloquear o extra", () => {
     expect(saleGivesAccess(9_700, { ...once, unlocksFeature: "club.cod" })).toBe(true);
   });
+  it("o link de 149 € do teste de preços dá acesso; outro pagamento de 149 € é um sinal", () => {
+    expect(saleGivesAccess(14_900, { ...once, code: "wk149mm7" })).toBe(true);
+    expect(saleGivesAccess(14_900, { ...once, code: "abcd2345" })).toBe(false);
+    expect(saleGivesAccess(14_900, once)).toBe(false);
+  });
   it("sinal + resto dá acesso ao completar 197 €", () => {
     expect(depositsComplete(pay("b", 147, 2), [pay("a", 50, 1)], new Set())).toBe(true);
     expect(depositsComplete(pay("b", 100, 2), [pay("a", 50, 1)], new Set())).toBe(false);

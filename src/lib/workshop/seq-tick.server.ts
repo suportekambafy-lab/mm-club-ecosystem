@@ -7,6 +7,7 @@
 import { attendedLive } from "./attendance";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { WORKSHOP_SEQ_EMAILS } from "./seq-emails";
+import { PRICE_TEST_CHECKOUTS } from "./price-test";
 import { checkoutCode, resolveLinks, segmentOf, welcomeAt } from "./segments";
 import { loadCheckoutPrices, loadInvestments, loadSegmentLinks } from "./segments.server";
 import { WORKSHOP_CHECKOUT_URL, WORKSHOP_REPLAY_URL, WORKSHOP_ROOM_URL } from "./whatsapp-rules";
@@ -110,7 +111,7 @@ export async function runWorkshopSeqTick(opts: { dryRun?: boolean } = {}) {
   const segLinks = await loadSegmentLinks();
   const investments = segLinks.length ? await loadInvestments(list.map((r) => r.id)) : new Map<string, string>();
 
-  const ownCodes = [...new Set(segLinks.map((l) => checkoutCode(l.checkout_url)).filter((c): c is string => !!c))];
+  const ownCodes = [...new Set([...segLinks.map((l) => l.checkout_url), ...Object.values(PRICE_TEST_CHECKOUTS)].map(checkoutCode).filter((c): c is string => !!c))];
   const prices = await loadCheckoutPrices(ownCodes);
 
   // Quem já comprou (links MMpay da oferta, incluindo os de cada orçamento)
