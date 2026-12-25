@@ -11,13 +11,12 @@ import {
   NO_FILTERS, WORKSHOP_PERIODS, filterWorkshopRows, periodRange, sourceKey,
   type WorkshopListFilters, type WorkshopListRow, type WorkshopPeriod, type YesNo,
 } from "@/lib/workshop/list-rules";
-import { WORKSHOP_INVESTMENTS, WORKSHOP_SEGMENTS, roomOf } from "@/lib/workshop/segments";
+import { WORKSHOP_INVESTMENTS, WORKSHOP_SEGMENTS } from "@/lib/workshop/segments";
 import { WORKSHOP_GOALS, lisbonToday, sessionDayMonth } from "@/lib/workshop/session";
 import { cn } from "@/lib/utils";
 
 const STEP = 100;
 const investmentLabel = (id: string | null) => WORKSHOP_INVESTMENTS.find((i) => i.id === id)?.label ?? "Sem resposta";
-const roomLabel = (id: string | null) => WORKSHOP_SEGMENTS.find((s) => s.id === roomOf(id))?.label ?? "";
 const goalLabel = (id: string | null) => WORKSHOP_GOALS.find((g) => g.id === id)?.label ?? "—";
 const when = (iso: string) => new Date(iso).toLocaleString("pt-PT", { timeZone: "Europe/Lisbon", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
@@ -53,7 +52,7 @@ export function CommercialWorkshopPage({ canManage }: { canManage: boolean }) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Workshop</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Quem se inscreveu no workshop, em que sala está, se participou e se já pagou.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Quem se inscreveu no workshop, quanto pode investir, se participou e se já pagou.</p>
         </div>
         {canManage && <Button asChild variant="outline"><Link to="/webinar/workshop"><Settings2 />Links e definições</Link></Button>}
       </div>
@@ -82,11 +81,11 @@ export function CommercialWorkshopPage({ canManage }: { canManage: boolean }) {
             <Input value={f.search} onChange={(e) => set("search", e.target.value)} placeholder="Procurar por nome, email ou telefone" aria-label="Procurar" className="pl-9" />
           </div>
           <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
-            <Pick label="Sala" value={f.room} onChange={(v) => set("room", v as WorkshopListFilters["room"])}>
-              <option value="all">Todas</option>
-              {WORKSHOP_SEGMENTS.map((s) => <option key={s.id} value={s.id}>{s.label} · {s.range}</option>)}
+            <Pick label="Orçamento" value={f.room} onChange={(v) => set("room", v as WorkshopListFilters["room"])}>
+              <option value="all">Todos</option>
+              {WORKSHOP_SEGMENTS.map((s) => <option key={s.id} value={s.id}>{s.range}</option>)}
             </Pick>
-            <Pick label="Orçamento" value={f.answered} onChange={(v) => set("answered", v as YesNo)}>
+            <Pick label="Resposta ao orçamento" value={f.answered} onChange={(v) => set("answered", v as YesNo)}>
               <option value="all">Todos</option><option value="yes">Respondeu</option><option value="no">Não respondeu</option>
             </Pick>
             <Pick label="Presença" value={f.attended} onChange={(v) => set("attended", v as YesNo)}>
@@ -128,20 +127,20 @@ export function CommercialWorkshopPage({ canManage }: { canManage: boolean }) {
                   <div className="flex flex-wrap items-center gap-2"><span className="font-medium">{r.full_name}</span><Badges r={r} /></div>
                   <Contact r={r} />
                   <p className="break-all text-muted-foreground">{r.email}</p>
-                  <p>{roomLabel(r.investment)} · {investmentLabel(r.investment)}</p>
+                  <p>{investmentLabel(r.investment)}</p>
                   <p className="text-xs text-muted-foreground">Sessão {sessionDayMonth(r.session_date)} {r.session_time} · inscreveu-se {when(r.created_at)}</p>
                 </li>
               ))}
             </ul>
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-sm">
-                <thead className="text-left text-muted-foreground"><tr>{["Nome", "Telefone", "Sala e orçamento", "Sessão", "Objetivo", "Origem", "Inscrição"].map((h) => <th key={h} className="whitespace-nowrap px-4 py-3">{h}</th>)}</tr></thead>
+                <thead className="text-left text-muted-foreground"><tr>{["Nome", "Telefone", "Orçamento", "Sessão", "Objetivo", "Origem", "Inscrição"].map((h) => <th key={h} className="whitespace-nowrap px-4 py-3">{h}</th>)}</tr></thead>
                 <tbody className="divide-y divide-border">
                   {shown.slice(0, limit).map((r) => (
                     <tr key={r.id}>
                       <td className="px-4 py-3"><div className="flex flex-wrap items-center gap-2"><span className="font-medium">{r.full_name}</span><Badges r={r} /></div><p className="text-xs text-muted-foreground">{r.email}</p></td>
                       <td className="px-4 py-3"><Contact r={r} /></td>
-                      <td className="whitespace-nowrap px-4 py-3"><p>{roomLabel(r.investment)}</p><p className="text-xs text-muted-foreground">{investmentLabel(r.investment)}</p></td>
+                      <td className="whitespace-nowrap px-4 py-3">{investmentLabel(r.investment)}</td>
                       <td className="whitespace-nowrap px-4 py-3">{sessionDayMonth(r.session_date)} {r.session_time}</td>
                       <td className="px-4 py-3">{goalLabel(r.goal)}</td>
                       <td className="px-4 py-3 text-muted-foreground">{[r.utm_source, r.utm_campaign].filter(Boolean).join(" · ") || "—"}</td>

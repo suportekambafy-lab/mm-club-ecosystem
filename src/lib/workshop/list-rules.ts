@@ -3,7 +3,7 @@
  * Períodos e filtros. Puro (browser e servidor).
  */
 import { phoneDigits, samePhone } from "./attendance";
-import { roomOf, type WorkshopSegment } from "./segments";
+import { segmentOf, type WorkshopSegment } from "./segments";
 
 export type WorkshopListRow = {
   id: string; full_name: string; email: string; phone: string; session_date: string; session_time: string;
@@ -66,7 +66,7 @@ export function filterWorkshopRows(rows: WorkshopListRow[], f: WorkshopListFilte
   // Só conta como telefone se não houver letras: "ana 2" não deve procurar "2" nos números.
   const digits = /^[\d\s+().-]+$/.test(text) ? text.replace(/\D/g, "").replace(/^00/, "") : "";
   return rows.filter((r) =>
-    (f.room === "all" || roomOf(r.investment) === f.room) &&
+    (f.room === "all" || segmentOf(r.investment) === f.room) &&
     yesNo(f.answered, r.investment) && yesNo(f.attended, r.attended_at) && yesNo(f.paid, r.paid_at) &&
     (f.goal === "all" || (r.goal ?? "") === f.goal) &&
     (f.source === "all" || sourceKey(r.utm_source) === f.source) &&

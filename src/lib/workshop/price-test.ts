@@ -1,7 +1,7 @@
 /**
  * Teste de preços do workshop (victor, 25/12/2026): um preço por sessão, a rodar todos os dias, para ver
  * qual dá mais euros por inscrito. Nestas datas toda a gente recebe o link de pagamento do dia, com ou sem
- * resposta ao orçamento: ganha aos links de "Links por orçamento". As outras datas ficam como estavam.
+ * resposta ao orçamento: ganha aos links por orçamento (workshop_segment_links). As outras datas ficam como estavam.
  */
 export const PRICE_TEST_CHECKOUTS = {
   149: "https://mmclub.pt/pagar/wk149mm7",

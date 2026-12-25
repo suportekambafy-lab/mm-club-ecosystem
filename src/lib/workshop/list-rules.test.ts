@@ -25,7 +25,7 @@ describe("filterWorkshopRows", () => {
   const ids = (f: Partial<typeof NO_FILTERS>) => filterWorkshopRows(rows, { ...NO_FILTERS, ...f }).map((r) => r.id);
   it("junta os filtros", () => {
     expect(ids({})).toEqual(["a", "b", "c"]);
-    expect(ids({ room: "c" })).toEqual(["a", "c"]);
+    expect(ids({ room: "c" })).toEqual(["a"]);
     expect(ids({ room: "c", answered: "yes" })).toEqual(["a"]);
     expect(ids({ attended: "no", paid: "no" })).toEqual(["c"]);
     expect(ids({ source: "instagram" })).toEqual(["a"]);
