@@ -5,6 +5,7 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { effectiveMethods, generateMmpayCode, validateMmpayLinkInput, type MmpayMethod } from "@/lib/mmpay/rules";
+import { baseSaleCents, bumpColumns, bumpOf, soldProduct, validateOrderBump, withBump, type OrderBump } from "@/lib/mmpay/order-bump";
 import { getPriceById } from "./catalog.server";
 import { installmentAmounts, isValidSchedule, type BillingInterval } from "@/lib/mmpay/subscription-rules";
 import { getStripeCheckout } from "./stripe.server";
@@ -31,6 +32,11 @@ export type MmpayLinkRow = {
   total_amount_cents: number | null;
   installment_schedule_cents?: number[] | null;
   payment_methods?: string[] | null;
+  unlocks_feature?: string | null;
+  bump_title?: string | null;
+  bump_description?: string | null;
+  bump_amount_cents?: number | null;
+  bump_lifetime?: boolean | null;
 };
 
 export type MmpayBilling =
@@ -81,6 +87,8 @@ export type MmpayLinkView = {
   /** Valor total da venda (assinaturas com prestações); igual a amountCents nas vendas únicas. */
   totalCents: number;
   paymentMethods: MmpayMethod[];
+  /** Extra opcional no checkout (order bump); null quando está desligado. */
+  orderBump: OrderBump | null;
 };
 
 async function toView(rows: MmpayLinkRow[], withStats = false): Promise<MmpayLinkView[]> {
@@ -112,6 +120,7 @@ async function toView(rows: MmpayLinkRow[], withStats = false): Promise<MmpayLin
       billing: billingOf(r),
       totalCents: r.total_amount_cents ?? amount,
       paymentMethods: effectiveMethods(r.payment_methods, r.billing_type === "subscription"),
+      orderBump: bumpOf(r),
     });
   }
   return out;
@@ -146,11 +155,16 @@ export async function createMmpayLink(input: {
   coverUrl: string | null;
   billing?: MmpayBilling;
   paymentMethods?: MmpayMethod[];
+  orderBump?: OrderBump | null;
 }): Promise<MmpayLinkView> {
   const validationError = validateMmpayLinkInput(input);
   if (validationError) throw new Error(validationError);
   const chargeCents = perChargeCents(input.amountCents, input.billing);
   if (chargeCents < 100) throw new Error("Cada prestação tem de ser de pelo menos 1,00 €.");
+  if (input.orderBump) {
+    const bumpError = validateOrderBump(input.orderBump, { amountCents: chargeCents, subscription: input.billing?.type === "subscription" });
+    if (bumpError) throw new Error(bumpError);
+  }
 
   let row: MmpayLinkRow | null = null;
   for (let attempt = 0; attempt < 5 && !row; attempt++) {
@@ -165,6 +179,8 @@ export async function createMmpayLink(input: {
         created_by: input.createdBy,
         ...(input.paymentMethods ? { payment_methods: input.paymentMethods } : {}),
         ...billingColumns(input.billing),
+        // Colunas da migração 0062 (ainda fora dos tipos gerados).
+        ...((input.orderBump ? bumpColumns(input.orderBump) : {}) as object),
       })
       .select("*")
       .single();
@@ -187,6 +203,7 @@ export async function updateMmpayLink(input: {
   coverUrl: string | null;
   billing?: MmpayBilling;
   paymentMethods?: MmpayMethod[];
+  orderBump?: OrderBump | null;
 }): Promise<MmpayLinkView> {
   const validationError = validateMmpayLinkInput(input);
   if (validationError) throw new Error(validationError);
@@ -196,6 +213,13 @@ export async function updateMmpayLink(input: {
   if (!row) throw new Error("Este link já não existe.");
   const chargeCents = perChargeCents(input.amountCents, input.billing);
   if (chargeCents < 100) throw new Error("Cada prestação tem de ser de pelo menos 1,00 €.");
+  const subscription = input.billing?.type === "subscription";
+  // Sem indicação sobre o extra, fica o que o link já tinha (e o novo preço tem de continuar a servir para ele).
+  const bump = input.orderBump === undefined ? (subscription ? null : bumpOf(row)) : input.orderBump;
+  if (bump) {
+    const bumpError = validateOrderBump(bump, { amountCents: chargeCents, subscription, code: row.code, unlocksFeature: row.unlocks_feature });
+    if (bumpError) throw new Error(bumpError);
+  }
   const productInput = {
     name: input.title.trim(),
     description: input.description?.trim() || null,
@@ -210,6 +234,7 @@ export async function updateMmpayLink(input: {
     cover_url: input.coverUrl,
     ...(input.paymentMethods ? { payment_methods: input.paymentMethods } : {}),
     ...billingColumns(input.billing),
+    ...((bump || row.bump_title ? bumpColumns(bump) : {}) as object),
   }).eq("id", input.id).select("*").single();
   if (updateError) throw new Error(updateError.message);
   return (await toView([updated as MmpayLinkRow], true))[0];
@@ -330,6 +355,17 @@ async function attributionFor(linkId: string, ref?: string | null): Promise<Sale
   return direct;
 }
 
+/** O que cobrar por este link, com o extra se o cliente o escolheu, e o que fica copiado no pagamento. */
+function chargeFor(link: MmpayLinkRow, view: MmpayLinkView, wantsBump: boolean | undefined) {
+  const bump = wantsBump ? view.orderBump : null;
+  // Desligado enquanto o cliente tinha a página aberta: não cobrar outra coisa sem ele saber.
+  if (wantsBump && !bump) throw new Error("O extra que escolheste já não está disponível. Atualiza a página e tenta de novo.");
+  return {
+    ...withBump(view.amountCents, link.title, bump),
+    bumpRow: bump ? { bump_title: bump.title, bump_amount_cents: bump.amountCents, bump_lifetime: bump.lifetime } : {},
+  };
+}
+
 /** Abre o checkout Viva.com (cartão, MB WAY, Apple Pay e Google Pay). */
 export async function startMmpayCheckout(input: {
   code: string;
@@ -339,6 +375,7 @@ export async function startMmpayCheckout(input: {
   origin: string;
   method?: "card" | "mb_way";
   ref?: string | null;
+  bump?: boolean;
 }): Promise<{ checkoutUrl: string }> {
   const link = await getRow(input.code);
   if (!link || !link.active) throw new Error("Este link de pagamento já não está disponível.");
@@ -347,10 +384,12 @@ export async function startMmpayCheckout(input: {
   if (view.amountCents < 100) throw new Error("Este link não tem preço válido.");
   if (!view.paymentMethods.includes(input.method ?? "card")) throw new Error("Este método de pagamento não está disponível neste link.");
 
+  const charge = chargeFor(link, view, input.bump);
+
   const { createVivaOrder } = await import("./viva.server");
   const order = await createVivaOrder({
-    amountCents: view.amountCents,
-    title: link.title,
+    amountCents: charge.amountCents,
+    title: charge.title,
     email,
     name: input.name,
     phone: input.phone,
@@ -364,7 +403,8 @@ export async function startMmpayCheckout(input: {
     email,
     name: input.name ?? null,
     phone: input.phone ?? null,
-    amount_cents: view.amountCents,
+    amount_cents: charge.amountCents,
+    ...charge.bumpRow,
     status: "pending",
     ...(await attributionFor(link.id, input.ref)),
   });
@@ -400,14 +440,18 @@ export async function resolveVivaReturn(
 /** Este pagamento dá acesso ao clube? Abaixo de 197 € é um sinal, exceto num link de adesão completa (FULL_ACCESS_LINK_CODES) ou quando completa sinais anteriores do mesmo cliente. */
 export async function paymentGivesClubAccess(pay: { id: string; link_id: string; email: string | null; amount_cents: number; paid_at: string | null }): Promise<boolean> {
   const { saleGivesAccess, depositsComplete } = await import("@/lib/mmpay/deposit-rules");
-  if (saleGivesAccess(pay.amount_cents, null)) return true;
+  // O extra (order bump) não conta para os 197 €: um sinal com um extra continua a ser um sinal.
+  const { data: saved, error: savedError } = await supabaseAdmin.from("mmpay_payments").select("*").eq("id", pay.id).maybeSingle();
+  if (savedError) throw savedError;
+  const cents = baseSaleCents({ amount_cents: pay.amount_cents, bump_amount_cents: (saved as { bump_amount_cents?: number | null } | null)?.bump_amount_cents });
+  if (saleGivesAccess(cents, null)) return true;
   const { data: link, error } = await supabaseAdmin.from("mmpay_links").select("code,billing_type,total_amount_cents,unlocks_feature").eq("id", pay.link_id).maybeSingle();
   if (error) throw error;
-  if (saleGivesAccess(pay.amount_cents, link ? { billingType: link.billing_type, totalCents: link.total_amount_cents, unlocksFeature: link.unlocks_feature, code: link.code } : null)) return true;
+  if (saleGivesAccess(cents, link ? { billingType: link.billing_type, totalCents: link.total_amount_cents, unlocksFeature: link.unlocks_feature, code: link.code } : null)) return true;
   if (link?.billing_type === "subscription" || !pay.email) return false;
   const { data: rows, error: rowsError } = await supabaseAdmin
     .from("mmpay_payments")
-    .select("id,amount_cents,paid_at,mmpay_links!inner(billing_type,unlocks_feature)")
+    .select("*,mmpay_links!inner(billing_type,unlocks_feature)")
     .eq("email", pay.email.trim().toLowerCase())
     .eq("status", "paid")
     .neq("id", pay.id);
@@ -424,14 +468,14 @@ export async function paymentGivesClubAccess(pay: { id: string; link_id: string;
     .in("source_id", others.map((r) => r.id));
   if (grantsError) throw grantsError;
   return depositsComplete(
-    { id: pay.id, amountCents: pay.amount_cents, paidAt: pay.paid_at },
-    others.map((r) => ({ id: r.id, amountCents: r.amount_cents, paidAt: r.paid_at })),
+    { id: pay.id, amountCents: cents, paidAt: pay.paid_at },
+    others.map((r) => ({ id: r.id, amountCents: baseSaleCents(r), paidAt: r.paid_at })),
     new Set((grants ?? []).map((g) => g.source_id).filter((v): v is string => Boolean(v))),
   );
 }
 
 /**
- * Dá 6 meses de acesso ao MM Club a quem pagou um link MMpay (cria conta se preciso). Idempotente por pagamento.
+ * Dá 6 meses de acesso ao MM Club (ou acesso sem fim, com o extra vitalício) a quem pagou um link MMpay (cria conta se preciso). Idempotente por pagamento.
  * Um sinal (abaixo de 197 €) não cria conta, não dá acesso e não envia o email de boas-vindas.
  */
 export async function grantMmpayClubAccess(sessionRef: string): Promise<void> {
@@ -559,7 +603,7 @@ async function reportMetaPurchase(paymentId: string): Promise<void> {
 }
 
 /** Marca uma ordem Viva como paga depois de confirmar na própria Viva. Idempotente. */
-export async function settleVivaOrder(orderCode: string): Promise<{ paid: boolean; paymentId?: string }> {
+export async function settleVivaOrder(orderCode: string): Promise<{ paid: boolean; paymentId?: string; amountCents?: number }> {
   const { getVivaOrderStatus } = await import("./viva.server");
   const status = await getVivaOrderStatus(orderCode);
   if (!status.paid) return { paid: false };
@@ -599,11 +643,11 @@ export async function settleVivaOrder(orderCode: string): Promise<{ paid: boolea
     }
   }
   await grantMmpayClubAccess(`vvo_${orderCode}`);
-  return { paid: true, paymentId: payment?.id };
+  return { paid: true, paymentId: payment?.id, amountCents: payment?.amount_cents };
 }
 
 /** Confirma o pagamento ao regressar do checkout (Viva vvo_ ou Stripe cs_ antigos). */
-export async function confirmMmpayPayment(code: string, sessionId: string): Promise<{ paid: boolean; paymentId?: string }> {
+export async function confirmMmpayPayment(code: string, sessionId: string): Promise<{ paid: boolean; paymentId?: string; amountCents?: number }> {
   const link = await getRow(code);
   if (!link) return { paid: false };
   if (sessionId.startsWith("vvo_")) {
@@ -646,6 +690,7 @@ export async function startKlarnaMmpayPayment(input: {
   name?: string | null;
   phone?: string | null;
   ref?: string | null;
+  bump?: boolean;
 }): Promise<{ clientToken: string; sessionRef: string }> {
   const link = await getRow(input.code);
   if (!link || !link.active) throw new Error("Este link de pagamento já não está disponível.");
@@ -655,12 +700,14 @@ export async function startKlarnaMmpayPayment(input: {
   const view = (await toView([link]))[0];
   if (view.amountCents < 100) throw new Error("Este link não tem preço válido.");
 
+  const charge = chargeFor(link, view, input.bump);
+
   const { createKlarnaSession } = await import("./klarna.server");
   let session: { sessionId: string; clientToken: string };
   try {
     session = await createKlarnaSession({
-      amountCents: view.amountCents,
-      title: link.title,
+      amountCents: charge.amountCents,
+      title: charge.title,
       email,
       phone: input.phone ?? undefined,
       reference: link.code,
@@ -675,7 +722,8 @@ export async function startKlarnaMmpayPayment(input: {
       email,
       name: input.name ?? null,
       phone: input.phone ?? null,
-      amount_cents: view.amountCents,
+      amount_cents: charge.amountCents,
+      ...charge.bumpRow,
       status: failure.status,
       payment_method: "klarna",
       failure_code: failure.code,
@@ -691,7 +739,8 @@ export async function startKlarnaMmpayPayment(input: {
     email,
     name: input.name ?? null,
     phone: input.phone ?? null,
-    amount_cents: view.amountCents,
+    amount_cents: charge.amountCents,
+    ...charge.bumpRow,
     status: "pending",
     payment_method: "klarna",
     ...(await attributionFor(link.id, input.ref)),
@@ -709,7 +758,7 @@ export async function confirmKlarnaMmpayOrder(input: {
   if (!link) return { paid: false };
   const { data: payment } = await supabaseAdmin
     .from("mmpay_payments")
-    .select("id,email,phone,amount_cents,status")
+    .select("*")
     .eq("stripe_session_id", input.sessionRef)
     .eq("link_id", link.id)
     .maybeSingle();
@@ -721,7 +770,7 @@ export async function confirmKlarnaMmpayOrder(input: {
   try {
     order = await placeKlarnaOrder(input.authorizationToken, {
       amountCents: payment.amount_cents,
-      title: link.title,
+      title: soldProduct(link.title, (payment as { bump_title?: string | null }).bump_title) ?? link.title,
       email: payment.email,
       phone: payment.phone ?? undefined,
       reference: link.code,

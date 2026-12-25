@@ -76,6 +76,7 @@ function MmpayPage() {
   const [method, setMethod] = useState<PayMethod>("card");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [bumpChosen, setBumpChosen] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(true);
   const [klarna, setKlarna] = useState<{ clientToken: string; sessionRef: string } | null>(null);
   const [klarnaPaid, setKlarnaPaid] = useState(false);
@@ -93,6 +94,9 @@ function MmpayPage() {
   });
 
   const link = data?.found ? data.link : null;
+  const bump = link?.orderBump ?? null;
+  const withExtra = Boolean(bump && bumpChosen);
+  const payCents = (link?.amountCents ?? 0) + (bump && bumpChosen ? bump.amountCents : 0);
 
   // Abre no país de quem está a ver (pelo IP); se não houver, usa a língua do navegador.
   const visitorCountry = useQuery({
@@ -117,7 +121,7 @@ function MmpayPage() {
   useEffect(() => { if (allowedMethods.length && !allowedMethods.includes(method)) setMethod(allowedMethods[0]); }, [allowedMethods.join(","), method]);
   const metaData = link ? { value: link.amountCents / 100, currency: (link.currency || "eur").toUpperCase(), content_name: link.title, content_ids: [code], content_type: "product" } : null;
   const isPaid = klarnaPaid || Boolean(session_id && confirmQuery.data?.paid);
-  useTrackCheckoutPresence(link && !session_id && !isPaid ? { code, title: link.title, commercial: Boolean(ref), stage: pending || klarna ? "paying" : (email || name || phone) ? "filling" : "viewing", method, amountCents: link.amountCents, currency: link.currency || "eur" } : null);
+  useTrackCheckoutPresence(link && !session_id && !isPaid ? { code, title: link.title, commercial: Boolean(ref), stage: pending || klarna ? "paying" : (email || name || phone) ? "filling" : "viewing", method, amountCents: payCents, currency: link.currency || "eur" } : null);
   useEffect(() => { if (metaData && !session_id) void trackMeta("ViewContent", metaData); }, [link?.title]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!isPaid || !metaData) return;
@@ -125,7 +129,8 @@ function MmpayPage() {
     try { if (localStorage.getItem(key)) return; localStorage.setItem(key, "1"); } catch { /* noop */ }
     const paymentId = klarnaPaymentId ?? confirmQuery.data?.paymentId ?? null;
     // Mesmo event_id que o servidor envia para a API de conversões: o Meta conta a compra uma vez.
-    void trackMeta("Purchase", metaData, { email: email || null, phone: fullPhone || null }, paymentId ? { eventId: `mmpay_${paymentId}` } : {});
+    const paidCents = klarnaPaid ? payCents : (confirmQuery.data?.amountCents ?? link?.amountCents ?? 0);
+    void trackMeta("Purchase", { ...metaData, value: paidCents / 100 }, { email: email || null, phone: fullPhone || null }, paymentId ? { eventId: `mmpay_${paymentId}` } : {});
   }, [isPaid, link?.title]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = async (e: React.FormEvent) => {
@@ -138,12 +143,12 @@ function MmpayPage() {
     setError(null);
     if (metaData) {
       const [fn, ...rest] = name.trim().split(/\s+/);
-      void trackMeta("InitiateCheckout", metaData, { email: email.trim(), phone: fullPhone, firstName: fn || null, lastName: rest.pop() ?? null });
+      void trackMeta("InitiateCheckout", { ...metaData, value: payCents / 100 }, { email: email.trim(), phone: fullPhone, firstName: fn || null, lastName: rest.pop() ?? null });
     }
     try {
       if (method === "klarna") {
         const res = await startKlarnaMmpayPayment({
-          data: { code, email: email.trim(), name: name.trim(), phone: fullPhone, ref },
+          data: { code, email: email.trim(), name: name.trim(), phone: fullPhone, ref, ...(withExtra ? { bump: true } : {}) },
         });
         let Klarna: any;
         try {
@@ -170,7 +175,7 @@ function MmpayPage() {
         return;
       }
       const res = await startMmpayCheckout({
-        data: { code, email: email.trim(), name: name.trim(), phone: fullPhone, origin: window.location.origin, method, ref },
+        data: { code, email: email.trim(), name: name.trim(), phone: fullPhone, origin: window.location.origin, method, ref, ...(withExtra ? { bump: true } : {}) },
       });
       window.location.href = res.checkoutUrl;
     } catch (err) {
@@ -361,6 +366,35 @@ function MmpayPage() {
                 onChange={setPhone}
               />
 
+              {bump ? (
+                <label
+                  className={`mt-4 flex cursor-pointer items-start gap-3 rounded-2xl border-2 border-dashed p-4 transition-colors ${
+                    withExtra ? "border-primary bg-primary/10" : "border-primary/50 bg-background hover:border-primary"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={bumpChosen}
+                    disabled={pending}
+                    onChange={(e) => {
+                      setBumpChosen(e.target.checked);
+                      setKlarna(null);
+                      setError(null);
+                    }}
+                    className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--primary)]"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-start justify-between gap-3 text-sm font-semibold leading-snug text-foreground">
+                      <span className="min-w-0 break-words">Sim, quero juntar: {bump.title}</span>
+                      <span className="shrink-0 tabular-nums">+{formatMoney(bump.amountCents, link.currency)}</span>
+                    </span>
+                    {bump.description ? (
+                      <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">{bump.description}</span>
+                    ) : null}
+                  </span>
+                </label>
+              ) : null}
+
               <p className="mt-4 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                 Método de pagamento
               </p>
@@ -410,7 +444,7 @@ function MmpayPage() {
                             animate={{ scale: [1, 1.08, 1] }}
                             transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
                           >
-                            3x {formatMoney(Math.ceil(link.amountCents / 3), link.currency)}
+                            3x {formatMoney(Math.ceil(payCents / 3), link.currency)}
                           </motion.span>
                         ) : (
                           <span className="w-full truncate text-center text-[11px] font-semibold leading-tight">
@@ -433,7 +467,7 @@ function MmpayPage() {
                 >
                   {method === "klarna" && link ? (
                     <>
-                      Paga em <span className="font-semibold text-foreground">3x de {formatMoney(Math.ceil(link.amountCents / 3), link.currency)}</span> sem juros com Klarna
+                      Paga em <span className="font-semibold text-foreground">3x de {formatMoney(Math.ceil(payCents / 3), link.currency)}</span> sem juros com Klarna
                     </>
                   ) : (
                     METHOD_OPTIONS.find((o) => o.id === method)?.hint
@@ -465,6 +499,13 @@ function MmpayPage() {
               {error ? (
                 <p className="mt-4 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
                   {error}
+                </p>
+              ) : null}
+
+              {bump ? (
+                <p aria-live="polite" className="mt-4 flex items-baseline justify-between text-sm text-muted-foreground">
+                  Total a pagar
+                  <span className="text-lg font-semibold tabular-nums text-foreground">{formatMoney(payCents, link.currency)}</span>
                 </p>
               ) : null}
 

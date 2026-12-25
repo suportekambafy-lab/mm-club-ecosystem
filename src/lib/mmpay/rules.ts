@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import { KLARNA_CLIENT_OUTCOMES } from "./klarna-failure";
+import { MAX_BUMP_DESCRIPTION_LENGTH, MAX_BUMP_TITLE_LENGTH } from "./order-bump";
 
 /** Mínimo de 1 € por venda. */
 export const MIN_CUSTOM_AMOUNT_CENTS = 100;
@@ -72,8 +73,19 @@ export function effectiveMethods(methods: readonly string[] | null | undefined, 
   return list.length ? list : ["card"];
 }
 
+const orderBumpSchema = z
+  .object({
+    title: z.string().max(MAX_BUMP_TITLE_LENGTH),
+    description: z.string().max(MAX_BUMP_DESCRIPTION_LENGTH).nullable(),
+    amountCents: z.number().int(),
+    lifetime: z.boolean(),
+  })
+  .strict();
+
 export const createMmpayLinkSchema = z
   .object({
+    /** Extra opcional no checkout; null desliga-o, ausente deixa-o como está. */
+    orderBump: orderBumpSchema.nullable().optional(),
     paymentMethods: z.array(z.enum(MMPAY_METHODS)).min(1, "Escolhe pelo menos um método.").max(3).optional(),
     billing: billingSchema.optional(),
     title: z.string().max(120),
@@ -105,6 +117,8 @@ export const startMmpayCheckoutSchema = z
     origin: z.string().url(),
     method: z.enum(["card", "mb_way"]).default("card"),
     ref: leadRefSchema.optional(),
+    /** O cliente juntou o extra (order bump). O preço vem sempre do link, nunca do navegador. */
+    bump: z.boolean().optional(),
   })
   .strict();
 
@@ -115,6 +129,8 @@ export const startKlarnaPaymentSchema = z
     name: nameSchema,
     phone: phoneSchema,
     ref: leadRefSchema.optional(),
+    /** O cliente juntou o extra (order bump). O preço vem sempre do link, nunca do navegador. */
+    bump: z.boolean().optional(),
   })
   .strict();
 
