@@ -3,7 +3,7 @@
  * A pergunta aparece logo depois da inscrição; a resposta decide o link da live e do grupo.
  * Regras puras (browser e servidor). A base de dados está em segments.server.ts.
  */
-import { testCheckoutFor } from "./price-test";
+import { PRICE_TEST_ROOMS, testCheckoutFor, testPriceFor } from "./price-test";
 import { sessionDayMonth } from "./session";
 import { WORKSHOP_REPLAY_URL, WORKSHOP_ROOM_URL } from "./whatsapp-rules";
 
@@ -44,7 +44,10 @@ export function roomOf(investment: string | null | undefined): WorkshopSegment {
 /** Vale para todas as sessões. */
 export const ALL_SESSIONS = "*";
 
-export type SegmentLinkRow = { segment: WorkshopSegment; session_tag: string; room_url: string | null; replay_url?: string | null; checkout_url?: string | null; group_url: string | null };
+/** Linhas "price": a sala de cada preço do teste (session_tag = "149", "197"…), guardada em price-rooms.server.ts. */
+export const PRICE_ROOM = "price";
+
+export type SegmentLinkRow = { segment: WorkshopSegment | typeof PRICE_ROOM; session_tag: string; room_url: string | null; replay_url?: string | null; checkout_url?: string | null; group_url: string | null };
 
 export type ResolvedLinks = {
   roomUrl: string;
@@ -67,16 +70,24 @@ export function replayUrlFor(roomUrl: string | null | undefined): string | null 
   }
 }
 
-/** Primeiro o link dessa data, depois o de todas as sessões, por fim o normal. */
+/** Sala do preço dessa sessão durante o teste (victor, 25/12/2026: cada preço tem a sua); null = regra normal. */
+export function testRoomFor(rows: SegmentLinkRow[], sessionDate: string): string | null {
+  const price = testPriceFor(sessionDate);
+  if (!price) return null;
+  return rows.find((r) => r.segment === PRICE_ROOM && r.session_tag === String(price))?.room_url || PRICE_TEST_ROOMS[price];
+}
+
+/** Nas datas do teste ganha a sala do preço, igual para todos. Senão: o link dessa data, o de todas as sessões, o normal. */
 export function resolveLinks(rows: SegmentLinkRow[], segment: WorkshopSegment | null, sessionDate: string): ResolvedLinks {
   const find = (tag: string) => rows.find((r) => r.segment === segment && r.session_tag === tag);
   const day = segment ? find(sessionDayMonth(sessionDate)) : undefined;
   const all = segment ? find(ALL_SESSIONS) : undefined;
-  const room = day?.room_url || all?.room_url || null;
+  const testRoom = testRoomFor(rows, sessionDate);
+  const room = testRoom || day?.room_url || all?.room_url || null;
   return {
     roomUrl: room ?? WORKSHOP_ROOM_URL,
     // O replay escrito ganha; sem ele, tenta-se a gravação da sala desse mesmo nível (data, depois todas).
-    replayUrl: day?.replay_url || replayUrlFor(day?.room_url) || all?.replay_url || replayUrlFor(all?.room_url) || WORKSHOP_REPLAY_URL,
+    replayUrl: replayUrlFor(testRoom) || day?.replay_url || replayUrlFor(day?.room_url) || all?.replay_url || replayUrlFor(all?.room_url) || WORKSHOP_REPLAY_URL,
     groupUrl: day?.group_url || all?.group_url || null,
     // Nas datas do teste de preços o link é o do dia, igual para todos.
     checkoutUrl: testCheckoutFor(sessionDate) ?? (day?.checkout_url || all?.checkout_url || null),
@@ -105,6 +116,16 @@ export function parseCheckoutUrl(input: string): string | null {
 
 export function checkoutCode(input: string | null | undefined): string | null {
   return input?.trim().match(/^https:\/\/(?:www\.)?mmclub\.pt\/pagar\/([a-z0-9]{4,20})\/?(?:[?#]\S*)?$/)?.[1] ?? null;
+}
+
+/** Sala da NovaWebinar (…/w/nome), sem o que vier depois do "?", para nunca enviar um link de teste. Só estas têm gravação previsível. */
+export function parsePriceRoom(input: string): string | null {
+  const t = input.trim();
+  const room = parseRoomUrl(/^https?:\/\//i.test(t) ? t.replace(/^http:/i, "https:") : `https://${t}`, 300);
+  if (!room) return null;
+  const u = new URL(room);
+  const url = `${u.origin}${u.pathname.replace(/\/+$/, "")}`;
+  return /(^|\.)globalstream\.live$/.test(u.hostname) && /^\/w\/[\w-]+$/.test(new URL(url).pathname) && url.length <= 100 ? url : null;
 }
 
 /** Link da live válido: https e curto o suficiente para caber num SMS. */

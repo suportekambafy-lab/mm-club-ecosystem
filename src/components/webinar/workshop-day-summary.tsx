@@ -1,13 +1,12 @@
 import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { testPriceFor } from "@/lib/workshop/price-test";
-import { WORKSHOP_SEGMENTS, resolveLinks, type SegmentLinkRow } from "@/lib/workshop/segments";
+import { WORKSHOP_SEGMENTS, resolveLinks, testRoomFor, type SegmentLinkRow } from "@/lib/workshop/segments";
 import { sessionDayMonth } from "@/lib/workshop/session";
-import { WORKSHOP_ROOM_URL } from "@/lib/workshop/whatsapp-rules";
 
 const linkClass = "inline-flex items-center gap-1.5 text-primary hover:underline";
 
-/** O workshop de um dia: uma só sala para todos os inscritos (victor, 25/12/2026). */
+/** O workshop de um dia: uma só sala para todos os inscritos, a do preço desse dia (victor, 25/12/2026). */
 export function WorkshopDaySummary({ day, dayName, total, attended, paid, loading, seats, links, groupUrl, onPrev, onNext }: {
   /** AAAA-MM-DD da sessão. */
   day: string;
@@ -24,10 +23,13 @@ export function WorkshopDaySummary({ day, dayName, total, attended, paid, loadin
   onNext: () => void;
 }) {
   const price = testPriceFor(day);
+  // A sala que recebe quem não respondeu ao orçamento: a do preço do dia ou, sem ela, a normal.
+  const room = resolveLinks(links, null, day).roomUrl;
+  const missingRoom = !!price && !testRoomFor(links, day);
   // Links antigos por orçamento que ainda valem neste dia: enquanto existirem, têm de se ver aqui.
   const own = WORKSHOP_SEGMENTS.map((s) => ({ ...s, ...resolveLinks(links, s.id, day) }));
   const otherGroups = own.filter((s) => s.groupUrl && s.groupUrl !== groupUrl);
-  const otherRooms = own.filter((s) => s.roomUrl !== WORKSHOP_ROOM_URL);
+  const otherRooms = own.filter((s) => s.roomUrl !== room);
   const stats = [
     { label: `inscritos para ${seats} vagas`, value: total },
     { label: "participaram", value: attended },
@@ -53,11 +55,12 @@ export function WorkshopDaySummary({ day, dayName, total, attended, paid, loadin
       </dl>
       <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-border pt-4 text-sm">
         {price && <span>Preço deste dia: <strong>{price} €</strong></span>}
-        <a href={WORKSHOP_ROOM_URL} target="_blank" rel="noreferrer" className={linkClass}>Abrir sala <ExternalLink className="h-3.5 w-3.5" /></a>
+        <a href={room} target="_blank" rel="noreferrer" className={linkClass}>Abrir sala <ExternalLink className="h-3.5 w-3.5" /></a>
         {groupUrl
           ? <a href={groupUrl} target="_blank" rel="noreferrer" className={linkClass}>Abrir grupo de WhatsApp <ExternalLink className="h-3.5 w-3.5" /></a>
           : !loading && <span className="text-amber-600">Falta o grupo de WhatsApp deste dia</span>}
       </div>
+      {missingRoom && !loading && <p className="mt-3 text-sm text-amber-600">Falta a sala de {price} €. Sem ela, os inscritos deste dia recebem a sala normal.</p>}
       {otherGroups.length > 0 && (
         <p className="mt-3 text-sm text-muted-foreground">
           Neste dia ainda há grupos separados por orçamento:{" "}

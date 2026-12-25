@@ -1,5 +1,6 @@
 /** Leitura dos links por grupo de investimento e das respostas dos inscritos (migração 0059). */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { priceRoomRows, readPriceRooms } from "./price-rooms.server";
 import { resolveLinks, segmentOf, type SegmentLinkRow } from "./segments";
 import { WORKSHOP_REPLAY_URL } from "./whatsapp-rules";
 
@@ -33,25 +34,24 @@ export async function loadCheckoutPrices(codes: string[]): Promise<Map<string, n
   return out;
 }
 
-/** Replay da última sessão desta pessoa, se respondeu e o grupo dela tiver um próprio; senão null. */
+/** Replay da última sessão desta pessoa, se não for o normal (sala do preço desse dia ou do grupo dela); senão null. */
 export async function ownReplayForEmail(email: string): Promise<string | null> {
   const { data } = await db.from("workshop_reservations").select("investment, session_date")
     .eq("email", email.trim().toLowerCase()).lte("session_at", new Date().toISOString())
     .order("session_at", { ascending: false }).limit(1).maybeSingle();
-  const segment = segmentOf(data?.investment);
-  if (!segment) return null;
-  const { replayUrl } = resolveLinks(await loadSegmentLinks(), segment, data.session_date);
+  if (!data) return null;
+  const { replayUrl } = resolveLinks(await loadSegmentLinks(), segmentOf(data.investment), data.session_date);
   return replayUrl === WORKSHOP_REPLAY_URL ? null : replayUrl;
 }
 
-/** Nunca falha: sem a migração (ou com erro) toda a gente recebe os links normais. */
+/** Links por orçamento e salas por preço. Nunca falha: sem a migração (ou com erro) ficam os links normais. */
 export async function loadSegmentLinks(): Promise<SegmentLinkRow[]> {
-  const { data, error } = await selectSegmentLinks();
+  const [{ data, error }, { rooms }] = await Promise.all([selectSegmentLinks(), readPriceRooms()]);
   if (error) {
     console.error("[workshop] links por grupo ilegíveis", error.message?.slice(0, 160));
-    return [];
+    return priceRoomRows(rooms);
   }
-  return (data ?? []) as SegmentLinkRow[];
+  return [...((data ?? []) as SegmentLinkRow[]), ...priceRoomRows(rooms)];
 }
 
 /** id da reserva → resposta. Só traz quem respondeu; lê em blocos por causa do limite de 1000 linhas. */

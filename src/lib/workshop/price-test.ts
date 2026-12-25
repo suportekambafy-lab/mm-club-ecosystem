@@ -12,6 +12,14 @@ export const PRICE_TEST_CHECKOUTS = {
 
 export type TestPrice = keyof typeof PRICE_TEST_CHECKOUTS;
 
+/**
+ * Sala de cada preço, usada se não houver outra guardada em /webinar/workshop ("Sala de cada preço").
+ * null = ainda sem sala própria: os inscritos recebem a sala normal.
+ */
+export const PRICE_TEST_ROOMS: Record<TestPrice, string | null> = { 149: null, 197: null, 297: null, 497: null };
+
+export const TEST_PRICES: TestPrice[] = [149, 197, 297, 497];
+
 /** 31/12 e 1/1 não contam para o teste: ficam no preço normal (297 €), igual para todos. */
 export const PRICE_TEST_DAYS: Record<string, TestPrice> = {
   "2026-12-25": 149,

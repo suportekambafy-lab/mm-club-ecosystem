@@ -2,7 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { WORKSHOP_GOALS, isSessionTag, normalizePhone, parseWhatsappGroupUrl, sessionDayMonth, workshopSessionFor } from "./session";
-import { ALL_SESSIONS, INVESTMENT_IDS, REPLAY_MAX, checkoutCode, parseCheckoutUrl, parseRoomUrl, resolveLinks, segmentOf, type SegmentLinkRow } from "./segments";
+import { TEST_PRICES, type TestPrice } from "./price-test";
+import { ALL_SESSIONS, INVESTMENT_IDS, REPLAY_MAX, checkoutCode, parseCheckoutUrl, parsePriceRoom, parseRoomUrl, resolveLinks, segmentOf, type SegmentLinkRow } from "./segments";
 
 /**
  * Workshop Marca Milionária (/workshop e /workshop/confirmado), pedido do victor a 12/12/2026.
@@ -245,8 +246,10 @@ export const adminWorkshopOverview = createServerFn({ method: "GET" })
       return r2.error && /attended_at/i.test(r2.error.message ?? "") ? listRows(baseCols) : r2;
     };
     const { selectSegmentLinks } = await import("./segments.server");
-    const [segLinks, rows, groups, settings] = await Promise.all([
+    const { priceRoomRows, readPriceRooms } = await import("./price-rooms.server");
+    const [segLinks, priceRooms, rows, groups, settings] = await Promise.all([
       selectSegmentLinks(),
+      readPriceRooms(),
       withOptional(),
       db.from("workshop_group_links").select("id, session_tag, invite_url, notes, active, updated_at").limit(400),
       db.from("workshop_settings").select("whatsapp_number, seats_per_session").eq("id", 1).maybeSingle(),
@@ -274,7 +277,9 @@ export const adminWorkshopOverview = createServerFn({ method: "GET" })
       segmentsMissing: Boolean(segLinks.error),
       replayMissing: segLinks.missing.includes("replay_url"),
       checkoutMissing: segLinks.missing.includes("checkout_url"),
-      segmentLinks: (segLinks.data ?? []) as SegmentLinkRow[],
+      segmentLinks: [...((segLinks.data ?? []) as SegmentLinkRow[]), ...priceRoomRows(priceRooms.rooms)],
+      priceRooms: priceRooms.rooms,
+      priceRoomsFailed: priceRooms.failed,
       reservations: ((rows.data ?? []) as Array<{ id: string }>).map((r) => ({ ...r, paid_at: paidBy.get(r.id)?.at ?? null, paid_cents: paidBy.get(r.id)?.cents ?? null })) as Array<{
         id: string; full_name: string; email: string; phone: string; session_date: string; session_time: string;
         goal: string | null; utm_source: string | null; utm_campaign: string | null; created_at: string;
@@ -303,6 +308,31 @@ export const adminSaveGroupLink = createServerFn({ method: "POST" })
       { onConflict: "session_tag" },
     );
     if (error) throw new Error("Não foi possível guardar o link.");
+    return { ok: true };
+  });
+
+/** Sala de cada preço do teste. Vazio = sem sala própria. Muda logo os emails e SMS que ainda não saíram. */
+export const adminSavePriceRooms = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => {
+    const url = z.string().max(300);
+    return z.object({ 149: url, 197: url, 297: url, 497: url }).parse(input);
+  })
+  .handler(async ({ context, data }) => {
+    await assertAdmin(context as any);
+    const rooms = { 149: null, 197: null, 297: null, 497: null } as Record<TestPrice, string | null>;
+    for (const p of TEST_PRICES) {
+      if (!data[p].trim()) continue;
+      rooms[p] = parsePriceRoom(data[p]);
+      if (!rooms[p]) throw new Error(`O link da sala de ${p} € tem de ser assim: https://www.globalstream.live/w/nome-da-sala`);
+    }
+    const { writePriceRooms } = await import("./price-rooms.server");
+    try {
+      await writePriceRooms(rooms);
+    } catch (err) {
+      console.error("[workshop] salas por preço não gravadas", (err as Error)?.message?.slice(0, 160));
+      throw new Error("Não foi possível guardar as salas. Tenta novamente.");
+    }
     return { ok: true };
   });
 

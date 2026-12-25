@@ -21,6 +21,7 @@ import {
 } from "@/lib/workshop/workshop.functions";
 import { WORKSHOP_INVESTMENTS, WORKSHOP_SEGMENTS, segmentOf } from "@/lib/workshop/segments";
 import { WorkshopDaySummary } from "./workshop-day-summary";
+import { WorkshopPriceRooms } from "./workshop-price-rooms";
 import { WORKSHOP_GOALS, dateForTag, lisbonToday, sessionDayMonth, workshopSessionFor } from "@/lib/workshop/session";
 
 const WEEKDAY = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
@@ -158,6 +159,8 @@ export function WorkshopAdminPage() {
           onNext={() => setDay(addDays(day, 1))}
         />
       )}
+
+      {q.data && <WorkshopPriceRooms rooms={q.data.priceRooms} failed={q.data.priceRoomsFailed} today={today} />}
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <section className="min-w-0 rounded-2xl border border-border bg-card p-5">
