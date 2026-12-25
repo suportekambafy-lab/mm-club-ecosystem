@@ -10,16 +10,16 @@ import { parsePriceRoom } from "@/lib/workshop/segments";
 import { sessionDayMonth } from "@/lib/workshop/session";
 import { adminSavePriceRooms } from "@/lib/workshop/workshop.functions";
 
-type Rooms = Record<TestPrice, string | null>;
+type Rooms = Record<TestPrice, string>;
 
 /** Onde o victor cola o link da sala de cada preço do teste (25/12/2026). */
 export function WorkshopPriceRooms({ rooms, failed, today }: { rooms: Rooms; failed: boolean; today: string }) {
   const qc = useQueryClient();
   const save = useServerFn(adminSavePriceRooms);
   const [edits, setEdits] = useState<Partial<Record<TestPrice, string>>>({});
-  const value = (p: TestPrice) => edits[p] ?? rooms[p] ?? "";
-  const bad = (p: TestPrice) => !!value(p).trim() && !parsePriceRoom(value(p));
-  const changed = TEST_PRICES.some((p) => value(p).trim() !== (rooms[p] ?? ""));
+  const value = (p: TestPrice) => edits[p] ?? rooms[p];
+  const bad = (p: TestPrice) => !parsePriceRoom(value(p));
+  const changed = TEST_PRICES.some((p) => value(p).trim() !== rooms[p]);
   const mut = useMutation({
     mutationFn: () => save({ data: { 149: value(149), 197: value(197), 297: value(297), 497: value(497) } }),
     onSuccess: async () => {
@@ -33,7 +33,7 @@ export function WorkshopPriceRooms({ rooms, failed, today }: { rooms: Rooms; fai
   return (
     <section className="rounded-2xl border border-border bg-card p-5">
       <h2 className="font-semibold">Sala de cada preço</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Cola aqui o link da sala de cada workshop. Em cada dia, os emails, o SMS e a gravação levam a sala do preço desse dia.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Para mudar uma sala, cola aqui o link novo. Em cada dia, os emails, o SMS e a gravação levam a sala do preço desse dia.</p>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         {TEST_PRICES.map((p) => {
           const next = Object.keys(PRICE_TEST_DAYS).filter((d) => PRICE_TEST_DAYS[d] === p && d >= today).sort()[0];

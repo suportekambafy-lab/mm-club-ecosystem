@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { testPriceFor } from "@/lib/workshop/price-test";
-import { WORKSHOP_SEGMENTS, resolveLinks, testRoomFor, type SegmentLinkRow } from "@/lib/workshop/segments";
+import { WORKSHOP_SEGMENTS, resolveLinks, type SegmentLinkRow } from "@/lib/workshop/segments";
 import { sessionDayMonth } from "@/lib/workshop/session";
 
 const linkClass = "inline-flex items-center gap-1.5 text-primary hover:underline";
@@ -25,7 +25,6 @@ export function WorkshopDaySummary({ day, dayName, total, attended, paid, loadin
   const price = testPriceFor(day);
   // A sala que recebe quem não respondeu ao orçamento: a do preço do dia ou, sem ela, a normal.
   const room = resolveLinks(links, null, day).roomUrl;
-  const missingRoom = !!price && !testRoomFor(links, day);
   // Links antigos por orçamento que ainda valem neste dia: enquanto existirem, têm de se ver aqui.
   const own = WORKSHOP_SEGMENTS.map((s) => ({ ...s, ...resolveLinks(links, s.id, day) }));
   const otherGroups = own.filter((s) => s.groupUrl && s.groupUrl !== groupUrl);
@@ -60,7 +59,6 @@ export function WorkshopDaySummary({ day, dayName, total, attended, paid, loadin
           ? <a href={groupUrl} target="_blank" rel="noreferrer" className={linkClass}>Abrir grupo de WhatsApp <ExternalLink className="h-3.5 w-3.5" /></a>
           : !loading && <span className="text-amber-600">Falta o grupo de WhatsApp deste dia</span>}
       </div>
-      {missingRoom && !loading && <p className="mt-3 text-sm text-amber-600">Falta a sala de {price} €. Sem ela, os inscritos deste dia recebem a sala normal.</p>}
       {otherGroups.length > 0 && (
         <p className="mt-3 text-sm text-muted-foreground">
           Neste dia ainda há grupos separados por orçamento:{" "}

@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { PRICE_TEST_CHECKOUTS, PRICE_TEST_DAYS, testCheckoutFor } from "./price-test";
+import { PRICE_TEST_CHECKOUTS, PRICE_TEST_DAYS, PRICE_TEST_ROOMS, testCheckoutFor } from "./price-test";
 import { WORKSHOP_SEQ_EMAILS } from "./seq-emails";
 import { ownCheckout, ownLinks } from "./seq-tick.server";
 import { parsePriceRoom, resolveLinks, type SegmentLinkRow } from "./segments";
 import { WORKSHOP_REPLAY_URL, WORKSHOP_ROOM_URL } from "./whatsapp-rules";
-import { SMS_MANUAL_PRESETS, manualSmsText } from "./sms-rules";
+import { SMS_MANUAL_PRESETS, manualSmsText, smsText } from "./sms-rules";
 
+const W = "https://www.globalstream.live/w/";
 const row: SegmentLinkRow = {
   segment: "a", session_tag: "*", room_url: null, replay_url: null, group_url: null, checkout_url: "https://mmclub.pt/pagar/xt5jwutz",
 } as SegmentLinkRow;
@@ -50,7 +51,7 @@ describe("teste de preços do workshop", () => {
     ];
     for (const segment of ["a", "b", "c", null] as const) {
       const r = resolveLinks(rows, segment, "2026-12-25");
-      expect(r).toMatchObject({ roomUrl: room(149), replayUrl: `${room(149)}?teste=1&replay=1` });
+      expect(r).toMatchObject({ roomUrl: room(149), replayUrl: `${room(149)}?replay=1` });
       expect(resolveLinks(rows, segment, "2026-12-28").roomUrl).toBe(room(497));
       for (const n of ["4", "5", "6", "7"]) {
         const html = ownLinks(WORKSHOP_SEQ_EMAILS[n]!.html, r);
@@ -58,10 +59,20 @@ describe("teste de preços do workshop", () => {
         expect(html).not.toContain("novo-webinar-7d3as");
       }
     }
-    // Sem sala para esse preço, ou fora do teste, fica a regra normal.
-    expect(resolveLinks(rows, null, "2026-12-27")).toMatchObject({ roomUrl: WORKSHOP_ROOM_URL, replayUrl: WORKSHOP_REPLAY_URL });
+    // Sem sala guardada para esse preço, vale a do código; fora do teste, a regra normal.
+    expect(resolveLinks(rows, null, "2026-12-27").roomUrl).toBe(PRICE_TEST_ROOMS[297]);
+    expect(resolveLinks([], null, "2026-12-25")).toMatchObject({ roomUrl: `${W}workshop-marca-milionaria-1fa28`, replayUrl: `${W}workshop-marca-milionaria-1fa28?replay=1` });
+    expect(resolveLinks([], null, "2026-12-24").replayUrl).toBe(WORKSHOP_REPLAY_URL);
     expect(resolveLinks(rows, null, "2026-12-24").roomUrl).toBe(WORKSHOP_ROOM_URL);
     expect(resolveLinks(rows, "a", "2026-12-24").roomUrl).toContain("sala-c");
+  });
+  it("o SMS da live de cada preço leva a sala desse dia e cabe numa mensagem", () => {
+    for (const day of ["2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28"]) {
+      const { roomUrl } = resolveLinks([], "b", day);
+      const sms = smsText("live", { fullName: "Maria Antonieta", sessionAt: `${day}T20:30:00.000Z`, groupUrl: null, roomUrl }) as string;
+      expect(sms).toContain(roomUrl);
+      expect(sms.length).toBeLessThanOrEqual(160);
+    }
   });
   it("limpa o link da sala colado", () => {
     const ok = "https://www.globalstream.live/w/novo-webinar-x1";

@@ -9,7 +9,7 @@ import { PRICE_ROOM, parsePriceRoom, type SegmentLinkRow } from "./segments";
 const BUCKET = "app-settings";
 const FILE = "workshop-price-rooms.json";
 
-export type PriceRooms = Record<TestPrice, string | null>;
+export type PriceRooms = Record<TestPrice, string>;
 
 /** Última leitura boa deste servidor: se o Storage falhar a meio de um envio, não se volta à sala errada. */
 let last: PriceRooms | null = null;
@@ -49,5 +49,5 @@ export async function writePriceRooms(rooms: PriceRooms): Promise<void> {
 }
 
 export function priceRoomRows(rooms: PriceRooms): SegmentLinkRow[] {
-  return TEST_PRICES.filter((p) => rooms[p]).map((p) => ({ segment: PRICE_ROOM, session_tag: String(p), room_url: rooms[p], group_url: null }));
+  return TEST_PRICES.map((p) => ({ segment: PRICE_ROOM, session_tag: String(p), room_url: rooms[p], group_url: null }));
 }

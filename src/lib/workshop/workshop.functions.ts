@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { WORKSHOP_GOALS, isSessionTag, normalizePhone, parseWhatsappGroupUrl, sessionDayMonth, workshopSessionFor } from "./session";
-import { TEST_PRICES, type TestPrice } from "./price-test";
+import { PRICE_TEST_ROOMS, TEST_PRICES } from "./price-test";
 import { ALL_SESSIONS, INVESTMENT_IDS, REPLAY_MAX, checkoutCode, parseCheckoutUrl, parsePriceRoom, parseRoomUrl, resolveLinks, segmentOf, type SegmentLinkRow } from "./segments";
 
 /**
@@ -311,7 +311,7 @@ export const adminSaveGroupLink = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Sala de cada preço do teste. Vazio = sem sala própria. Muda logo os emails e SMS que ainda não saíram. */
+/** Sala de cada preço do teste. Muda logo os emails e SMS que ainda não saíram. */
 export const adminSavePriceRooms = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => {
@@ -320,11 +320,11 @@ export const adminSavePriceRooms = createServerFn({ method: "POST" })
   })
   .handler(async ({ context, data }) => {
     await assertAdmin(context as any);
-    const rooms = { 149: null, 197: null, 297: null, 497: null } as Record<TestPrice, string | null>;
+    const rooms = { ...PRICE_TEST_ROOMS };
     for (const p of TEST_PRICES) {
-      if (!data[p].trim()) continue;
-      rooms[p] = parsePriceRoom(data[p]);
-      if (!rooms[p]) throw new Error(`O link da sala de ${p} € tem de ser assim: https://www.globalstream.live/w/nome-da-sala`);
+      const room = parsePriceRoom(data[p]);
+      if (room) rooms[p] = room;
+      else throw new Error(`O link da sala de ${p} € tem de ser assim: https://www.globalstream.live/w/nome-da-sala`);
     }
     const { writePriceRooms } = await import("./price-rooms.server");
     try {

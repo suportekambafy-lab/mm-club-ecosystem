@@ -13,10 +13,15 @@ export const PRICE_TEST_CHECKOUTS = {
 export type TestPrice = keyof typeof PRICE_TEST_CHECKOUTS;
 
 /**
- * Sala de cada preço, usada se não houver outra guardada em /webinar/workshop ("Sala de cada preço").
- * null = ainda sem sala própria: os inscritos recebem a sala normal.
+ * Sala de cada preço (links do victor, 25/12/2026), usada se não houver outra guardada em
+ * /webinar/workshop ("Sala de cada preço"). A de 497 € é a sala normal.
  */
-export const PRICE_TEST_ROOMS: Record<TestPrice, string | null> = { 149: null, 197: null, 297: null, 497: null };
+export const PRICE_TEST_ROOMS: Record<TestPrice, string> = {
+  149: "https://www.globalstream.live/w/workshop-marca-milionaria-1fa28",
+  197: "https://www.globalstream.live/w/novo-webinar-vimc1",
+  297: "https://www.globalstream.live/w/novo-webinar-75q5d",
+  497: "https://www.globalstream.live/w/novo-webinar-7d3as",
+};
 
 export const TEST_PRICES: TestPrice[] = [149, 197, 297, 497];
 

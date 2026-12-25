@@ -12,6 +12,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 }));
 
 import { priceRoomRows, readPriceRooms, writePriceRooms } from "./price-rooms.server";
+import { PRICE_TEST_ROOMS } from "./price-test";
 import { resolveLinks } from "./segments";
 
 const room = "https://www.globalstream.live/w/sala-149";
@@ -19,8 +20,8 @@ const room = "https://www.globalstream.live/w/sala-149";
 describe("salas por preço guardadas", () => {
   beforeEach(() => { down = false; });
   it("sem ficheiro usa as do código; depois de guardar, o dia leva a sala guardada", async () => {
-    expect((await readPriceRooms()).failed).toBe(false);
-    await writePriceRooms({ 149: room, 197: null, 297: null, 497: null });
+    expect(await readPriceRooms()).toEqual({ rooms: PRICE_TEST_ROOMS, failed: false });
+    await writePriceRooms({ ...PRICE_TEST_ROOMS, 149: room });
     const { rooms, failed } = await readPriceRooms();
     expect(failed).toBe(false);
     expect(resolveLinks(priceRoomRows(rooms), null, "2026-12-25").roomUrl).toBe(room);

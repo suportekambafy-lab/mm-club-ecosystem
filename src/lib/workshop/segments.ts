@@ -86,8 +86,8 @@ export function resolveLinks(rows: SegmentLinkRow[], segment: WorkshopSegment | 
   const room = testRoom || day?.room_url || all?.room_url || null;
   return {
     roomUrl: room ?? WORKSHOP_ROOM_URL,
-    // O replay escrito ganha; sem ele, tenta-se a gravação da sala desse mesmo nível (data, depois todas).
-    replayUrl: replayUrlFor(testRoom) || day?.replay_url || replayUrlFor(day?.room_url) || all?.replay_url || replayUrlFor(all?.room_url) || WORKSHOP_REPLAY_URL,
+    // Salas do teste: a gravação é a sala com ?replay=1 (link do victor). Senão, o replay escrito ganha; sem ele, tenta-se a gravação da sala desse mesmo nível (data, depois todas).
+    replayUrl: (testRoom && `${testRoom}?replay=1`) || day?.replay_url || replayUrlFor(day?.room_url) || all?.replay_url || replayUrlFor(all?.room_url) || WORKSHOP_REPLAY_URL,
     groupUrl: day?.group_url || all?.group_url || null,
     // Nas datas do teste de preços o link é o do dia, igual para todos.
     checkoutUrl: testCheckoutFor(sessionDate) ?? (day?.checkout_url || all?.checkout_url || null),
