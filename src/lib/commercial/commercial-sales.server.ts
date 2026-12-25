@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { soldProduct } from "@/lib/mmpay/order-bump";
 import { stopwatch } from "@/lib/perf.server";
 import { leadOfManualCode, manualLeadCode, SALES_LOG_SINCE } from "./register-sale-rules";
 import { isCommercial, contractCents, normalizeEmail, paymentOrigin, recoveryFor, saleCountsAt, type RecoveryContact, type SaleOrigin } from "./commercial-scope-rules";
@@ -39,7 +40,7 @@ export type SaleRow = {
 };
 
 const BATCH = 500;
-const PAYMENT_COLS = "id, amount_cents, paid_at, name, email, sale_channel, seller_id, lead_id, payment_method, stripe_session_id, phone, mmpay_links(title)";
+const PAYMENT_COLS = "id, amount_cents, paid_at, name, email, sale_channel, seller_id, lead_id, payment_method, stripe_session_id, phone, bump_title, mmpay_links(title)";
 
 async function collect<T>(fetch: (offset: number, limit: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>): Promise<T[]> {
   const rows: T[] = [];
@@ -192,7 +193,7 @@ export async function loadSales(from: string, to: string, opts: { detail?: Sales
       cents: commercial ? p.amount_cents + extra.cents : p.amount_cents,
       firstCents: p.amount_cents,
       grossCents: commercial && sub ? contractCents({ paidCents: p.amount_cents, ...sub }) : p.amount_cents,
-      buyer: p.name ?? null, email: p.email ?? null, phone: p.phone ?? null, product: p.mmpay_links?.title ?? null,
+      buyer: p.name ?? null, email: p.email ?? null, phone: p.phone ?? null, product: soldProduct(p.mmpay_links?.title, p.bump_title),
       method: p.payment_method ?? null,
       plan: sub ? { paid: 1 + extra.count, cycles: sub.total_cycles ?? null, nextAt: sub.next_charge_at ?? null, status: sub.status ?? null } : null,
       sellerId, sdrId, contactedBy: recoveryFor(p, contacts)?.contacted_by ?? null, leadId, byLead,

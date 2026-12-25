@@ -1,6 +1,7 @@
 // Notificações push para a equipa comercial (app do Comercial no telemóvel).
 // Só vão para utilizadores com papel admin, sdr ou closer: nunca para alunos.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { soldProduct } from "@/lib/mmpay/order-bump";
 import { sendStaffAppPush, type StaffPush } from "@/lib/staff-push-send.server";
 
 /** Só para os aparelhos onde a app MM Comercial está registada (nunca a app dos membros nem a do Atendimento). */
@@ -28,7 +29,7 @@ export async function notifyStaffMmpaySale(paymentId: string): Promise<void> {
   try {
     const { data: pay } = await supabaseAdmin
       .from("mmpay_payments")
-      .select("id, amount_cents, currency, name, link_id, status")
+      .select("*")
       .eq("id", paymentId)
       .maybeSingle();
     if (!pay || pay.status !== "paid") return;
@@ -37,7 +38,7 @@ export async function notifyStaffMmpaySale(paymentId: string): Promise<void> {
       ? `${(pay.amount_cents / 100).toFixed(2)} ${pay.currency}`
       : euros(pay.amount_cents ?? 0);
     const who = (pay.name as string | null)?.trim() || "Novo cliente";
-    const what = (link?.title as string | undefined)?.trim();
+    const what = soldProduct(link?.title?.trim(), (pay as { bump_title?: string | null }).bump_title);
     await sendToUsers(await staffUserIds("sales"), {
       id: `sale:${pay.id}`,
       title: `💰 Nova venda · ${amount}`,

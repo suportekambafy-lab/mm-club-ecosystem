@@ -6,11 +6,13 @@ import { toast } from "sonner";
 import { MmpaySubscriptions } from "@/components/mmpay/subscriptions-panel";
 import { firstThenSplit, installmentAmounts, intervalLabel, isValidSchedule, splitInstallments, type BillingInterval } from "@/lib/mmpay/subscription-rules";
 import type { MmpayMethod } from "@/lib/mmpay/rules";
+import { MAX_BUMP_DESCRIPTION_LENGTH, MAX_BUMP_TITLE_LENGTH, validateOrderBump, type OrderBump } from "@/lib/mmpay/order-bump";
 import { createMmpayLink, deleteMmpayLink, listMmpayLinks, setMmpayLinkActive, updateMmpayLink, uploadMmpayCover } from "@/lib/mmpay.functions";
 import { COVER_MIME_TYPES, MAX_COVER_BYTES, MAX_DESCRIPTION_LENGTH } from "@/lib/mmpay/rules";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatMoney } from "@/lib/billing/types";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
 
@@ -37,6 +39,11 @@ export function MmpayAdminPage() {
   const [description, setDescription] = useState("");
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
   const [methods, setMethods] = useState<MmpayMethod[]>(["card", "mb_way", "klarna"]);
+  const [bumpOn, setBumpOn] = useState(false);
+  const [bumpTitle, setBumpTitle] = useState("");
+  const [bumpEur, setBumpEur] = useState("");
+  const [bumpDescription, setBumpDescription] = useState("");
+  const [bumpLifetime, setBumpLifetime] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -52,8 +59,17 @@ export function MmpayAdminPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [productFilter, setProductFilter] = useState<"all" | "adesao" | "mentoria">("all");
 
+  const loadBump = (b: OrderBump | null | undefined) => {
+    setBumpOn(Boolean(b));
+    setBumpTitle(b?.title ?? "");
+    setBumpEur(b ? String(b.amountCents / 100).replace(".", ",") : "");
+    setBumpDescription(b?.description ?? "");
+    setBumpLifetime(b?.lifetime ?? false);
+  };
+
   const resetForm = () => {
     setEditingId(null);
+    loadBump(null);
     setTitle("");
     setAmountEur("");
     setDescription("");
@@ -100,6 +116,13 @@ export function MmpayAdminPage() {
         }
       : { type: "one_time" as const };
 
+  const orderBump: OrderBump | null =
+    bumpOn && billingType === "one_time"
+      ? { title: bumpTitle.trim(), description: bumpDescription.trim() || null, amountCents: toCents(bumpEur), lifetime: bumpLifetime }
+      : null;
+  const editingCode = editingId ? linksQuery.data?.find((l) => l.id === editingId)?.code : null;
+  const bumpError = orderBump ? validateOrderBump(orderBump, { amountCents, subscription: false, code: editingCode }) : null;
+
   const onCover = async (file: File | undefined) => {
     if (!file) return;
     if (!(COVER_MIME_TYPES as readonly string[]).includes(file.type)) return toast.error("Usa JPG, PNG ou WebP.");
@@ -120,7 +143,7 @@ export function MmpayAdminPage() {
   const createMutation = useMutation({
     mutationFn: () =>
       createMmpayLink({
-        data: { title: title.trim(), description: description.trim() || null, amountCents, coverUrl, billing, paymentMethods: billingType === "subscription" ? ["card"] : methods },
+        data: { title: title.trim(), description: description.trim() || null, amountCents, coverUrl, billing, paymentMethods: billingType === "subscription" ? ["card"] : methods, orderBump },
       }),
     onSuccess: (link) => {
       toast.success(`Link criado: /pagar/${link.code}`);
@@ -141,7 +164,7 @@ export function MmpayAdminPage() {
   const updateMutation = useMutation({
     mutationFn: () => {
       if (!editingId) throw new Error("Seleciona um produto para editar.");
-      return updateMmpayLink({ data: { id: editingId, title: title.trim(), description: description.trim() || null, amountCents, coverUrl, billing, paymentMethods: billingType === "subscription" ? ["card"] : methods } });
+      return updateMmpayLink({ data: { id: editingId, title: title.trim(), description: description.trim() || null, amountCents, coverUrl, billing, paymentMethods: billingType === "subscription" ? ["card"] : methods, orderBump } });
     },
     onSuccess: () => {
       toast.success("Produto atualizado.");
@@ -203,6 +226,7 @@ export function MmpayAdminPage() {
     totalCents?: number;
     billing: { type: string; totalCycles?: number | null; totalCents?: number | null; scheduleCents?: number[] | null };
     paymentMethods?: MmpayMethod[];
+    orderBump?: OrderBump | null;
   };
   /** Com prestações, o formulário edita o valor total; sem prestações, o valor por cobrança. */
   const formAmount = (link: LinkLike) =>
@@ -213,6 +237,7 @@ export function MmpayAdminPage() {
   const edit = (link: LinkLike & { id: string }) => {
     setEditingId(link.id);
     loadBilling(link.billing as never);
+    loadBump(link.orderBump);
     setTitle(link.title);
     setDescription(link.description ?? "");
     setCoverUrl(link.coverUrl);
@@ -225,6 +250,7 @@ export function MmpayAdminPage() {
   const duplicate = (link: LinkLike) => {
     setEditingId(null);
     loadBilling(link.billing as never);
+    loadBump(link.orderBump);
     setTitle(`${link.title} (cópia)`);
     setDescription(link.description ?? "");
     setCoverUrl(link.coverUrl);
@@ -235,7 +261,7 @@ export function MmpayAdminPage() {
     toast.info("Link duplicado — muda o preço e cria.");
   };
 
-  const canSubmit = title.trim().length > 0 && amountCents >= 100 && !uploading && (billingType === "one_time" || (subscriptionValid && scheduleOk));
+  const canSubmit = title.trim().length > 0 && amountCents >= 100 && !uploading && !bumpError && (billingType === "one_time" || (subscriptionValid && scheduleOk));
 
   // Normaliza para comparar produtos independentemente de acentos ou maiúsculas.
   const normalizeTitle = (s: string) =>
@@ -439,6 +465,48 @@ export function MmpayAdminPage() {
                 </div>
               )}
             </div>
+            {billingType === "one_time" ? (
+              <div className="rounded-xl border border-border bg-background p-4 md:col-span-2">
+                <label className="flex cursor-pointer items-start justify-between gap-4" htmlFor="mmpay-bump">
+                  <span>
+                    <span className="block text-sm font-medium">Order bump</span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">Um extra que o cliente pode juntar no checkout com um toque.</span>
+                  </span>
+                  <Switch id="mmpay-bump" checked={bumpOn} onCheckedChange={setBumpOn} />
+                </label>
+                {bumpOn ? (
+                  <div className="mt-4 grid gap-4 md:grid-cols-[1fr_140px]">
+                    <div>
+                      <label className={labelCls} htmlFor="mmpay-bump-title">Nome do extra</label>
+                      <input id="mmpay-bump-title" type="text" value={bumpTitle} onChange={(e) => setBumpTitle(e.target.value)}
+                        placeholder="Ex.: Acesso vitalício ao MM Club" maxLength={MAX_BUMP_TITLE_LENGTH} className={inputCls} />
+                    </div>
+                    <div>
+                      <label className={labelCls} htmlFor="mmpay-bump-price">Preço (EUR)</label>
+                      <input id="mmpay-bump-price" type="text" inputMode="decimal" value={bumpEur} onChange={(e) => setBumpEur(e.target.value)}
+                        placeholder="Ex.: 49" className={inputCls} />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className={labelCls} htmlFor="mmpay-bump-desc">Frase curta (opcional)</label>
+                      <input id="mmpay-bump-desc" type="text" value={bumpDescription} onChange={(e) => setBumpDescription(e.target.value)}
+                        placeholder="Ex.: Em vez de 6 meses, ficas com acesso para sempre." maxLength={MAX_BUMP_DESCRIPTION_LENGTH} className={inputCls} />
+                    </div>
+                    <label className="flex cursor-pointer items-start gap-2.5 text-sm md:col-span-2">
+                      <input type="checkbox" checked={bumpLifetime} onChange={(e) => setBumpLifetime(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--primary)]" />
+                      <span>
+                        Dar acesso vitalício ao MM Club
+                        <span className="mt-0.5 block text-xs text-muted-foreground">
+                          {bumpLifetime
+                            ? "Quem comprar este extra fica com acesso sem data de fim, automaticamente."
+                            : "Desligado: o site só cobra o extra. A entrega é feita pela equipa."}
+                        </span>
+                      </span>
+                    </label>
+                    {bumpError && bumpTitle.trim() && bumpEur.trim() && amountCents >= 100 ? <p role="alert" className="text-xs text-destructive md:col-span-2">{bumpError}</p> : null}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
             <div className="md:col-span-2">
               <label className={labelCls} htmlFor="mmpay-desc">Descrição</label>
               <textarea id="mmpay-desc" value={description} onChange={(e) => setDescription(e.target.value)}
@@ -564,6 +632,11 @@ export function MmpayAdminPage() {
                       : `${formatMoney(link.amountCents, link.currency)}${link.billing.type === "subscription" ? ` ${intervalLabel(link.billing.interval, link.billing.intervalCount)} · sem fim` : ""}`}{" "}·{" "}{canManage(link) ? <>{link.paidCount}{" "}{link.paidCount === 1 ? "venda paga" : "vendas pagas"} ·{" "}</> : null}
                     {new Date(link.createdAt).toLocaleDateString("pt-PT", { timeZone: "Europe/Lisbon" })}
                   </p>
+                  {link.orderBump ? (
+                    <p className="mt-1 text-xs font-medium text-primary">
+                      Order bump: {link.orderBump.title} · +{formatMoney(link.orderBump.amountCents, link.currency)}
+                    </p>
+                  ) : null}
                   <p className="mt-1 text-xs text-muted-foreground">mmclub.pt/pagar/{link.code}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">

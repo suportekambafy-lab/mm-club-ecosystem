@@ -83,6 +83,7 @@ export const createMmpayLink = createServerFn({ method: "POST" })
       coverUrl: data.coverUrl ?? null,
       billing: data.billing,
       paymentMethods: data.paymentMethods,
+      orderBump: data.orderBump,
     });
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin.from("admin_action_log").insert({
@@ -90,7 +91,7 @@ export const createMmpayLink = createServerFn({ method: "POST" })
       action: "mmpay.create_link",
       entity_type: "mmpay_link",
       entity_id: link.id,
-      after: { code: link.code, title: link.title, amountCents: link.amountCents },
+      after: { code: link.code, title: link.title, amountCents: link.amountCents, orderBump: link.orderBump },
     });
     return link;
   });
@@ -108,7 +109,7 @@ export const updateMmpayLink = createServerFn({ method: "POST" })
       action: "mmpay.update_link",
       entity_type: "mmpay_link",
       entity_id: link.id,
-      after: { code: link.code, title: link.title, amountCents: link.amountCents },
+      after: { code: link.code, title: link.title, amountCents: link.amountCents, orderBump: link.orderBump },
     });
     return link;
   });
@@ -184,6 +185,7 @@ export const startMmpayCheckout = createServerFn({ method: "POST" })
       origin: data.origin,
       method: data.method,
       ref: data.ref,
+      bump: data.bump,
     });
   });
 
@@ -200,7 +202,7 @@ export const startKlarnaMmpayPayment = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => startKlarnaPaymentSchema.parse(input))
   .handler(async ({ data }) => {
     const { startKlarnaMmpayPayment: start } = await import("@/lib/billing/mmpay.server");
-    return start({ code: data.code, email: data.email, name: data.name, phone: data.phone, ref: data.ref });
+    return start({ code: data.code, email: data.email, name: data.name, phone: data.phone, ref: data.ref, bump: data.bump });
   });
 
 /** Conclui o pagamento Klarna com o authorization_token do widget. */

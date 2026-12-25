@@ -1,5 +1,6 @@
 /** Lê a venda por trás de cada linha de comissão: produto, tipo, método e pagamentos. Quem chama confirma a permissão. */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { soldProduct } from "@/lib/mmpay/order-bump";
 import { loadManualSaleDetails } from "./commercial-sales.server";
 import { leadOfManualCode, manualLeadCode } from "./register-sale-rules";
 import { saleDetail, saleRefOf, type SaleDetail, type SalePayment } from "./sale-detail-rules";
@@ -8,7 +9,7 @@ const db = supabaseAdmin as any;
 const SUB_COLS =
   "id, viva_initial_order_code, amount_cents, total_amount_cents, total_cycles, installment_schedule_cents, next_charge_at, status, product_title";
 const PAYMENT_COLS =
-  "id, amount_cents, paid_at, payment_method, stripe_session_id, mmpay_links(title)";
+  "id, amount_cents, paid_at, payment_method, stripe_session_id, bump_title, mmpay_links(title)";
 const LEAD_COLS = "id, sale_amount_cents, sale_closed_at, sale_payment_id";
 
 async function byIds(table: string, cols: string, column: string, values: string[]) {
@@ -109,7 +110,7 @@ export async function loadSaleDetails(keys: string[]): Promise<Record<string, Sa
   const fromPayment = (p: any, sub: any, cycle: number) =>
     saleDetail({
       first: { at: p.paid_at, cents: p.amount_cents },
-      product: p.mmpay_links?.title ?? null,
+      product: soldProduct(p.mmpay_links?.title, p.bump_title),
       method: p.payment_method,
       sub,
       later: later.get(sub?.id) ?? [],

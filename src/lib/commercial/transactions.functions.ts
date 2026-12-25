@@ -2,6 +2,7 @@ import { z } from "zod";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertWebinarAccess } from "./super-admin";
+import { soldProduct } from "@/lib/mmpay/order-bump";
 import { KLARNA_NO_ANSWER, KLARNA_REASONS_SINCE } from "@/lib/mmpay/klarna-failure";
 
 export type CommercialTransaction = {
@@ -41,7 +42,7 @@ export const listCommercialTransactions = createServerFn({ method: "GET" }).midd
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const [mm, charges, billing] = await Promise.all([
     (async () => {
-      const base = "id, amount_cents, currency, status, created_at, paid_at, name, email, phone, payment_method, sale_channel, seller_id, lead_id, stripe_session_id, mmpay_links(title, code)";
+      const base = "id, amount_cents, currency, status, created_at, paid_at, name, email, phone, payment_method, sale_channel, seller_id, lead_id, stripe_session_id, bump_title, mmpay_links(title, code)";
       const q = (cols: string) => db.from("mmpay_payments").select(cols).order("created_at", { ascending: false }).limit(1000);
       // Tenta com as colunas mais recentes (motivo da falha, cidade) e cai para as antigas se a base ainda não as tiver.
       const full: any = await q(`${base}, buyer_city, buyer_country, failure_code, failure_reason`);
@@ -67,7 +68,7 @@ export const listCommercialTransactions = createServerFn({ method: "GET" }).midd
     closedLeadPayments(db),
   ]);
   const rows: CommercialTransaction[] = [
-    ...((mm.data ?? []) as any[]).map(r => ({ id: `mmpay:${r.id}`, source: "MMpay" as const, amountCents: r.amount_cents, currency: r.currency, status: r.status, date: r.paid_at ?? r.created_at, buyer: r.name, email: r.email, method: r.payment_method, product: r.mmpay_links?.title ?? null, phone: r.phone ?? null, country: r.buyer_country ?? null, city: r.buyer_city ?? null, createdAt: r.created_at, paidAt: r.paid_at ?? null, channel: r.sale_channel ?? null, seller: nameOf(r.seller_id), reference: r.stripe_session_id ?? null, linkCode: r.mmpay_links?.code ?? null, installment: null, leadId: null, leadStatus: null, commercial: isCommercialPayment(r, closedLeads.has(r.id)), ...mmpayFailure(r) })),
+    ...((mm.data ?? []) as any[]).map(r => ({ id: `mmpay:${r.id}`, source: "MMpay" as const, amountCents: r.amount_cents, currency: r.currency, status: r.status, date: r.paid_at ?? r.created_at, buyer: r.name, email: r.email, method: r.payment_method, product: soldProduct(r.mmpay_links?.title, r.bump_title), phone: r.phone ?? null, country: r.buyer_country ?? null, city: r.buyer_city ?? null, createdAt: r.created_at, paidAt: r.paid_at ?? null, channel: r.sale_channel ?? null, seller: nameOf(r.seller_id), reference: r.stripe_session_id ?? null, linkCode: r.mmpay_links?.code ?? null, installment: null, leadId: null, leadStatus: null, commercial: isCommercialPayment(r, closedLeads.has(r.id)), ...mmpayFailure(r) })),
     ...(charges.data ?? []).map((r: any) => ({ id: `charge:${r.id}`, source: "Prestação MMpay" as const, amountCents: r.amount_cents, currency: "EUR", status: r.status, date: r.finished_at ?? r.created_at, buyer: r.mmpay_subscriptions?.customer_name ?? null, email: r.mmpay_subscriptions?.customer_email ?? null, method: null, product: `${r.mmpay_subscriptions?.product_title ?? "Assinatura"} · prestação ${r.cycle_number}`, phone: r.mmpay_subscriptions?.customer_phone ?? null, country: null, city: null, createdAt: r.created_at, paidAt: r.finished_at ?? null, channel: null, seller: null, reference: r.mmpay_subscriptions?.viva_initial_order_code ?? null, linkCode: null, installment: `${r.cycle_number}${r.mmpay_subscriptions?.total_cycles ? ` de ${r.mmpay_subscriptions.total_cycles}` : ""}`, leadId: null, leadStatus: null, commercial: owners.get(r.subscription_id)?.commercial ?? false, failureReason: null, failureCode: null })),
     ...(billing.data ?? []).map(r => ({ id: `billing:${r.id}`, source: "Assinatura" as const, amountCents: r.amount_cents, currency: r.currency, status: String(r.status), date: r.paid_at ?? r.created_at, buyer: nameOf(r.user_id), email: customers?.find(c => c.user_id === r.user_id)?.email ?? null, method: r.method ?? r.gateway, product: null, phone: null, country: null, city: null, createdAt: r.created_at, paidAt: r.paid_at ?? null, channel: null, seller: null, reference: null, linkCode: null, installment: null, leadId: null, leadStatus: null, commercial: false, failureReason: null, failureCode: null })),
   ];
@@ -119,11 +120,11 @@ export const listLiveSales = createServerFn({ method: "GET" }).middleware([requi
   });
   // "A pagar" agora: só checkouts abertos por um link do Comercial (pagamento já com lead ou canal closer).
   const since = new Date(Date.now() - 5 * 60_000).toISOString();
-  const payBase = "id, status, created_at, amount_cents, currency, sale_channel, lead_id, mmpay_links(title)";
+  const payBase = "id, status, created_at, amount_cents, currency, sale_channel, lead_id, bump_title, mmpay_links(title)";
   const payQuery = (cols: string) => db.from("mmpay_payments").select(cols).gte("created_at", since).order("created_at", { ascending: false }).limit(50);
   let pay: any = await payQuery(`${payBase}, buyer_city, buyer_country, buyer_lat, buyer_lng`);
   if (pay.error) pay = await payQuery(payBase);
-  const payingNow: PayingNow[] = ((pay.data ?? []) as any[]).filter(r => scope === "all" || r.sale_channel === "closer" || r.lead_id).map(r => ({ id: r.id, status: String(r.status), at: r.created_at, amountCents: r.amount_cents, currency: r.currency ?? "eur", product: r.mmpay_links?.title ?? "MMpay", city: r.buyer_city ?? null, country: r.buyer_country ?? null, lat: r.buyer_lat ?? null, lng: r.buyer_lng ?? null }));
+  const payingNow: PayingNow[] = ((pay.data ?? []) as any[]).filter(r => scope === "all" || r.sale_channel === "closer" || r.lead_id).map(r => ({ id: r.id, status: String(r.status), at: r.created_at, amountCents: r.amount_cents, currency: r.currency ?? "eur", product: soldProduct(r.mmpay_links?.title ?? "MMpay", r.bump_title)!, city: r.buyer_city ?? null, country: r.buyer_country ?? null, lat: r.buyer_lat ?? null, lng: r.buyer_lng ?? null }));
   return { sales: sales.sort((a, b) => b.at.localeCompare(a.at)), payingNow, monthStartIso: w.startIso, monthEndIso: w.endIso };
 });
 
