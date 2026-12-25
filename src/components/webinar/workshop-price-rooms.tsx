@@ -6,7 +6,7 @@ import { ExternalLink, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PRICE_TEST_DAYS, TEST_PRICES, type TestPrice } from "@/lib/workshop/price-test";
-import { parsePriceRoom } from "@/lib/workshop/segments";
+import { parsePriceRoom, priceReplayUrl } from "@/lib/workshop/segments";
 import { sessionDayMonth } from "@/lib/workshop/session";
 import { adminSavePriceRooms } from "@/lib/workshop/workshop.functions";
 
@@ -42,7 +42,12 @@ export function WorkshopPriceRooms({ rooms, failed, today }: { rooms: Rooms; fai
             <div key={p} className="min-w-0">
               <div className="flex items-baseline justify-between gap-3">
                 <label htmlFor={`ws-room-${p}`} className="text-sm font-medium">{p} €{next && <span className="ml-2 font-normal text-muted-foreground">{next === today ? "hoje" : `próximo: ${sessionDayMonth(next)}`}</span>}</label>
-                {url && <a href={url} target="_blank" rel="noreferrer" aria-label={`Abrir a sala de ${p} €`} className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline">Abrir <ExternalLink className="h-3.5 w-3.5" /></a>}
+                {url && (
+                  <span className="flex shrink-0 items-center gap-4 text-sm">
+                    <a href={url} target="_blank" rel="noreferrer" aria-label={`Abrir a sala de ${p} €`} className="inline-flex items-center gap-1.5 text-primary hover:underline">Sala <ExternalLink className="h-3.5 w-3.5" /></a>
+                    <a href={priceReplayUrl(url)} target="_blank" rel="noreferrer" aria-label={`Abrir a gravação de ${p} €`} className="inline-flex items-center gap-1.5 text-primary hover:underline">Gravação <ExternalLink className="h-3.5 w-3.5" /></a>
+                  </span>
+                )}
               </div>
               <Input id={`ws-room-${p}`} className="mt-1.5" inputMode="url" value={value(p)} onChange={(e) => setEdits((v) => ({ ...v, [p]: e.target.value }))} placeholder="https://www.globalstream.live/w/…" aria-invalid={bad(p)} />
               {bad(p) && <p className="mt-1 text-xs text-destructive">O link tem de ser assim: https://www.globalstream.live/w/nome-da-sala</p>}
