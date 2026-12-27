@@ -2,7 +2,7 @@ import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } 
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeftRight, ShoppingCart, CalendarClock, LayoutGrid, Link2, LogOut, MessageCircle, MessageSquareText, PanelLeftClose, PanelLeftOpen, Radio, Receipt, Send, Users } from "lucide-react";
+import { ArrowLeftRight, ShoppingCart, CalendarClock, LayoutGrid, Link2, LogOut, MessageCircle, MessageSquareText, PackageCheck, PanelLeftClose, PanelLeftOpen, Radio, Receipt, Send, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { commercialSession } from "@/lib/commercial/commercial.functions";
 import { SaleBroadcastListener } from "@/components/admin/sale-broadcast";
@@ -18,7 +18,7 @@ import { WebinarPill } from "@/components/webinar/webinar-month";
  * Acesso separado do Comercial (victor, 16/12/2026): entra quem tem o cargo "Webinar" na Equipa, ou acesso
  * total ao Comercial. Quem entra pelo cargo Webinar vê esta área por inteiro, igual a toda a gente.
  */
-type WebinarSession = { isAdmin?: boolean; isWebinar?: boolean; isTeam?: boolean; isSupport?: boolean };
+type WebinarSession = { isAdmin?: boolean; isWebinar?: boolean; isTeam?: boolean; isSupport?: boolean; isFounder?: boolean };
 // O cargo Webinar vem dentro do token da conta. Quem o recebeu há pouco e já estava com a sessão aberta ainda
 // tem o token antigo: em vez de o mandar sair e voltar a entrar, renova-se o token uma vez e pergunta-se de novo.
 let refreshedAt = 0;
@@ -59,6 +59,8 @@ const ITEMS = [
   },
   { to: "/webinar/recuperacao", label: "Recuperar checkouts", icon: ShoppingCart },
 ] as const;
+/** Só na conta do fundador (victor, 27/12/2026): entregas de Loja pronta e Mentoria individual. */
+const FOUNDER_ITEM = { to: "/webinar/entregas", label: "Entregas", icon: PackageCheck } as const;
 type NavItem = { to: string; label: string; icon: typeof Send; sub?: readonly NavItem[] };
 
 function WebinarLayout() {
@@ -69,8 +71,9 @@ function WebinarLayout() {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: s => s.location.pathname });
   // A ligação ao Comercial só aparece a quem lá entra (equipa, suporte ou acesso total).
-  const ctx = Route.useRouteContext() as { webinarOnly?: boolean; isTeam?: boolean; isSupport?: boolean };
+  const ctx = Route.useRouteContext() as { webinarOnly?: boolean; isTeam?: boolean; isSupport?: boolean; isFounder?: boolean };
   const hasComercial = !ctx.webinarOnly || Boolean(ctx.isTeam) || Boolean(ctx.isSupport);
+  const items: readonly NavItem[] = ctx.isFounder ? [...ITEMS.slice(0, 2), FOUNDER_ITEM, ...ITEMS.slice(2)] : ITEMS;
   async function handleSignOut() {
     if (signingOut) return;
     setSigningOut(true);
@@ -96,7 +99,7 @@ function WebinarLayout() {
       <Link to="/webinar" className="flex items-center gap-3 px-3 py-3"><img src={mmIconGold} alt="MM Club" className="h-9 w-9 shrink-0" /><div className="commercial-nav-label"><p className="text-lg font-semibold">MM Club</p><p className="text-xs text-muted-foreground">Webinar</p></div></Link>
       <nav aria-label="Área webinar" className="commercial-nav mt-4 flex gap-1 md:flex-col">
         <p className="crm-nav-group commercial-nav-label hidden md:block">VENDAS</p>
-        {(ITEMS as readonly NavItem[]).map(({ to, label, icon: Icon, sub }) => <div key={to} className="contents">
+        {items.map(({ to, label, icon: Icon, sub }) => <div key={to} className="contents">
           <Button asChild variant="ghost" className="commercial-nav-item w-full justify-start"><Link to={to} title={label} activeOptions={{ exact: !sub }} activeProps={sub ? {} : { "data-active": true }}><Icon className="shrink-0" /><span className="commercial-nav-label">{label}</span></Link></Button>
           {sub?.map(({ to: subTo, label: subLabel, icon: SubIcon }) => <Button key={subTo} asChild variant="ghost" className="commercial-nav-item w-full justify-start md:pl-8"><Link to={subTo} title={`${label} · ${subLabel}`} activeOptions={{ exact: true }} activeProps={{ "data-active": true }}><SubIcon className="shrink-0" /><span className="commercial-nav-label">{subLabel}</span></Link></Button>)}
         </div>)}
