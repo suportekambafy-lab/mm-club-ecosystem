@@ -1,4 +1,5 @@
 import { normalizeEmail } from "./commercial-scope-rules";
+import { MIN_ACCESS_SALE_CENTS } from "@/lib/mmpay/deposit-rules";
 import { foldName, phoneKey } from "./register-sale-rules";
 
 /**
@@ -99,6 +100,16 @@ export function servicesOf(product: string | null | undefined): DeliveryService[
   return out;
 }
 
+/**
+ * Um sinal (10 €, 30 €…) não é uma compra e não abre uma entrega (victor, 27/12/2026). É a mesma fronteira do
+ * acesso ao MM Club: abaixo de 197 € é sinal, e também o que tem "Sinal" no nome. Uma venda em prestações conta pelo total, não pela primeira.
+ */
+export function isDeposit(sale: DeliverySale): boolean {
+  if (foldName(sale.product).split(" ").includes("sinal")) return true;
+  if (sale.plan && !sale.plan.cycles) return false;
+  return Math.max(sale.grossCents, sale.cents * (sale.plan?.cycles ?? 1)) < MIN_ACCESS_SALE_CENTS;
+}
+
 /** O id de uma entrega que nasce de uma venda é sempre o mesmo, para não se gravar duas vezes. */
 export const deliveryIdOf = (service: DeliveryService, saleKey: string) => `${service}-${saleKey.replace(":", "-")}`;
 
@@ -119,22 +130,26 @@ function fromSale(service: DeliveryService, sale: DeliverySale): DeliveryView {
 }
 
 /**
- * Junta o que está gravado com as vendas. O sinal e o resto da mesma pessoa são uma só entrega; quem volta a
- * comprar depois de a entrega estar concluída tem uma nova.
+ * Junta o que está gravado com as vendas. Várias compras da mesma pessoa são uma só entrega; quem volta a
+ * comprar depois de a entrega estar concluída tem uma nova. Os sinais nunca abrem uma entrega: só somam ao
+ * que já foi pago na entrega dessa pessoa.
  */
 export function mergeDeliveries(saved: (Delivery & { rev: string })[], sales: DeliverySale[]): DeliveryView[] {
   const views: DeliveryView[] = saved.map((d) => ({ ...d, sales: [] }));
-  for (const sale of [...sales].sort((a, b) => a.at.localeCompare(b.at))) {
+  const ordered = [...sales].sort((a, b) => a.at.localeCompare(b.at));
+  for (const sale of [...ordered.filter((s) => !isDeposit(s)), ...ordered.filter(isDeposit)]) {
     const linked = views.filter((v) => v.saleKeys.includes(sale.key));
-    for (const v of linked) if (!v.sales.includes(sale)) v.sales.push(sale);
+    for (const v of linked) v.sales.push(sale);
     for (const service of servicesOf(sale.product)) {
       if (linked.some((v) => v.service === service)) continue;
       const open = views.find((v) => v.service === service && samePerson(v, sale) && (!closedAt(v) || closedAt(v)! >= sale.at));
       if (open) { open.sales.push(sale); open.saleKeys = [...open.saleKeys, sale.key]; }
-      else views.push(fromSale(service, sale));
+      else if (!isDeposit(sale)) views.push(fromSale(service, sale));
     }
   }
-  return views.filter((v) => !v.dismissedAt);
+  // Entregas gravadas quando os sinais ainda entravam sozinhos: saem, a não ser que já haja uma compra a sério.
+  const onlyDeposit = (v: DeliveryView) => v.sales.length > 0 && v.sales.every(isDeposit) && v.sales.some((s) => v.id === deliveryIdOf(v.service, s.key));
+  return views.filter((v) => !v.dismissedAt && !onlyDeposit(v));
 }
 
 export type DeliveryColumn = "por_comecar" | StorePhase | "a_decorrer" | "concluida";
