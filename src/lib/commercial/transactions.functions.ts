@@ -37,28 +37,46 @@ async function closedLeadPayments(db: any): Promise<Set<string>> {
   }
 }
 
-export const listCommercialTransactions = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+/** O Supabase devolve no máximo 1000 linhas por pedido: com `all` lê as páginas todas, senão só a primeira. */
+async function readPages(all: boolean, page: (from: number, to: number) => PromiseLike<{ data: any[] | null; error: unknown }>): Promise<{ data: any[]; error: unknown }> {
+  const data: any[] = [];
+  for (let from = 0; ; from += 1000) {
+    const res = await page(from, from + 999);
+    if (res.error) return { data: [], error: res.error };
+    data.push(...(res.data ?? []));
+    if (!all || (res.data ?? []).length < 1000) return { data, error: null };
+  }
+}
+
+/** Ecrã: as 1000 mais recentes de cada tipo. Exportar (`all`): todas. */
+export const listCommercialTransactions = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ all: z.boolean().default(false) }).parse(d ?? {}))
+  .handler(async ({ context, data: { all } }) => {
   await assertWebinarAccess(context);
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const [mm, charges, billing] = await Promise.all([
     (async () => {
       const base = "id, amount_cents, currency, status, created_at, paid_at, name, email, phone, payment_method, sale_channel, seller_id, lead_id, stripe_session_id, bump_title, mmpay_links(title, code)";
-      const q = (cols: string) => db.from("mmpay_payments").select(cols).order("created_at", { ascending: false }).limit(1000);
+      const q = (cols: string) => readPages(all, (from, to) => db.from("mmpay_payments").select(cols).order("created_at", { ascending: false }).order("id").range(from, to) as any);
       // Tenta com as colunas mais recentes (motivo da falha, cidade) e cai para as antigas se a base ainda não as tiver.
       const full: any = await q(`${base}, buyer_city, buyer_country, failure_code, failure_reason`);
       if (!full.error) return full;
       const withGeo: any = await q(`${base}, buyer_city, buyer_country`);
       return withGeo.error ? ((await q(base)) as any) : withGeo;
     })(),
-    db.from("mmpay_subscription_charges").select("id, amount_cents, status, created_at, finished_at, cycle_number, subscription_id, mmpay_subscriptions(id, customer_name, customer_email, customer_phone, product_title, total_cycles, viva_initial_order_code)").gt("cycle_number", 1).order("created_at", { ascending: false }).limit(1000),
-    db.from("billing_payments").select("id, amount_cents, currency, status, created_at, paid_at, method, gateway, user_id").order("created_at", { ascending: false }).limit(1000),
+    readPages(all, (from, to) => db.from("mmpay_subscription_charges").select("id, amount_cents, status, created_at, finished_at, cycle_number, subscription_id, mmpay_subscriptions(id, customer_name, customer_email, customer_phone, product_title, total_cycles, viva_initial_order_code)").gt("cycle_number", 1).order("created_at", { ascending: false }).order("id").range(from, to)),
+    readPages(all, (from, to) => db.from("billing_payments").select("id, amount_cents, currency, status, created_at, paid_at, method, gateway, user_id").order("created_at", { ascending: false }).order("id").range(from, to)),
   ]);
   if (mm.error || charges.error || billing.error) throw new Error("Não foi possível carregar as transações.");
   const sellerIds = ((mm.data ?? []) as any[]).map(r => r.seller_id).filter(Boolean) as string[];
   const userIds = [...new Set([...(billing.data ?? []).map(b => b.user_id), ...sellerIds])];
-  const { data: profiles } = userIds.length ? await db.from("profiles").select("id, display_name").in("id", userIds) : { data: [] };
-  const nameOf = (id: string | null) => (id ? profiles?.find(p => p.id === id)?.display_name ?? null : null);
-  const { data: customers } = userIds.length ? await db.from("billing_customers").select("user_id, email").in("user_id", userIds) : { data: [] };
+  const profiles: { id: string; display_name: string | null }[] = [], customers: { user_id: string; email: string | null }[] = [];
+  for (let i = 0; i < userIds.length; i += 150) {
+    const chunk = userIds.slice(i, i + 150);
+    const [p, c] = await Promise.all([db.from("profiles").select("id, display_name").in("id", chunk), db.from("billing_customers").select("user_id, email").in("user_id", chunk)]);
+    profiles.push(...(p.data ?? [])); customers.push(...(c.data ?? []));
+  }
+  const nameOf = (id: string | null) => (id ? profiles.find(p => p.id === id)?.display_name ?? null : null);
   // De quem é cada venda, com as mesmas regras do faturamento e das comissões do Comercial.
   const { isCommercialPayment } = await import("./commercial-scope-rules");
   const { resolveSubscriptionOwners } = await import("./installment-commissions.server");
@@ -70,12 +88,12 @@ export const listCommercialTransactions = createServerFn({ method: "GET" }).midd
   const rows: CommercialTransaction[] = [
     ...((mm.data ?? []) as any[]).map(r => ({ id: `mmpay:${r.id}`, source: "MMpay" as const, amountCents: r.amount_cents, currency: r.currency, status: r.status, date: r.paid_at ?? r.created_at, buyer: r.name, email: r.email, method: r.payment_method, product: soldProduct(r.mmpay_links?.title, r.bump_title), phone: r.phone ?? null, country: r.buyer_country ?? null, city: r.buyer_city ?? null, createdAt: r.created_at, paidAt: r.paid_at ?? null, channel: r.sale_channel ?? null, seller: nameOf(r.seller_id), reference: r.stripe_session_id ?? null, linkCode: r.mmpay_links?.code ?? null, installment: null, leadId: null, leadStatus: null, commercial: isCommercialPayment(r, closedLeads.has(r.id)), ...mmpayFailure(r) })),
     ...(charges.data ?? []).map((r: any) => ({ id: `charge:${r.id}`, source: "Prestação MMpay" as const, amountCents: r.amount_cents, currency: "EUR", status: r.status, date: r.finished_at ?? r.created_at, buyer: r.mmpay_subscriptions?.customer_name ?? null, email: r.mmpay_subscriptions?.customer_email ?? null, method: null, product: `${r.mmpay_subscriptions?.product_title ?? "Assinatura"} · prestação ${r.cycle_number}`, phone: r.mmpay_subscriptions?.customer_phone ?? null, country: null, city: null, createdAt: r.created_at, paidAt: r.finished_at ?? null, channel: null, seller: null, reference: r.mmpay_subscriptions?.viva_initial_order_code ?? null, linkCode: null, installment: `${r.cycle_number}${r.mmpay_subscriptions?.total_cycles ? ` de ${r.mmpay_subscriptions.total_cycles}` : ""}`, leadId: null, leadStatus: null, commercial: owners.get(r.subscription_id)?.commercial ?? false, failureReason: null, failureCode: null })),
-    ...(billing.data ?? []).map(r => ({ id: `billing:${r.id}`, source: "Assinatura" as const, amountCents: r.amount_cents, currency: r.currency, status: String(r.status), date: r.paid_at ?? r.created_at, buyer: nameOf(r.user_id), email: customers?.find(c => c.user_id === r.user_id)?.email ?? null, method: r.method ?? r.gateway, product: null, phone: null, country: null, city: null, createdAt: r.created_at, paidAt: r.paid_at ?? null, channel: null, seller: null, reference: null, linkCode: null, installment: null, leadId: null, leadStatus: null, commercial: false, failureReason: null, failureCode: null })),
+    ...(billing.data ?? []).map(r => ({ id: `billing:${r.id}`, source: "Assinatura" as const, amountCents: r.amount_cents, currency: r.currency, status: String(r.status), date: r.paid_at ?? r.created_at, buyer: nameOf(r.user_id), email: customers.find(c => c.user_id === r.user_id)?.email ?? null, method: r.method ?? r.gateway, product: null, phone: null, country: null, city: null, createdAt: r.created_at, paidAt: r.paid_at ?? null, channel: null, seller: null, reference: null, linkCode: null, installment: null, leadId: null, leadStatus: null, commercial: false, failureReason: null, failureCode: null })),
   ];
   // Liga cada transação ao lead com o mesmo email (prefere o lead completo).
-  const { data: leads } = await db.from("leads").select("id, email, status").not("email", "is", null).limit(10000);
+  const { data: leads } = await readPages(true, (from, to) => db.from("leads").select("id, email, status").not("email", "is", null).order("id").range(from, to));
   const byEmail = new Map<string, { id: string; status: string }>();
-  for (const l of (leads ?? []) as { id: string; email: string | null; status: string }[]) {
+  for (const l of leads as { id: string; email: string | null; status: string }[]) {
     const e = (l.email ?? "").trim().toLowerCase();
     if (e && (!byEmail.has(e) || byEmail.get(e)!.status === "incompleto")) byEmail.set(e, { id: l.id, status: l.status });
   }

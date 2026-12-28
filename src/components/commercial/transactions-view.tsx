@@ -4,21 +4,18 @@ import { useMemo, useState } from "react";
 import { listCommercialTransactions, type CommercialTransaction } from "@/lib/commercial/transactions.functions";
 import { countryFlag, countryFromPhone, findCountry } from "@/lib/mmpay/countries";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { AlertCircle, Copy, Mail, MessageCircle, Phone } from "lucide-react";
+import { AlertCircle, Copy, Download, Loader2, Mail, MessageCircle, Phone } from "lucide-react";
 import { klarnaCountryNote } from "@/lib/mmpay/klarna-failure";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { STAGE_LABEL } from "@/lib/commercial/pipeline-rules";
+import { TX_LEAD_STATUS as LEAD_STATUS, TX_STATUS as STATUS, filterTransactions, transactionsCsv, type AreaFilter, type PayFilter } from "@/lib/commercial/transactions-export";
+import { lisbonDay } from "@/lib/commercial/period-range";
 
 export const txOptions = queryOptions({ queryKey: ["commercial-transactions"], queryFn: () => listCommercialTransactions(), refetchInterval: 30_000 });
-const STATUS: Record<string, string> = { paid: "Pago", pending: "Pendente", failed: "Falhou", expired: "Expirado", canceled: "Cancelado", cancelled: "Cancelado", refunded: "Reembolsado", partially_refunded: "Reemb. parcial", chargeback: "Chargeback", authorized: "Autorizado", processing: "Em processamento" };
-const LEAD_STATUS: Record<string, string> = { ...STAGE_LABEL, incompleto: "Incompleto" };
-type AreaFilter = "all" | "comercial" | "webinar";
 const AREA_FILTERS: [AreaFilter, string][] = [["all", "Todas as vendas"], ["comercial", "Comercial"], ["webinar", "Webinar"]];
-type PayFilter = "all" | "paid" | "unpaid";
 const PAY_FILTERS: [PayFilter, string][] = [["all", "Todas"], ["paid", "Pagas"], ["unpaid", "Não pagas"]];
 
 /**
@@ -33,15 +30,33 @@ export function TransactionsView({ embedded }: { embedded?: boolean }) {
   const [area, setArea] = useState<AreaFilter>("all");
   const [onlyLeads, setOnlyLeads] = useState(false);
   const [open, setOpen] = useState<CommercialTransaction | null>(null);
-  const rows = useMemo(() => data.filter(r => (area === "all" || r.commercial === (area === "comercial")) && (status === "all" || r.status === status) && (pay === "all" || (r.status === "paid") === (pay === "paid")) && (!onlyLeads || r.leadId) && `${r.buyer ?? ""} ${r.email ?? ""} ${r.phone ?? ""} ${r.product ?? ""}`.toLowerCase().includes(q.toLowerCase())), [data, q, status, pay, onlyLeads, area]);
+  const [exporting, setExporting] = useState(false);
+  const filters = useMemo(() => ({ q, status, pay, area, onlyLeads }), [q, status, pay, area, onlyLeads]);
+  const rows = useMemo(() => filterTransactions(data, filters), [data, filters]);
   const paid = rows.filter(r => r.status === "paid").reduce((s, r) => s + r.amountCents, 0);
+  /** Vai buscar todas as transações (o ecrã só tem as mais recentes) e exporta as que passam nos filtros. */
+  async function exportExcel() {
+    setExporting(true);
+    try {
+      const list = filterTransactions(await listCommercialTransactions({ data: { all: true } }), filters);
+      if (!list.length) { toast.error("Não há transações para exportar com estes filtros"); return; }
+      const url = URL.createObjectURL(new Blob([transactionsCsv(list)], { type: "text/csv;charset=utf-8" }));
+      const a = document.createElement("a"); a.href = url; a.download = `transacoes-mm-club-${lisbonDay(new Date())}.csv`; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      toast.success(list.length === 1 ? "1 transação exportada" : `${list.length} transações exportadas`);
+    } catch { toast.error("Não foi possível exportar. Tenta outra vez."); }
+    finally { setExporting(false); }
+  }
   const fmt = (c: number, cur = "EUR") => new Intl.NumberFormat("pt-PT", { style: "currency", currency: cur }).format(c / 100);
   return <div className={embedded ? "" : "commercial-enter"}>
     {!embedded && <>
       <h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Transações</h1>
       <p className="mt-1 text-sm text-muted-foreground">Todos os pagamentos e tentativas de pagamento, para confirmares se uma venda aconteceu.</p>
     </>}
-    <p className="mt-2 text-sm text-muted-foreground">{rows.length} transações · {fmt(paid)} pagos</p>
+    <div className="mt-2 flex items-center justify-between gap-3">
+      <p className="text-sm text-muted-foreground">{rows.length} transações · {fmt(paid)} pagos</p>
+      <Button type="button" variant="outline" size="sm" disabled={exporting || !rows.length} onClick={() => void exportExcel()}>{exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{exporting ? "A exportar…" : "Exportar Excel"}</Button>
+    </div>
     <div className="my-6 flex flex-wrap items-center gap-3">
       <div role="tablist" aria-label="De onde é a venda" className="flex items-center gap-0.5 rounded-xl border border-border bg-card p-1">
         {AREA_FILTERS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={area === k} onClick={() => setArea(k)} className={cn("whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-colors", area === k ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground")}>{l}</button>)}
