@@ -8,6 +8,7 @@ import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
 import { TransactionsView } from "@/components/commercial/transactions-view";
 import { RemoveDepositAccessButton } from "@/components/commercial/remove-deposit-access-button";
 import { ResendAccessButton } from "@/components/commercial/resend-access-button";
+import { SaleScopeButton } from "@/components/webinar/sale-scope-button";
 import { ChangeEmailButton } from "@/components/commercial/change-email-button";
 import { cn } from "@/lib/utils";
 import { matchesSaleSearch } from "@/lib/commercial/sale-search";
@@ -54,12 +55,12 @@ function WebinarSalesPage() {
       {period === "custom" && <div className="mb-3 flex items-center gap-2 text-xs"><input type="date" aria-label="Desde" value={from} onChange={e => setFrom(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2" />até<input type="date" aria-label="Até" value={to} onChange={e => setTo(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2" /></div>}
       <p className="mb-2 text-xs text-muted-foreground">{q.data ? `${list.length} ${list.length === 1 ? "venda" : "vendas"} · ${formatSaleAmount(total)} · ${periodLabel(period, from, to)}` : q.isError ? "Não foi possível carregar." : range ? "A carregar…" : "Escolhe as datas."}</p>
       <ul>
-        {shown.map(x => <li key={`${x.kind}:${x.id}`} className="grid grid-cols-[minmax(0,1.4fr)_auto_auto_auto] sm:grid-cols-[minmax(0,1.4fr)_auto_minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-border/60 py-2.5 text-sm last:border-0">
+        {shown.map(x => <li key={`${x.kind}:${x.id}`} className="grid grid-cols-[minmax(0,1.4fr)_auto_auto] sm:grid-cols-[minmax(0,1.4fr)_auto_minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-border/60 py-2.5 text-sm last:border-0">
           <span className="min-w-0"><span className="block truncate font-medium">{x.buyer || x.email || "Cliente"}</span><span className="block truncate text-xs text-muted-foreground">{shortDay(lisbonDay(new Date(x.at)))} · {x.commercial ? "Comercial" : `Webinar · ${ORIGIN_LABEL[x.origin]}`}</span></span>
           <PhoneCell phone={x.phone} className="text-xs" />
           <span className="hidden truncate text-xs text-muted-foreground sm:block">{x.product ?? "Fecho à mão"}</span>
           <span className="text-right font-semibold tabular-nums">{formatSaleAmount(x.cents)}</span>
-          <span className="flex items-center gap-1.5">{x.email && <ChangeEmailButton target={x} />}<ResendAccessButton sale={x} /><RemoveDepositAccessButton sale={x} /></span>
+          <span className="col-span-full flex flex-wrap items-center justify-end gap-1.5 sm:col-span-1"><SaleScopeButton sale={x} />{x.email && <ChangeEmailButton target={x} />}<ResendAccessButton sale={x} /><RemoveDepositAccessButton sale={x} /></span>
         </li>)}
         {q.data && !list.length && <li className="py-6 text-center text-sm text-muted-foreground">{needle.trim() ? "Nenhuma venda encontrada neste período." : "Sem vendas neste período."}</li>}
       </ul>
