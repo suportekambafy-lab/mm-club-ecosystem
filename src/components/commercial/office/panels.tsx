@@ -661,9 +661,7 @@ export function CallPanel({
                 ✋
               </b>
             )}
-            {p.id !== meId && linked && !linked(p.id) && (
-              <em className="of-linking">A ligar a voz…</em>
-            )}
+            {p.id !== meId && linked && !linked(p.id) && <em className="of-linking">A ligar…</em>}
           </div>
         ))}
       </div>
