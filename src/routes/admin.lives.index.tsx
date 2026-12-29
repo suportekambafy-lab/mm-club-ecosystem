@@ -102,6 +102,8 @@ function AdminLives() {
   const [uploadingSpeaker, setUploadingSpeaker] = useState(false);
   const [guestPhotoUrl, setGuestPhotoUrl] = useState("");
   const [uploadingGuestPhoto, setUploadingGuestPhoto] = useState(false);
+  // Quase todas as lives são do Victor: por defeito a capa usa as fotos dele.
+  const [hostIsMe, setHostIsMe] = useState(true);
   const [previewCover, setPreviewCover] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -180,6 +182,7 @@ function AdminLives() {
           starts_at: schedule && startsAt ? new Date(startsAt).toISOString() : undefined,
           speaker_image_url: speakerUrl || undefined,
           guest_image_url: guestPhotoUrl || undefined,
+          use_host_photos: hostIsMe,
         },
       });
       setPreviewCover(r.cover_url);
@@ -212,6 +215,7 @@ function AdminLives() {
         cover_url: coverUrl || undefined,
         speaker_image_url: speakerUrl || undefined,
         guest_image_url: guestPhotoUrl || undefined,
+        use_host_photos: hostIsMe,
       };
       const res = await create({ data: payload });
       setIngest({ id: res.id, url: res.rtmps.url, key: res.rtmps.streamKey });
@@ -224,6 +228,7 @@ function AdminLives() {
       setCoverUrl("");
       setSpeakerUrl("");
       setGuestPhotoUrl("");
+      setHostIsMe(true);
       setPreviewCover(null);
       if (fileRef.current) fileRef.current.value = "";
       if (speakerFileRef.current) speakerFileRef.current.value = "";
@@ -571,6 +576,20 @@ function AdminLives() {
           </div>
         </div>
 
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3">
+          <input
+            type="checkbox"
+            checked={hostIsMe}
+            onChange={(e) => setHostIsMe(e.target.checked)}
+            className="mt-0.5 h-4 w-4 accent-primary"
+          />
+          <span className="text-xs text-muted-foreground">
+            <span className="block text-sm text-foreground">A live é do Victor</span>
+            A capa usa uma das fotos do Victor, com um fundo criado por IA para o tema. Desliga se for outra pessoa a
+            apresentar.
+          </span>
+        </label>
+
         <div className="flex flex-col gap-1.5">
           <label className="text-xs uppercase tracking-widest text-muted-foreground">
             Foto do palestrante (opcional)
@@ -588,7 +607,9 @@ function AdminLives() {
                 <p className="truncate">Foto do palestrante carregada. A IA vai criar a capa com esta pessoa.</p>
               ) : (
                 <p>
-                  Envia uma foto do palestrante (retrato nítido) e a IA cria a capa MM Club com ele/ela em destaque.
+                  {hostIsMe
+                    ? "Não precisas de enviar nada. Se enviares uma foto, a capa usa essa em vez das fotos do Victor."
+                    : "Envia uma foto do palestrante (retrato nítido) e a IA cria a capa MM Club com ele/ela em destaque."}
                 </p>
               )}
             </div>
@@ -1103,7 +1124,7 @@ function EditLiveButton({ row, onSaved }: { row: LiveRow; onSaved: () => void })
         toast.loading("A gerar nova capa com o novo título…", { id: `cover-${row.id}` });
         try {
           const cov = (await regenCover({
-            data: { id: row.id, speaker_image_url: speakerUrl || undefined },
+            data: { id: row.id, speaker_image_url: speakerUrl || undefined, use_host_photos: !speakerUrl },
           })) as { cover_url?: string };
           if (cov?.cover_url) setCoverUrl(cov.cover_url);
           toast.success("Capa atualizada.", { id: `cover-${row.id}` });
@@ -1257,7 +1278,7 @@ function EditLiveButton({ row, onSaved }: { row: LiveRow; onSaved: () => void })
                   onClick={() => setAiOpen(true)}
                   className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-primary/50 bg-primary/5 px-3 py-2.5 text-xs font-medium text-primary hover:bg-primary/10"
                 >
-                  <Sparkles className="h-3.5 w-3.5" /> Gerar nova capa com IA (com a tua foto)
+                  <Sparkles className="h-3.5 w-3.5" /> Gerar nova capa com IA (com as fotos do Victor)
                 </button>
               )}
               {timeChanged && row.status === "scheduled" ? (
@@ -1393,7 +1414,13 @@ function AiCoverPanel({
   title: string;
   startsAt: string;
   generate: (args: {
-    data: { title: string; starts_at?: string; speaker_image_url?: string; guest_image_url?: string };
+    data: {
+      title: string;
+      starts_at?: string;
+      speaker_image_url?: string;
+      guest_image_url?: string;
+      use_host_photos?: boolean;
+    };
   }) => Promise<{ cover_url: string }>;
   onUse: (url: string) => void;
   onClose: () => void;
@@ -1416,7 +1443,6 @@ function AiCoverPanel({
       const url = (data as { avatar_url?: string | null } | null)?.avatar_url ?? null;
       if (alive && url && /^https?:\/\//.test(url)) {
         setProfilePhoto(url);
-        setSpeakerUrl((cur) => cur || url);
       }
     })().catch(() => {});
     return () => {
@@ -1440,10 +1466,6 @@ function AiCoverPanel({
 
   async function run() {
     setErr(null);
-    if (!speakerUrl) {
-      setErr("Escolhe primeiro a foto que vai aparecer na capa.");
-      return;
-    }
     if (title.trim().length < 3) {
       setErr("O título tem de ter pelo menos 3 letras.");
       return;
@@ -1455,7 +1477,8 @@ function AiCoverPanel({
         data: {
           title: title.trim(),
           starts_at: startsAt ? new Date(startsAt).toISOString() : undefined,
-          speaker_image_url: speakerUrl,
+          speaker_image_url: speakerUrl || undefined,
+          use_host_photos: !speakerUrl,
           guest_image_url: guestUrl || undefined,
         },
       });
@@ -1522,7 +1545,7 @@ function AiCoverPanel({
         <div>
           <p className="text-sm font-medium">Nova capa com IA</p>
           <p className="text-[11px] text-muted-foreground">
-            Usa um retrato nítido, de frente. A IA mantém a cara e cria a capa MM Club.
+            Sem foto carregada, a capa usa uma das fotos do Victor. Se a live for de outra pessoa, carrega a foto dela.
           </p>
         </div>
         <button type="button" onClick={onClose} className="text-[11px] text-muted-foreground underline">
@@ -1540,7 +1563,7 @@ function AiCoverPanel({
       <button
         type="button"
         onClick={() => void run()}
-        disabled={busy || uploading !== null || !speakerUrl}
+        disabled={busy || uploading !== null}
         className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-medium text-primary-foreground disabled:opacity-60"
       >
         {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}

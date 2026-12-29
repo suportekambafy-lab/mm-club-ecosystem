@@ -452,6 +452,8 @@ export const adminCreateLive = createServerFn({ method: "POST" })
           .url()
           .optional()
           .or(z.literal("").transform(() => undefined)),
+        // A live é do Victor: capa com as fotos dele.
+        use_host_photos: z.boolean().optional(),
         // Test sessions stay hidden from members and never trigger emails/notifications.
         is_test: z.boolean().optional(),
       })
@@ -504,6 +506,7 @@ export const adminCreateLive = createServerFn({ method: "POST" })
             supabaseAdmin,
             speakerImageUrl: data.speaker_image_url,
             guestImageUrl: data.guest_image_url,
+            useHostPhotos: data.use_host_photos,
           });
         } catch (e) {
           console.error("[lives] AI cover generation failed, using fallback", e);
@@ -811,6 +814,8 @@ export const adminRegenerateLiveCover = createServerFn({ method: "POST" })
           .url()
           .optional()
           .or(z.literal("").transform(() => undefined)),
+        // A live é do Victor: capa com as fotos dele.
+        use_host_photos: z.boolean().optional(),
       })
       .parse(i),
   )
@@ -833,6 +838,7 @@ export const adminRegenerateLiveCover = createServerFn({ method: "POST" })
       supabaseAdmin,
       speakerImageUrl: data.speaker_image_url,
       guestImageUrl: data.guest_image_url,
+      useHostPhotos: data.use_host_photos,
     });
     await supabaseAdmin.from("lives").update({ cover_url: url }).eq("id", data.id);
     return { ok: true as const, cover_url: url };
@@ -856,6 +862,8 @@ export const adminPreviewLiveCover = createServerFn({ method: "POST" })
           .url()
           .optional()
           .or(z.literal("").transform(() => undefined)),
+        // A live é do Victor: capa com as fotos dele.
+        use_host_photos: z.boolean().optional(),
       })
       .parse(i),
   )
@@ -870,6 +878,7 @@ export const adminPreviewLiveCover = createServerFn({ method: "POST" })
       supabaseAdmin,
       speakerImageUrl: data.speaker_image_url,
       guestImageUrl: data.guest_image_url,
+      useHostPhotos: data.use_host_photos,
       pathPrefix: "lives-covers/previews",
     });
     return { ok: true as const, cover_url: url };

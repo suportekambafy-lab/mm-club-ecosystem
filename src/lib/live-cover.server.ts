@@ -18,6 +18,7 @@ type SupabaseAdminLike = {
 };
 
 async function toDataUrl(url: string, label: string): Promise<string> {
+  if (url.startsWith("data:")) return url;
   const imgRes = await fetch(url);
   if (!imgRes.ok) throw new Error(`Falha ao carregar ${label} (${imgRes.status}).`);
   const buf = new Uint8Array(await imgRes.arrayBuffer());
@@ -33,6 +34,7 @@ export async function generateAndStoreLiveCover({
   speakerImageUrl,
   guestImageUrl,
   pathPrefix,
+  useHostPhotos,
 }: {
   liveId: string;
   title: string;
@@ -41,9 +43,25 @@ export async function generateAndStoreLiveCover({
   speakerImageUrl?: string;
   guestImageUrl?: string;
   pathPrefix?: string;
+  /** A live é do Victor: usa as fotos dele (a não ser que venha outra foto do palestrante). */
+  useHostPhotos?: boolean;
 }): Promise<string> {
   const apiKey = process.env.LOVABLE_API_KEY;
   if (!apiKey) throw new Error("LOVABLE_API_KEY não configurada para gerar capas.");
+
+  const hostMode = Boolean(useHostPhotos) && !speakerImageUrl;
+  if (hostMode && !guestImageUrl) {
+    const { buildHostBackgroundPrompt, composeHostCover } = await import("@/lib/live-host-cover.server");
+    let background: Uint8Array | null = null;
+    try {
+      background = decodeBase64(await generateFromPrompt(apiKey, buildHostBackgroundPrompt(title)));
+    } catch (e) {
+      // Sem IA (ex.: conta sem saldo) a capa sai na mesma, com o fundo de reserva.
+      console.error("[lives] AI background failed, using the default one", e);
+    }
+    return storeCover(supabaseAdmin, await composeHostCover(background), "jpg", `${pathPrefix ?? "lives-covers"}/${liveId}`);
+  }
+  if (hostMode) speakerImageUrl = (await import("@/lib/live-host-cover.server")).HOST_PORTRAIT;
 
   const people = [speakerImageUrl, guestImageUrl].filter(Boolean) as string[];
   const prompt = buildLiveCoverPrompt(title, startsAt, people.length);
@@ -83,31 +101,43 @@ export async function generateAndStoreLiveCover({
     const json = (await res.json()) as { data?: Array<{ b64_json?: string }> };
     b64 = json.data?.[0]?.b64_json;
   } else {
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/images/generations", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "openai/gpt-image-2",
-        prompt,
-        size: "1536x1024",
-        quality: "high",
-        n: 1,
-      }),
-    });
-    if (!res.ok) {
-      const text = await res.text().catch(() => "");
-      throw new Error(`Falha ao gerar capa (${res.status}): ${text.slice(0, 220)}`);
-    }
-    const json = (await res.json()) as { data?: Array<{ b64_json?: string }> };
-    b64 = json.data?.[0]?.b64_json;
+    b64 = await generateFromPrompt(apiKey, prompt);
   }
 
   if (!b64) throw new Error("A IA não devolveu imagem para a capa.");
 
-  const bytes = Uint8Array.from(Buffer.from(b64, "base64"));
-  const path = `${pathPrefix ?? "lives-covers"}/${liveId}/ai-cover-${Date.now()}.png`;
+  return storeCover(supabaseAdmin, decodeBase64(b64), "png", `${pathPrefix ?? "lives-covers"}/${liveId}`);
+}
+
+function decodeBase64(b64: string): Uint8Array {
+  return Uint8Array.from(Buffer.from(b64, "base64"));
+}
+
+async function generateFromPrompt(apiKey: string, prompt: string): Promise<string> {
+  const res = await fetch("https://ai.gateway.lovable.dev/v1/images/generations", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ model: "openai/gpt-image-2", prompt, size: "1536x1024", quality: "high", n: 1 }),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`Falha ao gerar capa (${res.status}): ${text.slice(0, 220)}`);
+  }
+  const json = (await res.json()) as { data?: Array<{ b64_json?: string }> };
+  const b64 = json.data?.[0]?.b64_json;
+  if (!b64) throw new Error("A IA não devolveu imagem para a capa.");
+  return b64;
+}
+
+async function storeCover(
+  supabaseAdmin: SupabaseAdminLike,
+  bytes: Uint8Array,
+  ext: "png" | "jpg",
+  folder: string,
+): Promise<string> {
+  const path = `${folder}/ai-cover-${Date.now()}.${ext}`;
   const upload = await supabaseAdmin.storage.from(LIVE_COVER_BUCKET).upload(path, bytes, {
-    contentType: "image/png",
+    contentType: ext === "png" ? "image/png" : "image/jpeg",
     cacheControl: "31536000",
     upsert: false,
   });
