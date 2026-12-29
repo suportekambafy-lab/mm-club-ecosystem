@@ -30,6 +30,7 @@ import {
   AV_W,
   avatarSprite,
   LOGOS,
+  ROBOT_LOGO,
   bellSprite,
   chairBack,
   doorSprite,
@@ -926,6 +927,14 @@ export class OfficeEngine {
           if (p.dir === "left") g.scale(-1, 1);
           if (p.status === "ausente") g.globalAlpha = 0.6;
           g.drawImage(this.sprite(p, m), -AV_W / 2 + 0.5, 0, AV_W, AV_H);
+          if (p.id === HELPER.id && p.dir === "down" && this.logo.naturalWidth) {
+            // O símbolo verdadeiro ao peito, a acompanhar o balanço do andar.
+            const { x: lx, y: ly, size } = ROBOT_LOGO,
+              bob = p.seat ? 2 : m.moving && [1, 0, 2, 0][Math.floor(m.walked * 9) % 4] ? -1 : 0;
+            g.imageSmoothingEnabled = true;
+            g.drawImage(this.logo, -AV_W / 2 + 0.5 + lx, ly + bob, size, size);
+            g.imageSmoothingEnabled = false;
+          }
           g.restore();
         },
       });

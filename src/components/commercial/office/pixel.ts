@@ -1227,13 +1227,18 @@ export function avatarSprite(
   return img;
 }
 
-/** O assistente: um robô, para ninguém o confundir com um colega. */
+/** Onde fica o símbolo MM no peito do robô, a contar do canto do desenho. */
+export const ROBOT_LOGO = { x: 7, y: 19.6, size: 7 };
+
+/** O assistente: um robô dourado, para ninguém o confundir com um colega. */
 export function robotSprite(facing: Facing, frame: number, sitting: boolean): HTMLCanvasElement {
   const [img, g] = makeCanvas(AV_W, AV_H),
     r = pen(g);
   g.translate(2, 6);
-  const body = "#f3f6f9",
-    dark = "#c2ccd8",
+  const body = "#e3b85c",
+    dark = "#b07f2e",
+    light = "#f8e09a",
+    trim = "#fff3cf",
     navy = "#0b2a45",
     eye = "#7fe6ff",
     side = facing === "right",
@@ -1244,14 +1249,14 @@ export function robotSprite(facing: Facing, frame: number, sitting: boolean): HT
   else if (side) {
     const a = frame === 1 ? 2 : frame === 2 ? -2 : 0;
     r(6 - a, 19, 3, 3, dark);
-    r(6 - a, 22, 4, 2, GOLD);
+    r(6 - a, 22, 4, 2, trim);
     r(6 + a, 19, 3, 3, body);
-    r(6 + a, 22, 4, 2, GOLD);
+    r(6 + a, 22, 4, 2, trim);
   } else {
     r(5, 19, 3, frame === 1 ? 2 : 4, dark);
-    r(5, frame === 1 ? 21 : 22, 3, 2, GOLD);
+    r(5, frame === 1 ? 21 : 22, 3, 2, trim);
     r(9, 19, 3, frame === 2 ? 2 : 4, dark);
-    r(9, frame === 2 ? 21 : 22, 3, 2, GOLD);
+    r(9, frame === 2 ? 21 : 22, 3, 2, trim);
   }
   // Corpo
   r(side ? 5 : 4, b, side ? 7 : 9, 7, body);
@@ -1261,25 +1266,28 @@ export function robotSprite(facing: Facing, frame: number, sitting: boolean): HT
     r(2, b + 1, 2, frame === 1 ? 4 : 5, dark);
     r(13, b + 1, 2, frame === 2 ? 4 : 5, dark);
     if (facing === "down") {
-      r(6, b + 2, 5, 3, navy);
-      r(7, b + 3, 3, 1, GOLD);
+      // Placa azul, onde o motor desenha o símbolo verdadeiro.
+      r(4, b, 9, 7, navy);
+      r(4, b, 9, 1, dark);
     } else r(6, b + 1, 5, 3, dark);
   }
   // Cabeça, com antena e visor
   r(8, h - 4, 1, 4, dark);
-  r(7, h - 6, 3, 3, GOLD);
+  r(7, h - 6, 3, 3, trim);
   r(3, h + 1, 11, 9, body);
   r(4, h, 9, 11, body);
   r(4, h + 10, 9, 1, dark);
+  r(5, h, 6, 1, light);
+  r(4, h + 1, 2, 1, light);
   if (facing === "down") {
-    r(2, h + 4, 1, 4, GOLD);
-    r(14, h + 4, 1, 4, GOLD);
+    r(2, h + 4, 1, 4, trim);
+    r(14, h + 4, 1, 4, trim);
     r(4, h + 3, 9, 6, navy);
     r(5, h + 4, 2, 3, eye);
     r(10, h + 4, 2, 3, eye);
     r(7, h + 7, 3, 1, eye);
   } else if (side) {
-    r(5, h + 4, 2, 4, GOLD);
+    r(5, h + 4, 2, 4, trim);
     r(9, h + 3, 5, 6, navy);
     r(11, h + 4, 2, 3, eye);
   } else r(5, h + 3, 7, 5, dark);
