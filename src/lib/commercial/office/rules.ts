@@ -1,24 +1,18 @@
 import { activeGoalTier, goalTiers } from "../goal-rules";
 import { zoneAt } from "./map";
 
-export const NEAR_TILES = 7;
+export const FULL_VOLUME_TILES = 3;
+export const HEARING_TILES = 7;
 type At = { x: number; y: number };
-/** Está comigo: na mesma sala, ou por perto numa zona aberta. Na sala de foco ninguém está com ninguém. */
-export function isWithMe(me: At, other: At): boolean {
+/** Volume com que ouço outra pessoa (0 a 1): igual dentro da mesma sala, por distância nas zonas abertas. */
+export function hearingVolume(me: At, other: At): number {
   const a = zoneAt(me.x, me.y),
     b = zoneAt(other.x, other.y);
-  if (a.voice === "silencio" || b.voice === "silencio") return false;
-  if (a.voice === "sala" || b.voice === "sala") return a.id === b.id;
-  return Math.hypot(me.x - other.x, me.y - other.y) <= NEAR_TILES;
-}
-
-/** Aceita o link do Google Meet como as pessoas o copiam, ou só o código. Devolve o link limpo, ou null. */
-export function meetLink(text: string): string | null {
-  const m =
-    /^(?:(?:https?:\/\/)?meet\.google\.com\/)?([a-z]{3}-[a-z]{4}-[a-z]{3})(?:[/?#].*)?$/i.exec(
-      text.trim(),
-    );
-  return m ? `https://meet.google.com/${m[1].toLowerCase()}` : null;
+  if (a.voice === "silencio" || b.voice === "silencio") return 0;
+  if (a.voice === "sala" || b.voice === "sala") return a.id === b.id ? 1 : 0;
+  const d = Math.hypot(me.x - other.x, me.y - other.y);
+  if (d <= FULL_VOLUME_TILES) return 1;
+  return Math.max(0, 1 - (d - FULL_VOLUME_TILES) / (HEARING_TILES - FULL_VOLUME_TILES));
 }
 
 export const STATUSES = ["disponivel", "call", "ocupado", "almoco", "ausente"] as const;
@@ -31,11 +25,13 @@ export const STATUS_INFO: Record<Status, { label: string; color: string }> = {
   ausente: { label: "Ausente", color: "#8b97a3" },
 };
 /** Em call, ocupado ou na sala de foco não chegam sons nem chamadas. */
-export const canBeCalled = (status: Status, zoneId: string, inMeet = false) =>
-  status === "disponivel" && zoneId !== "foco" && !inMeet;
-/** O sino e os toques calam-se nas mesmas alturas, e num Meet, para não entrarem pelo microfone; ao almoço ou ausente continuam a ouvir-se. */
-export const canHearSounds = (status: Status, zoneId: string, inMeet = false) =>
-  !inMeet && status !== "call" && status !== "ocupado" && zoneId !== "foco";
+export const canBeCalled = (status: Status, zoneId: string) =>
+  status === "disponivel" && zoneId !== "foco";
+/** O sino e os toques calam-se nas mesmas alturas; ao almoço ou ausente continuam a ouvir-se. */
+export const canHearSounds = (status: Status, zoneId: string) =>
+  status !== "call" && status !== "ocupado" && zoneId !== "foco";
+/** Quem está "Em call" está ao telefone com um cliente: nem ouve nem é ouvido por quem passa. */
+export const canTalk = (status: Status) => status !== "call";
 export const STATUS_MESSAGE_MAX = 60;
 
 export type GoalView = {

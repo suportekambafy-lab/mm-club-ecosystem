@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import {
   ChevronDown,
   DoorOpen,
@@ -7,14 +7,17 @@ import {
   Lock,
   LockOpen,
   MessageCircle,
+  Mic,
+  MicOff,
   Minus,
+  MonitorUp,
   PanelLeft,
-  Pencil,
   Plus,
   Shirt,
   Smile,
   Users,
   Video,
+  VideoOff,
   X,
 } from "lucide-react";
 import type { Look } from "@/lib/commercial/office/look";
@@ -30,18 +33,22 @@ import {
   isNarrow,
   LookEditor,
   Mark,
-  MeetSetup,
+  type MediaOf,
   type OfflinePerson,
   PeopleList,
   PersonCard,
   RoomList,
   StatusMenu,
   Tool,
+  VideoGrid,
 } from "./panels";
 import { BellIcon, PersonPhoto, Photos } from "./portrait";
 import type { Stage } from "./use-stage";
 import "./office.css";
 
+/** Os telemóveis não deixam partilhar o ecrã. */
+const CAN_SHARE =
+  typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getDisplayMedia);
 const REACTIONS = ["👋", "👍", "😂", "❤️", "🎉", "☕"];
 type Tab = "pessoas" | "salas" | "chat";
 
@@ -67,9 +74,10 @@ export type OfficeModel = {
   goalNote?: string;
   month: string;
   corner?: ReactNode;
-  /** Google Meet de cada sala. */
-  meets: Record<string, string>;
-  saveMeet: (zone: string, url: string) => Promise<boolean>;
+  /** Imagem da câmara ou do ecrã de quem está comigo. */
+  media?: MediaOf;
+  /** Volta ao resto do Comercial. */
+  exit?: ReactNode;
   ask: Ask | null;
   sale: { cents?: number; text: string } | null;
   toggleLock: () => void;
@@ -86,7 +94,7 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
   const { panel, setPanel, selected, setSelected } = stage;
   const [tab, setTab] = useState<Tab>("pessoas");
   const [menu, setMenu] = useState<"estado" | "reacoes" | null>(null);
-  const [meetSetup, setMeetSetup] = useState<string | null>(null);
+  const [hideVideo, setHideVideo] = useState(false);
   const [editor, setEditor] = useState(Boolean(m.firstTime));
   const [help, setHelp] = useState(true);
   const e = stage.engineRef.current;
@@ -96,17 +104,12 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
   const lockable = zone && ZONES.find((z) => z.id === zone.id)?.door;
   const locked = Boolean(zone && e?.locked.has(zone.id));
   const people = e ? [...e.people.values()] : [];
-  // Cada sala tem o seu Google Meet; no corredor, no jardim e na sala de foco não há.
-  const hasMeet = Boolean(zone && zone.voice !== "silencio" && ZONES.some((z) => z.id === zone.id)),
-    meetUrl = zone && m.meets[zone.id],
-    inMeet = zone ? people.filter((p) => p.meet && e!.zoneOf(p.id).id === zone.id).length : 0,
-    meetRoom = ZONES.find((z) => z.id === meetSetup);
-  const openMeet = () => {
-    if (!zone) return;
-    if (!meetUrl) return setMeetSetup(zone.id);
-    window.open(meetUrl, "_blank", "noopener");
-    m.set({ meet: true });
-  };
+  // O vídeo aparece sozinho quando alguém comigo liga a câmara ou mostra o ecrã.
+  const together = me ? [me, ...near] : [],
+    hasVideo = together.some((p) => p.cam || p.screen);
+  useEffect(() => {
+    if (!hasVideo) setHideVideo(false);
+  }, [hasVideo]);
   const person = selected ? e?.people.get(selected) : undefined;
 
   return (
@@ -126,6 +129,7 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
                 <strong>Escritório MM Club</strong>
                 <span>{m.note ?? `${people.length} online · ${zone.name}`}</span>
               </div>
+              {m.exit}
               <button
                 type="button"
                 className="of-icon"
@@ -199,12 +203,14 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
                   <span>
                     {zone.voice === "silencio"
                       ? "Aqui ninguém te chama nem toca o sino"
-                      : near.length
-                        ? `Contigo: ${near
-                            .slice(0, 3)
-                            .map((p) => first(p.name))
-                            .join(", ")}${near.length > 3 ? ` e mais ${near.length - 3}` : ""}`
-                        : "Só tu por aqui"}
+                      : me.status === "call"
+                        ? "Em call: ninguém te ouve"
+                        : near.length
+                          ? `Contigo: ${near
+                              .slice(0, 3)
+                              .map((p) => first(p.name))
+                              .join(", ")}${near.length > 3 ? ` e mais ${near.length - 3}` : ""}`
+                          : "Só tu por aqui"}
                   </span>
                 </div>
                 {lockable && (
@@ -213,33 +219,12 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
                     {locked ? "Destrancar" : "Trancar"}
                   </button>
                 )}
-                {hasMeet && (
-                  <button
-                    type="button"
-                    className="of-join"
-                    title={meetUrl ? "Abre o Google Meet desta sala num separador novo" : undefined}
-                    onClick={openMeet}
-                  >
+                {hasVideo && hideVideo && (
+                  <button type="button" onClick={() => setHideVideo(false)}>
                     <Video />
-                    {me.meet ? "Abrir Meet" : "Meet"}
-                    {inMeet > 0 && <b aria-label={`${inMeet} no Meet`}>{inMeet}</b>}
+                    Ver vídeo
                   </button>
                 )}
-                {hasMeet && me.meet ? (
-                  <button type="button" onClick={() => m.set({ meet: false })}>
-                    Já saí
-                  </button>
-                ) : hasMeet && meetUrl ? (
-                  <button
-                    type="button"
-                    className="of-edit"
-                    aria-label="Mudar o Meet desta sala"
-                    title="Mudar o Meet desta sala"
-                    onClick={() => setMeetSetup(zone.id)}
-                  >
-                    <Pencil />
-                  </button>
-                ) : null}
               </div>
               {e!.atBell && (
                 <button type="button" className="of-ring" onClick={stage.ringMyself}>
@@ -252,6 +237,16 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
 
             {m.corner}
 
+            {hasVideo && !hideVideo && (
+              <VideoGrid
+                people={together}
+                meId={me.id}
+                title={zone.name}
+                media={m.media}
+                speaking={(id) => e!.isSpeaking(id)}
+                onClose={() => setHideVideo(true)}
+              />
+            )}
             {person && (
               <PersonCard
                 e={e!}
@@ -262,15 +257,6 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
                   setSelected(null);
                   m.call(p);
                 }}
-              />
-            )}
-            {meetRoom && (
-              <MeetSetup
-                key={meetRoom.id}
-                room={meetRoom.name}
-                url={m.meets[meetRoom.id]}
-                onSave={(url) => m.saveMeet(meetRoom.id, url)}
-                onClose={() => setMeetSetup(null)}
               />
             )}
             {editor && (
@@ -323,8 +309,8 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
                       ? "Toca no chão para andar."
                       : "Anda com as setas ou clica no chão."}
                   </strong>{" "}
-                  Para falarem, entrem na mesma sala e abram o Meet. {isNarrow() ? "Toca" : "Clica"}{" "}
-                  numa pessoa para veres os dados dela.
+                  Liga o microfone e aproxima-te de alguém, ou entrem na mesma sala, para falarem.{" "}
+                  {isNarrow() ? "Toca" : "Clica"} numa pessoa para veres os dados dela.
                 </p>
                 <button type="button" className="of-main" onClick={() => setHelp(false)}>
                   Entendi
@@ -352,6 +338,33 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
                 <ChevronDown aria-hidden="true" />
               </button>
               <Tool
+                label={me.mic ? "Desligar microfone" : "Ligar microfone"}
+                on={me.mic}
+                off={!me.mic}
+                onClick={() => m.set({ mic: !me.mic })}
+              >
+                {me.mic ? <Mic /> : <MicOff />}
+              </Tool>
+              <Tool
+                label={me.cam ? "Desligar câmara" : "Ligar câmara"}
+                on={me.cam}
+                off={!me.cam}
+                onClick={() => m.set({ cam: !me.cam })}
+              >
+                {me.cam ? <Video /> : <VideoOff />}
+              </Tool>
+              {CAN_SHARE && (
+                <Tool
+                  label={me.screen ? "Parar partilha" : "Partilhar ecrã"}
+                  on={me.screen}
+                  wide
+                  onClick={() => m.set({ screen: !me.screen })}
+                >
+                  <MonitorUp />
+                </Tool>
+              )}
+              <Tool
+                wide
                 label={me.hand ? "Baixar a mão" : "Levantar a mão"}
                 on={me.hand}
                 onClick={() => m.set({ hand: !me.hand })}

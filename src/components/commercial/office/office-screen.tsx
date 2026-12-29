@@ -22,7 +22,6 @@ import { useOfficeStage } from "./use-stage";
 
 /** Demonstração do escritório, com pessoas e números de exemplo. O escritório a sério está em live-office.tsx. */
 export function OfficeScreen() {
-  const [meets, setMeets] = useState<Record<string, string>>({});
   const [knock, setKnock] = useState<{ zone: string; person: string } | null>(null);
   const [sale, setSale] = useState<{ cents: number; text: string } | null>(null);
   const [full, setFull] = useState(true);
@@ -237,6 +236,8 @@ export function OfficeScreen() {
   };
   const set = (patch: Partial<Person>) => {
     e?.update(DEMO_ME, patch);
+    if (patch.mic || patch.cam || patch.screen)
+      notify("Na demonstração a voz e o vídeo são de exemplo.");
   };
   const visitor = knock && e?.people.get(knock.person);
   const ask: Ask | null = visitor
@@ -261,11 +262,6 @@ export function OfficeScreen() {
         goal: view,
         month: "dezembro",
         corner: <DemoStrip full={full} setFull={setFull} onSale={newSale} />,
-        meets,
-        saveMeet: async (zone, url) => {
-          setMeets((m) => ({ ...m, [zone]: url }));
-          return true;
-        },
         ask,
         sale,
         toggleLock,

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { lastActivity, SALE_EVENT, type SaleDetail } from "@/lib/commercial/office/activity";
@@ -15,13 +15,14 @@ import {
   startingPoint,
   todayCounts,
 } from "@/lib/commercial/office/roster";
-import { canBeCalled, canHearSounds, STATUS_INFO } from "@/lib/commercial/office/rules";
+import { canBeCalled, canHearSounds, canTalk, STATUS_INFO } from "@/lib/commercial/office/rules";
 import type { Move, OfficeEngine, Person } from "./engine";
 import { type LinkStatus, OfficeLink } from "./link";
 import type { OfficeApi } from "./office-api";
 import { type Ask, OfficeView } from "./office-view";
 import { type ChatMessage, clock, first, Mark } from "./panels";
 import { useOfficeStage } from "./use-stage";
+import { type MediaKind, OfficeVoice } from "./voice";
 
 const AWAY_AFTER_MS = 10 * 60_000;
 const BEAT_MS = 45_000;
@@ -35,6 +36,8 @@ export type LiveOfficeProps = {
   full: boolean;
   api: OfficeApi;
   client: SupabaseClient;
+  /** O botão que volta ao resto do Comercial. */
+  exit?: ReactNode;
 };
 const newId = () =>
   crypto.randomUUID?.() ??
@@ -116,6 +119,7 @@ function Notice(p: { title: string; text: string; action?: string; onAction?: ()
   );
 }
 
+const FIELD = { microphone: "mic", camera: "cam", screen: "screen" } as const;
 type Waiting = { kind: "knock"; person: string; zone: string } | { kind: "call"; person: string };
 
 function Office({
@@ -127,6 +131,7 @@ function Office({
   roster,
   reload,
   onElsewhere,
+  exit,
 }: LiveOfficeProps & {
   session: string;
   roster: Roster;
@@ -141,6 +146,9 @@ function Office({
   const [waiting, setWaiting] = useState<Waiting[]>([]);
   const [sale, setSale] = useState<{ cents?: number; text: string } | null>(null);
   const link = useRef<OfficeLink | null>(null);
+  const voice = useRef<OfficeVoice | null>(null);
+  /** A janela de cada colega: muda quando ele volta a abrir o escritório. */
+  const sessions = useRef(new Map<string, string>());
   const since = useRef(Date.now()),
     // Começa na hora atual, para uma janela nova contar sempre mais do que a antiga.
     count = useRef(Date.now());
@@ -159,7 +167,9 @@ function Office({
       look: parseLook(s?.look) ?? parseLook(r?.look) ?? startingLook(id),
       status: s?.status ?? "disponivel",
       message: s?.message ?? "",
-      meet: s?.meet ?? false,
+      mic: s?.mic ?? false,
+      cam: s?.cam ?? false,
+      screen: s?.screen ?? false,
       hand: s?.hand ?? false,
       x: s?.at.x ?? 0,
       y: s?.at.y ?? 0,
@@ -192,14 +202,14 @@ function Office({
   const { engineRef, ready, notify, later } = stage;
   const hears = () => {
     const e = engineRef.current;
-    return Boolean(e?.me && canHearSounds(e.me.status, e.zoneOf(me.id).id, e.me.meet));
+    return Boolean(e?.me && canHearSounds(e.me.status, e.zoneOf(me.id).id));
   };
 
   /** Diz a todos como estou agora. */
   const share = useCallback(() => {
     const e = engineRef.current;
     if (!e) return;
-    const { name, title, look, status, message, meet, hand } = e.me,
+    const { name, title, look, status, message, mic, cam, screen, hand } = e.me,
       at = e.spot as OfficeState["at"];
     link.current?.track({
       session,
@@ -210,7 +220,9 @@ function Office({
       look,
       status,
       message,
-      meet,
+      mic,
+      cam,
+      screen,
       hand,
       at,
       walking: e.isMoving(me.id),
@@ -266,6 +278,7 @@ function Office({
     const e = engineRef.current;
     if (!e) return;
     for (const [id, s] of all) {
+      sessions.current.set(id, s.session);
       clearTimeout(gone.current.get(id));
       gone.current.delete(id);
       const known = e.people.get(id);
@@ -281,7 +294,9 @@ function Office({
       e.update(id, {
         status: s.status,
         message: s.message,
-        meet: s.meet,
+        mic: s.mic,
+        cam: s.cam,
+        screen: s.screen,
         hand: s.hand,
         ...(look && JSON.stringify(look) !== JSON.stringify(known.look) ? { look } : {}),
       });
@@ -360,7 +375,7 @@ function Office({
         },
         call: (p: OfficePayload<"call">) => {
           if (p.to !== me.id) return;
-          if (!canBeCalled(e.me.status, e.zoneOf(me.id).id, e.me.meet)) {
+          if (!canBeCalled(e.me.status, e.zoneOf(me.id).id)) {
             link.current?.send("callAnswer", { to: from, ok: false });
             return;
           }
@@ -375,7 +390,9 @@ function Office({
           if (p.to === me.id)
             notify(p.ok ? `${nameOf(from)} vem aí.` : `${nameOf(from)} não pode agora.`);
         },
-        meet: () => reload(),
+        rtc: (p: OfficePayload<"rtc">) => {
+          if (p.to === me.id) void voice.current?.receiveSignal(from, p);
+        },
         sale: (p: OfficePayload<"sale">) => void celebrate(p.id),
       };
     (on[name] as (p: OfficePayload<E>) => void)(payload);
@@ -398,7 +415,34 @@ function Office({
     });
     link.current = l;
     live.current.share();
+    const v = new OfficeVoice(me.id, {
+      send: (to, signal) => l.send("rtc", { to, ...signal }),
+      ice: () => api.iceServers().catch(() => [{ urls: "stun:stun.cloudflare.com:3478" }]),
+      change: () => stage.refresh(),
+      error: (text) => notify(text),
+      ended: (kind) => {
+        engineRef.current?.update(me.id, { [FIELD[kind]]: false });
+        live.current.share();
+      },
+    });
+    voice.current = v;
+    // Quem está ao alcance, com que volume, e quem está a falar.
+    const tick = setInterval(() => {
+      const e = engineRef.current;
+      if (!e?.me) return;
+      e.catchUp();
+      v.update(
+        e.hearing().flatMap(({ person, volume }) => {
+          const s = sessions.current.get(person.id);
+          return s ? [{ id: person.id, session: s, volume }] : [];
+        }),
+      );
+      for (const id of v.speaking()) if (e.people.has(id)) e.speak(id, 500);
+    }, 200);
     return () => {
+      clearInterval(tick);
+      v.close();
+      voice.current = null;
       l.close();
       link.current = null;
       pending.forEach(clearTimeout);
@@ -440,7 +484,7 @@ function Office({
       if (link.current?.joined && Date.now() - opened > 15_000)
         for (const z of [...e.locked]) if (!inside(e, z).length) setLocked(z, false);
       const idle = Date.now() - Math.max(lastActivity(), opened) > AWAY_AFTER_MS;
-      if (idle && e.me.status === "disponivel" && !e.me.meet) {
+      if (idle && e.me.status === "disponivel" && !(e.me.mic || e.me.cam || e.me.screen)) {
         autoAway.current = true;
         e.update(me.id, { status: "ausente" });
         share();
@@ -457,14 +501,13 @@ function Office({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, api]);
 
-  /** Ao mudar de sala: já não estou no Meet da anterior e, se fui o último, destranco-a. */
+  /** Ao mudar de sala: se fui o último a sair, destranco-a. */
   const myZone = engineRef.current?.me && engineRef.current.zoneOf(me.id).id;
   const lastZone = useRef(myZone);
   useEffect(() => {
     const e = engineRef.current,
       before = lastZone.current;
     lastZone.current = myZone;
-    if (e?.me.meet && before !== myZone) set({ meet: false });
     if (e && before && before !== myZone && e.locked.has(before) && !inside(e, before).length) {
       setLocked(before, false);
       void api.unlock(before);
@@ -530,7 +573,29 @@ function Office({
     const e = engineRef.current;
     if (!e) return;
     if (patch.status) autoAway.current = false;
-    e.update(me.id, patch);
+    // Ao telefone com um cliente, o escritório deixa de me ouvir e de me ver.
+    if (patch.status === "call") patch = { ...patch, mic: false, cam: false, screen: false };
+    else if ((patch.mic || patch.cam || patch.screen) && !canTalk(e.me.status))
+      return notify('Estás "Em call". Muda o teu estado para falares com a equipa.');
+    const { mic, cam, screen, ...rest } = patch;
+    for (const [kind, on] of [
+      ["microphone", mic],
+      ["camera", cam],
+      ["screen", screen],
+    ] as [MediaKind, boolean | undefined][]) {
+      if (on === undefined || on === e.me[FIELD[kind]]) continue;
+      if (!on) e.update(me.id, { [FIELD[kind]]: false });
+      void voice.current?.setMine(kind, on).then((ok) => {
+        if (!on || !ok) return;
+        // Entretanto posso ter passado a "Em call".
+        if (!canTalk(engineRef.current?.me.status ?? "call"))
+          return void voice.current?.setMine(kind, false);
+        engineRef.current?.update(me.id, { [FIELD[kind]]: true });
+        share();
+        stage.refresh();
+      });
+    }
+    e.update(me.id, rest);
     share();
   };
   const toggleLock = () => {
@@ -572,9 +637,8 @@ function Office({
   const call = (p: Person) => {
     const e = engineRef.current;
     if (!e?.people.has(p.id)) return;
-    if (!canBeCalled(p.status, e.zoneOf(p.id).id, p.meet)) {
-      const why =
-        p.status !== "disponivel" ? STATUS_INFO[p.status].label : p.meet ? "Meet" : "Foco";
+    if (!canBeCalled(p.status, e.zoneOf(p.id).id)) {
+      const why = p.status !== "disponivel" ? STATUS_INFO[p.status].label : "Foco";
       return notify(`${first(p.name)} está em "${why}" e não recebe chamadas agora.`);
     }
     link.current?.send("call", { to: p.id });
@@ -667,15 +731,8 @@ function Office({
         goal: view,
         goalNote: goal.isError ? "A meta do mês não está disponível agora" : undefined,
         month,
-        meets: roster.meets,
-        saveMeet: async (zone, url) => {
-          const ok = await api.setMeet(zone, url);
-          if (ok) {
-            reload();
-            link.current?.send("meet", { zone });
-          }
-          return ok;
-        },
+        media: (id, kind) => voice.current?.media(id, kind),
+        exit,
         ask,
         sale,
         toggleLock,

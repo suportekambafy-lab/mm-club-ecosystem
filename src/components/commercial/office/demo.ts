@@ -14,7 +14,7 @@ type Seed = [
   status: Status,
   message: string,
   talks: boolean,
-  meet: boolean,
+  cam: boolean,
   look: Look,
   today: [string, number][],
 ];
@@ -198,7 +198,9 @@ export function demoPeople(): Person[] {
     look: DEFAULT_LOOK,
     status: "disponivel",
     message: "",
-    meet: false,
+    mic: false,
+    cam: false,
+    screen: false,
     hand: false,
     x: 32,
     y: 33.4,
@@ -211,7 +213,7 @@ export function demoPeople(): Person[] {
   return [
     me,
     ...SEEDS.map(
-      ([id, name, title, zone, seat, status, message, _talks, meet, look, today]): Person => {
+      ([id, name, title, zone, seat, status, message, mic, cam, look, today]): Person => {
         const s: Seat = seatsIn(zone)[seat] ?? SEATS[0];
         return {
           id,
@@ -220,7 +222,9 @@ export function demoPeople(): Person[] {
           look,
           status,
           message,
-          meet,
+          mic,
+          cam,
+          screen: false,
           hand: false,
           x: s.x,
           y: s.y,

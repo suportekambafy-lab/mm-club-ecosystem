@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Look } from "@/lib/commercial/office/look";
-import { officeGoal } from "@/lib/commercial/office/office.functions";
+import { officeGoal, officeIce } from "@/lib/commercial/office/office.functions";
 import type { Roster } from "@/lib/commercial/office/roster";
 import type { GoalView } from "@/lib/commercial/office/rules";
 import { resolveAvatarUrl } from "@/lib/avatar-cache";
@@ -25,7 +25,7 @@ export type OfficeApi = {
   lock: (zone: string, inside: string[]) => Promise<boolean>;
   unlock: (zone: string) => Promise<boolean>;
   admit: (zone: string, guest: string) => Promise<boolean>;
-  setMeet: (zone: string, url: string) => Promise<boolean>;
+  iceServers: () => Promise<RTCIceServer[]>;
 };
 
 /** As tabelas e funções do escritório (migração 0063) só respondem à equipa: quem decide é a base. */
@@ -40,7 +40,7 @@ export function officeApi(client: SupabaseClient): OfficeApi {
       if (error) {
         // A função ainda não existe: o SQL não correu.
         if (error.code === "PGRST202" || error.code === "42883")
-          return { ready: false, people: [], locked: [], admitted: [], meets: {} };
+          return { ready: false, people: [], locked: [], admitted: [] };
         throw new Error("Não foi possível carregar a equipa.");
       }
       return { ready: true, ...(data as Omit<Roster, "ready">) };
@@ -79,6 +79,6 @@ export function officeApi(client: SupabaseClient): OfficeApi {
     lock: (zone, inside) => yes("office_lock", { _zone: zone, _inside: inside }),
     unlock: (zone) => yes("office_unlock", { _zone: zone }),
     admit: (zone, guest) => yes("office_admit", { _zone: zone, _guest: guest }),
-    setMeet: (zone, url) => yes("office_set_meet", { _zone: zone, _url: url }),
+    iceServers: async () => (await officeIce()).iceServers,
   };
 }

@@ -56,3 +56,38 @@ export const officeGoal = createServerFn({ method: "GET" })
       full: team === true && hasFullAccessClaims(ctx.claims),
     });
   });
+
+/**
+ * Servidores que ajudam dois navegadores a encontrarem-se. O TURN da Cloudflare faz falta em redes de
+ * empresa e em algum 4G; sem as chaves dele fica o STUN, que chega para a maioria das casas.
+ */
+export const officeIce = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ iceServers: IceServer[] }> => {
+    const stun: IceServer[] = [{ urls: ["stun:stun.cloudflare.com:3478"] }];
+    const { data: member } = await (context as unknown as Ctx).supabase.rpc("office_can_enter", {
+      _zone: "geral",
+    });
+    if (member !== true) throw new Error("Só a equipa usa a voz do escritório.");
+    const id = process.env.CLOUDFLARE_TURN_KEY_ID,
+      token = process.env.CLOUDFLARE_TURN_API_TOKEN;
+    if (!id || !token) return { iceServers: stun };
+    try {
+      const res = await fetch(
+        `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(id)}/credentials/generate-ice-servers`,
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ ttl: 86_400 }),
+          signal: AbortSignal.timeout(5000),
+        },
+      );
+      if (!res.ok) throw new Error(String(res.status));
+      const { iceServers } = (await res.json()) as { iceServers: IceServer[] };
+      return { iceServers: iceServers?.length ? iceServers : stun };
+    } catch (err) {
+      console.error("[office] TURN indisponível:", (err as Error).message);
+      return { iceServers: stun };
+    }
+  });
+type IceServer = { urls: string | string[]; username?: string; credential?: string };

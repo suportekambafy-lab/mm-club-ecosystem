@@ -1,3 +1,4 @@
+import mmIconGold from "@/assets/mm-icon-gold.png";
 import { STRIKE_GAP } from "./bell";
 import type { Look } from "@/lib/commercial/office/look";
 import {
@@ -14,13 +15,20 @@ import {
   zoneAt,
   ZONES,
 } from "@/lib/commercial/office/map";
-import { isWithMe, type Status, STATUS_INFO } from "@/lib/commercial/office/rules";
+import {
+  canTalk,
+  HEARING_TILES,
+  hearingVolume,
+  type Status,
+  STATUS_INFO,
+} from "@/lib/commercial/office/rules";
 import { findPath, lockedDoors, type Point, step, walkable } from "@/lib/commercial/office/walk";
 import {
   AV_FEET,
   AV_H,
   AV_W,
   avatarSprite,
+  LOGOS,
   bellSprite,
   chairBack,
   doorSprite,
@@ -37,8 +45,10 @@ export type Person = {
   look: Look;
   status: Status;
   message: string;
-  /** Está no Google Meet da sala onde está. */
-  meet: boolean;
+  mic: boolean;
+  cam: boolean;
+  /** Está a partilhar o ecrã. */
+  screen: boolean;
   hand: boolean;
   x: number;
   y: number;
@@ -96,6 +106,7 @@ export class OfficeEngine {
   private motion = new Map<string, Motion>();
   private ctx: CanvasRenderingContext2D;
   private bg = drawBackground();
+  private logo = Object.assign(new Image(), { src: mmIconGold });
   private doors = { open: doorSprite(false), shut: doorSprite(true) };
   private statics = ITEMS.map((i) => ({
     s: furnitureSprite(i),
@@ -288,10 +299,16 @@ export class OfficeEngine {
   isSpeaking(id: string) {
     return (this.motion.get(id)?.speakUntil ?? 0) > performance.now();
   }
-  /** Quem está comigo, na sala ou por perto. */
-  nearby(): Person[] {
-    return [...this.people.values()].filter((p) => p.id !== this.meId && isWithMe(this.me, p));
+  /** Quem eu ouço (e me ouve), do mais perto para o mais longe. */
+  hearing(): { person: Person; volume: number }[] {
+    if (!canTalk(this.me.status)) return [];
+    return [...this.people.values()]
+      .filter((p) => p.id !== this.meId && canTalk(p.status))
+      .map((person) => ({ person, volume: hearingVolume(this.me, person) }))
+      .filter((h) => h.volume > 0.02)
+      .sort((a, b) => b.volume - a.volume);
   }
+  nearby = () => this.hearing().map((h) => h.person);
 
   zoomBy(d: number) {
     const i = ZOOMS.findIndex((z) => z >= this.zoom);
@@ -716,9 +733,27 @@ export class OfficeEngine {
     g.fillRect(0, 0, c.width, c.height);
     g.setTransform(px, 0, 0, px, -cx * px, -cy * px);
     g.drawImage(this.bg, 0, 0);
+    if (this.logo.complete && this.logo.naturalWidth) {
+      g.imageSmoothingEnabled = true;
+      g.imageSmoothingQuality = "high";
+      for (const l of LOGOS) g.drawImage(this.logo, l.x, l.y, l.size, l.size);
+      g.imageSmoothingEnabled = false;
+    }
     this.drawGoalScreen(g);
 
     const zone = zoneAt(me.x, me.y);
+    // Até onde chega a minha voz, enquanto há alguém por perto numa zona aberta.
+    if (zone.voice === "aberta" && this.me.mic && this.nearby().length) {
+      g.beginPath();
+      g.ellipse(this.me.x * T, this.me.y * T, HEARING_TILES * T, HEARING_TILES * T, 0, 0, 7);
+      g.fillStyle = "rgba(226,191,135,.13)";
+      g.fill();
+      g.strokeStyle = "rgba(185,145,91,.6)";
+      g.lineWidth = 1;
+      g.setLineDash([4, 4]);
+      g.stroke();
+      g.setLineDash([]);
+    }
     // Tudo o que tem altura, de trás para a frente.
     type Layer = { base: number; draw: () => void };
     const layers: Layer[] = [];
@@ -869,8 +904,8 @@ export class OfficeEngine {
         top = y0 - (p.seat ? 23 : 25) * this.zoom;
       const label = p.id === this.meId ? `${p.name.split(" ")[0]} (tu)` : p.name.split(" ")[0],
         tw = g.measureText(label).width,
-        inMeet = p.meet,
-        w = tw + 27 + (inMeet ? 17 : 0);
+        muted = !p.mic,
+        w = tw + 27 + (muted ? 15 : 0);
       let y = top - 13;
       for (
         let k = 0;
@@ -897,16 +932,17 @@ export class OfficeEngine {
       g.stroke();
       g.fillStyle = "#fff";
       g.fillText(label, x - w / 2 + 20, y + 0.5);
-      if (inMeet) {
-        // Uma câmara pequena: está no Google Meet desta sala.
-        const mx = x + w / 2 - 19;
-        g.fillStyle = "#4fd08d";
+      if (muted) {
+        const mx = x + w / 2 - 14;
+        g.strokeStyle = "#ff9b93";
+        g.lineWidth = 1.5;
         g.beginPath();
-        g.roundRect(mx, y - 4, 8, 8, 2);
-        g.moveTo(mx + 8.5, y - 0.5);
-        g.lineTo(mx + 12, y - 3.5);
-        g.lineTo(mx + 12, y + 3.5);
-        g.fill();
+        g.roundRect(mx + 1.5, y - 5, 4, 7, 2);
+        g.stroke();
+        g.beginPath();
+        g.moveTo(mx - 1, y - 5);
+        g.lineTo(mx + 8, y + 5);
+        g.stroke();
       }
       if (p.hand) {
         g.font = "20px sans-serif";

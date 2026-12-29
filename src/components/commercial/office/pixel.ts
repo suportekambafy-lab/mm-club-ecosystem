@@ -647,6 +647,20 @@ export function chairBack(): HTMLCanvasElement {
   return (backrest = img);
 }
 
+/** Onde vai o símbolo do MM Club, em píxeis do mapa: nas placas da parede e no tapete da entrada. */
+export const LOGOS = [
+  ...WALL_ITEMS.filter((i) => i.k === "logo").map((i) => ({
+    x: i.x * T + 5,
+    y: i.y * T + 3.5,
+    size: 20,
+  })),
+  ...RUGS.filter((i) => i.k === "mat").map((i) => ({
+    x: (i.x + (i.w ?? 1) / 2) * T - 19,
+    y: (i.y + (i.h ?? 1) / 2) * T - 19,
+    size: 38,
+  })),
+];
+
 /* ---------- fundo: chão, paredes, tapetes e o que está na parede ---------- */
 function seeded(x: number, y: number) {
   const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
@@ -741,16 +755,10 @@ const WALL_DRAW: Record<string, (r: ReturnType<typeof pen>, g: Ctx, v: string) =
     r(8, 11, 3, 1, NAVY);
     r(3, 17, 10, 1, "#b9ac96");
   },
+  // O símbolo verdadeiro desenha-se por cima, no motor (LOGOS), para ficar nítido.
   logo: (r) => {
-    r(0, 4, 30, 19, NAVY);
-    r(1, 5, 28, 17, NAVY2);
-    for (const x of [5, 17]) {
-      r(x, 8, 2, 11, GOLD_L);
-      r(x + 6, 8, 2, 11, GOLD_L);
-      r(x + 2, 10, 1, 3, GOLD_L);
-      r(x + 5, 10, 1, 3, GOLD_L);
-      r(x + 3, 12, 2, 3, GOLD_L);
-    }
+    r(3, 2, 24, 23, GOLD);
+    r(4, 3, 22, 21, NAVY);
   },
   art: (r, _g, v) => {
     r(0, 4, 26, 18, WOOD_D);
@@ -848,13 +856,6 @@ export function drawBackground(): HTMLCanvasElement {
       r(x, y, w, h, NAVY);
       r(x + 2, y + 2, w - 4, h - 4, GOLD);
       r(x + 3, y + 3, w - 6, h - 6, NAVY2);
-      for (const k of [14, 34]) {
-        r(x + k, y + 14, 4, 20, GOLD_L);
-        r(x + k + 12, y + 14, 4, 20, GOLD_L);
-        r(x + k + 4, y + 18, 2, 6, GOLD_L);
-        r(x + k + 10, y + 18, 2, 6, GOLD_L);
-        r(x + k + 6, y + 22, 4, 6, GOLD_L);
-      }
     }
   }
   // Paredes: topo azul-marinho e, onde há chão por baixo, a face clara com rodapé.

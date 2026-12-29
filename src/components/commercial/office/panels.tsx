@@ -1,5 +1,17 @@
+import mmIconGold from "@/assets/mm-icon-gold.png";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, DoorOpen, Lock, Send, Video, X } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  DoorOpen,
+  Lock,
+  Maximize,
+  Mic,
+  MicOff,
+  MonitorUp,
+  Send,
+  X,
+} from "lucide-react";
 import {
   EXTRAS,
   HAIR_COLORS,
@@ -12,7 +24,6 @@ import {
 import { ZONES } from "@/lib/commercial/office/map";
 import {
   type GoalView,
-  meetLink,
   type Status,
   STATUS_INFO,
   STATUS_MESSAGE_MAX,
@@ -42,17 +53,9 @@ export const clock = (d = new Date()) =>
 
 export function Mark() {
   return (
-    <svg className="of-mark" viewBox="0 0 40 40" aria-hidden="true">
-      <rect width="40" height="40" rx="10" fill="#072135" />
-      <path
-        d="M8 28V13l5.5 8 5.5-8v15M21 28V13l5.5 8 5.5-8v15"
-        fill="none"
-        stroke="#e2bf87"
-        strokeWidth="2.6"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
-    </svg>
+    <span className="of-mark">
+      <img src={mmIconGold} alt="" />
+    </span>
   );
 }
 export function Tool({
@@ -125,7 +128,11 @@ export function PeopleList({
                         (p.status === "disponivel" ? p.title : STATUS_INFO[p.status].label)}
                     </span>
                   </span>
-                  {p.meet && <Video className="talk" aria-label="No Meet" />}
+                  {e.isSpeaking(p.id) && p.mic ? (
+                    <Mic className="talk" aria-label="A falar" />
+                  ) : !p.mic ? (
+                    <MicOff className="mute" aria-label="Microfone desligado" />
+                  ) : null}
                 </button>
                 {p.id !== e.meId && (
                   <button type="button" className="of-go" onClick={() => onGo(p)}>
@@ -178,8 +185,8 @@ export function RoomList({
   onBell: () => void;
 }) {
   const VOICE = {
-    sala: "Sala que se pode trancar",
-    aberta: "Zona aberta",
+    sala: "Ouve-se quem está dentro",
+    aberta: "Ouve-se quem está perto",
     silencio: "Silêncio, sem chamadas",
   } as const;
   return (
@@ -474,80 +481,86 @@ export function StatusMenu({
   );
 }
 
-/** Ligar um Google Meet a uma sala: cria-se uma vez e fica o mesmo para sempre. */
-export function MeetSetup({
-  room,
-  url,
-  onSave,
+export type MediaOf = (id: string, kind: "camera" | "screen") => MediaStream | undefined;
+/** Quem está comigo com a câmara ligada ou a mostrar o ecrã. */
+export function VideoGrid({
+  people,
+  meId,
+  title,
+  media,
+  speaking,
   onClose,
 }: {
-  room: string;
-  url?: string;
-  onSave: (url: string) => Promise<boolean>;
+  people: Person[];
+  meId: string;
+  title: string;
+  media?: MediaOf;
+  speaking: (id: string) => boolean;
   onClose: () => void;
 }) {
-  const [text, setText] = useState(url ?? ""),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
-  useEscape(onClose);
-  const save = async (ev: FormEvent) => {
-    ev.preventDefault();
-    const link = meetLink(text);
-    if (!link)
-      return setError("Cola o link do Google Meet, por exemplo meet.google.com/abc-defg-hij");
-    setBusy(true);
-    const ok = await onSave(link);
-    setBusy(false);
-    if (ok) onClose();
-    else setError("Não consegui guardar o link. Tenta outra vez.");
-  };
+  const screens = people.filter((p) => p.screen);
   return (
-    <div className="of-overlay" onClick={(ev) => ev.target === ev.currentTarget && onClose()}>
-      <form
-        className="of-meet of-card"
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Google Meet: ${room}`}
-        onSubmit={save}
-      >
-        <h2>{url ? "Mudar o Meet desta sala" : "Esta sala ainda não tem Meet"}</h2>
-        <p>{room}. Só é preciso fazer isto uma vez: depois toda a equipa entra com um clique.</p>
-        <ol>
-          <li>
-            <a href="https://meet.google.com/new" target="_blank" rel="noopener noreferrer">
-              Criar um Meet novo
-            </a>{" "}
-            e copiar o link.
-          </li>
-          <li>
-            <label htmlFor="of-meet-url">Colar aqui o link</label>
-            <input
-              id="of-meet-url"
-              value={text}
-              onChange={(ev) => {
-                setText(ev.target.value);
-                setError("");
+    <section
+      className={`of-video${screens.length ? " has-screen" : ""}`}
+      aria-label={`Vídeo: ${title}`}
+    >
+      <header>
+        <strong>{title}</strong>
+        <span>{people.length === 1 ? "Só tu" : `${people.length} pessoas`}</span>
+        <button type="button" className="of-icon" aria-label="Esconder vídeo" onClick={onClose}>
+          <X />
+        </button>
+      </header>
+      <div className="of-tiles">
+        {screens.map((p) => (
+          <div key={`${p.id}-ecra`} className="of-tile of-screen">
+            <LiveVideo stream={media?.(p.id, "screen")} />
+            <span>
+              <MonitorUp />
+              {p.id === meId ? "O teu ecrã" : `Ecrã de ${first(p.name)}`}
+            </span>
+            <button
+              type="button"
+              className="of-icon"
+              aria-label="Ver em ecrã inteiro"
+              onClick={(ev) => {
+                const v = ev.currentTarget.parentElement?.querySelector("video") as
+                  | (HTMLVideoElement & { webkitEnterFullscreen?: () => void })
+                  | null;
+                if (v?.requestFullscreen) void v.requestFullscreen().catch(() => {});
+                else v?.webkitEnterFullscreen?.();
               }}
-              placeholder="meet.google.com/abc-defg-hij"
-              autoComplete="off"
-              aria-invalid={Boolean(error)}
-              aria-describedby="of-meet-error"
-            />
-          </li>
-        </ol>
-        <p id="of-meet-error" className="of-error" role="alert">
-          {error}
-        </p>
-        <footer>
-          <button type="button" onClick={onClose}>
-            Cancelar
-          </button>
-          <button type="submit" className="of-main" disabled={busy}>
-            Guardar
-          </button>
-        </footer>
-      </form>
-    </div>
+            >
+              <Maximize />
+            </button>
+          </div>
+        ))}
+        {people.map((p) => (
+          <div key={p.id} className={`of-tile${speaking(p.id) && p.mic ? " talk" : ""}`}>
+            <PersonPhoto p={p} />
+            {p.cam && <LiveVideo stream={media?.(p.id, "camera")} mirror={p.id === meId} />}
+            <span>
+              {p.mic ? <Mic /> : <MicOff />}
+              {p.id === meId ? "Tu" : first(p.name)}
+            </span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+function LiveVideo({ stream, mirror }: { stream?: MediaStream; mirror?: boolean }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || v.srcObject === (stream ?? null)) return;
+    v.srcObject = stream ?? null;
+    if (stream) void v.play().catch(() => {});
+  }, [stream]);
+  if (!stream) return null;
+  // O som vem sempre à parte: este vídeo é só imagem.
+  return (
+    <video ref={ref} className={mirror ? "is-mirror" : undefined} autoPlay playsInline muted />
   );
 }
 function useEscape(onClose: () => void) {

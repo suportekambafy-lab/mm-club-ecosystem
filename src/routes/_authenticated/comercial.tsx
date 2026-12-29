@@ -97,18 +97,26 @@ function CommercialLayout() {
     { title: "FUNDADORES", items: [...item("financeiro", "/comercial/financeiro", "Financeiro", Landmark), ...item("configuracoes", "/comercial/configuracoes", "Configurações", Settings2)] },
     { title: "MM CLUB", items: [...item("candidaturas", "/comercial/candidaturas", "Candidaturas", UserPlus), ...item("recuperacao", "/comercial/recuperacao", "Recuperar checkouts", ShoppingCart)] },
   ].filter(g => g.items.length > 0);
-  const fullBleed = pathname === "/comercial/ao-vivo" || pathname === "/comercial/escritorio";
+  const fullBleed = pathname === "/comercial/ao-vivo";
+  // No computador o escritório abre num separador próprio, para continuarem lá enquanto trabalham no Comercial.
+  const newTab = (to: string) => to === "/comercial/escritorio" && window.matchMedia("(min-width: 768px)").matches ? "_blank" : undefined;
   // Telemóvel: o separador ativo fica sempre à vista na barra que desliza para o lado.
   useEffect(() => {
     const el = document.querySelector<HTMLElement>(".commercial-nav [data-active]");
     el?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
   }, [pathname]);
+  // O escritório virtual ocupa o ecrã todo, sem menu nem cabeçalho. Os avisos e o sino das vendas continuam.
+  if (pathname === "/comercial/escritorio") return <>
+    {team && <ApplicationNotifications commercial />}
+    {team && <SaleBroadcastListener />}
+    <Outlet />
+  </>;
   return <div className={`admin-shell commercial-shell min-h-screen bg-background text-foreground ${collapsed ? "commercial-collapsed" : ""}`}>
     {team && <ApplicationNotifications commercial />}
     {team && <SaleBroadcastListener />}
     <aside className="commercial-sidebar">
       <Link to="/comercial" className="flex items-center gap-3 px-3 py-3"><img src={mmIconGold} alt="MM Club" className="h-9 w-9 shrink-0" /><div className="commercial-nav-label"><p className="text-lg font-semibold">MM Club</p><p className="text-xs text-muted-foreground">Comercial</p></div></Link>
-      <nav aria-label="Área comercial" className="commercial-nav mt-4 flex gap-1 md:flex-col">{groups.map(g => <div key={g.title} className="contents md:block"><p className="crm-nav-group commercial-nav-label hidden md:block">{g.title}</p>{g.items.map(({ to, label, icon: Icon }) => <Button key={to} asChild variant="ghost" className="commercial-nav-item w-full justify-start"><Link to={to} title={label} activeOptions={{ exact: true }} activeProps={{ "data-active": true }}><Icon className="shrink-0" /><span className="commercial-nav-label">{label}</span></Link></Button>)}</div>)}</nav>
+      <nav aria-label="Área comercial" className="commercial-nav mt-4 flex gap-1 md:flex-col">{groups.map(g => <div key={g.title} className="contents md:block"><p className="crm-nav-group commercial-nav-label hidden md:block">{g.title}</p>{g.items.map(({ to, label, icon: Icon }) => <Button key={to} asChild variant="ghost" className="commercial-nav-item w-full justify-start"><Link to={to} target={newTab(to)} title={label} activeOptions={{ exact: true }} activeProps={{ "data-active": true }}><Icon className="shrink-0" /><span className="commercial-nav-label">{label}</span></Link></Button>)}</div>)}</nav>
       <div className="commercial-sidebar-bottom">
         <Button variant="ghost" className="hidden w-full justify-start text-muted-foreground md:inline-flex" title={collapsed ? "Expandir menu" : "Recolher menu"} onClick={() => setCollapsed(!collapsed)}>{collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}<span className="commercial-nav-label">Recolher</span></Button>
         {session.isAdmin && <label className="commercial-nav-label block px-2 pb-1 text-[11px] text-muted-foreground">Acesso

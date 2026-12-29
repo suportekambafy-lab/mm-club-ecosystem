@@ -26,8 +26,6 @@ export type Roster = {
   people: RosterRow[];
   locked: string[];
   admitted: string[];
-  /** Google Meet de cada sala onde posso entrar. */
-  meets: Record<string, string>;
 };
 
 const has = <T extends string>(list: readonly (readonly [T, string])[], v: unknown): v is T =>

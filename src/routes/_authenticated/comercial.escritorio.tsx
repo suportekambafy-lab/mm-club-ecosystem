@@ -1,5 +1,6 @@
-import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { lazy, Suspense, useMemo } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { LogOut } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { officeApi } from "@/components/commercial/office/office-api";
@@ -36,19 +37,20 @@ function OfficePage() {
     () => ({ id: userId, name: displayName || "Colega", title: title ?? "Equipa comercial" }),
     [userId, displayName, title],
   );
-  // Ocupa o ecrã todo por baixo do topo do Comercial, seja qual for a altura dele.
-  const box = useRef<HTMLDivElement>(null);
-  const [top, setTop] = useState(64);
-  useLayoutEffect(() => {
-    const measure = () => setTop((box.current?.getBoundingClientRect().top ?? 64) + window.scrollY);
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, []);
+  const exit = (
+    <Link
+      to="/comercial"
+      className="of-icon"
+      aria-label="Voltar ao Comercial"
+      title="Voltar ao Comercial"
+    >
+      <LogOut />
+    </Link>
+  );
   return (
-    <div ref={box} style={{ height: `calc(100dvh - ${top}px)`, minHeight: 480 }}>
+    <div className="fixed inset-0">
       <Suspense fallback={null}>
-        {userId && <LiveOffice me={me} full={full} api={api} client={client} />}
+        {userId && <LiveOffice me={me} full={full} api={api} client={client} exit={exit} />}
       </Suspense>
     </div>
   );

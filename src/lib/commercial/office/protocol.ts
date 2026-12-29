@@ -37,8 +37,9 @@ export const stateSchema = z.object({
   look: z.unknown(),
   status: z.enum(STATUSES),
   message: z.string().max(STATUS_MESSAGE_MAX),
-  /** Está no Google Meet da sala onde está. */
-  meet: z.boolean(),
+  mic: z.boolean(),
+  cam: z.boolean(),
+  screen: z.boolean(),
   hand: z.boolean(),
   at: stop,
   walking: z.boolean(),
@@ -58,8 +59,15 @@ export const eventSchemas = {
   answer: z.object({ from, to: id, zone, ok: z.boolean() }),
   call: z.object({ from, to: id }),
   callAnswer: z.object({ from, to: id, ok: z.boolean() }),
-  /** O link do Meet desta sala mudou: cada um vai buscá-lo à base, que confirma quem o pode ver. */
-  meet: z.object({ from, zone }),
+  /** Avisos para dois navegadores ligarem a voz um ao outro. */
+  rtc: z.object({
+    from,
+    to: id,
+    sid: id,
+    kind: z.enum(["offer", "answer", "ice", "bye"]),
+    sdp: z.string().max(60_000).optional(),
+    ice: z.array(z.record(z.string(), z.unknown())).max(60).optional(),
+  }),
   /** Houve uma venda. Sem valores: os euros nunca passam por aqui. */
   sale: z.object({ from, id: z.string().max(80) }),
 } as const;
