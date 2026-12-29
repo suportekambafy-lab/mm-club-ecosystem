@@ -64,6 +64,8 @@ const SAFE_BASE_ALLOW = [
   "api.fal.ai",
   // IntegraX SMS do workshop: só envia com SMS_DISPATCH_ENABLED=1 (ou o teste pedido no painel).
   "sms.aresfun.com",
+  // Cloudflare TURN: só cria credenciais temporárias para a voz do escritório.
+  "rtc.live.cloudflare.com",
 ];
 
 function env(name: string): string | undefined {

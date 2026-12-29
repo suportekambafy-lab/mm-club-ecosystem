@@ -91,7 +91,8 @@ export const officeIce = createServerFn({ method: "GET" })
       const usable = (iceServers ?? [])
         .map((s) => ({ ...s, urls: [s.urls].flat().filter((u) => !/:53(\?|$)/.test(u)) }))
         .filter((s) => s.urls.length);
-      return { iceServers: usable.length ? usable : stun };
+      if (!usable.length) throw new Error("resposta sem servidores");
+      return { iceServers: usable };
     } catch (err) {
       console.error("[office] TURN indisponível:", (err as Error).message);
       return { iceServers: stun };
