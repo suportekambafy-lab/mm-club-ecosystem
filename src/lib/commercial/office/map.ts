@@ -8,7 +8,7 @@ export const MAP_H = 53;
 export type Dir = "down" | "up" | "left" | "right";
 /** "sala": ouve-se toda a gente que está dentro, e só ela. "aberta": ouve-se quem está perto. "silencio": não se ouve ninguém. */
 export type ZoneVoice = "sala" | "aberta" | "silencio";
-export type FloorKind = "wood" | "carpet" | "stone" | "check" | "grass";
+export type FloorKind = "wood" | "carpet" | "stone" | "check";
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Zone = Rect & {
   id: string;
@@ -206,19 +206,19 @@ export const CORRIDOR: Pick<Zone, "id" | "name" | "voice"> = {
   name: "Corredor",
   voice: "aberta",
 };
-export const GARDEN: Pick<Zone, "id" | "name" | "voice"> = {
-  id: "jardim",
-  name: "Jardim",
+export const STREET: Pick<Zone, "id" | "name" | "voice"> = {
+  id: "rua",
+  name: "Rua",
   voice: "aberta",
 };
 export const BUILDING: Rect = { x: 3, y: 2, w: 58, h: 46 };
 
-export type Cell = "grass" | "path" | "wall" | "floor";
+export type Cell = "street" | "path" | "wall" | "floor";
 export const inside = (r: Rect, x: number, y: number) =>
   x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h;
 
 function buildCells(): Cell[] {
-  const c: Cell[] = Array.from({ length: MAP_W * MAP_H }, () => "grass");
+  const c: Cell[] = Array.from({ length: MAP_W * MAP_H }, () => "street");
   const fill = (r: Rect, v: Cell) => {
     for (let y = r.y; y < r.y + r.h; y++)
       for (let x = r.x; x < r.x + r.w; x++) c[y * MAP_W + x] = v;
@@ -236,7 +236,7 @@ export const cellAt = (x: number, y: number): Cell =>
 export function zoneAt(x: number, y: number): Pick<Zone, "id" | "name" | "voice"> & Partial<Zone> {
   const tx = Math.floor(x),
     ty = Math.floor(y);
-  return ZONES.find((z) => inside(z, tx, ty)) ?? (inside(BUILDING, tx, ty) ? CORRIDOR : GARDEN);
+  return ZONES.find((z) => inside(z, tx, ty)) ?? (inside(BUILDING, tx, ty) ? CORRIDOR : STREET);
 }
 
 /** O sino das vendas, na entrada. `spot` é onde se fica para o tocar. */
@@ -400,31 +400,19 @@ export const ITEMS: Item[] = [
   { k: "beanbag", x: 53, y: 43.4, v: "red" },
   { k: "beanbag", x: 56, y: 43.4, v: "teal" },
   { k: "palm", x: 59, y: 44 },
-  // Jardim
+  // Rua
   ...trees(),
 ];
 
-/** Árvores à volta do edifício, sempre nos mesmos sítios. */
+/** O passeio à volta do edifício: árvores, canteiros e bancos, sempre nos mesmos sítios. */
 function trees(): Item[] {
-  const out: Item[] = [];
-  let s = 7;
-  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let x = 0; x < MAP_W; x += 2) {
-    out.push({ k: "tree", x: x + (rnd() > 0.5 ? 1 : 0), y: 0, v: rnd() > 0.5 ? "b" : "a" });
-    if (x < 28 || x > 34)
-      out.push({
-        k: rnd() > 0.35 ? "tree" : "bush",
-        x: x + (rnd() > 0.5 ? 1 : 0),
-        y: rnd() > 0.5 ? 50 : 51,
-        v: rnd() > 0.5 ? "b" : "a",
-      });
-  }
-  for (let y = 3; y < 49; y += 3) {
-    out.push(
-      { k: "tree", x: 0, y: y + Math.round(rnd()), v: rnd() > 0.5 ? "b" : "a" },
-      { k: rnd() > 0.4 ? "tree" : "bush", x: 63, y: y + Math.round(rnd()), v: "a" },
-    );
-  }
+  const out: Item[] = [],
+    v = (n: number) => (n % 3 ? "a" : "b");
+  for (let x = 5; x < MAP_W - 4; x += 9) out.push({ k: "tree", x, y: 0, v: v(x) });
+  for (const x of [5, 12, 19, 44, 51, 58]) out.push({ k: "tree", x, y: 50, v: v(x) });
+  for (const x of [8, 15, 22, 41, 48, 55]) out.push({ k: "bush", x, y: 49 });
+  for (let y = 7; y < 48; y += 8)
+    out.push({ k: "tree", x: 1, y, v: v(y) }, { k: "tree", x: 62, y: y + 2, v: v(y + 1) });
   out.push(
     { k: "bush", x: 29, y: 49 },
     { k: "bush", x: 34, y: 49 },

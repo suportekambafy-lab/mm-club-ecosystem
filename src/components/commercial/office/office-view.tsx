@@ -151,7 +151,7 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
     } else if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
   };
   const [meetSetup, setMeetSetup] = useState<string | null>(null);
-  // Cada sala tem o seu Google Meet; no corredor, no jardim e na sala de foco não há.
+  // Cada sala tem o seu Google Meet; no corredor, na rua e na sala de foco não há.
   const hasMeet = Boolean(room && room.voice !== "silencio"),
     meetUrl = zone && m.meets[zone.id],
     meetRoom = ZONES.find((z) => z.id === meetSetup);

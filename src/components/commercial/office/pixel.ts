@@ -40,13 +40,13 @@ export function shade(hex: string, t: number): string {
   );
   return `#${ch.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
 }
-const pen = (g: Ctx) => (x: number, y: number, w: number, h: number, c: string) => {
+export const pen = (g: Ctx) => (x: number, y: number, w: number, h: number, c: string) => {
   g.fillStyle = c;
   g.fillRect(x, y, w, h);
 };
 
 /** Contorno escuro de 1 píxel à volta do que já está desenhado. */
-function outline(g: Ctx, w: number, h: number, color = "#1b2233") {
+export function outline(g: Ctx, w: number, h: number, color = "#1b2233") {
   const d = g.getImageData(0, 0, w, h).data,
     a = (x: number, y: number) =>
       x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] > 200;
@@ -69,19 +69,27 @@ const NAVY = "#0b2a41",
 /* ---------- letras 3x5 para as placas ---------- */
 const FONT: Record<string, number[]> = {
   A: [2, 5, 7, 5, 5],
+  B: [6, 5, 6, 5, 6],
   C: [3, 4, 4, 4, 3],
   D: [6, 5, 5, 5, 6],
   E: [7, 4, 6, 4, 7],
+  F: [7, 4, 6, 4, 4],
+  G: [3, 4, 5, 5, 3],
+  H: [5, 5, 7, 5, 5],
   I: [7, 2, 2, 2, 7],
+  J: [1, 1, 1, 5, 2],
   L: [4, 4, 4, 4, 7],
   M: [5, 7, 7, 5, 5],
   N: [6, 5, 5, 5, 5],
   O: [2, 5, 5, 5, 2],
+  P: [6, 5, 6, 4, 4],
   R: [6, 5, 6, 5, 5],
   S: [3, 4, 2, 1, 6],
   T: [7, 2, 2, 2, 2],
+  U: [5, 5, 5, 5, 7],
+  V: [5, 5, 5, 5, 2],
 };
-function pixelText(g: Ctx, s: string, x: number, y: number, c: string) {
+export function pixelText(g: Ctx, s: string, x: number, y: number, c: string) {
   g.fillStyle = c;
   for (const ch of s) {
     FONT[ch]?.forEach((row, j) => {
@@ -662,9 +670,18 @@ export const LOGOS = [
 ];
 
 /* ---------- fundo: chão, paredes, tapetes e o que está na parede ---------- */
-function seeded(x: number, y: number) {
+export function seeded(x: number, y: number) {
   const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
   return s - Math.floor(s);
+}
+
+const PAVE = ["#d3cdc1", "#cbc4b7"];
+/** Passeio da rua, à volta do edifício. */
+export function pavement(r: ReturnType<typeof pen>, x: number, y: number) {
+  const c = PAVE[(x + y) & 1];
+  r(x * T, y * T, T, T, seeded(x, y) > 0.86 ? shade(c, -0.06) : c);
+  r(x * T, y * T + 15, T, 1, "#bcb4a5");
+  r(x * T + 15, y * T, 1, T, "#bcb4a5");
 }
 
 function floorTile(
@@ -799,19 +816,8 @@ export function drawBackground(): HTMLCanvasElement {
       const cell = CELLS[y * MAP_W + x],
         px = x * T,
         py = y * T;
-      if (cell === "grass") {
-        r(px, py, T, T, seeded(x, y) > 0.5 ? "#8cc474" : "#86be6f");
-        for (let i = 0; i < 2; i++) {
-          const a = Math.floor(seeded(x + i * 9, y) * 14),
-            b = Math.floor(seeded(x, y + i * 5) * 13);
-          r(px + a, py + b, 1, 3, "#6fae5d");
-          r(px + a + 1, py + b + 1, 1, 2, "#a4d68a");
-        }
-        if (seeded(x * 3, y * 7) > 0.93) {
-          r(px + 6, py + 6, 3, 3, "#fff");
-          r(px + 7, py + 7, 1, 1, "#e8b84b");
-        }
-      } else if (cell === "path") floorTile(r, "stone", ["#d8cbb2", "#cfc1a6"], x, y);
+      if (cell === "street") pavement(r, x, y);
+      else if (cell === "path") floorTile(r, "stone", ["#d8cbb2", "#cfc1a6"], x, y);
       else if (cell === "floor") {
         const z = ZONES.find((k) => inside(k, x, y));
         floorTile(r, z?.floor ?? "stone", z?.colors ?? lobby, x, y);

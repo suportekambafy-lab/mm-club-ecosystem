@@ -1,5 +1,6 @@
 import mmIconGold from "@/assets/mm-icon-gold.png";
 import { STRIKE_GAP } from "./bell";
+import { City, CITY, CITY_LOGO, type Layer } from "./city";
 import { HELPER, helperStop, helperVisit } from "@/lib/commercial/office/helper";
 import type { Look } from "@/lib/commercial/office/look";
 import {
@@ -9,8 +10,6 @@ import {
   type Dir,
   ITEMS,
   nearBell,
-  MAP_H,
-  MAP_W,
   type Seat,
   SEATS,
   zoneAt,
@@ -111,6 +110,7 @@ export class OfficeEngine {
   private motion = new Map<string, Motion>();
   private ctx: CanvasRenderingContext2D;
   private bg = drawBackground();
+  private city: City;
   private logo = Object.assign(new Image(), { src: mmIconGold });
   private doors = { open: doorSprite(false), shut: doorSprite(true) };
   private statics = ITEMS.map((i) => ({
@@ -141,6 +141,7 @@ export class OfficeEngine {
     private ev: OfficeEvents,
   ) {
     this.ctx = canvas.getContext("2d")!;
+    this.city = new City(this.ctx);
     const w = window.innerWidth;
     this.zoom = w < 1100 ? 2 : devicePixelRatio >= 2 ? 2.5 : w > 1600 ? 3 : 2;
     const on = <K extends keyof WindowEventMap>(
@@ -840,23 +841,24 @@ export class OfficeEngine {
       this.cam.y += (ty - this.cam.y) * k;
       this.cam.ready = true;
     }
-    const lim = (v: number, view: number, size: number, a: number, b: number) =>
-      size + a + b <= view ? (size - view + b - a) / 2 : Math.max(-a, Math.min(size - view + b, v));
-    this.cam.x = lim(this.cam.x, vw, MAP_W * T, i.left / z, i.right / z);
-    this.cam.y = lim(this.cam.y, vh, MAP_H * T, i.top / z, i.bottom / z);
+    const lim = (v: number, view: number, a: number, b: number) =>
+      b - a <= view ? (a + b - view) / 2 : Math.max(a, Math.min(b - view, v));
+    this.cam.x = lim(this.cam.x, vw, CITY.x0 * T, CITY.x1 * T);
+    this.cam.y = lim(this.cam.y, vh, CITY.y0 * T, CITY.y1 * T);
     const px = z * dpr,
       cx = Math.round(this.cam.x * px) / px,
       cy = Math.round(this.cam.y * px) / px;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.imageSmoothingEnabled = false;
-    g.fillStyle = "#7db868";
+    g.fillStyle = "#59606e";
     g.fillRect(0, 0, c.width, c.height);
     g.setTransform(px, 0, 0, px, -cx * px, -cy * px);
+    g.drawImage(this.city.bg, CITY.x0 * T, CITY.y0 * T);
     g.drawImage(this.bg, 0, 0);
     if (this.logo.complete && this.logo.naturalWidth) {
       g.imageSmoothingEnabled = true;
       g.imageSmoothingQuality = "high";
-      for (const l of LOGOS) g.drawImage(this.logo, l.x, l.y, l.size, l.size);
+      for (const l of [...LOGOS, CITY_LOGO]) g.drawImage(this.logo, l.x, l.y, l.size, l.size);
       g.imageSmoothingEnabled = false;
     }
     this.drawGoalScreen(g);
@@ -875,8 +877,8 @@ export class OfficeEngine {
       g.setLineDash([]);
     }
     // Tudo o que tem altura, de trás para a frente.
-    type Layer = { base: number; draw: () => void };
-    const layers: Layer[] = [];
+    if (!this.calm) this.city.step(dt);
+    const layers: Layer[] = this.city.layers({ x: cx, y: cy, w: vw, h: vh });
     for (const s of this.statics) {
       if (s.x > cx + vw + 60 || s.x + 260 < cx || s.y > cy + vh + 60 || s.y + 60 < cy) continue;
       layers.push({
