@@ -113,20 +113,33 @@ export function useOfficeStage(meId: string, events: StageEvents) {
     }
   }, []);
   useEffect(() => {
-    window.addEventListener("pointerdown", openAudio);
-    window.addEventListener("keydown", openAudio);
-    return () => {
-      window.removeEventListener("pointerdown", openAudio);
-      window.removeEventListener("keydown", openAudio);
-    };
+    // O Safari e os telemóveis só aceitam o clique completo, não o carregar.
+    const gestures = ["pointerdown", "click", "keydown"] as const;
+    gestures.forEach((g) => window.addEventListener(g, openAudio));
+    return () => gestures.forEach((g) => window.removeEventListener(g, openAudio));
   }, [openAudio]);
-  const ring = useCallback((strikes: number, silent = false) => {
-    if (!silent && audio.current?.state === "running") playBell(audio.current, strikes);
-    engineRef.current?.ringBell(strikes);
-  }, []);
-  const knockSound = useCallback(() => {
-    if (audio.current?.state === "running") playKnock(audio.current);
-  }, []);
+  /** O navegador pode ter adormecido o som (janela parada, microfone ligado): acorda-o e toca. */
+  const withSound = useCallback(
+    (play: (ctx: AudioContext) => void) => {
+      const asked = Date.now();
+      openAudio();
+      const ctx = audio.current;
+      if (ctx?.state === "running") return play(ctx);
+      void ctx
+        ?.resume()
+        .then(() => Date.now() - asked < 1500 && play(ctx))
+        .catch(() => {});
+    },
+    [openAudio],
+  );
+  const ring = useCallback(
+    (strikes: number, silent = false) => {
+      if (!silent) withSound((ctx) => playBell(ctx, strikes));
+      engineRef.current?.ringBell(strikes);
+    },
+    [withSound],
+  );
+  const knockSound = useCallback(() => withSound(playKnock), [withSound]);
   const closePanels = () => {
     setSelected(null);
     if (isNarrow()) setPanel(false);

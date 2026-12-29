@@ -77,6 +77,7 @@ export class OfficeVoice {
     },
   ) {
     window.addEventListener("pointerdown", this.unlock);
+    window.addEventListener("click", this.unlock);
     window.addEventListener("keydown", this.unlock);
   }
   private unlock = () => {
@@ -492,6 +493,7 @@ export class OfficeVoice {
     for (const p of [...this.peers.values()]) this.end(p, true);
     this.closed = true;
     window.removeEventListener("pointerdown", this.unlock);
+    window.removeEventListener("click", this.unlock);
     window.removeEventListener("keydown", this.unlock);
     for (const k of [...this.mine.keys()]) this.drop(k);
   }

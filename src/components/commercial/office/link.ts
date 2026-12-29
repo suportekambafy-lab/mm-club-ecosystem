@@ -14,8 +14,18 @@ export type LinkStatus = "a-ligar" | "ligado" | "sem-ligacao";
  * Por isso a presença só diz quem cá está, de vez em quando; cada mudança segue logo numa mensagem "state".
  */
 const PRESENCE_EVERY_MS = 8000;
-/** Avisos de voz feitos enquanto a ligação volta: seguem se ainda forem recentes. */
+/** O que se faz enquanto a ligação volta não se perde: segue logo que voltar, se ainda for recente. */
 const HOLD_MS = 8000;
+const HELD: OfficeEvent[] = [
+  "rtc",
+  "bell",
+  "chat",
+  "react",
+  "call",
+  "callAnswer",
+  "knock",
+  "answer",
+];
 type Handlers = {
   status: (s: LinkStatus) => void;
   /** Quem está no escritório agora, sem mim. */
@@ -113,7 +123,8 @@ export class OfficeLink {
 
   send<E extends OfficeEvent>(event: E, payload: Omit<OfficePayload<E>, "from">) {
     if (this.joined) this.post(event, payload);
-    else if (event === "rtc" && !this.closed) this.held.push({ at: Date.now(), event, payload });
+    else if (HELD.includes(event) && !this.closed)
+      this.held.push({ at: Date.now(), event, payload });
   }
   private post(event: OfficeEvent, payload: object) {
     void this.channel?.send({
