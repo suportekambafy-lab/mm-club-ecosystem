@@ -9,7 +9,6 @@ import {
   type ReactNode,
 } from "react";
 import {
-  Bell,
   ChevronDown,
   ChevronUp,
   DoorOpen,
@@ -43,7 +42,7 @@ import {
   SHIRTS,
   SKINS,
 } from "@/lib/commercial/office/look";
-import { ZONES } from "@/lib/commercial/office/map";
+import { BELL, ZONES } from "@/lib/commercial/office/map";
 import {
   canBeCalled,
   type GoalView,
@@ -65,7 +64,8 @@ import {
   type ChatMessage,
 } from "./demo";
 import { OfficeEngine, type Person } from "./engine";
-import { Portrait } from "./portrait";
+import { playBell } from "./bell";
+import { BellIcon, Portrait } from "./portrait";
 import "./office.css";
 
 const REACTIONS = ["👋", "👍", "😂", "❤️", "🎉", "☕"];
@@ -83,26 +83,6 @@ const time = () => new Date().toLocaleTimeString("pt-PT", { hour: "2-digit", min
 type Tab = "pessoas" | "salas" | "chat";
 type Knock = { zone: string; person: string };
 const small = () => window.innerWidth < 760;
-
-/** Três toques de sino, feitos no próprio navegador. */
-function ringBell(ctx: AudioContext) {
-  for (let i = 0; i < 3; i++)
-    for (const [f, v] of [
-      [1046, 0.22],
-      [2093, 0.09],
-      [2794, 0.05],
-    ]) {
-      const o = ctx.createOscillator(),
-        g = ctx.createGain(),
-        t = ctx.currentTime + i * 0.42;
-      o.frequency.value = f;
-      g.gain.setValueAtTime(v, t);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.3);
-      o.connect(g).connect(ctx.destination);
-      o.start(t);
-      o.stop(t + 1.4);
-    }
-}
 
 /** Ecrã do Escritório MM Club, para já com pessoas e números de exemplo. */
 export function OfficeScreen() {
@@ -157,6 +137,8 @@ export function OfficeScreen() {
     notify("Nesta demonstração, a voz e a câmara são só simuladas.");
   };
 
+  const bellClick = useRef<() => void>(() => {});
+  const lastRing = useRef(0);
   const askEntry = useRef<(zone: string) => void>(() => {});
   useEffect(() => {
     if (!canvas.current) return;
@@ -168,6 +150,7 @@ export function OfficeScreen() {
         if (small()) setPanel(false);
       },
       onLockedDoor: (z) => askEntry.current(z),
+      onBell: () => bellClick.current(),
     });
     demoPeople().forEach((p) => e.add(p));
     e.locked.add("gestor");
@@ -378,6 +361,44 @@ export function OfficeScreen() {
       });
     });
   };
+  /** Os navegadores só deixam tocar som depois de um clique: abre-se aqui, toca-se quando for preciso. */
+  const openAudio = () => {
+    try {
+      audio.current ??= new AudioContext();
+      void audio.current.resume();
+    } catch {
+      /* sem som neste navegador */
+    }
+  };
+  const soundBell = (strikes: number) => {
+    openAudio();
+    if (audio.current) playBell(audio.current, strikes);
+    engineRef.current?.ringBell(strikes);
+  };
+  const ringMyself = () => {
+    const en = engineRef.current;
+    if (!en || Date.now() - lastRing.current < 1500) return;
+    lastRing.current = Date.now();
+    soundBell(2);
+    en.me.dir = "up";
+    en.hearing().forEach((h, i) => later(500 + i * 200, () => en.react(h.person.id, "👏")));
+    notify("Tocaste o sino. Todo o escritório ouviu.");
+  };
+  const goToBell = () => {
+    openAudio();
+    if (small()) setPanel(false);
+    e?.walkTo(DEMO_ME, BELL.spot, { sit: false });
+  };
+  /** Ao lado do sino, toca. Longe, vai até lá e toca ao chegar. */
+  bellClick.current = () => {
+    const en = engineRef.current;
+    if (!en) return;
+    if (en.atBell) return ringMyself();
+    goToBell();
+    whenStill(DEMO_ME, () => {
+      if (en.atBell) ringMyself();
+    });
+  };
   const newSale = () => {
     if (!e) return;
     const cents = 497_00,
@@ -389,13 +410,20 @@ export function OfficeScreen() {
     setSale({ who: who.name, cents });
     later(5200, () => setSale(null));
     e.celebrate();
-    try {
-      audio.current ??= new AudioContext();
-      void audio.current.resume();
-      ringBell(audio.current);
-    } catch {
-      /* sem som neste navegador */
-    }
+    soundBell(3);
+    // Quem fechou vai ao sino tocar também.
+    busy.current.add("sofia");
+    later(2600, () => {
+      const en = engineRef.current;
+      if (!en?.walkTo("sofia", { x: BELL.spot.x + 1.5, y: BELL.spot.y - 0.5 }, { sit: false }))
+        return busy.current.delete("sofia");
+      whenStill("sofia", () => {
+        en.people.get("sofia")!.dir = "up";
+        en.say("sofia", "Mais uma fechada!");
+        soundBell(2);
+        later(9000, () => busy.current.delete("sofia"));
+      });
+    });
   };
   const setMe = (patch: Partial<Person>) => e?.update(DEMO_ME, patch);
 
@@ -460,7 +488,9 @@ export function OfficeScreen() {
                   onGo={goTo}
                 />
               )}
-              {tab === "salas" && <RoomList e={e!} current={zone.id} onGo={goZone} />}
+              {tab === "salas" && (
+                <RoomList e={e!} current={zone.id} onGo={goZone} onBell={goToBell} />
+              )}
               {tab === "chat" && (
                 <Chat
                   key={zone.id}
@@ -536,6 +566,13 @@ export function OfficeScreen() {
                 Vídeo
               </button>
             </div>
+            {e!.atBell && (
+              <button type="button" className="of-ring" onClick={ringMyself}>
+                <BellIcon />
+                Tocar o sino
+                <kbd>E</kbd>
+              </button>
+            )}
           </div>
 
           <DemoStrip full={full} setFull={setFull} onSale={newSale} />
@@ -587,7 +624,7 @@ export function OfficeScreen() {
           )}
           {sale && (
             <div className="of-sale" role="status">
-              <Bell />
+              <BellIcon />
               <div>
                 <strong>Nova venda: {euro(sale.cents)}</strong>
                 <span>{sale.who} acabou de fechar</span>
@@ -879,10 +916,12 @@ function RoomList({
   e,
   current,
   onGo,
+  onBell,
 }: {
   e: OfficeEngine;
   current: string;
   onGo: (id: string) => void;
+  onBell: () => void;
 }) {
   const VOICE = {
     sala: "Ouve-se quem está dentro",
@@ -891,6 +930,13 @@ function RoomList({
   } as const;
   return (
     <div className="of-scroll">
+      <button type="button" className="of-zone" onClick={onBell}>
+        <BellIcon />
+        <span>
+          <strong>Sino das vendas</strong>
+          <span>{e.atBell ? "Estás aqui, podes tocar" : "Na entrada. Vai lá e toca"}</span>
+        </span>
+      </button>
       {ZONES.map((z) => {
         const inside = [...e.people.values()].filter((p) => e.zoneOf(p.id).id === z.id);
         return (
@@ -1091,7 +1137,7 @@ function DemoStrip({
         </button>
       </div>
       <button type="button" className="of-main" onClick={onSale}>
-        <Bell />
+        <BellIcon />
         Simular venda
       </button>
     </div>

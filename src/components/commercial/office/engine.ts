@@ -1,9 +1,12 @@
+import { STRIKE_GAP } from "./bell";
 import type { Look } from "@/lib/commercial/office/look";
 import {
+  BELL,
   FOOTPRINT,
   inside,
   type Dir,
   ITEMS,
+  nearBell,
   MAP_H,
   MAP_W,
   type Seat,
@@ -23,6 +26,7 @@ import {
   AV_H,
   AV_W,
   avatarSprite,
+  bellSprite,
   chairBack,
   doorSprite,
   drawBackground,
@@ -64,6 +68,8 @@ export type OfficeEvents = {
   onChange: () => void;
   onPerson: (id: string) => void;
   onLockedDoor: (zoneId: string) => void;
+  /** Clicou no sino, ou carregou em E ao lado dele. */
+  onBell: () => void;
 };
 
 const SPEED = 5.2;
@@ -267,6 +273,22 @@ export class OfficeEngine {
   speak(id: string, ms: number) {
     this.motion.get(id)!.speakUntil = performance.now() + ms;
   }
+  /** O sino balança durante um bocado; cada nova pancada volta a dar-lhe balanço. */
+  ringBell(strikes: number) {
+    this.bell = { at: performance.now(), strikes };
+  }
+  get atBell() {
+    return nearBell(this.me);
+  }
+  private bell = { at: -1e6, strikes: 0 };
+  private bellTilt(now: number) {
+    const t = (now - this.bell.at) / 1000,
+      hold = this.bell.strikes * STRIKE_GAP;
+    if (this.calm || t > hold + 4) return 0;
+    return Math.round(
+      4 * Math.sin((Math.PI * t) / STRIKE_GAP) * (t < hold ? 1 : Math.exp(-(t - hold) * 1.2)),
+    );
+  }
   celebrate() {
     for (const p of this.people.values())
       if (p.status !== "ausente") setTimeout(() => this.react(p.id, "🎉"), Math.random() * 700);
@@ -324,6 +346,11 @@ export class OfficeEngine {
         KeyD: "r",
       } as Record<string, string>
     )[e.code];
+    if (e.code === "KeyE" && on && !e.repeat && this.atBell) {
+      e.preventDefault();
+      this.ev.onBell();
+      return;
+    }
     if (!k) return;
     if (
       e.code.startsWith("Arrow") &&
@@ -360,7 +387,7 @@ export class OfficeEngine {
   private move(e: PointerEvent) {
     const p = this.at(e);
     if (!this.pointers.has(e.pointerId) || !this.drag) {
-      this.canvas.style.cursor = this.pick(p) ? "pointer" : "default";
+      this.canvas.style.cursor = this.pick(p) || this.overBell(p) ? "pointer" : "default";
       return;
     }
     const before = this.pointers.get(e.pointerId)!;
@@ -391,6 +418,10 @@ export class OfficeEngine {
       this.ev.onPerson(who);
       return;
     }
+    if (this.overBell(p)) {
+      this.ev.onBell();
+      return;
+    }
     const w = this.world(p),
       zone = zoneAt(w.x, w.y);
     const door = ZONES.find(
@@ -406,6 +437,10 @@ export class OfficeEngine {
       return;
     }
     this.walkTo(this.meId, w);
+  }
+  private overBell(p: Point) {
+    const w = this.world(p);
+    return w.x > BELL.x - 0.4 && w.x < BELL.x + 2.4 && w.y > BELL.y - 2.1 && w.y < BELL.y + 1;
   }
   private pick(p: Point): string | null {
     const w = this.world(p);
@@ -435,7 +470,8 @@ export class OfficeEngine {
           .join() +
         this.hearing()
           .map((h) => h.person.id + Math.round(h.volume * 10))
-          .join();
+          .join() +
+        (this.atBell ? "b" : "");
       if (sig !== this.signature) {
         this.signature = sig;
         this.ev.onChange();
@@ -596,6 +632,11 @@ export class OfficeEngine {
       if (s.back)
         layers.push({ base: s.base + 3, draw: () => g.drawImage(chairBack(), s.x - 1, s.y + 3) });
     }
+    layers.push({
+      base: (BELL.y + 1) * T + 0.5,
+      draw: () =>
+        g.drawImage(bellSprite(this.bellTilt(now)), (BELL.x + 1) * T - 18, BELL.y * T - 29),
+    });
     for (const q of ZONES)
       if (q.door)
         layers.push({
@@ -709,6 +750,15 @@ export class OfficeEngine {
         g.fillStyle = q.id === myZone ? "#fff" : n ? "#f3e3c6" : "#d6dfe7";
         g.fillText(text, x - w / 2 + 9, y + 0.5);
       }
+    if (this.zoom >= 1.5) {
+      const [x, y] = at(BELL.x + 1, BELL.y - 2.2),
+        text = "Sino das vendas",
+        w = g.measureText(text).width + 18,
+        near = this.atBell;
+      pill(x - w / 2, y - 22, w, 22, near ? "#b9915b" : "rgba(7,33,53,.92)");
+      g.fillStyle = near ? "#fff" : "#f3e3c6";
+      g.fillText(text, x - w / 2 + 9, y - 10.5);
+    }
     // Os balões ficam por cima de todos os nomes.
     const bubbles: { text: string; x: number; y: number }[] = [];
     const used: { x: number; y: number; w: number }[] = [];

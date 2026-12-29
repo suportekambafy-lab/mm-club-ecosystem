@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ENTRANCE, SEATS, seatsIn, ZONES } from "./map";
+import { bellSamples } from "@/components/commercial/office/bell";
+import { BELL, ENTRANCE, nearBell, SEATS, seatsIn, ZONES } from "./map";
 import { canBeCalled, goalView, hearingVolume } from "./rules";
 import { findPath, lockedDoors, step, walkable } from "./walk";
 
@@ -81,4 +82,24 @@ describe("meta", () => {
   });
   it("com acesso total vê os euros", () =>
     expect(goalView({ ...input, full: true }).money?.revenueCents).toBe(21_480_00));
+});
+
+describe("sino das vendas", () => {
+  it("chega-se a ele e toca-se do sítio certo, mas não de longe", () => {
+    expect(findPath(ENTRANCE, BELL.spot)).not.toBeNull();
+    expect(nearBell(BELL.spot)).toBe(true);
+    expect(nearBell({ x: 32, y: 33.4 })).toBe(false);
+    expect(walkable(BELL.x + 0.5, BELL.y + 0.5)).toBe(false);
+  });
+  it("o som começa forte e fica a soar até se calar, sem distorcer", () => {
+    const rate = 22050,
+      s = bellSamples(rate),
+      peak = (a: number, b: number) =>
+        s.slice(a * rate, b * rate).reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    expect(peak(0, 0.1)).toBeGreaterThan(0.7);
+    expect(peak(0, 5)).toBeLessThanOrEqual(1);
+    expect(peak(1.5, 2)).toBeGreaterThan(0.02);
+    expect(peak(1.5, 2)).toBeLessThan(peak(0, 0.1) / 3);
+    expect(Math.abs(s[s.length - 1])).toBeLessThan(0.001);
+  });
 });

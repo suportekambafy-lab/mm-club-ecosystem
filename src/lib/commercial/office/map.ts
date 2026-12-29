@@ -239,6 +239,11 @@ export function zoneAt(x: number, y: number): Pick<Zone, "id" | "name" | "voice"
   return ZONES.find((z) => inside(z, tx, ty)) ?? (inside(BUILDING, tx, ty) ? CORRIDOR : GARDEN);
 }
 
+/** O sino das vendas, na entrada. `spot` é onde se fica para o tocar. */
+export const BELL = { x: 31, y: 37, spot: { x: 32, y: 39.6 }, reach: 2.4 };
+export const nearBell = (p: { x: number; y: number }) =>
+  Math.hypot(p.x - BELL.x - 1, p.y - BELL.y - 0.6) <= BELL.reach;
+
 /** Móvel: o canto superior esquerdo do que ocupa no chão. `v` escolhe a variante do desenho. */
 export type Item = { k: string; x: number; y: number; w?: number; h?: number; v?: string };
 /** [largura, altura] no chão e se impede a passagem. */
@@ -260,7 +265,7 @@ export const FOOTPRINT: Record<string, [number, number, boolean]> = {
   vending: [2, 1, true],
   cooler: [1, 1, true],
   arcade: [1, 1, true],
-  bell: [1, 1, true],
+  bell: [2, 1, true],
   podium: [1, 1, true],
   boothdesk: [1, 1, true],
   tree: [1, 1, true],
@@ -327,7 +332,7 @@ export const ITEMS: Item[] = [
   { k: "plant", x: 19, y: 28 },
   { k: "cabinet", x: 4, y: 24 },
   { k: "cooler", x: 19, y: 25 },
-  { k: "bell", x: 25, y: 27 },
+  { k: "palm", x: 24, y: 28 },
   { k: "trophy", x: 37, y: 21 },
   { k: "palm", x: 24, y: 21 },
   { k: "sofa", x: 35, y: 27.6, v: "red" },
@@ -346,7 +351,8 @@ export const ITEMS: Item[] = [
   { k: "bench", x: 45, y: 32.2 },
   { k: "cooler", x: 29, y: 32 },
   { k: "lamp", x: 34, y: 32 },
-  // Entrada
+  // Entrada, com o sino das vendas ao centro
+  { k: "bell", x: BELL.x, y: BELL.y },
   { k: "palm", x: 29, y: 44 },
   { k: "palm", x: 34, y: 44 },
   { k: "plant", x: 29, y: 38 },
@@ -471,6 +477,7 @@ export const RUGS: Item[] = [
   { k: "rug", x: 51, y: 7, w: 5, h: 4, v: "red" },
   { k: "rug", x: 24, y: 5.6, w: 16, h: 5.2, v: "slate" },
   { k: "stage", x: 5, y: 38, w: 8, h: 2 },
+  { k: "plinth", x: 30, y: 36, w: 4, h: 3 },
   { k: "mat", x: 30, y: 40, w: 4, h: 3 },
   { k: "rug", x: 49.5, y: 42.8, w: 8.5, h: 2, v: "plum" },
 ];

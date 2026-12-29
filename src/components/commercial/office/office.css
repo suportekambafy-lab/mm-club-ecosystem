@@ -66,7 +66,7 @@
 
 .of-demo { position: absolute; right: 16px; bottom: 104px; z-index: 2; padding: 12px; width: 196px; display: grid; gap: 9px; } .of-demo p { font-size: 13px; color: var(--mute); }
 .of-seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--soft); border-radius: 10px; padding: 3px; } .mm-office .of-seg button { height: 34px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--mute); } .mm-office .of-seg [aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(7, 33, 53, .18); }
-.mm-office .of-demo .of-main { height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; } .of-demo .of-main svg { color: var(--gold-l); }
+.mm-office .of-demo .of-main { height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; } .of-demo .of-main .of-bell { color: var(--gold-l); }
 
 .of-dock { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 8px 10px; z-index: 4; max-width: calc(100% - 32px); }
 @media (min-width: 1040px) { .has-panel :is(.of-dock, .of-menu, .of-help, .of-toast, .of-sale, .of-knock) { left: calc(50% + 152px); } .has-panel .of-help { max-width: calc(100% - 560px); } }
@@ -87,7 +87,7 @@
 
 .of-knock { position: absolute; left: 50%; top: 34%; transform: translateX(-50%); z-index: 6; display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; padding: 16px; width: 330px; max-width: calc(100% - 32px); } .of-knock canvas { width: 50px; height: 47px; } .of-knock strong, .of-knock span { display: block; } .of-knock span { color: var(--mute); font-size: 13px; } .of-knock .of-main { grid-column: 1; grid-column: 1 / -1; } .of-knock button:last-child { grid-column: 1 / -1; }
 .of-toast { position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); z-index: 6; background: var(--ink); color: #fff; padding: 11px 17px; border-radius: 12px; max-width: min(420px, calc(100% - 32px)); text-align: center; }
-.of-sale { position: absolute; left: 50%; top: 32%; transform: translateX(-50%); z-index: 7; display: flex; align-items: center; gap: 16px; background: var(--navy); color: #fff; border: 2px solid var(--gold-l); border-radius: 20px; padding: 18px 26px; box-shadow: 0 18px 60px rgba(7, 33, 53, .5); animation: of-pop .45s cubic-bezier(.2, 1.5, .4, 1); } .of-sale strong { display: block; font-size: 22px; white-space: nowrap; } .of-sale span { color: #c3d0db; } .mm-office .of-sale svg { width: 38px; height: 38px; color: var(--gold-l); transform-origin: 50% 0; animation: of-ring .42s 6 ease-in-out; }
+.of-sale { position: absolute; left: 50%; top: 32%; transform: translateX(-50%); z-index: 7; display: flex; align-items: center; gap: 16px; background: var(--navy); color: #fff; border: 2px solid var(--gold-l); border-radius: 20px; padding: 18px 26px; box-shadow: 0 18px 60px rgba(7, 33, 53, .5); animation: of-pop .45s cubic-bezier(.2, 1.5, .4, 1); } .of-sale strong { display: block; font-size: 22px; white-space: nowrap; } .of-sale span { color: #c3d0db; } .mm-office .of-sale .of-bell { width: 38px; height: 38px; color: var(--gold-l); transform-origin: 50% 0; animation: of-ring .42s 6 ease-in-out; }
 @keyframes of-pop { from { transform: translateX(-50%) scale(.7); opacity: 0; } } @keyframes of-ring { 25% { transform: rotate(20deg); } 75% { transform: rotate(-20deg); } }
 .of-help { position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 14px; padding: 13px 14px 13px 18px; width: 520px; max-width: calc(100% - 32px); } .of-help button { flex: none; }
 
@@ -113,3 +113,11 @@
   .of-person, .of-video { left: 10px; right: 10px; top: auto; bottom: 84px; width: auto; max-width: none; } .of-person-top { height: 92px; } .of-person-top canvas { width: 50px; height: 80px; } .of-editor { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); } .of-preview { flex-direction: row; padding: 10px; background: linear-gradient(#bcd6e6 72%, #c8935a 72%); } .of-preview canvas { width: 80px; height: 128px; } .of-sale { width: calc(100% - 32px); padding: 16px; } .of-sale strong { font-size: 18px; white-space: normal; }
 }
 @media (prefers-reduced-motion: reduce) { .mm-office * { animation: none !important; transition: none !important; } }
+
+/* Sino das vendas */
+.of-bell { width: 28px; height: 29px; flex: none; }
+.mm-office .of-sale .of-bell { width: 84px; height: 87px; }
+.mm-office .of-ring { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 16px 0 14px; border-radius: 16px; background: var(--gold-l); color: var(--navy); font-weight: 700; font-size: 16px; border: 2px solid #fff; box-shadow: 0 8px 28px rgba(7, 33, 53, .35); }
+.mm-office .of-ring:hover { background: #ecd0a2; }
+.of-ring kbd { font: 700 13px/1 inherit; font-family: inherit; padding: 5px 8px; border-radius: 7px; background: rgba(7, 33, 53, .14); }
+@media (pointer: coarse) { .of-ring kbd { display: none; } }

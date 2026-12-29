@@ -512,21 +512,23 @@ const FURNITURE: Record<string, [number, Draw]> = {
       r(3, 23, 10, 8, "#3a2c63");
     },
   ],
+  // Só a estrutura: o sino, que balança, é desenhado à parte (bellSprite).
   bell: [
-    16,
+    34,
     (r) => {
-      r(2, 4, 2, 26, WOOD_D);
-      r(12, 4, 2, 26, WOOD_D);
-      r(1, 2, 14, 3, WOOD_L);
-      r(0, 29, 16, 2, WOOD_D);
-      r(7, 5, 2, 2, "#6d4a24");
-      r(6, 7, 4, 2, GOLD_L);
-      r(5, 9, 6, 6, "#e8b84b");
-      r(4, 14, 8, 3, "#e8b84b");
-      r(6, 9, 1, 6, "#fff0be");
-      r(10, 9, 1, 7, "#b57f22");
-      r(4, 16, 8, 1, "#b57f22");
-      r(7, 17, 2, 2, "#6d4a24");
+      r(-6, 44, 44, 5, "#8d8576");
+      r(-6, 44, 44, 2, "#b3ab9a");
+      r(-5, 5, 4, 40, WOOD_D);
+      r(-5, 5, 2, 40, WOOD_L);
+      r(33, 5, 4, 40, WOOD_D);
+      r(33, 5, 2, 40, WOOD_L);
+      r(-7, 2, 46, 5, WOOD_L);
+      r(-7, 2, 46, 1, shade(WOOD_L, 0.3));
+      r(-7, 6, 46, 1, WOOD_D);
+      r(-5, 0, 42, 2, NAVY2);
+      r(14, 0, 4, 2, GOLD);
+      r(-1, 7, 3, 3, WOOD_D);
+      r(30, 7, 3, 3, WOOD_D);
     },
   ],
   podium: [
@@ -601,6 +603,36 @@ export function furnitureSprite(i: Item): Sprite {
   const s = { img, ox: -pad, oy: -up - pad };
   cache.set(key, s);
   return s;
+}
+/** O sino de latão, inclinado de -4 a 4. O eixo fica em (18, 0) e o badalo vai para o outro lado. */
+const bells = new Map<number, HTMLCanvasElement>();
+export const BELL_W = 36;
+export function bellSprite(tilt: number): HTMLCanvasElement {
+  const hit = bells.get(tilt);
+  if (hit) return hit;
+  const [img, g] = makeCanvas(BELL_W, 34),
+    r = pen(g);
+  // [linha, metade da largura]: ombro redondo, cintura e boca aberta.
+  const half = [3, 5, 6, 7, 7, 7, 7, 7, 8, 8, 8, 8, 9, 9, 10, 11, 12, 12];
+  const at = (row: number) => 18 + Math.round((tilt * row) / 14);
+  r(at(0) - 1, 1, 2, 3, "#6d4a24");
+  r(at(3) - 2, 3, 4, 2, "#b57f22");
+  const clap = 18 - Math.round(tilt * 0.6) + Math.round((tilt * 22) / 14);
+  r(clap - 1, 21, 2, 4, "#6d4a24");
+  r(clap - 2, 24, 4, 3, "#4a3420");
+  half.forEach((h, i) => {
+    const y = 5 + i,
+      x = at(y);
+    r(x - h, y, h * 2, 1, "#e8b84b");
+    r(x - h + 1, y, Math.max(1, Math.round(h * 0.35)), 1, "#fff0be");
+    r(x + h - Math.round(h * 0.55), y, Math.round(h * 0.55), 1, "#c8922f");
+    r(x + h - 2, y, 2, 1, "#a06f1c");
+  });
+  r(at(9) - 7, 9, 14, 1, "#a06f1c");
+  r(at(20) - 11, 20, 22, 1, "#a06f1c");
+  outline(g, BELL_W, 34);
+  bells.set(tilt, img);
+  return img;
 }
 /** Encosto da cadeira vista de trás: desenha-se por cima de quem está sentado de costas. */
 let backrest: HTMLCanvasElement | null = null;
@@ -803,6 +835,14 @@ export function drawBackground(): HTMLCanvasElement {
       r(x, y + h - 5, w, 5, WOOD_D);
       r(x, y + h - 6, w, 1, GOLD_L);
       r(x, y + h, w, 3, "rgba(10,20,40,.25)");
+    }
+    if (i.k === "plinth") {
+      r(x + 4, y, w - 8, h, GOLD);
+      r(x, y + 4, w, h - 8, GOLD);
+      r(x + 5, y + 1, w - 10, h - 2, NAVY);
+      r(x + 1, y + 5, w - 2, h - 10, NAVY);
+      r(x + 6, y + 4, w - 12, h - 8, NAVY2);
+      r(x + 4, y + 6, w - 8, h - 12, NAVY2);
     }
     if (i.k === "mat") {
       r(x, y, w, h, NAVY);
