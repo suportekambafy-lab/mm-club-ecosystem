@@ -311,3 +311,16 @@ export const DEMO_LINES = [
 ];
 /** Quem vai conversando, para dar vida ao mapa. */
 export const DEMO_TALKERS = SEEDS.filter((s) => s[7]).map((s) => s[0]);
+const scoreOf = (label: string) =>
+  demoPeople()
+    .flatMap((p) =>
+      p.today
+        .filter((t) => t.label === label)
+        .map((t) => ({ id: p.id, name: p.name, value: t.value })),
+    )
+    .sort((a, b) => b.value - a.value);
+export const DEMO_SCORES = { calls: scoreOf("Calls marcadas"), closes: scoreOf("Fechos") };
+export const DEMO_CALLS = [
+  { id: "1", name: "Contacto de exemplo", at: "Hoje, 17:30", soon: false },
+  { id: "2", name: "Outro contacto", at: "Amanhã, 10:00", soon: false },
+];

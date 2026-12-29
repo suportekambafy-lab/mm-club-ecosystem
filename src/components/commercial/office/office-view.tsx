@@ -15,6 +15,7 @@ import {
   Plus,
   Shirt,
   Smile,
+  Trophy,
   Users,
   Video,
   VideoOff,
@@ -22,7 +23,8 @@ import {
 } from "lucide-react";
 import type { Look } from "@/lib/commercial/office/look";
 import { ZONES } from "@/lib/commercial/office/map";
-import { type GoalView, STATUS_INFO } from "@/lib/commercial/office/rules";
+import { canTalk, type GoalView, STATUS_INFO } from "@/lib/commercial/office/rules";
+import type { Score } from "@/lib/commercial/office/roster";
 import type { Person } from "./engine";
 import {
   Chat,
@@ -34,13 +36,15 @@ import {
   LookEditor,
   Mark,
   type MediaOf,
+  type NextCall,
   type OfflinePerson,
   PeopleList,
   PersonCard,
   RoomList,
   StatusMenu,
+  Today,
   Tool,
-  VideoGrid,
+  CallPanel,
 } from "./panels";
 import { BellIcon, PersonPhoto, Photos } from "./portrait";
 import type { Stage } from "./use-stage";
@@ -50,7 +54,7 @@ import "./office.css";
 const CAN_SHARE =
   typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getDisplayMedia);
 const REACTIONS = ["👋", "👍", "😂", "❤️", "🎉", "☕"];
-type Tab = "pessoas" | "salas" | "chat";
+type Tab = "pessoas" | "salas" | "hoje" | "chat";
 
 /** Uma pergunta a quem está a usar: alguém bateu à porta, alguém chamou. */
 export type Ask = {
@@ -78,6 +82,8 @@ export type OfficeModel = {
   media?: MediaOf;
   /** Volta ao resto do Comercial. */
   exit?: ReactNode;
+  scores: { calls: Score[]; closes: Score[] };
+  calls: NextCall[] | null;
   ask: Ask | null;
   sale: { cents?: number; text: string } | null;
   toggleLock: () => void;
@@ -94,7 +100,7 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
   const { panel, setPanel, selected, setSelected } = stage;
   const [tab, setTab] = useState<Tab>("pessoas");
   const [menu, setMenu] = useState<"estado" | "reacoes" | null>(null);
-  const [hideVideo, setHideVideo] = useState(false);
+  const [hideCall, setHideCall] = useState(false);
   const [editor, setEditor] = useState(Boolean(m.firstTime));
   const [help, setHelp] = useState(true);
   const e = stage.engineRef.current;
@@ -104,17 +110,23 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
   const lockable = zone && ZONES.find((z) => z.id === zone.id)?.door;
   const locked = Boolean(zone && e?.locked.has(zone.id));
   const people = e ? [...e.people.values()] : [];
-  // O vídeo aparece sozinho quando alguém comigo liga a câmara ou mostra o ecrã.
-  const together = me ? [me, ...near] : [],
-    hasVideo = together.some((p) => p.cam || p.screen);
-  useEffect(() => {
-    if (!hasVideo) setHideVideo(false);
-  }, [hasVideo]);
+  // A chamada abre sozinha: ao entrar numa sala, ou quando há alguém ao pé de mim.
+  const together = me ? [me, ...[...near].sort((a, b) => a.name.localeCompare(b.name, "pt"))] : [],
+    room = zone ? ZONES.find((z) => z.id === zone.id) : undefined,
+    inCall =
+      near.length > 0 ||
+      Boolean(me?.cam || me?.screen) ||
+      Boolean(
+        room?.voice === "sala" && room.capacity !== 1 && me && canTalk(me.status) && !isNarrow(),
+      ),
+    showCall = inCall && !hideCall;
+  const place = inCall ? zone?.id : undefined;
+  useEffect(() => setHideCall(false), [place]);
   const person = selected ? e?.people.get(selected) : undefined;
 
   return (
     <Photos.Provider value={m.photo ?? null}>
-      <div className={`mm-office${panel ? " has-panel" : ""}`}>
+      <div className={`mm-office${panel ? " has-panel" : ""}${showCall ? " has-call" : ""}`}>
         <canvas
           ref={stage.canvas}
           className="of-map"
@@ -147,6 +159,7 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
                     [
                       ["pessoas", "Pessoas", <Users key="u" />],
                       ["salas", "Salas", <DoorOpen key="d" />],
+                      ["hoje", "Hoje", <Trophy key="t" />],
                       ["chat", "Chat", <MessageCircle key="m" />],
                     ] as [Tab, string, ReactNode][]
                   ).map(([k, l, i]) => (
@@ -176,6 +189,9 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
                 )}
                 {tab === "salas" && (
                   <RoomList e={e!} current={zone.id} onGo={stage.goZone} onBell={stage.goToBell} />
+                )}
+                {tab === "hoje" && (
+                  <Today scores={m.scores} calls={m.calls} who={m.who} meId={stage.meId} />
                 )}
                 {tab === "chat" && (
                   <Chat
@@ -219,10 +235,10 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
                     {locked ? "Destrancar" : "Trancar"}
                   </button>
                 )}
-                {hasVideo && hideVideo && (
-                  <button type="button" onClick={() => setHideVideo(false)}>
+                {inCall && hideCall && (
+                  <button type="button" onClick={() => setHideCall(false)}>
                     <Video />
-                    Ver vídeo
+                    Ver chamada
                   </button>
                 )}
               </div>
@@ -237,14 +253,15 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
 
             {m.corner}
 
-            {hasVideo && !hideVideo && (
-              <VideoGrid
+            {showCall && (
+              <CallPanel
                 people={together}
                 meId={me.id}
                 title={zone.name}
                 media={m.media}
                 speaking={(id) => e!.isSpeaking(id)}
-                onClose={() => setHideVideo(true)}
+                onMic={me.mic || !canTalk(me.status) ? undefined : () => m.set({ mic: true })}
+                onClose={() => setHideCall(true)}
               />
             )}
             {person && (

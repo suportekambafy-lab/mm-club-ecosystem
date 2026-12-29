@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bellSamples } from "@/components/commercial/office/bell";
 import { BELL, ENTRANCE, nearBell, SEATS, seatsIn, ZONES } from "./map";
+import { dayScores, type RosterRow } from "./roster";
 import { canBeCalled, goalView, hearingVolume } from "./rules";
 import { findPath, lockedDoors, step, walkable } from "./walk";
 
@@ -98,5 +99,36 @@ describe("sino das vendas", () => {
     expect(peak(1.5, 2)).toBeGreaterThan(0.02);
     expect(peak(1.5, 2)).toBeLessThan(peak(0, 0.1) / 3);
     expect(Math.abs(s[s.length - 1])).toBeLessThan(0.001);
+  });
+});
+
+describe("placar de hoje", () => {
+  const row = (id: string, r: Partial<RosterRow>): RosterRow => ({
+    id,
+    name: id,
+    admin: false,
+    sdr: false,
+    closer: false,
+    support: false,
+    manager: false,
+    partner: false,
+    look: null,
+    x: null,
+    y: null,
+    seen: null,
+    calls: 0,
+    closes: 0,
+    ...r,
+  });
+  it("ordena por quantidade e só mostra quem joga", () => {
+    const s = dayScores([
+      row("a", { sdr: true, calls: 1 }),
+      row("b", { sdr: true, calls: 4 }),
+      row("c", { closer: true }),
+      row("d", { support: true }),
+      row("e", { admin: true, closes: 2 }),
+    ]);
+    expect(s.calls.map((p) => p.id)).toEqual(["b", "a"]);
+    expect(s.closes.map((p) => p.id)).toEqual(["e", "c"]);
   });
 });

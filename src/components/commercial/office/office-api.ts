@@ -1,3 +1,5 @@
+import type { ScheduledCall } from "@/lib/aplicacao/call-rules";
+import { listMyCalls } from "@/lib/aplicacao/aplicacao.functions";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Look } from "@/lib/commercial/office/look";
 import { officeGoal, officeIce } from "@/lib/commercial/office/office.functions";
@@ -17,6 +19,8 @@ export type SavedMessage = {
 export type OfficeApi = {
   roster: () => Promise<Roster>;
   goal: () => Promise<GoalView>;
+  /** As minhas próximas calls. */
+  calls: () => Promise<ScheduledCall[]>;
   photos: (ids: string[]) => Promise<{ id: string; photo: string | null }[]>;
   messages: () => Promise<SavedMessage[]>;
   sendMessage: (m: { id: string; channel: string; body: string }) => Promise<boolean>;
@@ -46,6 +50,7 @@ export function officeApi(client: SupabaseClient): OfficeApi {
       return { ready: true, ...(data as Omit<Roster, "ready">) };
     },
     goal: () => officeGoal(),
+    calls: async () => (await listMyCalls()).calls,
     photos: async (ids) => {
       const fromServer = await commercialStaffPhotos().catch(() => null);
       if (fromServer) return fromServer;

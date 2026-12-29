@@ -5,7 +5,9 @@ import { lastActivity, SALE_EVENT, type SaleDetail } from "@/lib/commercial/offi
 import type { Look } from "@/lib/commercial/office/look";
 import { ZONES, zoneAt } from "@/lib/commercial/office/map";
 import type { OfficeEvent, OfficePayload, OfficeState } from "@/lib/commercial/office/protocol";
+import { callReminderStage } from "@/lib/aplicacao/call-rules";
 import {
+  dayScores,
   parseLook,
   type Roster,
   type RosterRow,
@@ -530,6 +532,36 @@ function Office({
     staleTime: 30 * 60_000,
     retry: false,
   });
+  const calls = useQuery({
+    queryKey: ["office-calls", me.id],
+    queryFn: api.calls,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: true,
+    retry: 1,
+  });
+  /** À hora da call pergunta se quero ficar "Em call", uma vez por call. */
+  const asked = useRef(new Set<string>());
+  const [callNow, setCallNow] = useState<string | null>(null);
+  useEffect(() => {
+    const check = () => {
+      for (const c of calls.data ?? []) {
+        const stage = callReminderStage(c.call_scheduled_at, Date.now()),
+          key = `${c.id}${c.call_scheduled_at}${stage}`;
+        if (!stage || asked.current.has(key)) continue;
+        asked.current.add(key);
+        const name = c.nome || "um contacto";
+        if (stage === "soon")
+          notify(`Tens call com ${name} às ${clock(new Date(c.call_scheduled_at))}.`);
+        else if (engineRef.current?.me.status !== "call") {
+          setCallNow(name);
+          later(3 * 60_000, () => setCallNow(null));
+        }
+      }
+    };
+    check();
+    const t = setInterval(check, 15_000);
+    return () => clearInterval(t);
+  }, [calls.data, notify, later, engineRef]);
   const celebrateRef = useRef(celebrate);
   celebrateRef.current = celebrate;
   useEffect(() => {
@@ -697,7 +729,18 @@ function Office({
               if (ok) stage.goTo(from);
             },
           }
-      : null;
+      : callNow
+        ? {
+            title: `Está na hora da tua call com ${callNow}`,
+            sub: "Em call, ninguém do escritório te ouve nem te chama.",
+            yes: 'Ficar "Em call"',
+            no: "Agora não",
+            answer: (ok) => {
+              setCallNow(null);
+              if (ok) set({ status: "call" });
+            },
+          }
+        : null;
   const online = e?.people;
   return (
     <OfficeView
@@ -733,6 +776,15 @@ function Office({
         month,
         media: (id, kind) => voice.current?.media(id, kind),
         exit,
+        scores: dayScores(roster.people),
+        calls: calls.data
+          ? calls.data.map((c) => ({
+              id: c.id,
+              name: c.nome || "Contacto",
+              at: callTime(c.call_scheduled_at),
+              soon: callReminderStage(c.call_scheduled_at, Date.now()) !== null,
+            }))
+          : null,
         ask,
         sale,
         toggleLock,
@@ -749,6 +801,19 @@ function Office({
   );
 }
 
+function callTime(iso: string) {
+  const d = new Date(iso),
+    days = Math.round(
+      (new Date(iso).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5,
+    );
+  const day =
+    days === 0
+      ? "Hoje"
+      : days === 1
+        ? "Amanhã"
+        : d.toLocaleDateString("pt-PT", { weekday: "short", day: "numeric", month: "short" });
+  return `${day}, ${clock(d)}`;
+}
 function messageTime(iso: string) {
   const d = new Date(iso);
   return d.toDateString() === new Date().toDateString()

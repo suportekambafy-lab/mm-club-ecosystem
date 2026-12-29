@@ -1,3 +1,4 @@
+import type { Score } from "@/lib/commercial/office/roster";
 import mmIconGold from "@/assets/mm-icon-gold.png";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import {
@@ -10,6 +11,7 @@ import {
   MicOff,
   MonitorUp,
   Send,
+  Trophy,
   X,
 } from "lucide-react";
 import {
@@ -170,6 +172,81 @@ function Face({ p }: { p: Person }) {
       <PersonPhoto p={p} />
       <i style={{ background: STATUS_INFO[p.status].color }} />
     </span>
+  );
+}
+
+export type NextCall = { id: string; name: string; at: string; soon: boolean };
+/** O dia: quem marcou e fechou mais, e as minhas próximas calls. */
+export function Today({
+  scores,
+  calls,
+  who,
+  meId,
+}: {
+  scores: { calls: Score[]; closes: Score[] };
+  calls: NextCall[] | null;
+  who: (id: string) => { name: string; look: Look } | undefined;
+  meId: string;
+}) {
+  return (
+    <div className="of-scroll">
+      {(
+        [
+          ["Calls marcadas hoje", scores.calls],
+          ["Fechos hoje", scores.closes],
+        ] as const
+      ).map(([title, list]) => (
+        <section key={title}>
+          <h3>{title}</h3>
+          {list.length === 0 && <p className="of-empty">Ainda não há ninguém aqui.</p>}
+          {list.map((s) => {
+            const p = who(s.id),
+              leads =
+                s.value > 0 &&
+                s.value === list[0].value &&
+                list.filter((k) => k.value === s.value).length <= 3;
+            return (
+              <div key={s.id} className="of-row of-score">
+                <div>
+                  {p && <PersonPhoto p={{ id: s.id, ...p }} />}
+                  <span>
+                    <strong>
+                      {s.name}
+                      {s.id === meId ? " (tu)" : ""}
+                    </strong>
+                  </span>
+                  {leads && <Trophy aria-label="À frente" />}
+                  <b>{s.value}</b>
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      ))}
+      <section>
+        <h3>As tuas próximas calls</h3>
+        {!calls?.length && (
+          <p className="of-empty">
+            {calls ? "Não tens calls marcadas." : "As tuas calls não estão disponíveis agora."}
+          </p>
+        )}
+        {calls?.map((c) => (
+          <div key={c.id} className="of-row">
+            <a
+              href={`/comercial/aplicacoes?lead=${encodeURIComponent(c.id)}`}
+              target="_blank"
+              rel="noopener"
+              title="Abrir a ficha num separador novo"
+            >
+              <span>
+                <strong>{c.name}</strong>
+                <span className={c.soon ? "of-soon" : undefined}>{c.at}</span>
+              </span>
+            </a>
+          </div>
+        ))}
+      </section>
+    </div>
   );
 }
 
@@ -482,13 +559,14 @@ export function StatusMenu({
 }
 
 export type MediaOf = (id: string, kind: "camera" | "screen") => MediaStream | undefined;
-/** Quem está comigo com a câmara ligada ou a mostrar o ecrã. */
-export function VideoGrid({
+/** A chamada com quem está comigo, ao lado do mapa: a câmara de cada um ou, sem câmara, a foto. */
+export function CallPanel({
   people,
   meId,
   title,
   media,
   speaking,
+  onMic,
   onClose,
 }: {
   people: Person[];
@@ -496,22 +574,24 @@ export function VideoGrid({
   title: string;
   media?: MediaOf;
   speaking: (id: string) => boolean;
+  /** Ligar o microfone; vazio quando já está ligado. */
+  onMic?: () => void;
   onClose: () => void;
 }) {
   const screens = people.filter((p) => p.screen);
   return (
     <section
       className={`of-video${screens.length ? " has-screen" : ""}`}
-      aria-label={`Vídeo: ${title}`}
+      aria-label={`Chamada: ${title}`}
     >
       <header>
         <strong>{title}</strong>
-        <span>{people.length === 1 ? "Só tu" : `${people.length} pessoas`}</span>
-        <button type="button" className="of-icon" aria-label="Esconder vídeo" onClick={onClose}>
+        <span>{people.length === 1 ? "À espera de alguém" : `${people.length} pessoas`}</span>
+        <button type="button" className="of-icon" aria-label="Esconder chamada" onClick={onClose}>
           <X />
         </button>
       </header>
-      <div className="of-tiles">
+      <div className={`of-tiles${people.length > 4 ? " many" : ""}`}>
         {screens.map((p) => (
           <div key={`${p.id}-ecra`} className="of-tile of-screen">
             <LiveVideo stream={media?.(p.id, "screen")} />
@@ -543,9 +623,20 @@ export function VideoGrid({
               {p.mic ? <Mic /> : <MicOff />}
               {p.id === meId ? "Tu" : first(p.name)}
             </span>
+            {p.hand && (
+              <b role="img" aria-label="Mão levantada">
+                ✋
+              </b>
+            )}
           </div>
         ))}
       </div>
+      {onMic && (
+        <button type="button" className="of-unmute" onClick={onMic}>
+          <MicOff />
+          Ligar microfone
+        </button>
+      )}
     </section>
   );
 }

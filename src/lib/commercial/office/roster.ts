@@ -88,6 +88,26 @@ export function todayCounts(r: RosterRow): { label: string; value: number }[] {
   ];
 }
 
+export type Score = { id: string; name: string; value: number };
+/** Placar de hoje, só em quantidade: SDRs por calls marcadas, closers por fechos. */
+export function dayScores(rows: RosterRow[]): { calls: Score[]; closes: Score[] } {
+  const list = (value: (r: RosterRow) => number, plays: (r: RosterRow) => boolean) =>
+    rows
+      .filter((r) => plays(r) || value(r) > 0)
+      .map((r) => ({ id: r.id, name: r.name || "Colega", value: value(r) }))
+      .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, "pt"));
+  return {
+    calls: list(
+      (r) => r.calls,
+      (r) => r.sdr,
+    ),
+    closes: list(
+      (r) => r.closes,
+      (r) => r.closer,
+    ),
+  };
+}
+
 export function seenLabel(iso: string | null, now = new Date()): string {
   if (!iso) return "ainda não entrou";
   const min = Math.floor((now.getTime() - Date.parse(iso)) / 60_000);
