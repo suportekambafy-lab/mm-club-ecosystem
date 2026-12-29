@@ -25,7 +25,7 @@ export type Zone = Rect & {
 export const ZONES: Zone[] = [
   {
     id: "victor",
-    name: "Sala do Victor",
+    name: "Sala do Muabi",
     voice: "sala",
     x: 4,
     y: 5,
@@ -287,7 +287,7 @@ const teamDesks = (x0: number): Item[] =>
   });
 
 export const ITEMS: Item[] = [
-  // Sala do Victor
+  // Sala do Muabi
   { k: "shelf", x: 4, y: 5 },
   { k: "shelf", x: 6, y: 5, v: "b" },
   { k: "chair", x: 10, y: 7, v: "down" },

@@ -475,13 +475,17 @@ export function greenFor(along: "x" | "y", t: number): boolean {
 }
 
 export class City {
-  readonly bg = drawCity();
+  /** Demora um pouco a desenhar: só depois de o escritório já se ver. */
+  bg: HTMLCanvasElement | null = null;
   private time = 0;
   readonly cars: Car[] = [];
   private props: (Layer & { x: number; y: number })[] = [];
   private lights: { along: "x" | "y"; x: number; y: number }[] = [];
 
-  constructor(private g: Ctx) {
+  constructor(
+    private g: Ctx,
+    ready: () => void,
+  ) {
     const rnd = random(97);
     LANES.forEach((l) => {
       const size = Math.abs(l.to - l.from),
@@ -501,6 +505,10 @@ export class City {
       }
     });
     this.furnish(rnd);
+    setTimeout(() => {
+      this.bg = drawCity();
+      ready();
+    }, 60);
   }
 
   /** Candeeiros, árvores e semáforos nos passeios do outro lado da rua. */

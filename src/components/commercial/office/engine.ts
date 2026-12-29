@@ -5,6 +5,7 @@ import { HELPER, helperStop, helperVisit } from "@/lib/commercial/office/helper"
 import type { Look } from "@/lib/commercial/office/look";
 import {
   BELL,
+  BUILDING,
   FOOTPRINT,
   inside,
   type Dir,
@@ -74,6 +75,8 @@ type Motion = {
   reaction: { emoji: string; at: number } | null;
   bubble: { text: string; until: number } | null;
 };
+/** Uma etiqueta por cima do mapa, com o que já lá está escrito para só mexer no que mudou. */
+type Tag = { el: HTMLElement; cls: string; text: string; at: string; w: number; turn: number };
 type Confetti = { x: number; y: number; vx: number; vy: number; c: string; s: number; r: number };
 
 /** O que os outros precisam de saber do meu andar: só quando começo, viro ou paro. */
@@ -92,14 +95,19 @@ export type OfficeEvents = {
   onMove?: (m: Move) => void;
 };
 
-const SPEED = 5.2;
+const SPEED = 6.4;
+/** Píxeis por píxel de desenho no mapa: mais do que isto não se nota e pesa muito em ecrãs bons. */
+const MAX_DETAIL = 3;
+/** Intervalo mínimo entre desenhos: 60 por segundo a andar, 30 quando só passam carros. */
+const FAST_MS = 12,
+  EASY_MS = 29;
 /** Com uma tecla carregada, repete-se o aviso de vez em quando; sem ele, o colega para aqui. */
 const KEEP_GOING_MS = 2000;
 const SNAP_TILES = 6;
+const REACTION_MS = 2200;
 /** De quão longe se vê o assistente chegar quando é chamado. */
 const COMING_TILES = 14;
 const ZOOMS = [1, 1.5, 2, 2.5, 3, 4];
-const FONT = '600 12px Inter, "Plus Jakarta Sans", system-ui, sans-serif';
 
 /** Desenha o escritório e move os bonecos. Não sabe de onde vêm os dados: isso é de quem o usa. */
 export class OfficeEngine {
@@ -109,7 +117,19 @@ export class OfficeEngine {
   zoom = 2;
   goalText: { big: string; small: string; percent: number } = { big: "", small: "", percent: 0 };
   private motion = new Map<string, Motion>();
+  /** O mapa tem a sua própria tela, por baixo e com menos píxeis; a de cima recebe os cliques e a festa. */
+  private map = document.createElement("canvas");
+  private mapCtx = this.map.getContext("2d", { alpha: false })!;
   private ctx: CanvasRenderingContext2D;
+  /** Nomes, salas e balões são texto normal da página: nítido e quase de graça. */
+  private tags = document.createElement("div");
+  private tagOf = new Map<string, Tag>();
+  private size = { w: 0, h: 0 };
+  /** O que está desenhado em cada tela, para não repetir um desenho igual. */
+  private drawn = { map: "", labels: "" };
+  private rev = 0;
+  private busy = true;
+  private logos = new Map<string, HTMLCanvasElement>();
   private bg = drawBackground();
   private city: City;
   private logo = Object.assign(new Image(), { src: mmIconGold });
@@ -142,7 +162,23 @@ export class OfficeEngine {
     private ev: OfficeEvents,
   ) {
     this.ctx = canvas.getContext("2d")!;
-    this.city = new City(this.ctx);
+    this.city = new City(this.mapCtx, () => void this.rev++);
+    this.map.className = "of-map";
+    this.map.setAttribute("aria-hidden", "true");
+    this.tags.className = "of-tags";
+    this.tags.setAttribute("aria-hidden", "true");
+    canvas.before(this.map, this.tags);
+    const measure = () => {
+      this.size = { w: canvas.clientWidth, h: canvas.clientHeight };
+    };
+    measure();
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(canvas);
+    this.off.push(() => {
+      sizes.disconnect();
+      this.map.remove();
+      this.tags.remove();
+    });
     const w = window.innerWidth;
     this.zoom = w < 1100 ? 2 : devicePixelRatio >= 2 ? 2.5 : w > 1600 ? 3 : 2;
     const on = <K extends keyof WindowEventMap>(
@@ -157,6 +193,15 @@ export class OfficeEngine {
     on(window, "keydown", (e) => this.key(e, true));
     on(window, "keyup", (e) => this.key(e, false));
     on(window, "blur", () => this.keys.clear());
+    // Letra ou logótipo que chegaram depois: desenha-se outra vez.
+    const again = () => void this.rev++;
+    for (const [t, k] of [
+      [document.fonts, "loadingdone"],
+      [this.logo, "load"],
+    ] as const) {
+      t?.addEventListener(k, again);
+      this.off.push(() => t?.removeEventListener(k, again));
+    }
     on(
       canvas,
       "wheel",
@@ -228,6 +273,7 @@ export class OfficeEngine {
     this.ev.onChange();
   }
   private dropSprites(id: string) {
+    this.rev++;
     for (const k of [...this.sprites.keys()]) if (k.startsWith(`${id}|`)) this.sprites.delete(k);
   }
   /** Aplica o andar de um colega que chegou pela rede. */
@@ -499,7 +545,7 @@ export class OfficeEngine {
     for (const p of this.people.values())
       if (p.status !== "ausente") setTimeout(() => this.react(p.id, "🎉"), Math.random() * 700);
     if (this.calm) return;
-    const w = this.canvas.clientWidth,
+    const w = this.size.w,
       colors = ["#e2bf87", "#b9915b", "#ffffff", "#24506f", "#d64545", "#2fa866"];
     for (let i = 0; i < 170; i++)
       this.confetti.push({
@@ -665,12 +711,14 @@ export class OfficeEngine {
 
   /* ---------- um fotograma ---------- */
   private frame = (now: number) => {
+    this.raf = requestAnimationFrame(this.frame);
+    const quick = this.busy || this.keys.size || this.drag || this.confetti.length;
+    if (now - this.last < (quick ? FAST_MS : EASY_MS)) return;
     const dt = Math.min(0.05, (now - (this.last || now)) / 1000);
     this.last = now;
     this.simulate(dt);
     this.draw(now, dt);
     this.emit(now);
-    this.raf = requestAnimationFrame(this.frame);
   };
   private emit(now: number) {
     if (now - this.lastEmit > 250) {
@@ -805,7 +853,7 @@ export class OfficeEngine {
 
   private sprite(p: Person, m: Motion): HTMLCanvasElement {
     const facing: Facing = p.dir === "left" ? "right" : p.dir;
-    const f = m.moving ? [1, 0, 2, 0][Math.floor(m.walked * 9) % 4] : 0,
+    const f = this.step4(m),
       key = `${p.id}|${facing}|${f}|${p.seat ? 1 : 0}`;
     let s = this.sprites.get(key);
     if (!s)
@@ -820,17 +868,12 @@ export class OfficeEngine {
   }
 
   private draw(now: number, dt: number) {
-    const c = this.canvas,
-      g = this.ctx,
+    const c = this.map,
+      g = this.mapCtx,
       dpr = Math.min(3, devicePixelRatio || 1),
-      W = c.clientWidth,
-      H = c.clientHeight,
+      { w: W, h: H } = this.size,
       me = this.people.get(this.meId);
     if (!W || !H || !me) return;
-    if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) {
-      c.width = Math.round(W * dpr);
-      c.height = Math.round(H * dpr);
-    }
     const z = this.zoom,
       i = this.insets,
       vw = W / z,
@@ -838,7 +881,7 @@ export class OfficeEngine {
     if (!this.cam.free) {
       const tx = me.x * T - (i.left + (W - i.left - i.right) / 2) / z,
         ty = me.y * T - 8 - (i.top + (H - i.top - i.bottom) / 2) / z,
-        k = this.cam.ready && !this.calm ? 1 - Math.exp(-dt * 7) : 1;
+        k = this.cam.ready && !this.calm ? 1 - Math.exp(-dt * 9) : 1;
       this.cam.x += (tx - this.cam.x) * k;
       this.cam.y += (ty - this.cam.y) * k;
       this.cam.ready = true;
@@ -850,26 +893,168 @@ export class OfficeEngine {
     const px = z * dpr,
       cx = Math.round(this.cam.x * px) / px,
       cy = Math.round(this.cam.y * px) / px;
+    // O mapa desenha-se com menos píxeis e o navegador amplia-o; o que sobra acerta-se a deslocar a tela.
+    const k = px < 2 ? px : Math.min(MAX_DETAIL, Math.floor(px)),
+      mx = Math.floor(cx * k) / k,
+      my = Math.floor(cy * k) / k,
+      mw = Math.ceil(vw * k) + 2,
+      mh = Math.ceil(vh * k) + 2;
+    if (!this.calm) this.city.step(dt);
+    const seen = [...this.people.values()].filter(
+      (p) =>
+        Math.abs(p.x * T - cx - vw / 2) < vw / 2 + 60 &&
+        Math.abs(p.y * T - cy - vh / 2) < vh / 2 + 60,
+    );
+    const zone = zoneAt(me.x, me.y),
+      reach = zone.voice === "aberta" && me.mic && this.nearby().length > 0,
+      tilt = this.bellTilt(now),
+      outside =
+        cx < BUILDING.x * T ||
+        cy < BUILDING.y * T ||
+        cx + vw > (BUILDING.x + BUILDING.w) * T ||
+        cy + vh > (BUILDING.y + BUILDING.h) * T;
+    const who = seen
+      .map((p) => {
+        const m = this.motion.get(p.id)!;
+        return [p.id, p.x, p.y, p.dir, p.seat ? 1 : 0, p.status, this.step4(m)].join();
+      })
+      .join(";");
+    const base = [
+        this.rev,
+        W,
+        H,
+        ...Object.values(this.insets),
+        z,
+        dpr,
+        zone.id,
+        [...this.locked],
+        who,
+      ].join("|"),
+      mapKey = [base, mx, my, k, tilt, reach, outside && !this.calm ? now : 0]
+        .concat(Object.values(this.goalText))
+        .join("|"),
+      view = `${cx}|${cy}`;
+    this.busy = seen.some((p) => this.motion.get(p.id)!.moving) || view !== this.view || tilt !== 0;
+    this.view = view;
+    if (c.width !== mw || c.height !== mh) {
+      c.width = mw;
+      c.height = mh;
+      this.drawn.map = "";
+    }
+    const css = c.style;
+    css.width = `${(mw * z) / k}px`;
+    css.height = `${(mh * z) / k}px`;
+    css.transform = `translate(${(mx - cx) * z}px, ${(my - cy) * z}px)`;
+    if (this.drawn.map !== mapKey) {
+      this.drawn.map = mapKey;
+      this.drawMap(g, { x: mx, y: my, w: vw + 1, h: vh + 1 }, k, { seen, me, zone, reach, tilt });
+    }
+    this.drawOver(now, base, { cx, cy, zone: zone.id });
+    this.drawConfetti(dt);
+  }
+  private view = "";
+  /** Passo do boneco: parado, um pé, parado, o outro. */
+  private step4 = (m: Motion) => (m.moving ? [1, 0, 2, 0][Math.floor(m.walked * 9) % 4] : 0);
+
+  private turn = 0;
+  /** Põe uma etiqueta num ponto do ecrã. `x` é o meio e `y` o cimo. */
+  private tag(key: string, cls: string, text: string, x: number, y: number): Tag | null {
+    const { w: W, h: H } = this.size;
+    if (x < -160 || x > W + 160 || y < -60 || y > H + 60) return null;
+    let t = this.tagOf.get(key);
+    if (!t) {
+      t = { el: document.createElement("span"), cls: "", text: "", at: "", w: 0, turn: 0 };
+      this.tagOf.set(key, t);
+      this.tags.append(t.el);
+    }
+    if (t.cls !== cls) t.el.className = t.cls = cls;
+    if (t.text !== text) {
+      t.el.textContent = t.text = text;
+      t.w = 0;
+    }
+    this.moveTag(t, x, y);
+    t.turn = this.turn;
+    return t;
+  }
+  private moveTag(t: Tag, x: number, y: number) {
+    const d = devicePixelRatio || 1,
+      at = `translate(${Math.round(x * d) / d}px, ${Math.round(y * d) / d}px) translateX(-50%)`;
+    if (t.at !== at) t.el.style.transform = t.at = at;
+  }
+  /** Só se volta a passar por aqui quando algo muda. */
+  private drawOver(now: number, base: string, v: { cx: number; cy: number; zone: string }) {
+    const z = this.zoom,
+      say = [...this.people.values()].map((p) => {
+        const m = this.motion.get(p.id)!;
+        if (m.reaction && now - m.reaction.at > REACTION_MS) m.reaction = null;
+        if (m.bubble && m.bubble.until < now) m.bubble = null;
+        return [
+          p.name,
+          zoneAt(p.x, p.y).id,
+          p.mic,
+          p.hand,
+          m.speakUntil > now,
+          m.bubble?.text,
+          m.reaction?.at,
+        ].join();
+      }),
+      key = [base, v.cx, v.cy, this.atBell, ...say].join("|");
+    if (key === this.drawn.labels) return;
+    this.drawn.labels = key;
+    this.turn++;
+    this.drawLabels(now, (x, y) => [(x * T - v.cx) * z, (y * T - v.cy) * z], v.zone);
+    for (const [k, t] of this.tagOf)
+      if (t.turn !== this.turn) {
+        t.el.remove();
+        this.tagOf.delete(k);
+      }
+  }
+
+  /** O logótipo original já no tamanho certo, em vez de o reduzir em cada desenho. */
+  private logoAt(g: CanvasRenderingContext2D, x: number, y: number, size: number, k: number) {
+    if (!this.logo.complete || !this.logo.naturalWidth) return;
+    const n = Math.round(size * k),
+      key = `${n}`;
+    let s = this.logos.get(key);
+    if (!s) {
+      s = document.createElement("canvas");
+      s.width = s.height = n;
+      const q = s.getContext("2d")!;
+      q.imageSmoothingQuality = "high";
+      q.drawImage(this.logo, 0, 0, n, n);
+      this.logos.set(key, s);
+    }
+    g.drawImage(s, x, y, size, size);
+  }
+
+  private drawMap(
+    g: CanvasRenderingContext2D,
+    v: { x: number; y: number; w: number; h: number },
+    k: number,
+    s: {
+      seen: Person[];
+      me: Person;
+      zone: ReturnType<typeof zoneAt>;
+      reach: boolean;
+      tilt: number;
+    },
+  ) {
+    const { x: cx, y: cy, w: vw, h: vh } = v,
+      { me, zone } = s;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.imageSmoothingEnabled = false;
     g.fillStyle = "#59606e";
-    g.fillRect(0, 0, c.width, c.height);
-    g.setTransform(px, 0, 0, px, -cx * px, -cy * px);
-    g.drawImage(this.city.bg, CITY.x0 * T, CITY.y0 * T);
+    g.fillRect(0, 0, this.map.width, this.map.height);
+    g.setTransform(k, 0, 0, k, -cx * k, -cy * k);
+    if (this.city.bg) g.drawImage(this.city.bg, CITY.x0 * T, CITY.y0 * T);
     g.drawImage(this.bg, 0, 0);
-    if (this.logo.complete && this.logo.naturalWidth) {
-      g.imageSmoothingEnabled = true;
-      g.imageSmoothingQuality = "high";
-      for (const l of [...LOGOS, CITY_LOGO]) g.drawImage(this.logo, l.x, l.y, l.size, l.size);
-      g.imageSmoothingEnabled = false;
-    }
+    for (const l of [...LOGOS, CITY_LOGO]) this.logoAt(g, l.x, l.y, l.size, k);
     this.drawGoalScreen(g);
 
-    const zone = zoneAt(me.x, me.y);
     // Até onde chega a minha voz, enquanto há alguém por perto numa zona aberta.
-    if (zone.voice === "aberta" && this.me.mic && this.nearby().length) {
+    if (s.reach) {
       g.beginPath();
-      g.ellipse(this.me.x * T, this.me.y * T, HEARING_TILES * T, HEARING_TILES * T, 0, 0, 7);
+      g.ellipse(me.x * T, me.y * T, HEARING_TILES * T, HEARING_TILES * T, 0, 0, 7);
       g.fillStyle = "rgba(226,191,135,.13)";
       g.fill();
       g.strokeStyle = "rgba(185,145,91,.6)";
@@ -879,21 +1064,19 @@ export class OfficeEngine {
       g.setLineDash([]);
     }
     // Tudo o que tem altura, de trás para a frente.
-    if (!this.calm) this.city.step(dt);
     const layers: Layer[] = this.city.layers({ x: cx, y: cy, w: vw, h: vh });
-    for (const s of this.statics) {
-      if (s.x > cx + vw + 60 || s.x + 260 < cx || s.y > cy + vh + 60 || s.y + 60 < cy) continue;
+    for (const f of this.statics) {
+      if (f.x > cx + vw + 60 || f.x + 260 < cx || f.y > cy + vh + 60 || f.y + 60 < cy) continue;
       layers.push({
-        base: s.seat ? s.base - 14 : s.base,
-        draw: () => g.drawImage(s.s.img, s.x + s.s.ox, s.y + s.s.oy),
+        base: f.seat ? f.base - 14 : f.base,
+        draw: () => g.drawImage(f.s.img, f.x + f.s.ox, f.y + f.s.oy),
       });
-      if (s.back)
-        layers.push({ base: s.base + 3, draw: () => g.drawImage(chairBack(), s.x - 1, s.y + 3) });
+      if (f.back)
+        layers.push({ base: f.base + 3, draw: () => g.drawImage(chairBack(), f.x - 1, f.y + 3) });
     }
     layers.push({
       base: (BELL.y + 1) * T + 0.5,
-      draw: () =>
-        g.drawImage(bellSprite(this.bellTilt(now)), (BELL.x + 1) * T - 18, BELL.y * T - 29),
+      draw: () => g.drawImage(bellSprite(s.tilt), (BELL.x + 1) * T - 18, BELL.y * T - 29),
     });
     for (const q of ZONES)
       if (q.door)
@@ -906,13 +1089,13 @@ export class OfficeEngine {
               (q.door!.y + 1) * T,
             ),
         });
-    for (const p of this.people.values()) {
+    for (const p of s.seen) {
       const m = this.motion.get(p.id)!;
       layers.push({
         base: p.y * T + (p.seat ? 6 : 4),
         draw: () => {
-          const x = Math.round(p.x * T * px) / px,
-            y = Math.round((p.y * T + (p.seat ? 5 : 5)) * px) / px;
+          const x = Math.round(p.x * T * k) / k,
+            y = Math.round((p.y * T + 5) * k) / k;
           if (!p.seat) {
             g.fillStyle = "rgba(16,24,52,.26)";
             g.beginPath();
@@ -931,13 +1114,11 @@ export class OfficeEngine {
           if (p.dir === "left") g.scale(-1, 1);
           if (p.status === "ausente") g.globalAlpha = 0.6;
           g.drawImage(this.sprite(p, m), -AV_W / 2 + 0.5, 0, AV_W, AV_H);
-          if (p.id === HELPER.id && p.dir === "down" && this.logo.naturalWidth) {
+          if (p.id === HELPER.id && p.dir === "down") {
             // O símbolo verdadeiro ao peito, a acompanhar o balanço do andar.
             const { x: lx, y: ly, size } = ROBOT_LOGO,
-              bob = p.seat ? 2 : m.moving && [1, 0, 2, 0][Math.floor(m.walked * 9) % 4] ? -1 : 0;
-            g.imageSmoothingEnabled = true;
-            g.drawImage(this.logo, -AV_W / 2 + 0.5 + lx, ly + bob, size, size);
-            g.imageSmoothingEnabled = false;
+              bob = p.seat ? 2 : this.step4(m) ? -1 : 0;
+            this.logoAt(g, -AV_W / 2 + 0.5 + lx, ly + bob, size, k);
           }
           g.restore();
         },
@@ -957,9 +1138,6 @@ export class OfficeEngine {
       g.lineWidth = 1.5;
       g.strokeRect(q.x * T, (q.y - 2) * T, q.w * T, (q.h + 2) * T);
     }
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.drawLabels(g, now, (x, y) => [(x * T - cx) * z, (y * T - cy) * z], zone.id);
-    this.drawConfetti(g, dt, H);
   }
 
   private drawGoalScreen(g: CanvasRenderingContext2D) {
@@ -982,64 +1160,61 @@ export class OfficeEngine {
     g.textAlign = "left";
   }
 
-  private drawLabels(
-    g: CanvasRenderingContext2D,
-    now: number,
-    at: (x: number, y: number) => [number, number],
-    myZone: string,
-  ) {
-    const pill = (x: number, y: number, w: number, h: number, c: string, r = h / 2) => {
-      g.fillStyle = c;
-      g.beginPath();
-      g.roundRect(x, y, w, h, r);
-      g.fill();
-    };
-    g.textBaseline = "middle";
-    g.textAlign = "left";
-    g.font = FONT;
-    if (this.zoom >= 1.5)
-      for (const q of ZONES) {
-        if (q.sign && this.zoom >= 3) continue;
-        const n = [...this.people.values()].filter((p) =>
-            inside(q, Math.floor(p.x), Math.floor(p.y)),
-          ).length,
-          [x, y] = at(q.x + q.w / 2, q.id.startsWith("cabine") ? q.y + q.h : q.y - 0.1);
-        const text = `${this.locked.has(q.id) ? "Trancada · " : ""}${q.name}${n ? ` · ${n}` : ""}`,
-          w = g.measureText(text).width + 18;
-        pill(
-          x - w / 2,
-          y - 11,
-          w,
-          22,
-          q.id === myZone ? "#b9915b" : n ? "rgba(7,33,53,.92)" : "rgba(7,33,53,.6)",
-        );
-        g.fillStyle = q.id === myZone ? "#fff" : n ? "#f3e3c6" : "#d6dfe7";
-        g.fillText(text, x - w / 2 + 9, y + 0.5);
-      }
-    if (this.zoom >= 1.5) {
-      const [x, y] = at(BELL.x + 1, BELL.y - 2.2),
-        text = "Sino das vendas",
-        w = g.measureText(text).width + 18,
-        near = this.atBell;
-      pill(x - w / 2, y - 22, w, 22, near ? "#b9915b" : "rgba(7,33,53,.92)");
-      g.fillStyle = near ? "#fff" : "#f3e3c6";
-      g.fillText(text, x - w / 2 + 9, y - 10.5);
+  private drawLabels(now: number, at: (x: number, y: number) => [number, number], myZone: string) {
+    // Os nomes das salas veem-se sempre; se o cimo da sala fica fora do ecrã, o nome desce com ele.
+    const { left, right, top } = this.insets,
+      keep = (v: number, a: number, b: number) =>
+        a > b ? (a + b) / 2 : Math.max(a, Math.min(b, v));
+    for (const q of ZONES) {
+      const n = [...this.people.values()].filter((p) =>
+          inside(q, Math.floor(p.x), Math.floor(p.y)),
+        ).length,
+        small = q.capacity === 1 && q.w < 6,
+        [x0, y0] = at(q.x, q.y),
+        [x1, y1] = at(q.x + q.w, q.y + q.h),
+        y = small ? y1 : keep(y0 - 1.6, Math.min(top + 14, y1 - 24), Infinity);
+      // De longe as cabines ficam coladas umas às outras: o nome delas só cabe de perto.
+      if (small && this.zoom < 1.5 && q.id !== myZone) continue;
+      const half = Math.min(70, (x1 - x0) / 2);
+      this.tag(
+        `z|${q.id}`,
+        `of-tag${q.id === myZone ? " is-mine" : n ? " is-used" : ""}`,
+        `${this.locked.has(q.id) ? "Trancada · " : ""}${q.name}${n ? ` · ${n}` : ""}`,
+        keep(keep((x0 + x1) / 2, left + 70, this.size.w - right - 70), x0 + half, x1 - half),
+        y - 11,
+      );
     }
-    // Os balões ficam por cima de todos os nomes.
-    const bubbles: { text: string; x: number; y: number }[] = [];
+    if (this.zoom >= 1.5) {
+      const [x, y] = at(BELL.x + 1, BELL.y - 2.2);
+      this.tag(
+        "bell",
+        `of-tag ${this.atBell ? "is-mine" : "is-used"}`,
+        "Sino das vendas",
+        x,
+        y - 22,
+      );
+    }
     const used: { x: number; y: number; w: number }[] = [];
     for (const p of [...this.people.values()].sort(
       (a, b) => a.y - b.y || (a.id === this.meId ? 1 : -1),
     )) {
       const m = this.motion.get(p.id)!,
         [x, y0] = at(p.x, p.y),
-        top = y0 - (p.seat ? 23 : 25) * this.zoom;
-      const label = p.id === this.meId ? `${p.name.split(" ")[0]} (tu)` : p.name.split(" ")[0],
-        tw = g.measureText(label).width,
+        me = p.id === this.meId,
         ai = p.id === HELPER.id,
-        muted = !p.mic && !ai,
-        w = tw + 27 + (muted ? 15 : 0);
-      let y = top - 13;
+        first = p.name.split(" ")[0];
+      let y = y0 - (p.seat ? 23 : 25) * this.zoom - 13;
+      const t = this.tag(
+        `p|${p.id}`,
+        `of-tag of-who${me ? " is-mine" : ai ? " is-ai" : ""}${p.mic || ai ? "" : " is-muted"}${m.speakUntil > now ? " is-talking" : ""}`,
+        me ? `${first} (tu)` : first,
+        x,
+        y - 11,
+      );
+      if (!t) continue;
+      t.el.style.setProperty("--dot", STATUS_INFO[p.status].color);
+      // Medir obriga a página a fazer contas: só quando o texto muda.
+      const w = (t.w ||= t.el.offsetWidth);
       for (
         let k = 0;
         k < 4 && used.some((u) => Math.abs(u.x - x) < (u.w + w) / 2 && Math.abs(u.y - y) < 21);
@@ -1047,78 +1222,26 @@ export class OfficeEngine {
       )
         y -= 22;
       used.push({ x, y, w });
-      const talking = m.speakUntil > now;
-      if (talking) {
-        g.strokeStyle = "#35c27b";
-        g.lineWidth = 2;
-        g.beginPath();
-        g.roundRect(x - w / 2 - 2, y - 13, w + 4, 26, 13);
-        g.stroke();
-      }
-      pill(
-        x - w / 2,
-        y - 11,
-        w,
-        22,
-        p.id === this.meId ? "#b9915b" : ai ? "#8a6a34" : "rgba(17,26,38,.88)",
-      );
-      g.fillStyle = STATUS_INFO[p.status].color;
-      g.beginPath();
-      g.arc(x - w / 2 + 11, y, 4.5, 0, 7);
-      g.fill();
-      g.strokeStyle = "rgba(255,255,255,.85)";
-      g.lineWidth = 1;
-      g.stroke();
-      g.fillStyle = "#fff";
-      g.fillText(label, x - w / 2 + 20, y + 0.5);
-      if (muted) {
-        const mx = x + w / 2 - 14;
-        g.strokeStyle = "#ff9b93";
-        g.lineWidth = 1.5;
-        g.beginPath();
-        g.roundRect(mx + 1.5, y - 5, 4, 7, 2);
-        g.stroke();
-        g.beginPath();
-        g.moveTo(mx - 1, y - 5);
-        g.lineTo(mx + 8, y + 5);
-        g.stroke();
-      }
-      if (p.hand) {
-        g.font = "20px sans-serif";
-        g.fillText("✋", x + w / 2 + 3, y);
-        g.font = FONT;
-      }
-      if (m.reaction) {
-        const t = (now - m.reaction.at) / 2200;
-        if (t >= 1) m.reaction = null;
-        else {
-          g.globalAlpha = t > 0.7 ? (1 - t) / 0.3 : 1;
-          g.font = `${Math.round(24 * Math.min(1, t * 8 + 0.3))}px sans-serif`;
-          g.textAlign = "center";
-          g.fillText(m.reaction.emoji, x, y - 28 - (this.calm ? 0 : t * 26));
-          g.textAlign = "left";
-          g.font = FONT;
-          g.globalAlpha = 1;
-        }
-      } else if (m.bubble) {
-        if (m.bubble.until < now) m.bubble = null;
-        else bubbles.push({ text: m.bubble.text, x, y });
-      }
-    }
-    for (const { text, x, y } of bubbles) {
-      const bw = g.measureText(text).width + 24;
-      pill(x - bw / 2, y - 45, bw, 28, "#fff", 10);
-      g.beginPath();
-      g.moveTo(x - 6, y - 18);
-      g.lineTo(x + 6, y - 18);
-      g.lineTo(x, y - 12);
-      g.fill();
-      g.fillStyle = "#122438";
-      g.fillText(text, x - bw / 2 + 12, y - 30.5);
+      this.moveTag(t, x, y - 11);
+      if (p.hand) this.tag(`h|${p.id}`, "of-hand", "✋", x + w / 2 + 14, y - 11);
+      if (m.reaction)
+        this.tag(`r|${p.id}|${m.reaction.at}`, "of-emoji", m.reaction.emoji, x, y - 44);
+      else if (m.bubble) this.tag(`b|${p.id}`, "of-say", m.bubble.text, x, y - 45);
     }
   }
-  private drawConfetti(g: CanvasRenderingContext2D, dt: number, H: number) {
-    this.confetti = this.confetti.filter((c) => c.y < H + 20);
+  /** A tela de cima só ocupa memória enquanto há confetes. */
+  private drawConfetti(dt: number) {
+    const { w, h } = this.size,
+      c = this.canvas,
+      g = this.ctx;
+    this.confetti = this.confetti.filter((f) => f.y < h + 20);
+    const n = this.confetti.length ? w : 0;
+    if (c.width !== n) {
+      c.width = n;
+      c.height = n && h;
+    }
+    if (!n) return;
+    g.clearRect(0, 0, w, h);
     for (const c of this.confetti) {
       c.x += c.vx * dt;
       c.y += c.vy * dt;
