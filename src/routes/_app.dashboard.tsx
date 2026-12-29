@@ -1,10 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { InlineAlert } from "@/components/mm/inline-alert";
 import { ContinueHero } from "@/components/mm/continue-hero";
-import { LiveScene, StudioScene, SupportScene, WelcomeScene } from "@/components/mm/home-scenes";
 import { HomeSlides } from "@/components/mm/home-slides";
-import { HomeFocus } from "@/components/mm/home-focus";
-import { HomeVersionPicker, useHomeVersion } from "@/components/mm/home-version-picker";
 import { isNewMember, splitReplays } from "@/lib/club/home-banners";
 import { WeeklyGoalCard } from "@/components/mm/weekly-goal-card";
 import { OnboardingChecklist } from "@/components/mm/onboarding-checklist";
@@ -76,7 +73,6 @@ type RealLive = Awaited<ReturnType<typeof listLives>>[number];
 function DashboardPage() {
   const { loading: userLoading, user } = useCurrentUser();
   const { authUser } = Route.useRouteContext() as { authUser: { created_at?: string } };
-  const { version, choose, canChoose } = useHomeVersion();
   const { step, loaded: stepLoaded } = useNextStep();
   const { item: resume } = useContinueWatching(user?.id);
   // A mesma aula nunca aparece duas vezes: se o próximo passo já é a aula a
@@ -169,25 +165,13 @@ function DashboardPage() {
 
   return (
     <div className="space-y-5 pt-3 md:space-y-6 lg:pt-0">
-      {canChoose && <HomeVersionPicker version={version} onChoose={choose} />}
-      {version === "a" && (
-        <WelcomeScene
-          name={name}
-          isNew={isNew}
-          step={step}
-          nextLive={featuredLive}
-          className="rounded-[28px] sm:min-h-[380px]"
-        />
-      )}
-      {version === "b" && (
-        <HomeSlides
-          name={name}
-          isNew={isNew}
-          step={step}
-          nextLive={featuredLive && !onAir ? featuredLive : null}
-          lastReplay={lastReplay}
-        />
-      )}
+      <HomeSlides
+        name={name}
+        isNew={isNew}
+        step={step}
+        nextLive={featuredLive && !onAir ? featuredLive : null}
+        lastReplay={lastReplay}
+      />
 
       {!livesLoaded ? null : livesError ? (
         <InlineAlert
@@ -207,33 +191,14 @@ function DashboardPage() {
 
       {user && <OnboardingChecklist userId={user.id} />}
 
-      {version === "c" ? (
-        <HomeFocus name={name} isNew={isNew} step={step} resumeSeconds={resumeSeconds} lastReplay={lastReplay} />
-      ) : (
-        <section className="grid gap-5 lg:grid-cols-3">
-          <ContinueHero
-            className="lg:col-span-2"
-            step={step}
-            resumeSeconds={resumeSeconds}
-          />
-          <WeeklyGoalCard />
-        </section>
-      )}
-
-      {version === "a" && (
-        <section className="grid gap-5 lg:grid-cols-3">
-          {lastReplay ? (
-            <LiveScene kind="gravada" live={lastReplay} className="rounded-[28px] lg:col-span-2" />
-          ) : !livesLoaded ? (
-            <div aria-hidden className="min-h-[380px] animate-pulse rounded-[28px] bg-surface-2 lg:col-span-2" />
-          ) : null}
-          <SupportScene
-            stacked
-            className={lastReplay || !livesLoaded ? "rounded-[28px]" : "rounded-[28px] lg:col-span-3"}
-          />
-          <StudioScene className="rounded-[28px] sm:min-h-[340px] lg:col-span-3" />
-        </section>
-      )}
+      <section className="grid gap-5 lg:grid-cols-3">
+        <ContinueHero
+          className="lg:col-span-2"
+          step={step}
+          resumeSeconds={resumeSeconds}
+        />
+        <WeeklyGoalCard />
+      </section>
 
       {resume && stepLoaded && !merged && <ContinueWatching item={resume} />}
 
