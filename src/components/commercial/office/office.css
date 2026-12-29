@@ -15,10 +15,11 @@
 .mm-office .of-icon { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; color: var(--mute); }
 .mm-office .of-icon:hover { background: var(--soft); }
 
-.of-brand { position: absolute; left: 16px; top: 16px; width: 288px; padding: 10px 10px 10px 12px; display: flex; align-items: center; gap: 11px; z-index: 3; }
-.of-brand div { flex: 1; min-width: 0; } .of-brand strong { display: block; font-size: 15px; } .of-brand span { color: var(--mute); font-size: 13px; }
+.of-brand { position: absolute; left: 16px; top: 16px; width: 288px; height: 62px; padding: 0 8px 0 12px; display: flex; align-items: center; gap: 4px; z-index: 3; }
+@container (min-width: 760px) { .mm-office .of-brand .of-icon { width: 34px; height: 34px; } }
+.of-brand div { flex: 1; min-width: 0; margin-left: 7px; } .of-brand :is(strong, span) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .of-brand strong { font-size: 15px; } .of-brand span { color: var(--mute); font-size: 13px; }
 .of-mark { width: 38px; height: 38px; flex: none; }
-.of-panel { position: absolute; left: 16px; top: 86px; bottom: 16px; width: 288px; display: flex; flex-direction: column; overflow: hidden; z-index: 3; }
+.of-panel { position: absolute; left: 16px; top: 90px; bottom: 16px; width: 288px; display: flex; flex-direction: column; overflow: hidden; z-index: 3; }
 .of-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 10px; border-bottom: 1px solid var(--line); }
 .mm-office .of-tabs button { height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 600; font-size: 13px; color: var(--mute); }
 .mm-office .of-tabs svg { display: none; }
@@ -101,7 +102,7 @@
 @container (max-width: 1180px) { .of-goal-main > span:first-child span, .of-bar { display: none; } .of-reactions, .of-dock .of-sep { display: none; } .of-smile { display: block; } .of-top:not(.with-panel) { padding-left: 304px; } }
 /* Telemóvel */
 @container (max-width: 759px) {
-  .of-brand { left: 10px; top: 10px; width: auto; padding: 6px 6px 6px 8px; gap: 6px; } .of-brand div { display: none; } .of-brand.is-open { right: 10px; z-index: 7; } .of-brand.is-open div { display: block; } .of-mark { width: 32px; height: 32px; }
+  .of-brand { left: 10px; top: 10px; width: auto; height: auto; padding: 6px 6px 6px 8px; gap: 6px; } .of-brand div { display: none; } .of-brand.is-open { right: 10px; z-index: 7; } .of-brand.is-open div { display: block; } .of-mark { width: 32px; height: 32px; }
   .of-panel { left: 10px; right: 10px; top: 72px; bottom: 10px; width: auto; z-index: 7; } .mm-office .of-go { display: block; }
   .of-top { left: 10px; right: 10px; top: 10px; padding: 0 !important; align-items: flex-end; } .of-goal { padding: 8px 6px 8px 14px; } .of-goal-main { gap: 9px; } .of-goal strong { font-size: 15px; } .of-goal em, .of-goal-main { font-size: 13px; } .of-goal { max-width: calc(100% - 96px); } .of-goal-main { flex-wrap: wrap; justify-content: space-between; row-gap: 0; } .of-miss { display: none; } .of-goal-main > span:first-child { display: none; } .of-goal-more { gap: 6px 10px; }
   .of-room { width: 100%; } .of-room > div { flex: 1; } .mm-office .of-room button { padding: 0 10px; font-size: 13px; }
