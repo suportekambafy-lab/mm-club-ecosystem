@@ -57,6 +57,8 @@ export const eventSchemas = {
   /** A mesma pessoa abriu o escritório noutra janela: a anterior sai. */
   takeover: z.object({ from, session: id }),
   lock: z.object({ from, zone, locked: z.boolean() }),
+  /** O Meet desta sala mudou: cada um vai buscá-lo à base, que confirma quem o pode ver. */
+  meet: z.object({ from, zone }),
   knock: z.object({ from, zone }),
   answer: z.object({ from, to: id, zone, ok: z.boolean() }),
   call: z.object({ from, to: id }),

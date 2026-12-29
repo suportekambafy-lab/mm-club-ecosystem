@@ -361,6 +361,7 @@ function Office({
           reload();
           if (p.locked && e.zoneOf(me.id).id === p.zone) e.admitted.add(p.zone);
         },
+        meet: () => reload(),
         knock: (p: OfficePayload<"knock">) => {
           if (!e.locked.has(p.zone) || e.zoneOf(me.id).id !== p.zone) return;
           setWaiting((w) => [
@@ -795,6 +796,15 @@ function Office({
         ask,
         sale,
         toggleLock,
+        meets: roster.meets ?? {},
+        saveMeet: async (zone, url) => {
+          const ok = await api.setMeet(zone, url);
+          if (ok) {
+            reload();
+            link.current?.send("meet", { zone });
+          }
+          return ok;
+        },
         call,
         react: (emoji) => {
           e?.react(me.id, emoji);

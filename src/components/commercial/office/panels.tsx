@@ -7,6 +7,7 @@ import {
   DoorOpen,
   Lock,
   Maximize,
+  Minimize,
   Mic,
   MicOff,
   MonitorUp,
@@ -30,6 +31,7 @@ import {
   STATUS_INFO,
   STATUS_MESSAGE_MAX,
   STATUSES,
+  meetLink,
 } from "@/lib/commercial/office/rules";
 import type { OfficeEngine, Person } from "./engine";
 import { BellIcon, PersonPhoto, Portrait } from "./portrait";
@@ -568,6 +570,8 @@ export function CallPanel({
   linked,
   speaking,
   onMic,
+  big,
+  onBig,
   onClose,
 }: {
   people: Person[];
@@ -578,6 +582,9 @@ export function CallPanel({
   speaking: (id: string) => boolean;
   /** Ligar o microfone; vazio quando já está ligado. */
   onMic?: () => void;
+  /** A ocupar o ecrã todo. */
+  big: boolean;
+  onBig: () => void;
   onClose: () => void;
 }) {
   const screens = people.filter((p) => p.screen);
@@ -589,7 +596,20 @@ export function CallPanel({
       <header>
         <strong>{title}</strong>
         <span>{people.length === 1 ? "À espera de alguém" : `${people.length} pessoas`}</span>
-        <button type="button" className="of-icon" aria-label="Esconder chamada" onClick={onClose}>
+        <button
+          type="button"
+          className="of-icon"
+          aria-label={big ? "Reduzir chamada" : "Chamada em ecrã inteiro"}
+          onClick={onBig}
+        >
+          {big ? <Minimize /> : <Maximize />}
+        </button>
+        <button
+          type="button"
+          className="of-icon"
+          aria-label={big ? "Voltar ao mapa" : "Esconder chamada"}
+          onClick={onClose}
+        >
           <X />
         </button>
       </header>
@@ -622,7 +642,7 @@ export function CallPanel({
             <PersonPhoto p={p} />
             {p.cam && <LiveVideo stream={media?.(p.id, "camera")} mirror={p.id === meId} />}
             <span>
-              {p.mic ? <Mic /> : <MicOff />}
+              {!p.mic && <MicOff className="is-off-mic" aria-label="Microfone desligado" />}
               {p.id === meId ? "Tu" : first(p.name)}
             </span>
             {p.hand && (
@@ -667,6 +687,82 @@ function useEscape(onClose: () => void) {
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, []);
+}
+
+export function MeetSetup({
+  room,
+  url,
+  onSave,
+  onClose,
+}: {
+  room: string;
+  url?: string;
+  onSave: (url: string) => Promise<boolean>;
+  onClose: () => void;
+}) {
+  const [text, setText] = useState(url ?? ""),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false);
+  useEscape(onClose);
+  const save = async (ev: FormEvent) => {
+    ev.preventDefault();
+    const link = meetLink(text);
+    if (!link)
+      return setError("Cola o link do Google Meet, por exemplo meet.google.com/abc-defg-hij");
+    setBusy(true);
+    const ok = await onSave(link);
+    setBusy(false);
+    if (ok) onClose();
+    else setError("Não consegui guardar o link. Tenta outra vez.");
+  };
+  return (
+    <div className="of-overlay" onClick={(ev) => ev.target === ev.currentTarget && onClose()}>
+      <form
+        className="of-meet of-card"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Google Meet: ${room}`}
+        onSubmit={save}
+      >
+        <h2>{url ? "Mudar o Meet desta sala" : "Esta sala ainda não tem Meet"}</h2>
+        <p>{room}. Só é preciso fazer isto uma vez: depois toda a equipa entra com um clique.</p>
+        <ol>
+          <li>
+            <a href="https://meet.google.com/new" target="_blank" rel="noopener noreferrer">
+              Criar um Meet novo
+            </a>{" "}
+            e copiar o link.
+          </li>
+          <li>
+            <label htmlFor="of-meet-url">Colar aqui o link</label>
+            <input
+              id="of-meet-url"
+              value={text}
+              onChange={(ev) => {
+                setText(ev.target.value);
+                setError("");
+              }}
+              placeholder="meet.google.com/abc-defg-hij"
+              autoComplete="off"
+              aria-invalid={Boolean(error)}
+              aria-describedby="of-meet-error"
+            />
+          </li>
+        </ol>
+        <p id="of-meet-error" className="of-error" role="alert">
+          {error}
+        </p>
+        <footer>
+          <button type="button" onClick={onClose}>
+            Cancelar
+          </button>
+          <button type="submit" className="of-main" disabled={busy}>
+            Guardar
+          </button>
+        </footer>
+      </form>
+    </div>
+  );
 }
 
 export function LookEditor({

@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
   DoorOpen,
@@ -6,12 +6,15 @@ import {
   LocateFixed,
   Lock,
   LockOpen,
+  Maximize,
   MessageCircle,
   Mic,
   MicOff,
+  Minimize,
   Minus,
   MonitorUp,
   PanelLeft,
+  Pencil,
   Plus,
   Shirt,
   Smile,
@@ -35,6 +38,7 @@ import {
   isNarrow,
   LookEditor,
   Mark,
+  MeetSetup,
   type MediaOf,
   type NextCall,
   type OfflinePerson,
@@ -53,6 +57,7 @@ import "./office.css";
 /** Os telemóveis não deixam partilhar o ecrã. */
 const CAN_SHARE =
   typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getDisplayMedia);
+const CAN_FULL = typeof document !== "undefined" && Boolean(document.fullscreenEnabled);
 const REACTIONS = ["👋", "👍", "😂", "❤️", "🎉", "☕"];
 type Tab = "pessoas" | "salas" | "hoje" | "chat";
 
@@ -89,6 +94,9 @@ export type OfficeModel = {
   ask: Ask | null;
   sale: { cents?: number; text: string } | null;
   toggleLock: () => void;
+  /** Google Meet de cada sala, para quem preferir falar por lá ou trazer alguém de fora. */
+  meets: Record<string, string>;
+  saveMeet: (zone: string, url: string) => Promise<boolean>;
   call: (p: Person) => void;
   react: (emoji: string) => void;
   set: (patch: Partial<Person>) => void;
@@ -122,13 +130,47 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
         room?.voice === "sala" && room.capacity !== 1 && me && canTalk(me.status) && !isNarrow(),
       ),
     showCall = inCall && !hideCall;
+  const root = useRef<HTMLDivElement>(null);
+  const [big, setBig] = useState(false);
+  // Sair com Esc também conta.
+  useEffect(() => {
+    const f = () => !document.fullscreenElement && setBig(false);
+    document.addEventListener("fullscreenchange", f);
+    return () => document.removeEventListener("fullscreenchange", f);
+  }, []);
+  const toggleBig = () => {
+    setBig(!big);
+    if (!big) {
+      setHideCall(false);
+      // No iPhone não há ecrã inteiro: fica só a chamada em grande.
+      void root.current?.requestFullscreen?.().catch(() => {});
+    } else if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+  };
+  const [meetSetup, setMeetSetup] = useState<string | null>(null);
+  // Cada sala tem o seu Google Meet; no corredor, no jardim e na sala de foco não há.
+  const hasMeet = Boolean(room && room.voice !== "silencio"),
+    meetUrl = zone && m.meets[zone.id],
+    meetRoom = ZONES.find((z) => z.id === meetSetup);
+  const openMeet = () => {
+    if (!zone) return;
+    if (!meetUrl) return setMeetSetup(zone.id);
+    window.open(meetUrl, "_blank", "noopener");
+    // Com os dois microfones abertos ouvia-se tudo a dobrar.
+    if (me?.mic || me?.cam || me?.screen) {
+      m.set({ mic: false, cam: false, screen: false });
+      stage.notify("Desliguei aqui o teu microfone e a câmara, para não se ouvir a dobrar.");
+    }
+  };
   const place = inCall ? zone?.id : undefined;
   useEffect(() => setHideCall(false), [place]);
   const person = selected ? e?.people.get(selected) : undefined;
 
   return (
     <Photos.Provider value={m.photo ?? null}>
-      <div className={`mm-office${panel ? " has-panel" : ""}${showCall ? " has-call" : ""}`}>
+      <div
+        ref={root}
+        className={`mm-office${panel ? " has-panel" : ""}${showCall ? " has-call" : ""}${big && showCall ? " is-big" : ""}`}
+      >
         <canvas
           ref={stage.canvas}
           className="of-map"
@@ -232,9 +274,48 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
                   </span>
                 </div>
                 {lockable && (
-                  <button type="button" onClick={m.toggleLock}>
+                  <button
+                    type="button"
+                    title={locked ? "Destrancar a sala" : "Trancar a sala"}
+                    onClick={m.toggleLock}
+                  >
                     {locked ? <LockOpen /> : <Lock />}
-                    {locked ? "Destrancar" : "Trancar"}
+                    <span className="of-lock-word">{locked ? "Destrancar" : "Trancar"}</span>
+                  </button>
+                )}
+                {(inCall || CAN_FULL) && (
+                  <button
+                    type="button"
+                    title={big ? "Sair do ecrã inteiro" : "Ecrã inteiro"}
+                    onClick={toggleBig}
+                  >
+                    {big ? <Minimize /> : <Maximize />}
+                    <span className="of-word">{big ? "Reduzir" : "Ecrã inteiro"}</span>
+                  </button>
+                )}
+                {hasMeet && (
+                  <button
+                    type="button"
+                    title={
+                      meetUrl
+                        ? "Abrir o Google Meet desta sala"
+                        : "Ligar um Google Meet a esta sala"
+                    }
+                    onClick={openMeet}
+                  >
+                    <Video />
+                    Meet
+                  </button>
+                )}
+                {hasMeet && meetUrl && (
+                  <button
+                    type="button"
+                    className="of-pencil"
+                    aria-label="Mudar o Meet desta sala"
+                    title="Mudar o Meet desta sala"
+                    onClick={() => setMeetSetup(zone.id)}
+                  >
+                    <Pencil />
                   </button>
                 )}
                 {inCall && hideCall && (
@@ -264,7 +345,9 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
                 linked={m.linked}
                 speaking={(id) => e!.isSpeaking(id)}
                 onMic={me.mic || !canTalk(me.status) ? undefined : () => m.set({ mic: true })}
-                onClose={() => setHideCall(true)}
+                big={big}
+                onBig={toggleBig}
+                onClose={() => (big ? toggleBig() : setHideCall(true))}
               />
             )}
             {person && (
@@ -277,6 +360,15 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
                   setSelected(null);
                   m.call(p);
                 }}
+              />
+            )}
+            {meetRoom && (
+              <MeetSetup
+                key={meetRoom.id}
+                room={meetRoom.name}
+                url={m.meets[meetRoom.id]}
+                onSave={(url) => m.saveMeet(meetRoom.id, url)}
+                onClose={() => setMeetSetup(null)}
               />
             )}
             {editor && (

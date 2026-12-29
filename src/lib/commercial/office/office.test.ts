@@ -7,7 +7,7 @@ import {
 } from "@/components/commercial/office/bell";
 import { BELL, ENTRANCE, nearBell, SEATS, seatsIn, ZONES } from "./map";
 import { dayScores, type RosterRow } from "./roster";
-import { canBeCalled, goalView, hearingVolume } from "./rules";
+import { canBeCalled, goalView, hearingVolume, meetLink } from "./rules";
 import { findPath, lockedDoors, step, walkable } from "./walk";
 
 const centre = (id: string) => {
@@ -73,6 +73,22 @@ describe("quem se ouve", () => {
     expect(canBeCalled("disponivel", "sdr")).toBe(true);
     expect(canBeCalled("call", "sdr")).toBe(false);
     expect(canBeCalled("disponivel", "foco")).toBe(false);
+  });
+});
+
+describe("Google Meet da sala", () => {
+  it("aceita o link como se copia e só do Google Meet", () => {
+    const ok = "https://meet.google.com/abc-defg-hij";
+    for (const t of [ok, "meet.google.com/abc-defg-hij", " ABC-defg-hij ", `${ok}?authuser=0`])
+      expect(meetLink(t), t).toBe(ok);
+    for (const t of [
+      "",
+      "https://meet.google.com/new",
+      "https://zoom.us/j/123",
+      "https://mau.pt/meet.google.com/abc-defg-hij",
+      "javascript:alert(1)//abc-defg-hij",
+    ])
+      expect(meetLink(t), t).toBeNull();
   });
 });
 

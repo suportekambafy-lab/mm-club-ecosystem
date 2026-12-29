@@ -30,6 +30,7 @@ export type OfficeApi = {
   lock: (zone: string, inside: string[]) => Promise<boolean>;
   unlock: (zone: string) => Promise<boolean>;
   admit: (zone: string, guest: string) => Promise<boolean>;
+  setMeet: (zone: string, url: string) => Promise<boolean>;
   iceServers: () => Promise<RTCIceServer[]>;
   voiceReport?: (r: VoiceReport) => Promise<unknown>;
 };
@@ -86,6 +87,7 @@ export function officeApi(client: SupabaseClient): OfficeApi {
     lock: (zone, inside) => yes("office_lock", { _zone: zone, _inside: inside }),
     unlock: (zone) => yes("office_unlock", { _zone: zone }),
     admit: (zone, guest) => yes("office_admit", { _zone: zone, _guest: guest }),
+    setMeet: (zone, url) => yes("office_set_meet", { _zone: zone, _url: url }),
     iceServers: async () => (await officeIce()).iceServers,
     voiceReport: (r) => officeVoiceReport({ data: r }),
   };

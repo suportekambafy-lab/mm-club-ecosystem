@@ -111,6 +111,7 @@ export function OfficeScreen() {
       goDoor(z, "dentro");
     });
   };
+  const [meets, setMeets] = useState<Record<string, string>>({});
   const toggleLock = () => {
     const zone = e?.zoneOf(DEMO_ME);
     if (!e || !zone) return;
@@ -269,6 +270,11 @@ export function OfficeScreen() {
         ask,
         sale,
         toggleLock,
+        meets,
+        saveMeet: async (zone, url) => {
+          setMeets((all) => ({ ...all, [zone]: url }));
+          return true;
+        },
         call,
         react: (r) => e?.react(DEMO_ME, r),
         set,

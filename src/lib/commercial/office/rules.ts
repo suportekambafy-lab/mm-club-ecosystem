@@ -15,6 +15,15 @@ export function hearingVolume(me: At, other: At): number {
   return Math.max(0, 1 - (d - FULL_VOLUME_TILES) / (HEARING_TILES - FULL_VOLUME_TILES));
 }
 
+/** Aceita o link do Google Meet como as pessoas o copiam, ou só o código. Devolve o link limpo, ou null. */
+export function meetLink(text: string): string | null {
+  const m =
+    /^(?:(?:https?:\/\/)?meet\.google\.com\/)?([a-z]{3}-[a-z]{4}-[a-z]{3})(?:[/?#].*)?$/i.exec(
+      text.trim(),
+    );
+  return m ? `https://meet.google.com/${m[1].toLowerCase()}` : null;
+}
+
 export const STATUSES = ["disponivel", "call", "ocupado", "almoco", "ausente"] as const;
 export type Status = (typeof STATUSES)[number];
 export const STATUS_INFO: Record<Status, { label: string; color: string }> = {
