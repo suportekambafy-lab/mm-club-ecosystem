@@ -1,6 +1,6 @@
 import { type RefObject, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { BELL, ZONES } from "@/lib/commercial/office/map";
-import { playBell, playKnock } from "./bell";
+import { playBell, playBellIn, playKnock } from "./bell";
 import { type Move, OfficeEngine, type Person } from "./engine";
 import { isNarrow } from "./panels";
 
@@ -133,8 +133,10 @@ export function useOfficeStage(meId: string, events: StageEvents) {
     [openAudio],
   );
   const ring = useCallback(
-    (strikes: number, silent = false) => {
-      if (!silent) withSound((ctx) => playBell(ctx, strikes));
+    (strikes: number, volume = 1) => {
+      void playBell(strikes, volume).then((ok) => {
+        if (!ok) withSound((ctx) => void playBellIn(ctx, strikes, volume).catch(() => {}));
+      });
       engineRef.current?.ringBell(strikes);
     },
     [withSound],

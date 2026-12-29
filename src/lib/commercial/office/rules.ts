@@ -27,7 +27,7 @@ export const STATUS_INFO: Record<Status, { label: string; color: string }> = {
 /** Em call, ocupado ou na sala de foco não chegam sons nem chamadas. */
 export const canBeCalled = (status: Status, zoneId: string) =>
   status === "disponivel" && zoneId !== "foco";
-/** O sino e os toques calam-se nas mesmas alturas; ao almoço ou ausente continuam a ouvir-se. */
+/** Nas mesmas alturas calam-se os toques à porta e o sino fica baixinho; ao almoço ou ausente ouve-se tudo. */
 export const canHearSounds = (status: Status, zoneId: string) =>
   status !== "call" && status !== "ocupado" && zoneId !== "foco";
 /** Quem está "Em call" está ao telefone com um cliente: nem ouve nem é ouvido por quem passa. */

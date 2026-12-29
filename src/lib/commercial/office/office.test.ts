@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { bellSamples } from "@/components/commercial/office/bell";
+import {
+  BELL_SECONDS,
+  bellSamples,
+  bellWav,
+  STRIKE_GAP,
+} from "@/components/commercial/office/bell";
 import { BELL, ENTRANCE, nearBell, SEATS, seatsIn, ZONES } from "./map";
 import { dayScores, type RosterRow } from "./roster";
 import { canBeCalled, goalView, hearingVolume } from "./rules";
@@ -99,6 +104,15 @@ describe("sino das vendas", () => {
     expect(peak(1.5, 2)).toBeGreaterThan(0.02);
     expect(peak(1.5, 2)).toBeLessThan(peak(0, 0.1) / 3);
     expect(Math.abs(s[s.length - 1])).toBeLessThan(0.001);
+  });
+  it("duas pancadas num ficheiro de som válido, forte e sem distorcer", () => {
+    const v = new DataView(bellWav(2)),
+      n = v.getUint32(40, true) / 2;
+    expect(v.byteLength).toBe(44 + n * 2);
+    expect(n / v.getUint32(24, true)).toBeCloseTo(BELL_SECONDS + STRIKE_GAP, 1);
+    let peak = 0;
+    for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(v.getInt16(44 + i * 2, true)));
+    expect(peak / 32767).toBeCloseTo(0.9, 2);
   });
 });
 

@@ -51,24 +51,64 @@ export function bellSamples(rate: number): Float32Array<ArrayBuffer> {
   return out;
 }
 
-let buffer: AudioBuffer | null = null;
-/** Toca o sino. O contexto tem de ter sido aberto num clique ou numa tecla. */
-export function playBell(ctx: AudioContext, strikes: number) {
-  if (!buffer || buffer.sampleRate !== ctx.sampleRate) {
-    const s = bellSamples(ctx.sampleRate);
-    buffer = ctx.createBuffer(1, s.length, ctx.sampleRate);
-    buffer.copyToChannel(s, 0);
+const WAV_RATE = 22050;
+/** Várias pancadas seguidas num ficheiro WAV, para tocar como um som normal da página. */
+export function bellWav(strikes: number): ArrayBuffer {
+  const one = bellSamples(WAV_RATE),
+    gap = Math.floor(STRIKE_GAP * WAV_RATE),
+    n = one.length + gap * (strikes - 1),
+    mix = new Float32Array(n);
+  for (let s = 0; s < strikes; s++)
+    for (let i = 0; i < one.length; i++) mix[s * gap + i] += one[i] * (s % 2 ? 0.75 : 1);
+  let peak = 0;
+  for (const v of mix) peak = Math.max(peak, Math.abs(v));
+  const out = new DataView(new ArrayBuffer(44 + n * 2)),
+    text = (at: number, t: string) =>
+      [...t].forEach((c, i) => out.setUint8(at + i, c.charCodeAt(0)));
+  text(0, "RIFF");
+  out.setUint32(4, 36 + n * 2, true);
+  text(8, "WAVEfmt ");
+  out.setUint32(16, 16, true);
+  out.setUint16(20, 1, true);
+  out.setUint16(22, 1, true);
+  out.setUint32(24, WAV_RATE, true);
+  out.setUint32(28, WAV_RATE * 2, true);
+  out.setUint16(32, 2, true);
+  out.setUint16(34, 16, true);
+  text(36, "data");
+  out.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) out.setInt16(44 + i * 2, (mix[i] / peak) * 0.9 * 32767, true);
+  return out.buffer as ArrayBuffer;
+}
+const wavs = new Map<number, ArrayBuffer>(),
+  urls = new Map<number, string>();
+const wav = (strikes: number) => {
+  if (!wavs.has(strikes)) wavs.set(strikes, bellWav(strikes));
+  return wavs.get(strikes)!;
+};
+/**
+ * Toca o sino pelo mesmo caminho das vozes da chamada, que é o que se ouve de certeza a meio de uma conversa.
+ * Se o navegador não deixar, devolve falso e toca-se pelo outro (playBellIn).
+ */
+export async function playBell(strikes: number, volume: number): Promise<boolean> {
+  try {
+    if (!urls.has(strikes))
+      urls.set(strikes, URL.createObjectURL(new Blob([wav(strikes)], { type: "audio/wav" })));
+    const a = new Audio(urls.get(strikes));
+    a.volume = volume;
+    await a.play();
+    return true;
+  } catch {
+    return false;
   }
-  const limit = ctx.createDynamicsCompressor();
-  limit.connect(ctx.destination);
-  for (let i = 0; i < strikes; i++) {
-    const src = ctx.createBufferSource(),
-      g = ctx.createGain();
-    src.buffer = buffer;
-    g.gain.value = i % 2 ? 0.42 : 0.55;
-    src.connect(g).connect(limit);
-    src.start(ctx.currentTime + 0.02 + i * STRIKE_GAP);
-  }
+}
+export async function playBellIn(ctx: AudioContext, strikes: number, volume: number) {
+  const src = ctx.createBufferSource(),
+    g = ctx.createGain();
+  src.buffer = await ctx.decodeAudioData(wav(strikes).slice(0));
+  g.gain.value = volume;
+  src.connect(g).connect(ctx.destination);
+  src.start();
 }
 /** Dois toques secos na madeira: alguém bateu à porta ou chamou. */
 export function playKnock(ctx: AudioContext) {

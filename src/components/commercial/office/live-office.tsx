@@ -196,7 +196,7 @@ function Office({
     },
     onLockedDoor: (z) => knockAt(z),
     onRing: () => {
-      stage.ring(2, !hears());
+      stage.ring(2, bellVolume());
       link.current?.send("bell", {});
       notify("Tocaste o sino. Todo o escritório ouviu.");
     },
@@ -206,6 +206,9 @@ function Office({
     const e = engineRef.current;
     return Boolean(e?.me && canHearSounds(e.me.status, e.zoneOf(me.id).id));
   };
+
+  /** O sino ouve-se sempre; baixinho para quem não quer ser incomodado. */
+  const bellVolume = () => (hears() ? 1 : 0.3);
 
   /** Diz a todos como estou agora. */
   const share = useCallback(() => {
@@ -260,7 +263,7 @@ function Office({
     });
     later(7000, () => setSale(null));
     e.celebrate();
-    stage.ring(3, !hears());
+    stage.ring(3, bellVolume());
     void goal.refetch();
     reload();
     return true;
@@ -337,7 +340,7 @@ function Office({
         },
         react: (p: OfficePayload<"react">) => e.people.has(from) && e.react(from, p.emoji),
         bell: () => {
-          stage.ring(2, !hears());
+          stage.ring(2, bellVolume());
           notify(`${nameOf(from)} tocou o sino!`);
         },
         chat: (p: OfficePayload<"chat">) => {
