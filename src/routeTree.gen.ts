@@ -142,7 +142,6 @@ import { Route as AdminFinanceiroRecoveryRouteImport } from './routes/admin.fina
 import { Route as AdminFinanceiroSubscricoesRouteImport } from './routes/admin.financeiro.subscricoes'
 import { Route as AdminLivesIndexRouteImport } from './routes/admin.lives.index'
 import { Route as ApiKnowledgeSearchRouteImport } from './routes/api.knowledge.search'
-import { Route as ApiPublicOfficeHelperCheckRouteImport } from './routes/api/public/office-helper-check'
 import { Route as ApiPublicStudioThumbRouteImport } from './routes/api/public/studio-thumb'
 import { Route as ApiRealtimeSessionRouteImport } from './routes/api.realtime.session'
 import { Route as ApiVoiceEnviarReplayRouteImport } from './routes/api/voice/enviar-replay'
@@ -919,12 +918,6 @@ const ApiKnowledgeSearchRoute = ApiKnowledgeSearchRouteImport.update({
   path: '/api/knowledge/search',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicOfficeHelperCheckRoute =
-  ApiPublicOfficeHelperCheckRouteImport.update({
-    id: '/api/public/office-helper-check',
-    path: '/api/public/office-helper-check',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiPublicStudioThumbRoute = ApiPublicStudioThumbRouteImport.update({
   id: '/api/public/studio-thumb',
   path: '/api/public/studio-thumb',
@@ -1494,7 +1487,6 @@ export interface FileRoutesByFullPath {
   '/admin/financeiro/recovery': typeof AdminFinanceiroRecoveryRoute
   '/admin/financeiro/subscricoes': typeof AdminFinanceiroSubscricoesRoute
   '/api/knowledge/search': typeof ApiKnowledgeSearchRoute
-  '/api/public/office-helper-check': typeof ApiPublicOfficeHelperCheckRoute
   '/api/public/studio-thumb': typeof ApiPublicStudioThumbRoute
   '/api/realtime/session': typeof ApiRealtimeSessionRoute
   '/api/voice/enviar-replay': typeof ApiVoiceEnviarReplayRoute
@@ -1694,7 +1686,6 @@ export interface FileRoutesByTo {
   '/admin/financeiro/recovery': typeof AdminFinanceiroRecoveryRoute
   '/admin/financeiro/subscricoes': typeof AdminFinanceiroSubscricoesRoute
   '/api/knowledge/search': typeof ApiKnowledgeSearchRoute
-  '/api/public/office-helper-check': typeof ApiPublicOfficeHelperCheckRoute
   '/api/public/studio-thumb': typeof ApiPublicStudioThumbRoute
   '/api/realtime/session': typeof ApiRealtimeSessionRoute
   '/api/voice/enviar-replay': typeof ApiVoiceEnviarReplayRoute
@@ -1907,7 +1898,6 @@ export interface FileRoutesById {
   '/admin/financeiro/recovery': typeof AdminFinanceiroRecoveryRoute
   '/admin/financeiro/subscricoes': typeof AdminFinanceiroSubscricoesRoute
   '/api/knowledge/search': typeof ApiKnowledgeSearchRoute
-  '/api/public/office-helper-check': typeof ApiPublicOfficeHelperCheckRoute
   '/api/public/studio-thumb': typeof ApiPublicStudioThumbRoute
   '/api/realtime/session': typeof ApiRealtimeSessionRoute
   '/api/voice/enviar-replay': typeof ApiVoiceEnviarReplayRoute
@@ -2119,7 +2109,6 @@ export interface FileRouteTypes {
     | '/admin/financeiro/recovery'
     | '/admin/financeiro/subscricoes'
     | '/api/knowledge/search'
-    | '/api/public/office-helper-check'
     | '/api/public/studio-thumb'
     | '/api/realtime/session'
     | '/api/voice/enviar-replay'
@@ -2319,7 +2308,6 @@ export interface FileRouteTypes {
     | '/admin/financeiro/recovery'
     | '/admin/financeiro/subscricoes'
     | '/api/knowledge/search'
-    | '/api/public/office-helper-check'
     | '/api/public/studio-thumb'
     | '/api/realtime/session'
     | '/api/voice/enviar-replay'
@@ -2531,7 +2519,6 @@ export interface FileRouteTypes {
     | '/admin/financeiro/recovery'
     | '/admin/financeiro/subscricoes'
     | '/api/knowledge/search'
-    | '/api/public/office-helper-check'
     | '/api/public/studio-thumb'
     | '/api/realtime/session'
     | '/api/voice/enviar-replay'
@@ -2654,7 +2641,6 @@ export interface RootRouteChildren {
   CheckoutIndexRoute: typeof CheckoutIndexRoute
   WorkshopIndexRoute: typeof WorkshopIndexRoute
   ApiKnowledgeSearchRoute: typeof ApiKnowledgeSearchRoute
-  ApiPublicOfficeHelperCheckRoute: typeof ApiPublicOfficeHelperCheckRoute
   ApiPublicStudioThumbRoute: typeof ApiPublicStudioThumbRoute
   ApiRealtimeSessionRoute: typeof ApiRealtimeSessionRoute
   ApiVoiceEnviarReplayRoute: typeof ApiVoiceEnviarReplayRoute
@@ -3644,13 +3630,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiKnowledgeSearchRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/office-helper-check': {
-      id: '/api/public/office-helper-check'
-      path: '/api/public/office-helper-check'
-      fullPath: '/api/public/office-helper-check'
-      preLoaderRoute: typeof ApiPublicOfficeHelperCheckRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/studio-thumb': {
       id: '/api/public/studio-thumb'
       path: '/api/public/studio-thumb'
@@ -4599,7 +4578,6 @@ const rootRouteChildren: RootRouteChildren = {
   CheckoutIndexRoute: CheckoutIndexRoute,
   WorkshopIndexRoute: WorkshopIndexRoute,
   ApiKnowledgeSearchRoute: ApiKnowledgeSearchRoute,
-  ApiPublicOfficeHelperCheckRoute: ApiPublicOfficeHelperCheckRoute,
   ApiPublicStudioThumbRoute: ApiPublicStudioThumbRoute,
   ApiRealtimeSessionRoute: ApiRealtimeSessionRoute,
   ApiVoiceEnviarReplayRoute: ApiVoiceEnviarReplayRoute,
