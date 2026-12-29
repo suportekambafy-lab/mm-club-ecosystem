@@ -354,6 +354,9 @@ export const ITEMS: Item[] = [
   // Entrada, com o sino das vendas ao centro
   { k: "bell", x: BELL.x, y: BELL.y },
   { k: "palm", x: 29, y: 44 },
+  // Secretária do Claude
+  { k: "chair", x: 33.5, y: 41, v: "down" },
+  { k: "desk", x: 33, y: 42, v: "down" },
   { k: "palm", x: 34, y: 44 },
   { k: "plant", x: 29, y: 38 },
   { k: "plant", x: 34, y: 38 },

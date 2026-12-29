@@ -1,5 +1,6 @@
 import mmIconGold from "@/assets/mm-icon-gold.png";
 import { STRIKE_GAP } from "./bell";
+import { CLAUDE, nearClaude } from "@/lib/commercial/office/claude";
 import type { Look } from "@/lib/commercial/office/look";
 import {
   BELL,
@@ -303,7 +304,7 @@ export class OfficeEngine {
   hearing(): { person: Person; volume: number }[] {
     if (!canTalk(this.me.status)) return [];
     return [...this.people.values()]
-      .filter((p) => p.id !== this.meId && canTalk(p.status))
+      .filter((p) => p.id !== this.meId && p.id !== CLAUDE.id && canTalk(p.status))
       .map((person) => ({ person, volume: hearingVolume(this.me, person) }))
       .filter((h) => h.volume > 0.02)
       .sort((a, b) => b.volume - a.volume);
@@ -579,7 +580,8 @@ export class OfficeEngine {
         this.nearby()
           .map((p) => p.id)
           .join() +
-        (this.atBell ? "b" : "");
+        (this.atBell ? "b" : "") +
+        (nearClaude(this.me) ? "c" : "");
       if (sig !== this.signature) {
         this.signature = sig;
         this.ev.onChange();
@@ -904,7 +906,8 @@ export class OfficeEngine {
         top = y0 - (p.seat ? 23 : 25) * this.zoom;
       const label = p.id === this.meId ? `${p.name.split(" ")[0]} (tu)` : p.name.split(" ")[0],
         tw = g.measureText(label).width,
-        muted = !p.mic,
+        ai = p.id === CLAUDE.id,
+        muted = !p.mic && !ai,
         w = tw + 27 + (muted ? 15 : 0);
       let y = top - 13;
       for (
@@ -922,7 +925,13 @@ export class OfficeEngine {
         g.roundRect(x - w / 2 - 2, y - 13, w + 4, 26, 13);
         g.stroke();
       }
-      pill(x - w / 2, y - 11, w, 22, p.id === this.meId ? "#b9915b" : "rgba(17,26,38,.88)");
+      pill(
+        x - w / 2,
+        y - 11,
+        w,
+        22,
+        p.id === this.meId ? "#b9915b" : ai ? "#a94f30" : "rgba(17,26,38,.88)",
+      );
       g.fillStyle = STATUS_INFO[p.status].color;
       g.beginPath();
       g.arc(x - w / 2 + 11, y, 4.5, 0, 7);

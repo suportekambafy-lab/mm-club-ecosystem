@@ -24,6 +24,7 @@ import {
   SHIRTS,
   SKINS,
 } from "@/lib/commercial/office/look";
+import { CLAUDE } from "@/lib/commercial/office/claude";
 import { ZONES } from "@/lib/commercial/office/map";
 import {
   type GoalView,
@@ -134,7 +135,7 @@ export function PeopleList({
                   </span>
                   {e.isSpeaking(p.id) && p.mic ? (
                     <Mic className="talk" aria-label="A falar" />
-                  ) : !p.mic ? (
+                  ) : !p.mic && p.id !== CLAUDE.id ? (
                     <MicOff className="mute" aria-label="Microfone desligado" />
                   ) : null}
                 </button>

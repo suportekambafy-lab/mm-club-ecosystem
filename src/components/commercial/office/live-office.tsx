@@ -3,7 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { lastActivity, SALE_EVENT, type SaleDetail } from "@/lib/commercial/office/activity";
 import type { Look } from "@/lib/commercial/office/look";
-import { ZONES, zoneAt } from "@/lib/commercial/office/map";
+import { CLAUDE } from "@/lib/commercial/office/claude";
+import { SEATS, ZONES, zoneAt } from "@/lib/commercial/office/map";
 import type { OfficeEvent, OfficePayload, OfficeState } from "@/lib/commercial/office/protocol";
 import { callReminderStage } from "@/lib/aplicacao/call-rules";
 import {
@@ -189,6 +190,9 @@ function Office({
       const mine = rows.get(me.id);
       const at = startingPoint(mine, (p) => e.locked.has(zoneAt(p.x, p.y).id));
       e.add({ ...makePerson(me.id, mine), ...at, dir: "up" });
+      const seat = SEATS.find((s) => s.x === CLAUDE.seat.x && s.y === CLAUDE.seat.y) ?? null;
+      const { id, name, title, look } = CLAUDE;
+      e.add({ ...makePerson(id, undefined), name, title, look, ...CLAUDE.seat, seat });
     },
     onMove: (move) => {
       link.current?.send("move", { move, n: ++count.current });
@@ -314,7 +318,7 @@ function Office({
         e.follow(id, s.at);
     }
     for (const id of e.people.keys())
-      if (id !== me.id && !all.has(id) && !gone.current.has(id))
+      if (id !== me.id && id !== CLAUDE.id && !all.has(id) && !gone.current.has(id))
         gone.current.set(
           id,
           setTimeout(() => {
@@ -795,6 +799,7 @@ function Office({
           : null,
         ask,
         sale,
+        askClaude: api.askClaude,
         toggleLock,
         meets: roster.meets ?? {},
         saveMeet: async (zone, url) => {

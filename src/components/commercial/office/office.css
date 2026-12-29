@@ -158,3 +158,31 @@
 }
 .mm-office .of-tile .is-off-mic { color: #ff8f86; } .is-big .of-unmute { display: none; }
 .mm-office.is-big .of-video .of-tiles.many { grid-template-columns: repeat(auto-fit, minmax(min(46%, 290px), 1fr)); grid-auto-rows: minmax(130px, 1fr); align-content: stretch; } .mm-office.is-big .of-video .many .of-tile:not(.of-screen) { aspect-ratio: auto; height: 100%; }
+/* Conversa com o Claude */
+.of-claude { position: absolute; right: 16px; top: 16px; bottom: 104px; width: 340px; max-height: 620px; z-index: 6; display: flex; flex-direction: column; overflow: hidden; }
+.of-claude header { display: flex; align-items: center; gap: 10px; padding: 12px 8px 12px 14px; border-bottom: 1px solid var(--line); }
+.of-claude header div { flex: 1; min-width: 0; }
+.of-claude header :is(strong, div > span) { display: block; }
+.of-claude header div > span { font-size: 13px; color: var(--mute); }
+.mm-office .of-claude header .of-photo { background: #a94f30; color: #fff; }
+.of-claude .of-msg p { white-space: pre-wrap; }
+.of-claude .of-msg div { max-width: 92%; }
+.mm-office .of-copy { display: flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 6px; font-size: 13px; color: var(--mute); border-radius: 8px; }
+.mm-office .of-copy:hover { background: var(--soft); }
+.mm-office .of-copy svg { width: 14px; height: 14px; }
+.of-ideas { display: grid; gap: 8px; padding: 10px 4px; }
+.of-ideas p { margin-bottom: 6px; }
+.mm-office .of-ideas button { min-height: 44px; padding: 8px 12px; text-align: left; border: 1px solid var(--line); border-radius: 11px; font-weight: 600; }
+.mm-office .of-ideas button:hover { background: var(--soft); }
+.mm-office .of-thinking { color: var(--mute); padding: 12px 4px; }
+.mm-office .of-claude .of-error { color: #b3362d; padding: 12px 4px; }
+.of-claude form { display: flex; align-items: flex-end; gap: 8px; padding: 10px 10px 4px; border-top: 1px solid var(--line); }
+.mm-office .of-claude textarea { flex: 1; min-width: 0; resize: none; border: 1px solid #cfd6dc; border-radius: 11px; padding: 10px 12px; font: 500 16px/1.35 Inter, "Plus Jakarta Sans", system-ui, sans-serif; color: var(--ink); background: #fff; }
+.mm-office .of-claude textarea:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.mm-office .of-claude form button { width: 44px; height: 44px; border-radius: 11px; display: grid; place-items: center; flex: none; }
+.mm-office .of-claude form button:disabled { opacity: 0.45; cursor: default; }
+.of-claude small { padding: 2px 14px 10px; font-size: 12px; color: var(--mute); }
+.mm-office .of-talk { background: #a94f30; color: #fff; }
+.mm-office .of-talk:hover { background: #bd5c3a; }
+@container (min-width: 760px) { .has-talk .of-top { right: 372px; } .has-talk:not(.is-big) .of-video { right: 372px; } .has-talk.has-call .of-top { right: 572px; } }
+@container (max-width: 759px) { .of-claude { left: 10px; right: 10px; top: 72px; bottom: 84px; width: auto; max-height: none; } }
