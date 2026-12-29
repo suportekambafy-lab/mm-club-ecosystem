@@ -2,7 +2,11 @@
  * Configuração do MM Suporte.
  * Altera o número de WhatsApp aqui (formato internacional, sem "+" nem espaços).
  */
-export const SUPPORT_WHATSAPP_NUMBER = "351910000000";
+export const SUPPORT_WHATSAPP_NUMBER: string = "351910000000";
+
+/** Número de exemplo: enquanto não for trocado pelo real, o Início usa o chat do site. */
+const PLACEHOLDER_NUMBER = "351910000000";
+export const hasSupportWhatsapp = SUPPORT_WHATSAPP_NUMBER !== PLACEHOLDER_NUMBER;
 
 export function whatsappLink(message: string): string {
   return `https://wa.me/${SUPPORT_WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;

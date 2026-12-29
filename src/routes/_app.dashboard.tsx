@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { InlineAlert } from "@/components/mm/inline-alert";
 import { ContinueHero } from "@/components/mm/continue-hero";
+import { HomeSlides } from "@/components/mm/home-slides";
+import { isNewMember, splitReplays } from "@/lib/club/home-banners";
 import { WeeklyGoalCard } from "@/components/mm/weekly-goal-card";
 import { OnboardingChecklist } from "@/components/mm/onboarding-checklist";
 import { ContinueWatching } from "@/components/mm/continue-watching";
@@ -70,6 +72,7 @@ type RealLive = Awaited<ReturnType<typeof listLives>>[number];
 
 function DashboardPage() {
   const { loading: userLoading, user } = useCurrentUser();
+  const { authUser } = Route.useRouteContext() as { authUser: { created_at?: string } };
   const { step, loaded: stepLoaded } = useNextStep();
   const { item: resume } = useContinueWatching(user?.id);
   // A mesma aula nunca aparece duas vezes: se o próximo passo já é a aula a
@@ -153,11 +156,22 @@ function DashboardPage() {
 
   if (!ready) return <DashboardSkeleton />;
 
+  const { latest: lastReplay, rest: olderReplays } = splitReplays(replays);
   const onAir = featuredLive?.status === "live" ? featuredLive : null;
 
+  const name = user?.name ?? null;
+  const isNew = isNewMember(authUser.created_at);
+  const resumeSeconds = merged && resume ? resume.seconds : null;
+
   return (
-    <div className="space-y-8 md:space-y-10">
-      <DashboardGreeting name={user?.name ?? null} />
+    <div className="space-y-5 pt-3 md:space-y-6 lg:pt-0">
+      <HomeSlides
+        name={name}
+        isNew={isNew}
+        step={step}
+        nextLive={featuredLive && !onAir ? featuredLive : null}
+        lastReplay={lastReplay}
+      />
 
       {!livesLoaded ? null : livesError ? (
         <InlineAlert
@@ -181,21 +195,21 @@ function DashboardPage() {
         <ContinueHero
           className="lg:col-span-2"
           step={step}
-          resumeSeconds={merged && resume ? resume.seconds : null}
+          resumeSeconds={resumeSeconds}
         />
         <WeeklyGoalCard />
       </section>
 
       {resume && stepLoaded && !merged && <ContinueWatching item={resume} />}
 
-      <ActiveProductModules />
+      <div className="pt-4 md:pt-5"><ActiveProductModules /></div>
 
       <section className="grid gap-5 lg:grid-cols-2">
         {onAir ? null : featuredLive ? <LiveCard live={featuredLive} /> : <WeeklyLiveCard />}
         <MmcastBlock ep={episode} />
       </section>
 
-      {replays.length > 0 && (
+      {olderReplays.length > 0 && (
         <Rail
           title="Aulas ao vivo"
           action={
@@ -207,38 +221,12 @@ function DashboardPage() {
             </Link>
           }
         >
-          {replays.slice(0, 4).map((l) => (
+          {olderReplays.slice(0, 4).map((l) => (
             <ReplayCard key={l.id} live={l} />
           ))}
         </Rail>
       )}
     </div>
-  );
-}
-
-/** Saudação do topo, com a data de hoje (fuso de Lisboa). */
-function DashboardGreeting({ name }: { name: string | null }) {
-  const now = new Date();
-  const hour = Number(
-    new Intl.DateTimeFormat("pt-PT", { hour: "numeric", hour12: false, timeZone: "Europe/Lisbon" }).format(now),
-  );
-  const hello = hour < 5 ? "Boa noite" : hour < 13 ? "Bom dia" : hour < 20 ? "Boa tarde" : "Boa noite";
-  const date = new Intl.DateTimeFormat("pt-PT", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    timeZone: "Europe/Lisbon",
-  }).format(now);
-  const first = name?.trim().split(/\s+/)[0];
-  return (
-    <header className="px-1">
-      <div>
-        <p className="text-sm capitalize text-muted-foreground">{date}</p>
-        <h1 className="mt-1 font-display text-[32px] leading-none tracking-[-0.04em] text-foreground md:text-[40px]">
-          {hello}{first ? <>, <em>{first}</em></> : ""}.
-        </h1>
-      </div>
-    </header>
   );
 }
 

@@ -48,7 +48,7 @@ export function ContinueHero({
   return (
     <section
       className={cn(
-        "hero-theme group relative isolate flex min-h-[340px] flex-col justify-end overflow-hidden rounded-[28px] text-foreground ring-1 ring-border md:min-h-[380px]",
+        "hero-theme group relative isolate flex min-h-[340px] bg-background flex-col justify-end overflow-hidden rounded-[28px] text-foreground ring-1 ring-border md:min-h-[380px]",
         className,
       )}
     >
@@ -59,13 +59,13 @@ export function ContinueHero({
           aria-hidden
           decoding="async"
           fetchPriority="high"
-          className="absolute inset-0 -z-20 h-full w-full object-cover transition duration-[1.6s] group-hover:scale-[1.03]"
+          className="absolute inset-0 -z-20 h-full w-full object-cover transition duration-[1.6s] group-hover:scale-[1.03] motion-reduce:transition-none"
         />
       ) : (
         <div aria-hidden className="mm-stage absolute inset-0 -z-20" />
       )}
-      <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-black/90 via-black/45 to-black/10" />
-      <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-black/70 via-black/20 to-transparent" />
+      <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-hero-shade via-hero-shade/60 to-transparent md:from-hero-shade/80 md:via-hero-shade/20" />
+      <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-hero-shade/60 to-transparent md:from-hero-shade md:via-hero-shade/85 md:via-45% md:to-hero-shade/5" />
 
       <Link
         to="/academia/$courseId/$lessonId"
@@ -79,7 +79,7 @@ export function ContinueHero({
 
       <div className="space-y-4 p-6 md:p-10">
         <p className="type-eyebrow !text-primary">{label}</p>
-        <h2 className="max-w-2xl font-display text-[34px] leading-[1.02] tracking-[-0.04em] md:text-5xl">
+        <h2 className="max-w-xl font-display text-[34px] leading-[1.02] tracking-[-0.04em] md:text-[44px]">
           {step.lesson.title}
         </h2>
         <p className="text-sm text-white/80">
