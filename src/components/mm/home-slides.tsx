@@ -181,7 +181,7 @@ export function HomeSlides({
   }, [index, paused, hover, count, goTo]);
 
   const round =
-    "tap-target flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20";
+    "tap-target flex h-10 w-10 items-center justify-center rounded-full bg-hero-shade/70 text-white ring-1 ring-white/20 transition hover:bg-hero-shade";
 
   return (
     <section
