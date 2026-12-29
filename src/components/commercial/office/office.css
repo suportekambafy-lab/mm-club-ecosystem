@@ -164,7 +164,6 @@
 .of-helper header div { flex: 1; min-width: 0; }
 .of-helper header :is(strong, div > span) { display: block; }
 .of-helper header div > span { font-size: 13px; color: var(--mute); }
-.mm-office .of-helper header .of-photo { background: #8a6a34; color: #fff; }
 .of-helper .of-msg p { white-space: pre-wrap; }
 .of-helper .of-msg div { max-width: 92%; }
 .mm-office .of-copy { display: flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 6px; font-size: 13px; color: var(--mute); border-radius: 8px; }
@@ -185,4 +184,6 @@
 .mm-office .of-talk { background: #8a6a34; color: #fff; }
 .mm-office .of-talk:hover { background: #9c7a40; }
 @container (min-width: 760px) { .has-talk .of-top { right: 372px; } .has-talk:not(.is-big) .of-video { right: 372px; } .has-talk.has-call .of-top { right: 572px; } }
-@container (max-width: 759px) { .of-helper { left: 10px; right: 10px; top: 72px; bottom: 84px; width: auto; max-height: none; } }
+@container (max-width: 759px) { .of-helper { left: 10px; right: 10px; top: auto; bottom: 84px; width: auto; height: 52cqh; height: 52vh; max-height: none; } .of-helper small, .has-talk .of-video { display: none; } }
+.mm-office .of-robot { display: grid; place-items: center; background: #0b2a45; overflow: hidden; }
+.mm-office .of-robot canvas { width: 82%; height: auto; image-rendering: pixelated; }

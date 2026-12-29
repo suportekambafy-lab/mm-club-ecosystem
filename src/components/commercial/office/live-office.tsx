@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { lastActivity, SALE_EVENT, type SaleDetail } from "@/lib/commercial/office/activity";
 import type { Look } from "@/lib/commercial/office/look";
 import { HELPER, helperLines, helperStop } from "@/lib/commercial/office/helper";
-import { SEATS, ZONES, zoneAt } from "@/lib/commercial/office/map";
+import { ZONES, zoneAt } from "@/lib/commercial/office/map";
 import type { OfficeEvent, OfficePayload, OfficeState } from "@/lib/commercial/office/protocol";
 import { callReminderStage } from "@/lib/aplicacao/call-rules";
 import {
@@ -190,12 +190,9 @@ function Office({
       const mine = rows.get(me.id);
       const at = startingPoint(mine, (p) => e.locked.has(zoneAt(p.x, p.y).id));
       e.add({ ...makePerson(me.id, mine), ...at, dir: "up" });
-      // Se ele estiver a meio do caminho, começa onde vinha; senão já lá está.
-      const stop = helperStop(Date.now()),
-        spot = stop.walking ? stop.from : stop.to,
-        seat = SEATS.find((s) => s.x === spot.x && s.y === spot.y) ?? null;
-      const { id, name, title, look } = HELPER;
-      e.add({ ...makePerson(id, undefined), name, title, look, ...spot, seat });
+      const { id, name, title, look } = HELPER,
+        { to } = helperStop(Date.now());
+      e.add({ ...makePerson(id, undefined), name, title, look, ...to });
     },
     onMove: (move) => {
       link.current?.send("move", { move, n: ++count.current });

@@ -237,7 +237,12 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
                       setSelected(id);
                       if (isNarrow()) setPanel(false);
                     }}
-                    onGo={stage.goTo}
+                    onGo={(p) => {
+                      // Ao assistente chama-se: é ele que vem.
+                      if (p.id !== HELPER.id) return stage.goTo(p);
+                      setSelected(p.id);
+                      if (isNarrow()) setPanel(false);
+                    }}
                   />
                 )}
                 {tab === "salas" && (

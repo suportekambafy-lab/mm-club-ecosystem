@@ -141,7 +141,7 @@ export function PeopleList({
                 </button>
                 {p.id !== e.meId && (
                   <button type="button" className="of-go" onClick={() => onGo(p)}>
-                    Ir lá
+                    {p.id === HELPER.id ? "Chamar" : "Ir lá"}
                   </button>
                 )}
               </div>

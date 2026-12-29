@@ -5,6 +5,7 @@ import {
   HELPER_STOPS,
   helperLines,
   helperStop,
+  helperVisit,
   officeFacts,
   recentTalk,
   talkSchema,
@@ -36,7 +37,8 @@ describe("Max do escritório", () => {
   it("passeia só por sítios abertos, com caminho entre cada paragem", () => {
     const seen = new Set<unknown>();
     for (let t = 0; t < HELPER_STOPS.length; t++) {
-      const { from, to } = helperStop((t + HELPER_STOPS.length) * 30_000);
+      const { to } = helperStop(t * 16_000);
+      const from = helperStop((t + 1) * 16_000).to;
       seen.add(to);
       expect(zoneAt(to.x, to.y).door).toBeUndefined();
       expect(zoneAt(to.x, to.y).voice).not.toBe("silencio");
@@ -84,6 +86,14 @@ describe("Max do escritório", () => {
     expect(talkSchema.safeParse({ messages: [{ role: "assistant", text: "x" }] }).success).toBe(
       false,
     );
+  });
+});
+
+describe("visitas", () => {
+  it("vai à vez a cada pessoa, pela mesma ordem em todos os ecrãs", () => {
+    expect([0, 2, 4].map((t) => helperVisit(t, ["b", "a"]))).toEqual(["a", "b", "a"]);
+    expect(helperVisit(1, ["a"])).toBeUndefined();
+    expect(helperVisit(0, [])).toBeUndefined();
   });
 });
 

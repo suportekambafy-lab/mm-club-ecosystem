@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { HELPER } from "@/lib/commercial/office/helper";
 import type { Look } from "@/lib/commercial/office/look";
-import { AV_H, AV_W, avatarSprite, bellSprite, BELL_W } from "./pixel";
+import { AV_H, AV_W, avatarSprite, bellSprite, BELL_W, robotSprite } from "./pixel";
 
 /** O boneco de uma pessoa: só a cara (painéis) ou o corpo inteiro (editor). */
 export function Portrait({
@@ -30,6 +31,7 @@ export const Photos = createContext<((id: string) => string | null | undefined) 
 export function PersonPhoto({ p }: { p: { id: string; name: string; look: Look } }) {
   const photoOf = useContext(Photos);
   const [broken, setBroken] = useState<string | null>(null);
+  if (p.id === HELPER.id) return <RobotFace />;
   if (!photoOf) return <Portrait look={p.look} />;
   const src = photoOf(p.id);
   if (src && src !== broken)
@@ -39,6 +41,19 @@ export function PersonPhoto({ p }: { p: { id: string; name: string; look: Look }
   return (
     <span className="of-photo of-initials" aria-hidden="true">
       {initials.toUpperCase()}
+    </span>
+  );
+}
+
+/** A cara do robô assistente. */
+function RobotFace() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    ref.current?.getContext("2d")?.drawImage(robotSprite("down", 0, false), 0, 0);
+  }, []);
+  return (
+    <span className="of-photo of-robot" aria-hidden="true">
+      <canvas ref={ref} width={AV_W} height={20} />
     </span>
   );
 }

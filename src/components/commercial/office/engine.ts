@@ -1,6 +1,6 @@
 import mmIconGold from "@/assets/mm-icon-gold.png";
 import { STRIKE_GAP } from "./bell";
-import { HELPER, helperStop } from "@/lib/commercial/office/helper";
+import { HELPER, helperStop, helperVisit } from "@/lib/commercial/office/helper";
 import type { Look } from "@/lib/commercial/office/look";
 import {
   BELL,
@@ -36,6 +36,7 @@ import {
   drawBackground,
   type Facing,
   furnitureSprite,
+  robotSprite,
   T,
 } from "./pixel";
 
@@ -94,6 +95,8 @@ const SPEED = 5.2;
 /** Com uma tecla carregada, repete-se o aviso de vez em quando; sem ele, o colega para aqui. */
 const KEEP_GOING_MS = 2000;
 const SNAP_TILES = 6;
+/** De quão longe se vê o assistente chegar quando é chamado. */
+const COMING_TILES = 14;
 const ZOOMS = [1, 1.5, 2, 2.5, 3, 4];
 const FONT = '600 12px Inter, "Plus Jakarta Sans", system-ui, sans-serif';
 
@@ -392,35 +395,89 @@ export class OfficeEngine {
       zoneAt(c.x, c.y).id === zoneAt(this.me.x, this.me.y).id,
     );
   }
-  /** Enquanto falo com ele, o Max fica parado virado para mim. */
+  /** Enquanto falo com ele, vem ter comigo e acompanha-me; no fim volta a passear. */
   holdHelper(on: boolean) {
     this.helperHeld = on;
-    const m = this.motion.get(HELPER.id);
-    if (!on || !m) return;
+    if (!on) {
+      this.helperTurn = -1;
+      return;
+    }
+    this.centre();
+    const c = this.people.get(HELPER.id),
+      m = this.motion.get(HELPER.id);
+    if (!c || !m) return;
+    // Larga o que ia fazer e vem já.
     m.path = [];
     m.sitAt = null;
-    this.helperTurn = -1;
-    this.face(HELPER.id, this.meId);
+    if (Math.hypot(c.x - this.me.x, c.y - this.me.y) > HELPER.reach) this.callHelper(c);
   }
   /** O que o assistente diz ao chegar a cada sítio. */
   helperSays: ((turn: number) => string | undefined) | null = null;
   private helperSaid = -1;
   private helperHeld = false;
   private helperTurn = -1;
+  /** Quando entro, ele vem primeiro dar-me as boas-vindas. */
+  private helperGreets = true;
+  /** Chama-o para o pé de mim. Se vier de longe, aparece já perto, a andar. */
+  private callHelper(c: Person) {
+    if (!this.walkToPerson(c.id, this.meId)) return;
+    const m = this.motion.get(c.id)!,
+      skip = m.path[m.path.length - 1 - COMING_TILES];
+    if (!skip) return;
+    c.x = skip.x;
+    c.y = skip.y;
+    m.path = m.path.slice(-COMING_TILES);
+  }
   private roam() {
     const c = this.people.get(HELPER.id);
-    if (!c || this.helperHeld) return;
-    const { turn, to } = helperStop(Date.now());
+    if (!c || !this.me) return;
+    const { turn, to } = helperStop(Date.now()),
+      still = !this.isMoving(c.id) && !this.motion.get(c.id)!.path.length;
+    if (this.helperHeld || this.helperGreets) {
+      const near = Math.hypot(c.x - this.me.x, c.y - this.me.y) <= HELPER.reach;
+      if (!near) {
+        if (still && !this.isMoving(this.meId)) this.callHelper(c);
+      } else if (still) {
+        this.face(c.id, this.meId);
+        if (this.helperGreets) {
+          this.say(c.id, `Olá, ${this.me.name.split(" ")[0]}! Clica em mim para falarmos.`, 7000);
+          this.helperTurn = this.helperSaid = turn;
+        }
+        this.helperGreets = false;
+      }
+      return;
+    }
     if (turn !== this.helperTurn) {
       this.helperTurn = turn;
+      const visit = helperVisit(
+        turn,
+        [...this.people.values()]
+          .filter((p) => {
+            const z = zoneAt(p.x, p.y);
+            return (
+              p.id !== c.id &&
+              canTalk(p.status) &&
+              z.voice !== "silencio" &&
+              z.capacity !== 1 &&
+              !this.locked.has(z.id)
+            );
+          })
+          .map((p) => p.id),
+      );
+      const who = visit && this.people.get(visit);
+      // Se já está ao lado dessa pessoa, segue o passeio em vez de ficar parado.
+      const away = who && Math.hypot(c.x - who.x, c.y - who.y) > HELPER.reach;
+      if (away && this.walkToPerson(c.id, visit)) return;
       if (Math.hypot(c.x - to.x, c.y - to.y) > 0.3)
         this.walkTo(c.id, to, { sit: to === HELPER.seat });
-    } else if (!c.seat && !this.isMoving(c.id) && !this.motion.get(c.id)!.path.length)
-      c.dir = "down";
-    if (turn !== this.helperSaid && !this.isMoving(c.id) && !this.motion.get(c.id)!.path.length) {
+      return;
+    }
+    if (!still) return;
+    if (!c.seat) c.dir = "down";
+    if (turn !== this.helperSaid) {
       this.helperSaid = turn;
       const line = this.helperSays?.(turn);
-      if (line) this.say(c.id, line, 9000);
+      if (line) this.say(c.id, line, 6500);
     }
   }
   get atBell() {
@@ -454,6 +511,8 @@ export class OfficeEngine {
   }
 
   private blockedFor(id: string) {
+    // Quando sou eu a chamá-lo, o assistente entra mesmo com a porta trancada.
+    if (id === HELPER.id && (this.helperHeld || this.helperGreets)) return () => false;
     return lockedDoors(
       this.locked,
       this.zoneOf(id).id,
@@ -670,7 +729,13 @@ export class OfficeEngine {
         let left =
           SPEED *
           dt *
-          (p.id === HELPER.id ? 0.65 : this.ev.onMove || p.id === this.meId ? 1.1 : 0.8);
+          (p.id === HELPER.id
+            ? this.helperHeld || this.helperGreets
+              ? 1.1
+              : 0.8
+            : this.ev.onMove || p.id === this.meId
+              ? 1.1
+              : 0.8);
         while (left > 0 && m.path.length) {
           const t = m.path[0],
             d = Math.hypot(t.x - p.x, t.y - p.y);
@@ -739,7 +804,14 @@ export class OfficeEngine {
     const f = m.moving ? [1, 0, 2, 0][Math.floor(m.walked * 9) % 4] : 0,
       key = `${p.id}|${facing}|${f}|${p.seat ? 1 : 0}`;
     let s = this.sprites.get(key);
-    if (!s) this.sprites.set(key, (s = avatarSprite(p.look, facing, f, Boolean(p.seat))));
+    if (!s)
+      this.sprites.set(
+        key,
+        (s =
+          p.id === HELPER.id
+            ? robotSprite(facing, f, Boolean(p.seat))
+            : avatarSprite(p.look, facing, f, Boolean(p.seat))),
+      );
     return s;
   }
 

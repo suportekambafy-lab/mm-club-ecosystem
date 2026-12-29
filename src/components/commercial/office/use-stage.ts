@@ -1,3 +1,4 @@
+import { HELPER } from "@/lib/commercial/office/helper";
 import { type RefObject, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { BELL, ZONES } from "@/lib/commercial/office/map";
 import { playBell, playBellIn, playKnock } from "./bell";
@@ -90,18 +91,19 @@ export function useOfficeStage(meId: string, events: StageEvents) {
     };
   }, [meId]);
 
+  const chatting = selected === HELPER.id;
   useEffect(() => {
     const set = () =>
       engineRef.current?.setInsets(
         isNarrow()
-          ? { left: 0, top: 110, bottom: 96 }
-          : { left: panel ? 320 : 0, top: 84, bottom: 96 },
+          ? { left: 0, right: 0, top: 110, bottom: chatting ? innerHeight * 0.52 + 84 : 96 }
+          : { left: panel ? 320 : 0, right: chatting ? 356 : 0, top: 84, bottom: 96 },
       );
     set();
     const o = new ResizeObserver(set);
     if (canvas.current) o.observe(canvas.current);
     return () => o.disconnect();
-  }, [panel, ready]);
+  }, [chatting, panel, ready]);
 
   /** Os navegadores só deixam tocar som depois de um clique: abre-se aqui, toca-se quando for preciso. */
   const openAudio = useCallback(() => {

@@ -36,13 +36,17 @@ export const HELPER_STOPS: Point[] = [
   { x: 50, y: 33.8 },
   { x: 32, y: 49.5 },
 ];
-const STAY_MS = 30_000;
+const STAY_MS = 16_000;
 /** Onde ele deve estar a esta hora. Sai só do relógio, para todos o verem no mesmo sítio sem mensagens. */
 export function helperStop(now: number) {
   const turn = Math.floor(now / STAY_MS),
     at = (t: number) => HELPER_STOPS[(t * 4) % HELPER_STOPS.length];
-  return { turn, to: at(turn), from: at(turn - 1), walking: now % STAY_MS < STAY_MS / 3 };
+  return { turn, to: at(turn) };
 }
+
+/** Uma vez sim, uma vez não, visita alguém: aqui escolhe-se quem, igual em todos os ecrãs. */
+export const helperVisit = (turn: number, ids: string[]) =>
+  turn % 2 || !ids.length ? undefined : [...ids].sort()[(turn / 2) % ids.length];
 
 export const ASK_MAX = 2000;
 const KEEP = 20;

@@ -75,7 +75,7 @@ export function HelperChat({
         <PersonPhoto p={HELPER} />
         <div>
           <strong>Max</strong>
-          <span>Colega de IA, só tu vês esta conversa</span>
+          <span>Assistente de IA, só tu vês esta conversa</span>
         </div>
         <button type="button" className="of-icon" aria-label="Fechar conversa" onClick={onClose}>
           <X />
