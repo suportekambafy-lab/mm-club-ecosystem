@@ -11,18 +11,22 @@ import type { NextStep } from "@/lib/next-step";
 import { cn } from "@/lib/utils";
 
 const SLIDE_MS = 7000;
+/** O primeiro fica mais tempo: é lá que está o botão para continuar a aula. */
+const FIRST_SLIDE_MS = 12000;
 
 /** Banners em slides no topo do Início: passam sozinhos, com o dedo, setas ou pontos. */
 export function HomeSlides({
   name,
   isNew,
   step,
+  resumeSeconds,
   nextLive,
   lastReplay,
 }: {
   name: string | null;
   isNew: boolean;
   step: NextStep | null;
+  resumeSeconds: number | null;
   nextLive: SceneLive | null;
   lastReplay: SceneLive | null;
 }) {
@@ -37,7 +41,14 @@ export function HomeSlides({
       key: "boas-vindas",
       label: "Boas-vindas",
       node: (
-        <WelcomeScene name={name} isNew={isNew} step={step} nextLive={nextLive} className={cls} />
+        <WelcomeScene
+          name={name}
+          isNew={isNew}
+          step={step}
+          resumeSeconds={resumeSeconds}
+          nextLive={nextLive}
+          className={cls}
+        />
       ),
     },
     ...(nextLive
@@ -62,6 +73,7 @@ export function HomeSlides({
     { key: "suporte", label: "Suporte", node: <SupportScene className={cls} /> },
   ];
   const count = slides.length;
+  const slideMs = index === 0 ? FIRST_SLIDE_MS : SLIDE_MS;
 
   const goTo = useCallback((i: number) => {
     const el = track.current;
@@ -73,9 +85,9 @@ export function HomeSlides({
   useEffect(() => {
     if (paused || hover || count < 2) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const t = window.setTimeout(() => goTo((index + 1) % count), SLIDE_MS);
+    const t = window.setTimeout(() => goTo((index + 1) % count), slideMs);
     return () => window.clearTimeout(t);
-  }, [index, paused, hover, count, goTo]);
+  }, [index, paused, hover, count, goTo, slideMs]);
 
   const round =
     "tap-target flex h-11 w-11 items-center justify-center rounded-full bg-[#072135] text-white ring-1 ring-white/25 transition hover:bg-[#0d3150]";
@@ -139,9 +151,7 @@ export function HomeSlides({
                   <span
                     className="block h-full origin-left rounded-full bg-[#dcb577] motion-reduce:!animate-none"
                     style={
-                      paused || hover
-                        ? undefined
-                        : { animation: `hs-progress ${SLIDE_MS}ms linear` }
+                      paused || hover ? undefined : { animation: `hs-progress ${slideMs}ms linear` }
                     }
                   />
                 )}

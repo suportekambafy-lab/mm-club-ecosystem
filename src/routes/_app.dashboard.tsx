@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { InlineAlert } from "@/components/mm/inline-alert";
-import { ContinueHero } from "@/components/mm/continue-hero";
 import { MmcastScene } from "@/components/mm/home-scenes";
 import { HomeSlides } from "@/components/mm/home-slides";
 import { isNewMember, splitReplays } from "@/lib/club/home-banners";
 import { WeeklyGoalCard } from "@/components/mm/weekly-goal-card";
 import { OnboardingChecklist } from "@/components/mm/onboarding-checklist";
-import { ContinueWatching } from "@/components/mm/continue-watching";
 import { useContinueWatching } from "@/hooks/use-continue-watching";
 import { useNextStep } from "@/hooks/use-next-step";
 import { resumeMatchesStep } from "@/lib/club/resume-merge";
@@ -76,8 +74,8 @@ function DashboardPage() {
   const { authUser } = Route.useRouteContext() as { authUser: { created_at?: string } };
   const { step, loaded: stepLoaded } = useNextStep();
   const { item: resume } = useContinueWatching(user?.id);
-  // A mesma aula nunca aparece duas vezes: se o próximo passo já é a aula a
-  // retomar, é ele que mostra o minuto exato e o outro cartão fica de fora.
+  // Um só "Continuar" no Início, no primeiro slide. Se essa aula ficou a meio,
+  // o botão leva ao minuto exato.
   const merged = resumeMatchesStep(
     resume,
     step ? { courseId: step.course.id, lessonId: step.lesson.id } : null,
@@ -170,6 +168,7 @@ function DashboardPage() {
         name={name}
         isNew={isNew}
         step={step}
+        resumeSeconds={resumeSeconds}
         nextLive={featuredLive && !onAir ? featuredLive : null}
         lastReplay={lastReplay}
       />
@@ -192,16 +191,7 @@ function DashboardPage() {
 
       {user && <OnboardingChecklist userId={user.id} />}
 
-      <section className="grid gap-5 lg:grid-cols-3">
-        <ContinueHero
-          className="lg:col-span-2"
-          step={step}
-          resumeSeconds={resumeSeconds}
-        />
-        <WeeklyGoalCard />
-      </section>
-
-      {resume && stepLoaded && !merged && <ContinueWatching item={resume} />}
+      <WeeklyGoalCard />
 
       <div className="pt-4 md:pt-5"><ActiveProductModules /></div>
 

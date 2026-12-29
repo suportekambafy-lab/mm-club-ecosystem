@@ -37,7 +37,7 @@ export function WeeklyGoalCard({ className }: { className?: string }) {
   }, [loaded, current]);
 
   if (!loaded) {
-    return <div className={cn("min-h-[300px] animate-pulse rounded-[28px] bg-surface-1 ring-1 ring-border", className)} />;
+    return <div className={cn("min-h-[300px] animate-pulse lg:min-h-[190px] rounded-[28px] bg-surface-1 ring-1 ring-border", className)} />;
   }
 
   const weekMinutes = streak?.week_minutes ?? 0;
@@ -51,8 +51,8 @@ export function WeeklyGoalCard({ className }: { className?: string }) {
   return (
     <>
       <StreakCelebration open={celebrate} streak={current} onClose={() => setCelebrate(false)} />
-      <section className={cn("flex flex-col gap-5 rounded-[28px] bg-surface-1 p-6 ring-1 ring-border md:p-7", className)}>
-        <p className="type-eyebrow">Meta da semana</p>
+      <section className={cn("flex flex-col gap-5 rounded-[28px] bg-surface-1 p-6 ring-1 ring-border md:p-7 lg:grid lg:grid-cols-[1.1fr_1.3fr_auto] lg:items-center lg:gap-x-10", className)}>
+        <p className="type-eyebrow lg:col-span-full">Meta da semana</p>
         <div className="flex items-center gap-5">
           <div className="flex h-[104px] w-[104px] shrink-0 items-center justify-center rounded-full" style={{ background: ring }} role="img" aria-label={`${weekMinutes} de ${WEEKLY_GOAL_MINUTES} minutos esta semana`}>
             <div className="flex h-[88px] w-[88px] flex-col items-center justify-center rounded-full bg-surface-1">
@@ -89,7 +89,7 @@ export function WeeklyGoalCard({ className }: { className?: string }) {
             );
           })}
         </div>
-        <div className="mt-auto flex items-center gap-3 rounded-2xl bg-surface-2 px-4 py-3 text-sm text-muted-foreground">
+        <div className="mt-auto flex items-center gap-3 lg:mt-0 rounded-2xl bg-surface-2 px-4 py-3 text-sm text-muted-foreground">
           <Flame className={cn("h-[18px] w-[18px] shrink-0", current > 0 ? "text-primary" : "text-muted-foreground")} />
           {current > 0 ? (
             <span>

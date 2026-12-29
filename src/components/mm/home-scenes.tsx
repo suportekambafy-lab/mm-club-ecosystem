@@ -6,6 +6,7 @@ import creative1 from "@/assets/home-criativo-1.webp";
 import creative2 from "@/assets/home-criativo-2.webp";
 import creative5 from "@/assets/home-criativo-5.webp";
 import creative6 from "@/assets/home-criativo-6.webp";
+import { formatSeconds } from "@/components/mm/lesson-notes";
 import { greetingFor, isNewReplay } from "@/lib/club/home-banners";
 import { resolveLiveCoverUrl } from "@/lib/live-cover-url";
 import type { MmcastEpisode } from "@/lib/mmcast.functions";
@@ -106,14 +107,18 @@ export function WelcomeScene({
   name,
   isNew,
   step,
+  resumeSeconds = null,
   nextLive,
   className,
 }: SceneBase & {
   name: string | null;
   isNew: boolean;
   step: NextStep | null;
+  /** Minuto exato em que a aula ficou, quando já foi aberta. */
+  resumeSeconds?: number | null;
   nextLive: SceneLive | null;
 }) {
+  const resumeAt = resumeSeconds && resumeSeconds > 0 ? Math.floor(resumeSeconds) : null;
   const first = name?.trim().split(/\s+/)[0];
   const chip =
     "absolute rounded-2xl bg-white px-4 py-3 text-[#072135] shadow-[0_18px_40px_-14px_rgb(7_33_53/0.55)]";
@@ -199,16 +204,33 @@ export function WelcomeScene({
       <p className="mt-4 max-w-sm text-base font-medium leading-relaxed md:text-lg">
         {isNew
           ? "Boas-vindas ao MM Club! A tua primeira aula já está pronta."
-          : "Que bom ver-te de volta. Bora dar mais um passo no teu negócio?"}
+          : step
+            ? "Bora continuar? A tua próxima aula:"
+            : "Que bom ver-te de volta. Bora dar mais um passo no teu negócio?"}
       </p>
+      {step && (
+        <div className="mt-3 max-w-md">
+          <p className="line-clamp-2 text-lg font-bold leading-snug md:text-xl">
+            {step.lesson.title}
+          </p>
+          <p className="mt-1 text-sm font-medium">
+            {step.module.title} · {step.minutes} min
+          </p>
+        </div>
+      )}
       {step ? (
         <Link
           to="/academia/$courseId/$lessonId"
           params={{ courseId: step.course.id, lessonId: step.lesson.id }}
+          search={resumeAt != null ? { t: resumeAt } : undefined}
           className={cn(button, "mt-6 bg-[#072135] text-white")}
         >
           <Play className="h-4 w-4 fill-current" />{" "}
-          {step.kind === "start" ? "Começar agora" : "Continuar a aprender"}
+          {resumeAt != null
+            ? `Retomar em ${formatSeconds(resumeAt)}`
+            : step.kind === "start"
+              ? "Começar agora"
+              : "Continuar aula"}
         </Link>
       ) : (
         <Link to="/academia" className={cn(button, "mt-6 bg-[#072135] text-white")}>
