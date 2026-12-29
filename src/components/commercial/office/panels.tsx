@@ -19,7 +19,7 @@ import {
   STATUSES,
 } from "@/lib/commercial/office/rules";
 import type { OfficeEngine, Person } from "./engine";
-import { BellIcon, Portrait } from "./portrait";
+import { BellIcon, PersonPhoto, Portrait } from "./portrait";
 
 export type ChatMessage = { id: string; channel: string; from: string; text: string; at: string };
 export type OfflinePerson = { id: string; name: string; title: string; look: Look; seen: string };
@@ -144,7 +144,7 @@ export function PeopleList({
           <div key={p.id} className="of-row is-off">
             <div>
               <span className="of-face">
-                <Portrait look={p.look} />
+                <PersonPhoto p={p} />
               </span>
               <span>
                 <strong>{p.name}</strong>
@@ -160,7 +160,7 @@ export function PeopleList({
 function Face({ p }: { p: Person }) {
   return (
     <span className="of-face">
-      <Portrait look={p.look} />
+      <PersonPhoto p={p} />
       <i style={{ background: STATUS_INFO[p.status].color }} />
     </span>
   );
@@ -218,7 +218,7 @@ export function RoomList({
             </span>
             <span className="of-faces">
               {inside.slice(0, 3).map((p) => (
-                <Portrait key={p.id} look={p.look} />
+                <PersonPhoto key={p.id} p={p} />
               ))}
               {inside.length > 3 && <b>+{inside.length - 3}</b>}
             </span>
@@ -285,7 +285,9 @@ export function Chat({
           const p = who(m.from);
           return (
             <div key={m.id} className={`of-msg${m.from === meId ? " mine" : ""}`}>
-              {p && m.from !== meId && <Portrait look={p.look} />}
+              {p && m.from !== meId && (
+                <PersonPhoto p={{ id: m.from, name: p.name, look: p.look }} />
+              )}
               <div>
                 <span>
                   {m.from === meId ? "Tu" : first(p?.name ?? "Colega")} · {m.at}
@@ -375,14 +377,12 @@ export function GoalBar({ view, month }: { view: GoalView; month: string }) {
 export function PersonCard({
   e,
   p,
-  photo,
   onClose,
   onGo,
   onCall,
 }: {
   e: OfficeEngine;
   p: Person;
-  photo?: string | null;
   onClose: () => void;
   onGo: (p: Person) => void;
   onCall: (p: Person) => void;
@@ -393,8 +393,8 @@ export function PersonCard({
         <X />
       </button>
       <div className="of-person-top">
+        <PersonPhoto p={p} />
         <Portrait look={p.look} full />
-        {photo && <img src={photo} alt="" />}
       </div>
       <h2>{p.name}</h2>
       <p>{[...new Set([p.title, e.zoneOf(p.id).name])].join(" · ")}</p>

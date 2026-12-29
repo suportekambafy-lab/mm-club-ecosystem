@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { Look } from "@/lib/commercial/office/look";
 import { AV_H, AV_W, avatarSprite, bellSprite, BELL_W } from "./pixel";
 
@@ -21,6 +21,26 @@ export function Portrait({
     g.drawImage(avatarSprite(look, "down", 0, false), 0, full ? 0 : -3);
   }, [look, full]);
   return <canvas ref={ref} width={AV_W} height={h} className={className} aria-hidden="true" />;
+}
+
+/** A foto de perfil de cada pessoa. Sem isto (na demonstração) mostra-se a cara do boneco. */
+export const Photos = createContext<((id: string) => string | null | undefined) | null>(null);
+
+/** A cara de uma pessoa nos painéis: a foto real ou, a quem não tem foto, as iniciais. */
+export function PersonPhoto({ p }: { p: { id: string; name: string; look: Look } }) {
+  const photoOf = useContext(Photos);
+  const [broken, setBroken] = useState<string | null>(null);
+  if (!photoOf) return <Portrait look={p.look} />;
+  const src = photoOf(p.id);
+  if (src && src !== broken)
+    return <img className="of-photo" src={src} alt="" onError={() => setBroken(src)} />;
+  const words = p.name.trim().split(/\s+/);
+  const initials = (words[0]?.[0] ?? "?") + (words.length > 1 ? words[words.length - 1][0] : "");
+  return (
+    <span className="of-photo of-initials" aria-hidden="true">
+      {initials.toUpperCase()}
+    </span>
+  );
 }
 
 /** O mesmo sino que está na entrada do escritório. */

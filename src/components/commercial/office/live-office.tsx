@@ -481,8 +481,9 @@ function Office({
     retry: 1,
   });
   const photos = useQuery({
-    queryKey: ["commercial-staff-photos"],
-    queryFn: api.photos,
+    queryKey: ["office-photos", me.id, roster.people.length],
+    queryFn: () => api.photos(roster.people.map((p) => p.id)),
+    enabled: roster.people.length > 0,
     staleTime: 30 * 60_000,
     retry: false,
   });
@@ -608,7 +609,7 @@ function Office({
         ? {
             title: `${first(from.name)} está a bater à porta`,
             sub: ZONES.find((z) => z.id === w.zone)!.name,
-            look: from.look,
+            from,
             yes: "Deixar entrar",
             no: "Agora não",
             answer: (ok) => {
@@ -623,7 +624,7 @@ function Office({
         : {
             title: `${first(from.name)} está a chamar-te`,
             sub: `Em ${e!.zoneOf(from.id).name}`,
-            look: from.look,
+            from,
             yes: "Ir ter com",
             no: "Agora não",
             answer: (ok) => {

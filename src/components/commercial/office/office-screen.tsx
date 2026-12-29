@@ -243,7 +243,7 @@ export function OfficeScreen() {
     ? {
         title: `${first(visitor.name)} está a bater à porta`,
         sub: ZONES.find((z) => z.id === knock.zone)!.name,
-        look: visitor.look,
+        from: visitor,
         yes: "Deixar entrar",
         no: "Agora não",
         answer: answerKnock,

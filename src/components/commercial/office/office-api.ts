@@ -3,6 +3,7 @@ import type { Look } from "@/lib/commercial/office/look";
 import { officeGoal } from "@/lib/commercial/office/office.functions";
 import type { Roster } from "@/lib/commercial/office/roster";
 import type { GoalView } from "@/lib/commercial/office/rules";
+import { resolveAvatarUrl } from "@/lib/avatar-cache";
 import { commercialStaffPhotos } from "@/lib/commercial/team.functions";
 
 export type SavedMessage = {
@@ -16,7 +17,7 @@ export type SavedMessage = {
 export type OfficeApi = {
   roster: () => Promise<Roster>;
   goal: () => Promise<GoalView>;
-  photos: () => Promise<{ id: string; photo: string | null }[]>;
+  photos: (ids: string[]) => Promise<{ id: string; photo: string | null }[]>;
   messages: () => Promise<SavedMessage[]>;
   sendMessage: (m: { id: string; channel: string; body: string }) => Promise<boolean>;
   saveLook: (userId: string, look: Look) => Promise<boolean>;
@@ -45,7 +46,18 @@ export function officeApi(client: SupabaseClient): OfficeApi {
       return { ready: true, ...(data as Omit<Roster, "ready">) };
     },
     goal: () => officeGoal(),
-    photos: () => commercialStaffPhotos(),
+    photos: async (ids) => {
+      const fromServer = await commercialStaffPhotos().catch(() => null);
+      if (fromServer) return fromServer;
+      // Nos links de teste o servidor não tem a chave: lê-se com a conta de quem está a ver.
+      const { data } = await client.from("profiles").select("id, avatar_url").in("id", ids);
+      return Promise.all(
+        ((data ?? []) as { id: string; avatar_url: string | null }[]).map(async (p) => ({
+          id: p.id,
+          photo: await resolveAvatarUrl(p.avatar_url),
+        })),
+      );
+    },
     messages: async () => {
       const { data } = await client
         .from("commercial_office_messages")
