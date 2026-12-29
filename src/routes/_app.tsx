@@ -1,4 +1,4 @@
-import { SHORTS_ENABLED } from "@/lib/features";
+import { EVENTS_ENABLED, SHORTS_ENABLED } from "@/lib/features";
 import { AccountMenu } from "@/components/mm/account-menu";
 import { createFileRoute, Link, Outlet, redirect, useRouter, useRouterState } from "@tanstack/react-router";
 import { SupportWidget } from "@/components/mm/support-widget";
@@ -36,7 +36,6 @@ import {
   UserRound,
   ShieldCheck,
   Clapperboard,
-  Award,
   Sparkles,
   MoreHorizontal,
 } from "lucide-react";
@@ -266,12 +265,13 @@ const navItems: NavItem[] = [
   ...(SHORTS_ENABLED
     ? [{ to: "/shorts", label: "MM Shorts", icon: Clapperboard, group: "aprender" } as const]
     : []),
-  { to: "/certificados", label: "Certificados", icon: Award, group: "aprender" },
   { to: "/jade", label: "MM Inteligence", icon: Sparkles, group: "criar" },
   { to: "/ferramentas", label: "Ferramentas", icon: Wrench, group: "criar" },
   { to: "/servicos", label: "Serviços individuais", icon: ShoppingBag, isNew: true, group: "criar" },
   { to: "/comunidade", label: "Comunidade", icon: Users, group: "clube" },
-  { to: "/eventos", label: "Eventos", icon: CalendarDays, soon: true, group: "clube" },
+  ...(EVENTS_ENABLED
+    ? [{ to: "/eventos", label: "Eventos", icon: CalendarDays, soon: true, group: "clube" } as const]
+    : []),
   { to: "/codigo", label: "Código do Clube", icon: ShieldCheck, group: "clube" },
 ];
 
@@ -582,7 +582,10 @@ function AppLayout() {
               <div className="space-y-0.5">
                 {items.map((item) => {
                   const Icon = item.icon;
-                  const active = isActive(item.to, item.exact);
+                  // Os certificados vivem dentro da Academia.
+                  const active =
+                    isActive(item.to, item.exact) ||
+                    (item.to === "/academia" && isActive("/certificados"));
                   const locked =
                     (!codeAccepted && item.to !== "/codigo") ||
                     (!hasAccess && isLockedPath(item.to));
@@ -906,7 +909,8 @@ function MobileTabBar({
       >
         {mobileTabs.map((tab) => {
           const Icon = tab.icon;
-          const active = isActive(tab.to, tab.exact);
+          const active =
+            isActive(tab.to, tab.exact) || (tab.to === "/academia" && isActive("/certificados"));
           return (
             <li key={tab.to} className="flex-1">
               <Link

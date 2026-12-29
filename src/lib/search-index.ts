@@ -1,3 +1,4 @@
+import { EVENTS_ENABLED } from "@/lib/features";
 import { courses } from "@/data/courses";
 import { experts } from "@/data/experts";
 import { tools } from "@/data/tools";
@@ -58,7 +59,7 @@ export function buildSearchIndex(): SearchItem[] {
       keywords: `${l.title} live`.toLowerCase(),
     });
   }
-  for (const ev of events) {
+  for (const ev of EVENTS_ENABLED ? events : []) {
     items.push({
       id: `event:${ev.id}`,
       type: "event",

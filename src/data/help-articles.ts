@@ -80,7 +80,7 @@ const allHelpArticles: HelpArticle[] = [
     category: "Academia",
     action: { label: "Os meus certificados", to: "/certificados" },
     steps: [
-      "Abre Certificados para ver o progresso de cada curso.",
+      "Na Academia, abre Certificados para ver o progresso de cada curso.",
       "Ao concluir 100% do curso, o certificado é emitido automaticamente.",
       "Recebes também o certificado por email, em PDF.",
       "Cada certificado tem um código público de verificação.",

@@ -160,6 +160,13 @@ function AcademiaPage() {
               <Search className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
               Procurar dentro das aulas
             </Link>
+            <Link
+              to="/certificados"
+              className="ml-2 mt-3 inline-flex items-center gap-2 rounded-full bg-surface-1 px-4 py-2 text-xs font-medium text-foreground ring-1 ring-border transition hover:ring-primary"
+            >
+              <Award className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              Certificados
+            </Link>
           </div>
 
 

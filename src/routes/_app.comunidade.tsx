@@ -1,3 +1,4 @@
+import { COMMUNITY_CHAT_ENABLED, EVENTS_ENABLED } from "@/lib/features";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -419,7 +420,9 @@ function CommunityPageInner() {
               label={c.name}
             />
           ))}
-          <GroupTab active={tab === "chat"} onClick={() => setTab("chat")} label="Chat" />
+          {COMMUNITY_CHAT_ENABLED && (
+            <GroupTab active={tab === "chat"} onClick={() => setTab("chat")} label="Chat" />
+          )}
         </nav>
       </header>
 
@@ -737,7 +740,7 @@ function LatestUpdatesCard({ posts }: { posts: Post[] }) {
 function QuickLinksCard() {
   const links = [
     { to: "/lives" as const, label: "Próximas lives" },
-    { to: "/eventos" as const, label: "Eventos MM" },
+    ...(EVENTS_ENABLED ? [{ to: "/eventos" as const, label: "Eventos MM" }] : []),
     { to: "/academia" as const, label: "Academia" },
     { to: "/ferramentas" as const, label: "Ferramentas" },
   ];

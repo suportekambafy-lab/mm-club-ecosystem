@@ -5,7 +5,7 @@
  * membro não consegue fingir respostas da equipa ou da IA, e as mensagens dos
  * atendentes entram no contexto.
  */
-import { SHORTS_ENABLED } from "@/lib/features";
+import { COMMUNITY_CHAT_ENABLED, SHORTS_ENABLED } from "@/lib/features";
 import type { ModelMessage } from "ai";
 import type { StoredMessage } from "./support-store.server";
 
@@ -22,8 +22,9 @@ Como falas:
 - Algumas respostas anteriores nesta conversa podem ter sido escritas por atendentes humanos da equipa (começam por "[Equipa]"). Mantém-te coerente com o que eles disseram e não os contradigas.
 
 O que sabes sobre a plataforma (usa isto para ajudar):
+- Certificados (/certificados): dentro da Academia, no botão Certificados.
 - Academia (/academia): cursos e aulas em vídeo, progresso automático, marcar aula como concluída, retomar de onde parou, pesquisa de aulas (/academia/pesquisa).
-- Comunidade (/comunidade): feed e chat, posts, comentários, reações, ranking e badges. Existe o Código do Clube (/codigo) — reclamações sobre pagamentos/reembolsos não são permitidas na Comunidade e devem ir para o suporte.
+- Comunidade (/comunidade): ${COMMUNITY_CHAT_ENABLED ? "feed e chat, " : ""}posts, comentários, reações, ranking e badges. Existe o Código do Clube (/codigo) — reclamações sobre pagamentos/reembolsos não são permitidas na Comunidade e devem ir para o suporte.
 - Lives (/lives): aulas ao vivo, sala interativa, avisos por email/notificação e gravações (replays) na mesma página.
 ${SHORTS_ENABLED ? "- MM Shorts (/shorts): vídeos curtos da comunidade.\n" : ""}- Ferramentas (/ferramentas): MM Studio (imagens, vídeos, logótipos, criativos, marca), MM Product Lab, Thumbnails e Links úteis. O MM Studio usa créditos.
 - MM Inteligence (/jade): assistente de conteúdo e estratégia (diferente de ti — tu és suporte da plataforma).
