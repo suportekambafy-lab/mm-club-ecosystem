@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { InlineAlert } from "@/components/mm/inline-alert";
 import { ContinueHero } from "@/components/mm/continue-hero";
-import { LastReplayBanner, SupportBanner, WelcomeBanner } from "@/components/mm/home-banners";
+import { LiveScene, StudioScene, SupportScene, WelcomeScene } from "@/components/mm/home-scenes";
 import { HomeSlides } from "@/components/mm/home-slides";
 import { HomeFocus } from "@/components/mm/home-focus";
 import { HomeVersionPicker, useHomeVersion } from "@/components/mm/home-version-picker";
@@ -170,11 +170,20 @@ function DashboardPage() {
   return (
     <div className="space-y-5 pt-3 md:space-y-6 lg:pt-0">
       {canChoose && <HomeVersionPicker version={version} onChoose={choose} />}
-      {version === "a" && <WelcomeBanner name={name} isNew={isNew} />}
+      {version === "a" && (
+        <WelcomeScene
+          name={name}
+          isNew={isNew}
+          step={step}
+          nextLive={featuredLive}
+          className="rounded-[28px] sm:min-h-[380px]"
+        />
+      )}
       {version === "b" && (
         <HomeSlides
           name={name}
           isNew={isNew}
+          step={step}
           nextLive={featuredLive && !onAir ? featuredLive : null}
           lastReplay={lastReplay}
         />
@@ -214,11 +223,15 @@ function DashboardPage() {
       {version === "a" && (
         <section className="grid gap-5 lg:grid-cols-3">
           {lastReplay ? (
-            <LastReplayBanner live={lastReplay} className="lg:col-span-2" />
+            <LiveScene kind="gravada" live={lastReplay} className="rounded-[28px] lg:col-span-2" />
           ) : !livesLoaded ? (
-            <div aria-hidden className="min-h-[300px] animate-pulse rounded-[28px] bg-surface-2 lg:col-span-2" />
+            <div aria-hidden className="min-h-[380px] animate-pulse rounded-[28px] bg-surface-2 lg:col-span-2" />
           ) : null}
-          <SupportBanner className={lastReplay || !livesLoaded ? undefined : "lg:col-span-3"} />
+          <SupportScene
+            stacked
+            className={lastReplay || !livesLoaded ? "rounded-[28px]" : "rounded-[28px] lg:col-span-3"}
+          />
+          <StudioScene className="rounded-[28px] sm:min-h-[340px] lg:col-span-3" />
         </section>
       )}
 

@@ -1,13 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { Play } from "lucide-react";
 import homeMentor from "@/assets/home-mentor-aula.jpg";
-import { SupportBanner } from "@/components/mm/home-banners";
+import { LiveScene, StudioScene, SupportScene } from "@/components/mm/home-scenes";
 import { WeeklyGoalCard } from "@/components/mm/weekly-goal-card";
 import { formatSeconds } from "@/components/mm/lesson-notes";
-import { greetingFor, isNewReplay } from "@/lib/club/home-banners";
+import { greetingFor } from "@/lib/club/home-banners";
 import { courseCoverImage } from "@/lib/course-cover";
 import { lessonThumb } from "@/lib/course-duration";
-import { resolveLiveCoverUrl } from "@/lib/live-cover-url";
 import type { NextStep } from "@/lib/next-step";
 import { cn } from "@/lib/utils";
 
@@ -44,7 +43,8 @@ export function HomeFocus({
         className="aspect-video w-full rounded-[22px] object-cover ring-1 ring-white/10 transition duration-700 group-hover:scale-[1.01] motion-reduce:transition-none"
       />
       <span className="absolute bottom-4 right-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl transition group-hover:scale-105 md:bottom-5 md:right-5 md:h-20 md:w-20">
-        <Play className="ml-1 h-6 w-6 fill-current md:h-7 md:w-7" />
+        <span className="hs-ping absolute inset-0 rounded-full bg-primary" />
+        <Play className="relative ml-1 h-6 w-6 fill-current md:h-7 md:w-7" />
       </span>
     </>
   );
@@ -53,7 +53,15 @@ export function HomeFocus({
 
   return (
     <div className="space-y-5">
-      <section className="hero-theme mm-stage grid items-center gap-6 rounded-[28px] p-4 text-foreground sm:p-6 lg:grid-cols-[1fr_1.15fr] lg:gap-10 lg:p-8">
+      <section className="hero-theme relative isolate grid items-center gap-6 overflow-hidden rounded-[28px] bg-background p-4 text-foreground sm:p-6 lg:grid-cols-[1fr_1.15fr] lg:gap-10 lg:p-8">
+        <div aria-hidden className="absolute inset-0 -z-10">
+          <img
+            src={thumb || homeMentor}
+            alt=""
+            className="hs-drift absolute inset-0 h-full w-full scale-125 object-cover blur-2xl saturate-150"
+          />
+          <div className="absolute inset-0 bg-[linear-gradient(100deg,rgb(7_33_53/0.94)_0%,rgb(7_33_53/0.78)_45%,rgb(7_33_53/0.3)_100%)]" />
+        </div>
         <div className="order-2 px-2 pb-3 lg:order-1 lg:py-4 lg:pl-3">
           <h1 className="font-display text-2xl leading-tight tracking-tight md:text-[28px]">
             {greetingFor(new Date())}
@@ -143,39 +151,13 @@ export function HomeFocus({
       </section>
 
       <section className={cn("grid gap-5", lastReplay ? "md:grid-cols-3" : "md:grid-cols-2")}>
-        {lastReplay && <ReplayTile live={lastReplay} />}
+        {lastReplay && (
+          <LiveScene kind="gravada" live={lastReplay} stacked className="rounded-[28px]" />
+        )}
         <WeeklyGoalCard />
-        <SupportBanner />
+        <SupportScene stacked className="rounded-[28px]" />
       </section>
+      <StudioScene className="rounded-[28px] sm:min-h-[320px]" />
     </div>
-  );
-}
-
-const tile =
-  "group flex min-h-[230px] flex-col overflow-hidden rounded-[28px] bg-surface-1 ring-1 ring-border transition hover:ring-primary/50";
-const tileTitle = "font-display text-xl leading-snug tracking-tight text-foreground";
-const tileAction = "mt-auto inline-flex items-center gap-2 pt-4 text-sm font-semibold text-primary";
-
-function ReplayTile({
-  live,
-}: {
-  live: { id: string; title: string; starts_at: string; cover_url?: string | null };
-}) {
-  const cover = resolveLiveCoverUrl(live.cover_url);
-  return (
-    <Link to="/lives/$liveId" params={{ liveId: live.id }} className={tile}>
-      {cover && (
-        <img src={cover} alt="" loading="lazy" className="aspect-video w-full object-cover" />
-      )}
-      <div className="flex flex-1 flex-col p-6">
-        <p className="text-sm text-muted-foreground">
-          {isNewReplay(live.starts_at) ? "Nova live gravada" : "Última live gravada"}
-        </p>
-        <h2 className={cn(tileTitle, "mt-1 line-clamp-2")}>{live.title}</h2>
-        <span className={tileAction}>
-          <Play className="h-4 w-4 fill-current" /> Ver gravação
-        </span>
-      </div>
-    </Link>
   );
 }

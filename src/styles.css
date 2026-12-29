@@ -1153,3 +1153,43 @@ html.brand-navy.dark[data-dark="preto"] {
   background: oklch(0.24 0.05 245);
   color: var(--foreground);
 }
+
+/* ---- Banners com vida do Início (home-scenes.tsx) ---- */
+@keyframes hs-float { 50% { translate: 0 -10px; } }
+@keyframes hs-spin { to { rotate: 360deg; } }
+@keyframes hs-ping { 70%, 100% { transform: scale(1.9); opacity: 0; } }
+@keyframes hs-eq { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+@keyframes hs-drift { 50% { translate: -4% 3%; } }
+@keyframes hs-tilt { 0%, 100% { transform: rotate(3deg); } 50% { transform: rotate(1deg) translateY(-8px); } }
+@keyframes hs-bubble { from { opacity: 0; transform: translateY(16px) scale(0.92); } }
+@keyframes hs-dot { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-5px); } }
+@keyframes hs-up { to { transform: translateY(-50%); } }
+@keyframes hs-down { from { transform: translateY(-50%); } to { transform: none; } }
+@keyframes hs-text { from { opacity: 0; transform: translateX(-22px); } }
+@keyframes hs-progress { from { transform: scaleX(0); } }
+.hs-rays {
+  background: repeating-conic-gradient(rgb(255 255 255 / 0.28) 0 7deg, transparent 7deg 20deg);
+  mask-image: radial-gradient(closest-side, black 15%, transparent 95%);
+}
+.hs-tilt { transform: rotate(3deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .hs-rays { animation: hs-spin 90s linear infinite; }
+  .hs-float { animation: hs-float 5s ease-in-out infinite; }
+  .hs-float-late { animation: hs-float 6s ease-in-out -2.5s infinite; }
+  .hs-float-slow { animation: hs-float 9s ease-in-out infinite; }
+  .hs-ping { animation: hs-ping 2s cubic-bezier(0.2, 0.6, 0.3, 1) infinite; }
+  .hs-eq { animation: hs-eq 1.3s ease-in-out infinite; }
+  .hs-drift { animation: hs-drift 16s ease-in-out infinite; }
+  .hs-tilt { animation: hs-tilt 7s ease-in-out infinite; }
+  .hs-bubble { animation: hs-bubble 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+  .hs-dot { animation: hs-dot 1.2s ease-in-out infinite; }
+  .hs-up { animation: hs-up 38s linear infinite; }
+  .hs-down { animation: hs-down 38s linear infinite; }
+  .hs-text > * { animation: hs-text 0.6s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+  .hs-text > :nth-child(2) { animation-delay: 0.08s; }
+  .hs-text > :nth-child(3) { animation-delay: 0.16s; }
+  .hs-text > :nth-child(4) { animation-delay: 0.24s; }
+  /* Slides fora do ecrã não gastam bateria; ao entrar, o texto volta a animar. */
+  [data-slide="off"] :is([class*="hs-"], .hs-text > *) { animation: none; }
+  [data-paused="true"] [class*="hs-"] { animation-play-state: paused; }
+}
