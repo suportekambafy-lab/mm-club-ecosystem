@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { lastActivity, SALE_EVENT, type SaleDetail } from "@/lib/commercial/office/activity";
 import type { Look } from "@/lib/commercial/office/look";
-import { CLAUDE } from "@/lib/commercial/office/claude";
+import { CLAUDE, claudeStop } from "@/lib/commercial/office/claude";
 import { SEATS, ZONES, zoneAt } from "@/lib/commercial/office/map";
 import type { OfficeEvent, OfficePayload, OfficeState } from "@/lib/commercial/office/protocol";
 import { callReminderStage } from "@/lib/aplicacao/call-rules";
@@ -190,9 +190,12 @@ function Office({
       const mine = rows.get(me.id);
       const at = startingPoint(mine, (p) => e.locked.has(zoneAt(p.x, p.y).id));
       e.add({ ...makePerson(me.id, mine), ...at, dir: "up" });
-      const seat = SEATS.find((s) => s.x === CLAUDE.seat.x && s.y === CLAUDE.seat.y) ?? null;
+      // Se ele estiver a meio do caminho, começa onde vinha; senão já lá está.
+      const stop = claudeStop(Date.now()),
+        spot = stop.walking ? stop.from : stop.to,
+        seat = SEATS.find((s) => s.x === spot.x && s.y === spot.y) ?? null;
       const { id, name, title, look } = CLAUDE;
-      e.add({ ...makePerson(id, undefined), name, title, look, ...CLAUDE.seat, seat });
+      e.add({ ...makePerson(id, undefined), name, title, look, ...spot, seat });
     },
     onMove: (move) => {
       link.current?.send("move", { move, n: ++count.current });

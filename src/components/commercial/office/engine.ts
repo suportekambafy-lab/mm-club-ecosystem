@@ -1,6 +1,6 @@
 import mmIconGold from "@/assets/mm-icon-gold.png";
 import { STRIKE_GAP } from "./bell";
-import { CLAUDE, nearClaude } from "@/lib/commercial/office/claude";
+import { CLAUDE, claudeStop } from "@/lib/commercial/office/claude";
 import type { Look } from "@/lib/commercial/office/look";
 import {
   BELL,
@@ -382,6 +382,39 @@ export class OfficeEngine {
   ringBell(strikes: number) {
     this.bell = { at: performance.now(), strikes };
   }
+  /** O Claude está parado perto de mim, à espera de conversa. */
+  get atClaude() {
+    const c = this.people.get(CLAUDE.id);
+    return Boolean(
+      c &&
+      !this.isMoving(c.id) &&
+      Math.hypot(c.x - this.me.x, c.y - this.me.y) <= CLAUDE.reach &&
+      zoneAt(c.x, c.y).id === zoneAt(this.me.x, this.me.y).id,
+    );
+  }
+  /** Enquanto falo com ele, o Claude fica parado virado para mim. */
+  holdClaude(on: boolean) {
+    this.claudeHeld = on;
+    const m = this.motion.get(CLAUDE.id);
+    if (!on || !m) return;
+    m.path = [];
+    m.sitAt = null;
+    this.claudeTurn = -1;
+    this.face(CLAUDE.id, this.meId);
+  }
+  private claudeHeld = false;
+  private claudeTurn = -1;
+  private roam() {
+    const c = this.people.get(CLAUDE.id);
+    if (!c || this.claudeHeld) return;
+    const { turn, to } = claudeStop(Date.now());
+    if (turn !== this.claudeTurn) {
+      this.claudeTurn = turn;
+      if (Math.hypot(c.x - to.x, c.y - to.y) > 0.3)
+        this.walkTo(c.id, to, { sit: to === CLAUDE.seat });
+    } else if (!c.seat && !this.isMoving(c.id) && !this.motion.get(c.id)!.path.length)
+      c.dir = "down";
+  }
   get atBell() {
     return nearBell(this.me);
   }
@@ -571,6 +604,7 @@ export class OfficeEngine {
   private emit(now: number) {
     if (now - this.lastEmit > 250) {
       this.lastEmit = now;
+      this.roam();
       const sig =
         [...this.people.values()]
           .map(
@@ -581,7 +615,7 @@ export class OfficeEngine {
           .map((p) => p.id)
           .join() +
         (this.atBell ? "b" : "") +
-        (nearClaude(this.me) ? "c" : "");
+        (this.atClaude ? "c" : "");
       if (sig !== this.signature) {
         this.signature = sig;
         this.ev.onChange();
@@ -625,7 +659,10 @@ export class OfficeEngine {
         m.drift = { x: m.drift.x * (1 - k), y: m.drift.y * (1 - k) };
         m.moving = true;
       } else if (m.path.length) {
-        let left = SPEED * dt * (this.ev.onMove || p.id === this.meId ? 1.1 : 0.8);
+        let left =
+          SPEED *
+          dt *
+          (p.id === CLAUDE.id ? 0.65 : this.ev.onMove || p.id === this.meId ? 1.1 : 0.8);
         while (left > 0 && m.path.length) {
           const t = m.path[0],
             d = Math.hypot(t.x - p.x, t.y - p.y);

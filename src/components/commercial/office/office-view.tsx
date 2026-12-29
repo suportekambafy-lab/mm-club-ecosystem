@@ -24,7 +24,7 @@ import {
   VideoOff,
   X,
 } from "lucide-react";
-import { CLAUDE, nearClaude } from "@/lib/commercial/office/claude";
+import { CLAUDE } from "@/lib/commercial/office/claude";
 import type { Look } from "@/lib/commercial/office/look";
 import { ZONES } from "@/lib/commercial/office/map";
 import { canTalk, type GoalView, STATUS_INFO } from "@/lib/commercial/office/rules";
@@ -168,6 +168,7 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
   const place = inCall ? zone?.id : undefined;
   useEffect(() => setHideCall(false), [place]);
   const talking = Boolean(m.askClaude) && selected === CLAUDE.id;
+  useEffect(() => e?.holdClaude(talking), [e, talking]);
   const person = selected ? e?.people.get(selected) : undefined;
 
   return (
@@ -340,7 +341,7 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
                   <kbd>E</kbd>
                 </button>
               )}
-              {m.askClaude && !talking && nearClaude(me) && (
+              {m.askClaude && !talking && e!.atClaude && (
                 <button
                   type="button"
                   className="of-ring of-talk"

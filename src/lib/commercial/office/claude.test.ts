@@ -4,14 +4,16 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import {
   ASK_MAX,
   CLAUDE,
-  nearClaude,
+  CLAUDE_STOPS,
+  claudeStop,
   officeFacts,
   recentTalk,
   talkSchema,
   type Talk,
 } from "./claude";
 import { askClaude } from "./claude.server";
-import { SEATS } from "./map";
+import { SEATS, zoneAt } from "./map";
+import { findPath, walkable } from "./walk";
 import type { RosterRow } from "./roster";
 
 const now = new Date("2026-12-29T15:00:00Z");
@@ -29,10 +31,20 @@ const goal = { percent: 91, missingPercent: 9, tier: 2, tiers: 3 };
 const base = { me: "a", now, people: [row("a", "Ana Reis")], calls: [] };
 
 describe("Claude do escritório", () => {
-  it("senta-se num lugar que existe e fala-se com ele a partir do sítio marcado", () => {
+  it("senta-se num lugar que existe", () => {
     expect(SEATS.some((s) => s.x === CLAUDE.seat.x && s.y === CLAUDE.seat.y)).toBe(true);
-    expect(nearClaude(CLAUDE.spot)).toBe(true);
-    expect(nearClaude({ x: 10, y: 10 })).toBe(false);
+  });
+  it("passeia só por sítios abertos, com caminho entre cada paragem", () => {
+    const seen = new Set<unknown>();
+    for (let t = 0; t < CLAUDE_STOPS.length; t++) {
+      const { from, to } = claudeStop((t + CLAUDE_STOPS.length) * 30_000);
+      seen.add(to);
+      expect(zoneAt(to.x, to.y).door).toBeUndefined();
+      expect(zoneAt(to.x, to.y).voice).not.toBe("silencio");
+      if (to !== CLAUDE.seat) expect(walkable(to.x, to.y)).toBe(true);
+      expect(findPath(from, to, () => false)).toBeTruthy();
+    }
+    expect(seen.size).toBe(CLAUDE_STOPS.length);
   });
   it("só recebe euros quando quem pergunta os pode ver", () => {
     const team = officeFacts({ ...base, goal: { ...goal, money: null } as never });

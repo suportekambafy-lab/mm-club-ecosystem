@@ -1,9 +1,10 @@
 import { z } from "zod";
 import type { Look } from "./look";
+import type { Point } from "./walk";
 import { seenLabel, type RosterRow, rosterTitle } from "./roster";
 import type { GoalView } from "./rules";
 
-/** O colega de IA. Está sempre à secretária dele, à entrada; não vem pela rede. */
+/** O colega de IA. Tem secretária à entrada e passeia pelo escritório; não vem pela rede. */
 export const CLAUDE = {
   id: "claude",
   name: "Claude",
@@ -18,12 +19,30 @@ export const CLAUDE = {
   } satisfies Look,
   /** Tem de ser um dos lugares do mapa. */
   seat: { x: 34, y: 41.5 },
-  /** Onde se fica para falar com ele, e até onde conta como estar ao pé dele. */
-  spot: { x: 31.9, y: 41.5 },
+  /** A que distância aparece o botão para falar com ele. */
   reach: 3,
 };
-export const nearClaude = (p: { x: number; y: number }) =>
-  Math.hypot(p.x - CLAUDE.seat.x, p.y - CLAUDE.seat.y) <= CLAUDE.reach;
+/** Por onde ele passeia: só sítios abertos a toda a equipa, nunca salas com porta, cabines ou foco. */
+export const CLAUDE_STOPS: Point[] = [
+  CLAUDE.seat,
+  { x: 12.5, y: 27 },
+  { x: 41.5, y: 40 },
+  { x: 32, y: 16.6 },
+  { x: 52.5, y: 27 },
+  { x: 30.5, y: 39.6 },
+  { x: 22, y: 25 },
+  { x: 32.5, y: 27 },
+  { x: 14.5, y: 40 },
+  { x: 50, y: 33.8 },
+  { x: 32, y: 49.5 },
+];
+const STAY_MS = 30_000;
+/** Onde ele deve estar a esta hora. Sai só do relógio, para todos o verem no mesmo sítio sem mensagens. */
+export function claudeStop(now: number) {
+  const turn = Math.floor(now / STAY_MS),
+    at = (t: number) => CLAUDE_STOPS[(t * 4) % CLAUDE_STOPS.length];
+  return { turn, to: at(turn), from: at(turn - 1), walking: now % STAY_MS < STAY_MS / 3 };
+}
 
 export const ASK_MAX = 2000;
 const KEEP = 20;
