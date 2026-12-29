@@ -14,6 +14,7 @@ import {
   SEATS,
   zoneAt,
   ZONES,
+  STREET,
 } from "@/lib/commercial/office/map";
 import {
   canTalk,
@@ -643,7 +644,8 @@ export class OfficeEngine {
       this.ev.onLockedDoor(door.id);
       return;
     }
-    this.walkTo(this.meId, w);
+    // A rua é só para ver.
+    if (zone.id !== STREET.id) this.walkTo(this.meId, w);
   }
   private overBell(p: Point) {
     const w = this.world(p);

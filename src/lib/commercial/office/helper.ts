@@ -34,7 +34,7 @@ export const HELPER_STOPS: Point[] = [
   { x: 32.5, y: 27 },
   { x: 14.5, y: 40 },
   { x: 50, y: 33.8 },
-  { x: 32, y: 49.5 },
+  { x: 32, y: 44.5 },
 ];
 const STAY_MS = 16_000;
 /** Onde ele deve estar a esta hora. Sai só do relógio, para todos o verem no mesmo sítio sem mensagens. */

@@ -186,7 +186,7 @@ const HALLS: Rect[] = [
   { x: 21, y: 18, w: 2, h: 14 },
   { x: 41, y: 18, w: 2, h: 14 },
   { x: 29, y: 35, w: 6, h: 10 },
-  { x: 31, y: 45, w: 2, h: 3 },
+  { x: 31, y: 45, w: 2, h: 1 },
   { x: 22, y: 38, w: 3, h: 7 },
   { x: 19, y: 41, w: 9, h: 1 },
 ];
@@ -424,6 +424,7 @@ function trees(): Item[] {
 
 /** O que está pendurado nas paredes; `y` é a primeira das duas linhas da parede. */
 export const WALL_ITEMS: Item[] = [
+  { k: "entrance", x: 31, y: 46 },
   { k: "window", x: 8.5, y: 3 },
   { k: "window", x: 11, y: 3 },
   { k: "logo", x: 14, y: 3 },
@@ -480,11 +481,11 @@ export const SEATS: Seat[] = ITEMS.flatMap((i): Seat[] => {
   if (i.k === "sofa")
     return [0.7, 2.3].map((dx) => ({ x: i.x + dx, y: i.y + 0.6, dir: "down" as Dir }));
   if (i.k === "beanbag") return [{ x: i.x + 0.5, y: i.y + 0.5, dir: "down" }];
-  if (i.k === "bench")
+  if (i.k === "bench" && inside(BUILDING, i.x, i.y))
     return [0.5, 1.5].map((dx) => ({ x: i.x + dx, y: i.y + 0.5, dir: "down" as Dir }));
   return [];
 });
 
 /** Lugar onde cada equipa começa o dia. */
 export const seatsIn = (zoneId: string) => SEATS.filter((s) => zoneAt(s.x, s.y).id === zoneId);
-export const ENTRANCE = { x: 32, y: 46.5 };
+export const ENTRANCE = { x: 32, y: 45.5 };

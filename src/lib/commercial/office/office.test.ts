@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { BELL, ENTRANCE, nearBell, SEATS, seatsIn, ZONES } from "./map";
+import { HELPER_STOPS } from "./helper";
+import {
+  BELL,
+  BUILDING,
+  ENTRANCE,
+  inside,
+  MAP_H,
+  MAP_W,
+  nearBell,
+  SEATS,
+  seatsIn,
+  ZONES,
+} from "./map";
 import { dayScores, type RosterRow } from "./roster";
 import { canBeCalled, goalView, hearingVolume, meetLink } from "./rules";
 import { findPath, lockedDoors, step, walkable } from "./walk";
@@ -95,6 +107,18 @@ describe("meta", () => {
   });
   it("com acesso total vê os euros", () =>
     expect(goalView({ ...input, full: true }).money?.revenueCents).toBe(21_480_00));
+});
+
+describe("a rua é só cenário", () => {
+  it("ninguém sai do edifício, nem a andar nem com um caminho, e o Max também não", () => {
+    for (let y = 0; y < MAP_H; y++)
+      for (let x = 0; x < MAP_W; x++)
+        if (!inside(BUILDING, x, y)) expect(walkable(x + 0.5, y + 0.5), `${x},${y}`).toBe(false);
+    let at = { ...ENTRANCE };
+    for (let i = 0; i < 200; i++) at = step(at.x, at.y, 0, 0.1);
+    expect(inside(BUILDING, at.x, at.y)).toBe(true);
+    for (const s of HELPER_STOPS) expect(inside(BUILDING, s.x, s.y)).toBe(true);
+  });
 });
 
 describe("sino das vendas", () => {

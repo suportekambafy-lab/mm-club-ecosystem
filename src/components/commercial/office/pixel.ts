@@ -741,6 +741,18 @@ const WALL_DRAW: Record<string, (r: ReturnType<typeof pen>, g: Ctx, v: string) =
     r(12, 22, 2, 2, "#fff");
     r(23, 22, 2, 2, "#f0a6b8");
   },
+  // Porta da rua, sempre fechada: o escritório é cá dentro.
+  entrance: (r) => {
+    r(-2, 1, 36, 31, "#1b2233");
+    r(-1, 2, 34, 30, GOLD);
+    r(1, 4, 30, 28, "#24506f");
+    for (const x of [2, 17]) {
+      r(x, 5, 13, 26, "#8fc4dc");
+      r(x + 2, 6, 3, 23, "#c9e8f4");
+    }
+    r(13, 16, 1, 6, GOLD_L);
+    r(18, 16, 1, 6, GOLD_L);
+  },
   board: (r) => {
     r(0, 3, 44, 22, "#aeb9c4");
     r(2, 5, 40, 18, "#fff");

@@ -1,8 +1,8 @@
 import { CELLS, FOOTPRINT, inside, ITEMS, MAP_H, MAP_W, ZONES } from "./map";
 
-/** Azulejos onde não se passa: paredes e móveis. */
+/** Azulejos onde não se passa: paredes, móveis e a rua, que é só cenário. */
 export const SOLID: boolean[] = (() => {
-  const s = CELLS.map((c) => c === "wall");
+  const s = CELLS.map((c) => c !== "floor");
   for (const i of ITEMS) {
     const [w, h, solid] = FOOTPRINT[i.k] ?? [1, 1, false];
     if (!solid) continue;

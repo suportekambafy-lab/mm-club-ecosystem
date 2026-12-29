@@ -1,22 +1,9 @@
 /**
- * A cidade à volta do escritório: ruas, edifícios, carros e gente a passar. É só cenário, cada
+ * A cidade à volta do escritório: ruas, edifícios e carros a passar. É só cenário, cada
  * navegador faz o seu; o mapa onde se anda continua a acabar no passeio (MAP_W × MAP_H).
  */
-import {
-  HAIR_COLORS,
-  HAIR_STYLES,
-  type Look,
-  OUTFITS,
-  SHIRTS,
-  SKINS,
-} from "@/lib/commercial/office/look";
 import { MAP_H, MAP_W } from "@/lib/commercial/office/map";
 import {
-  AV_FEET,
-  AV_H,
-  AV_W,
-  avatarSprite,
-  type Facing,
   furnitureSprite,
   makeCanvas,
   outline,
@@ -460,7 +447,6 @@ function carSprite(kind: Kind, color: string, dir: "side" | "down" | "up"): HTML
 type Lane = { along: "x" | "y"; at: number; from: number; to: number; stops: number[] };
 type Mover = { lane: Lane; s: number; v: number; max: number; len: number };
 type Car = Mover & { kind: Kind; color: string };
-type Walker = Mover & { look: Look; walked: number };
 
 const lane = (along: "x" | "y", at: number, forward: boolean, before: number): Lane => {
   const [a, b] = along === "x" ? [CITY.x0, CITY.x1] : [CITY.y0, CITY.y1],
@@ -480,29 +466,20 @@ const LANES: Lane[] = [
   ...ROADS_H.flatMap((y) => [lane("x", y + 2.35, false, 2.7), lane("x", y + 5.3, true, 2.7)]),
   ...ROADS_V.flatMap((x) => [lane("y", x + 1.5, true, 2.7), lane("y", x + 4.5, false, 2.7)]),
 ];
-const FOOTWAYS: Lane[] = [
-  lane("x", -ROAD - 0.5, true, 0.3),
-  lane("x", -ROAD - 1.1, false, 0.3),
-  lane("x", MAP_H + ROAD + 1, false, 0.3),
-  lane("x", MAP_H + ROAD + 1.6, true, 0.3),
-];
-
 /** Semáforos: 8 s para um lado, pausa para o cruzamento esvaziar, 8 s para o outro. */
 const GREEN = 8,
   CLEAR = 3.5;
-export function greenFor(along: "x" | "y", t: number, needs = 0): boolean {
+export function greenFor(along: "x" | "y", t: number): boolean {
   const p = (((along === "x" ? t : t - GREEN - CLEAR) % (2 * (GREEN + CLEAR))) + 46) % 23;
-  return p < GREEN - needs;
+  return p < GREEN;
 }
 
 export class City {
   readonly bg = drawCity();
   private time = 0;
   readonly cars: Car[] = [];
-  private walkers: Walker[] = [];
   private props: (Layer & { x: number; y: number })[] = [];
   private lights: { along: "x" | "y"; x: number; y: number }[] = [];
-  private looks = new Map<string, HTMLCanvasElement>();
 
   constructor(private g: Ctx) {
     const rnd = random(97);
@@ -522,26 +499,6 @@ export class City {
           color: kind === "taxi" ? "#eac04a" : kind === "autocarro" ? "#24506f" : pick(rnd, PAINT),
         });
       }
-    });
-    FOOTWAYS.forEach((l) => {
-      const size = Math.abs(l.to - l.from);
-      for (let i = 0; i < 5; i++)
-        this.walkers.push({
-          lane: l,
-          s: ((i + rnd()) / 5) * size,
-          v: 20,
-          max: 20 + rnd() * 12,
-          len: 0,
-          walked: 0,
-          look: {
-            skin: pick(rnd, SKINS),
-            hair: pick(rnd, HAIR_STYLES)[0],
-            hairColor: pick(rnd, HAIR_COLORS),
-            outfit: pick(rnd, OUTFITS)[0],
-            shirt: pick(rnd, SHIRTS),
-            extra: "nenhum",
-          },
-        });
     });
     this.furnish(rnd);
   }
@@ -600,19 +557,14 @@ export class City {
         const size = Math.abs(l.to - l.from),
           ahead = cars[(i + cars.length - 1) % cars.length],
           gap = cars.length < 2 ? 1e4 : ((ahead.s - c.s + size) % size) - ahead.len / 2 - c.len / 2;
-        this.advance(c, dt, gap - 12, c.len / 2, 0);
+        this.advance(c, dt, gap - 12, c.len / 2);
       });
     }
-    for (const w of this.walkers) {
-      const before = w.s;
-      this.advance(w, dt, 1e4, 0, 4);
-      w.walked += Math.max(0, w.s - before);
-    }
   }
-  private advance(m: Mover, dt: number, room: number, nose: number, needs: number) {
+  private advance(m: Mover, dt: number, room: number, nose: number) {
     const { along, stops, from, to } = m.lane;
     let free = room;
-    if (!greenFor(along, this.time, needs))
+    if (!greenFor(along, this.time))
       for (const s of stops) {
         const d = s - (m.s + nose);
         if (d > -2) free = Math.min(free, Math.max(0, d));
@@ -657,24 +609,6 @@ export class City {
         },
       });
     }
-    for (const p of this.walkers) {
-      const { x, y, fwd } = place(p);
-      if (!seen(x, y)) continue;
-      const frame = p.v > 1 ? [1, 0, 2, 0][Math.floor(p.walked / 7) % 4] : 0,
-        s = this.walkerSprite(p.look, "right", frame);
-      out.push({
-        base: y,
-        draw: () => {
-          g.fillStyle = "rgba(20,28,58,.2)";
-          g.fillRect(x - 6, y - 2, 12, 3);
-          g.save();
-          g.translate(x, y - AV_FEET);
-          if (!fwd) g.scale(-1, 1);
-          g.drawImage(s, -AV_W / 2, 0, AV_W, AV_H);
-          g.restore();
-        },
-      });
-    }
     for (const l of this.lights) {
       const x = l.x * T,
         y = l.y * T;
@@ -694,12 +628,6 @@ export class City {
       });
     }
     return out;
-  }
-  private walkerSprite(look: Look, facing: Facing, frame: number) {
-    const key = `${JSON.stringify(look)}${frame}`;
-    let s = this.looks.get(key);
-    if (!s) this.looks.set(key, (s = avatarSprite(look, facing, frame, false)));
-    return s;
   }
 }
 
