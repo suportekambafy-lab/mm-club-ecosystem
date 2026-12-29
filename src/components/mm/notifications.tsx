@@ -1,3 +1,4 @@
+import { SHORTS_ENABLED } from "@/lib/features";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
@@ -365,7 +366,8 @@ export function NotificationsBell({ className }: { className?: string }) {
   }, [open]);
 
   const merged: Notif[] = useMemo(() => {
-    const fromDb: Notif[] = dbItems.map((n) => {
+    const shown = SHORTS_ENABLED ? dbItems : dbItems.filter((n) => !n.short_id);
+    const fromDb: Notif[] = shown.map((n) => {
       const isShort = !!n.short_id;
       const rankPosition =
         n.kind === "rank" && n.course_id?.startsWith("top-")

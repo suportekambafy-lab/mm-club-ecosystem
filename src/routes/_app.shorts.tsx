@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { SHORTS_ENABLED } from "@/lib/features";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { Fragment, useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useMutation, useQuery, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Heart, Volume2, VolumeX, Plus, X, Upload, Trash2, Eye, Play, MessageCircle, ArrowUp, CornerDownRight, MoreHorizontal, Share2, Link2, Flag } from "lucide-react";
@@ -21,6 +22,10 @@ const SHORTS_PAGE_SIZE = 6;
 
 export const Route = createFileRoute("/_app/shorts")({
   ssr: false,
+  // Escondido por agora: links antigos (emails, avisos) vão para o Início.
+  beforeLoad: () => {
+    if (!SHORTS_ENABLED) throw redirect({ to: "/dashboard", replace: true });
+  },
   validateSearch: (search: Record<string, unknown>) => ({
     v: typeof search.v === "string" ? search.v : undefined,
     c: search.c === "1" || search.c === 1 ? "1" : undefined,

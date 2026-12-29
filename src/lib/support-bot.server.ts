@@ -8,6 +8,7 @@
  * Nunca responde a temas de dinheiro/conta (esses vão para o suporte humano),
  * nem a posts que já tenham resposta do agente.
  */
+import { SHORTS_ENABLED } from "@/lib/features";
 import { generateText } from "ai";
 import { createLovableAiGatewayProvider } from "./ai-gateway.server";
 import { SUPPORT_BOT_ID } from "./support-bot";
@@ -33,7 +34,7 @@ Conhecimento da plataforma:
 - Academia (/academia): cursos e aulas em vídeo, progresso, retomar, pesquisa (/academia/pesquisa).
 - Comunidade (/comunidade) e Código do Clube (/codigo).
 - Lives (/lives): aulas ao vivo, sala interativa e gravações.
-- MM Shorts (/shorts). Ferramentas (/ferramentas): MM Studio, Product Lab, Thumbnails, Links.
+- ${SHORTS_ENABLED ? "MM Shorts (/shorts). " : ""}Ferramentas (/ferramentas): MM Studio, Product Lab, Thumbnails, Links.
 - MM Inteligence (/jade): assistente de conteúdo e estratégia.
 - Subscrição (/subscricao): plano, próximo débito, método de pagamento, faturas, cancelar.
 - Conta: /perfil, palavra-passe em /reset-password, notificações no sino.

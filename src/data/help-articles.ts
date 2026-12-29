@@ -1,3 +1,5 @@
+import { SHORTS_ENABLED } from "@/lib/features";
+
 export type HelpCategory =
   | "Academia"
   | "Comunidade"
@@ -25,7 +27,7 @@ export const helpCategories: HelpCategory[] = [
   "Conta e subscrição",
 ];
 
-export const helpArticles: HelpArticle[] = [
+const allHelpArticles: HelpArticle[] = [
   {
     slug: "testes-de-modulo",
     title: "Testes de fim de módulo (MM Quiz)",
@@ -279,6 +281,10 @@ export const helpArticles: HelpArticle[] = [
     keywords: "pwa instalar app telemovel notificacoes",
   },
 ];
+
+export const helpArticles: HelpArticle[] = allHelpArticles.filter(
+  (a) => SHORTS_ENABLED || a.slug !== "mm-shorts",
+);
 
 export function findHelpArticle(slug: string): HelpArticle | undefined {
   return helpArticles.find((a) => a.slug === slug);

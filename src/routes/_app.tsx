@@ -1,3 +1,4 @@
+import { SHORTS_ENABLED } from "@/lib/features";
 import { AccountMenu } from "@/components/mm/account-menu";
 import { createFileRoute, Link, Outlet, redirect, useRouter, useRouterState } from "@tanstack/react-router";
 import { SupportWidget } from "@/components/mm/support-widget";
@@ -262,7 +263,9 @@ const navItems: NavItem[] = [
   { to: "/academia", label: "Academia", icon: GraduationCap, group: "aprender" },
   { to: "/lives", label: "Ao Vivo", icon: Radio, tag: "Quarta", group: "aprender" },
   { to: "/mmcast", label: "MMCast", icon: Podcast, isNew: true, group: "aprender" },
-  { to: "/shorts", label: "MM Shorts", icon: Clapperboard, group: "aprender" },
+  ...(SHORTS_ENABLED
+    ? [{ to: "/shorts", label: "MM Shorts", icon: Clapperboard, group: "aprender" } as const]
+    : []),
   { to: "/certificados", label: "Certificados", icon: Award, group: "aprender" },
   { to: "/jade", label: "MM Inteligence", icon: Sparkles, group: "criar" },
   { to: "/ferramentas", label: "Ferramentas", icon: Wrench, group: "criar" },
@@ -567,7 +570,10 @@ function AppLayout() {
 
       <nav aria-label="Menu principal" className={cn("flex-1 overflow-y-auto pb-4", compact ? "px-2 pt-2" : "px-3 pt-1")}>
         {NAV_GROUPS.map((group) => {
-          const items = navItems.filter((i) => i.group === group.id);
+          // O Código do Clube só aparece até a pessoa o aceitar (continua na Ajuda).
+          const items = navItems.filter(
+            (i) => i.group === group.id && (i.to !== "/codigo" || !codeAccepted),
+          );
           return (
             <div key={group.id} className={cn(group.label && (compact ? "mt-3 border-t border-border pt-3" : "mt-5"))}>
               {group.label && !compact && (

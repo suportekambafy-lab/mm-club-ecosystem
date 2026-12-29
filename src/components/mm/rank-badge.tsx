@@ -1,3 +1,4 @@
+import { SHORTS_ENABLED } from "@/lib/features";
 import { useState } from "react";
 import {
   Dialog,
@@ -151,8 +152,8 @@ function RankExplainDialog({
               </li>
             </ul>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Cada Short vale {SCORE_WEIGHTS.shorts} pontos, cada publicação{" "}
-              {SCORE_WEIGHTS.posts}, cada comentário {SCORE_WEIGHTS.comments}, cada gosto
+              {SHORTS_ENABLED ? `Cada Short vale ${SCORE_WEIGHTS.shorts} pontos, cada` : "Cada"}{" "}
+              publicação vale {SCORE_WEIGHTS.posts}, cada comentário {SCORE_WEIGHTS.comments}, cada gosto
               recebido {SCORE_WEIGHTS.likes} e cada reação recebida {SCORE_WEIGHTS.reactions}.
               Só os {RANK_LIMIT} primeiros recebem badge, e a equipa MM não entra no ranking.
             </p>

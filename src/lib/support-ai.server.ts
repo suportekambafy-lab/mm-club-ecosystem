@@ -5,6 +5,7 @@
  * membro não consegue fingir respostas da equipa ou da IA, e as mensagens dos
  * atendentes entram no contexto.
  */
+import { SHORTS_ENABLED } from "@/lib/features";
 import type { ModelMessage } from "ai";
 import type { StoredMessage } from "./support-store.server";
 
@@ -24,8 +25,7 @@ O que sabes sobre a plataforma (usa isto para ajudar):
 - Academia (/academia): cursos e aulas em vídeo, progresso automático, marcar aula como concluída, retomar de onde parou, pesquisa de aulas (/academia/pesquisa).
 - Comunidade (/comunidade): feed e chat, posts, comentários, reações, ranking e badges. Existe o Código do Clube (/codigo) — reclamações sobre pagamentos/reembolsos não são permitidas na Comunidade e devem ir para o suporte.
 - Lives (/lives): aulas ao vivo, sala interativa, avisos por email/notificação e gravações (replays) na mesma página.
-- MM Shorts (/shorts): vídeos curtos da comunidade.
-- Ferramentas (/ferramentas): MM Studio (imagens, vídeos, logótipos, criativos, marca), MM Product Lab, Thumbnails e Links úteis. O MM Studio usa créditos.
+${SHORTS_ENABLED ? "- MM Shorts (/shorts): vídeos curtos da comunidade.\n" : ""}- Ferramentas (/ferramentas): MM Studio (imagens, vídeos, logótipos, criativos, marca), MM Product Lab, Thumbnails e Links úteis. O MM Studio usa créditos.
 - MM Inteligence (/jade): assistente de conteúdo e estratégia (diferente de ti — tu és suporte da plataforma).
 - Subscrição (/subscricao): ver plano, próximo débito, actualizar método de pagamento, faturas em PDF, cancelar.
 - Conta: perfil em /perfil; recuperar palavra-passe em /reset-password; notificações no sino do topo e push no telemóvel (instalar a app pelo browser).
