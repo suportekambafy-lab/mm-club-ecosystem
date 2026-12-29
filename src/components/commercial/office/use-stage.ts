@@ -1,7 +1,7 @@
 import { HELPER } from "@/lib/commercial/office/helper";
 import { type RefObject, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { BELL, ZONES } from "@/lib/commercial/office/map";
-import { playBell, playBellIn, playKnock } from "./bell";
+import { playBell, playBellIn, playKnock, prepareBell, stopBell } from "./bell";
 import { type Move, OfficeEngine, type Person } from "./engine";
 import { isNarrow } from "./panels";
 
@@ -82,6 +82,7 @@ export function useOfficeStage(meId: string, events: StageEvents) {
     const list = timers.current;
     return () => {
       e.destroy();
+      stopBell();
       list.forEach(clearTimeout);
       list.clear();
       engineRef.current = null;
@@ -108,6 +109,7 @@ export function useOfficeStage(meId: string, events: StageEvents) {
   /** Os navegadores só deixam tocar som depois de um clique: abre-se aqui, toca-se quando for preciso. */
   const openAudio = useCallback(() => {
     try {
+      prepareBell();
       audio.current ??= new AudioContext();
       void audio.current.resume();
     } catch {
@@ -135,11 +137,12 @@ export function useOfficeStage(meId: string, events: StageEvents) {
     [openAudio],
   );
   const ring = useCallback(
-    (strikes: number, volume = 1) => {
-      void playBell(strikes, volume).then((ok) => {
-        if (!ok) withSound((ctx) => void playBellIn(ctx, strikes, volume).catch(() => {}));
+    (volume = 1) => {
+      const swing = () => engineRef.current?.ringBell(2);
+      swing();
+      void playBell(volume, swing).then((ok) => {
+        if (!ok) withSound((ctx) => void playBellIn(ctx, volume).catch(() => {}));
       });
-      engineRef.current?.ringBell(strikes);
     },
     [withSound],
   );

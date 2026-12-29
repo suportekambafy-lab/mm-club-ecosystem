@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
-import { SALE_BELL_STRIKES, SALE_BELL_STRIKE_GAP_MS, SALE_BELL_STRIKE_TIMEOUT_MS } from "@/lib/aplicacao/sale-bell";
+import { SALE_BELL_STRIKES, SALE_BELL_STRIKE_GAP_MS, wait, waitEnded } from "@/lib/aplicacao/sale-bell";
 import bellAsset from "@/assets/sale-bell.mp3.asset.json";
 
 // Counter Bell #3, Joseph Sardin / BigSoundBank, CC0.
@@ -34,18 +34,6 @@ export function useSaleBell() {
     }
   }
   return { prepare, ring, strike, isRinging };
-}
-
-function wait(ms: number) {
-  return new Promise<void>(resolve => setTimeout(resolve, ms));
-}
-
-function waitEnded(audio: HTMLAudioElement) {
-  return new Promise<void>(resolve => {
-    const done = () => { audio.removeEventListener("ended", done); clearTimeout(timer); resolve(); };
-    const timer = setTimeout(done, SALE_BELL_STRIKE_TIMEOUT_MS);
-    audio.addEventListener("ended", done);
-  });
 }
 
 export function SaleCelebration({ amount, closer, buyer, onDismiss, strike, isRinging }: { amount: number; closer?: string; buyer?: string | null; onDismiss: () => void; strike: number; isRinging: boolean }) {

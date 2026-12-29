@@ -1,10 +1,4 @@
 import { describe, expect, it } from "vitest";
-import {
-  BELL_SECONDS,
-  bellSamples,
-  bellWav,
-  STRIKE_GAP,
-} from "@/components/commercial/office/bell";
 import { BELL, ENTRANCE, nearBell, SEATS, seatsIn, ZONES } from "./map";
 import { dayScores, type RosterRow } from "./roster";
 import { canBeCalled, goalView, hearingVolume, meetLink } from "./rules";
@@ -109,26 +103,6 @@ describe("sino das vendas", () => {
     expect(nearBell(BELL.spot)).toBe(true);
     expect(nearBell({ x: 32, y: 33.4 })).toBe(false);
     expect(walkable(BELL.x + 0.5, BELL.y + 0.5)).toBe(false);
-  });
-  it("o som começa forte e fica a soar até se calar, sem distorcer", () => {
-    const rate = 22050,
-      s = bellSamples(rate),
-      peak = (a: number, b: number) =>
-        s.slice(a * rate, b * rate).reduce((m, v) => Math.max(m, Math.abs(v)), 0);
-    expect(peak(0, 0.1)).toBeGreaterThan(0.7);
-    expect(peak(0, 5)).toBeLessThanOrEqual(1);
-    expect(peak(1.5, 2)).toBeGreaterThan(0.02);
-    expect(peak(1.5, 2)).toBeLessThan(peak(0, 0.1) / 3);
-    expect(Math.abs(s[s.length - 1])).toBeLessThan(0.001);
-  });
-  it("duas pancadas num ficheiro de som válido, forte e sem distorcer", () => {
-    const v = new DataView(bellWav(2)),
-      n = v.getUint32(40, true) / 2;
-    expect(v.byteLength).toBe(44 + n * 2);
-    expect(n / v.getUint32(24, true)).toBeCloseTo(BELL_SECONDS + STRIKE_GAP, 1);
-    let peak = 0;
-    for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(v.getInt16(44 + i * 2, true)));
-    expect(peak / 32767).toBeCloseTo(0.9, 2);
   });
 });
 

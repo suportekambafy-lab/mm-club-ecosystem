@@ -192,7 +192,7 @@ export function OfficeScreen() {
   const ringMyself = () => {
     const en = engineRef.current;
     if (!en) return;
-    stage.ring(2);
+    stage.ring();
     en.nearby().forEach((p, i) => later(500 + i * 200, () => en.react(p.id, "👏")));
     notify("Tocaste o sino. Todo o escritório ouviu.");
   };
@@ -207,7 +207,7 @@ export function OfficeScreen() {
     setSale({ cents, text: `${who.name} acabou de fechar` });
     later(5200, () => setSale(null));
     e.celebrate();
-    stage.ring(3);
+    stage.ring();
     // Quem fechou vai ao sino tocar também.
     busy.current.add("sofia");
     later(2600, () => {
@@ -217,7 +217,7 @@ export function OfficeScreen() {
       whenStill("sofia", () => {
         en.people.get("sofia")!.dir = "up";
         en.say("sofia", "Mais uma fechada!");
-        stage.ring(2);
+        stage.ring();
         later(9000, () => busy.current.delete("sofia"));
       });
     });

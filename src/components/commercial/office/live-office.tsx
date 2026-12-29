@@ -200,7 +200,7 @@ function Office({
     },
     onLockedDoor: (z) => knockAt(z),
     onRing: () => {
-      stage.ring(2, bellVolume());
+      stage.ring(bellVolume());
       link.current?.send("bell", {});
       notify("Tocaste o sino. Todo o escritório ouviu.");
     },
@@ -267,7 +267,7 @@ function Office({
     });
     later(7000, () => setSale(null));
     e.celebrate();
-    stage.ring(3, bellVolume());
+    stage.ring(bellVolume());
     void goal.refetch();
     reload();
     return true;
@@ -344,7 +344,7 @@ function Office({
         },
         react: (p: OfficePayload<"react">) => e.people.has(from) && e.react(from, p.emoji),
         bell: () => {
-          stage.ring(2, bellVolume());
+          stage.ring(bellVolume());
           notify(`${nameOf(from)} tocou o sino!`);
         },
         chat: (p: OfficePayload<"chat">) => {
