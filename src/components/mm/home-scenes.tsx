@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Calendar, MessageCircle, Play, Sparkles } from "lucide-react";
+import { ArrowRight, Calendar, MessageCircle, Play, Sparkles } from "lucide-react";
 import mentorPhoto from "@/assets/home-mentor.webp";
 import creative1 from "@/assets/home-criativo-1.webp";
 import creative2 from "@/assets/home-criativo-2.webp";
@@ -8,6 +8,7 @@ import creative5 from "@/assets/home-criativo-5.webp";
 import creative6 from "@/assets/home-criativo-6.webp";
 import { greetingFor, isNewReplay } from "@/lib/club/home-banners";
 import { resolveLiveCoverUrl } from "@/lib/live-cover-url";
+import type { MmcastEpisode } from "@/lib/mmcast.functions";
 import type { NextStep } from "@/lib/next-step";
 import { hasSupportWhatsapp, whatsappLink } from "@/lib/support-config";
 import { cn } from "@/lib/utils";
@@ -407,6 +408,78 @@ export function SupportScene({ className, stacked }: SceneBase) {
         </button>
       )}
     </Scene>
+  );
+}
+
+/** Último episódio do MMCast: a capa aparece inteira, sem cortes, sobre ela própria desfocada. */
+export function MmcastScene({
+  episode,
+  className,
+}: {
+  episode: MmcastEpisode;
+  className?: string;
+}) {
+  const cover = episode.thumbnail_url;
+  return (
+    <section
+      className={cn(
+        "relative isolate flex flex-col gap-6 overflow-hidden bg-[#0b1218] p-5 text-white sm:grid sm:grid-cols-[1.45fr_1fr] sm:items-center sm:p-6",
+        className,
+      )}
+    >
+      <div aria-hidden className="absolute inset-0 -z-10">
+        {cover && (
+          <img
+            src={cover}
+            alt=""
+            loading="lazy"
+            className="hs-drift absolute inset-0 h-full w-full scale-125 object-cover opacity-80 blur-2xl saturate-150"
+          />
+        )}
+        <div className="absolute inset-0 bg-[linear-gradient(100deg,rgb(7_12_20/0.45)_0%,rgb(7_12_20/0.86)_60%)]" />
+      </div>
+      <Link
+        to="/mmcast/$episodeId"
+        params={{ episodeId: episode.id }}
+        aria-label={`Ver episódio: ${episode.title}`}
+        className="group block overflow-hidden rounded-[20px] shadow-[0_24px_60px_-20px_black]"
+      >
+        {cover ? (
+          <img
+            src={cover}
+            alt=""
+            loading="lazy"
+            className="aspect-video w-full object-cover transition duration-500 group-hover:scale-[1.03] motion-reduce:transition-none"
+          />
+        ) : (
+          <div className="mm-stage aspect-video w-full" />
+        )}
+      </Link>
+      <div className="flex min-w-0 flex-col">
+        <p className="text-sm font-bold text-[#f0d9ae]">
+          MMCast, episódio {episode.episode_number}
+        </p>
+        <h2 className="mt-3 line-clamp-5 font-display text-2xl leading-[1.12] tracking-[-0.03em]">
+          {episode.title}
+        </h2>
+        {episode.guest_name && (
+          <p className="mt-3 text-sm font-medium text-white/85">Com {episode.guest_name}</p>
+        )}
+        <Link
+          to="/mmcast/$episodeId"
+          params={{ episodeId: episode.id }}
+          className={cn(button, "mt-5 bg-white text-[#072135]")}
+        >
+          <Play className="h-4 w-4 fill-current" /> Ver episódio
+        </Link>
+        <Link
+          to="/mmcast"
+          className="tap-target mt-2 inline-flex w-fit items-center gap-1.5 py-2 text-sm font-semibold text-white/90 hover:underline"
+        >
+          Ver todos <ArrowRight className="h-4 w-4" />
+        </Link>
+      </div>
+    </section>
   );
 }
 

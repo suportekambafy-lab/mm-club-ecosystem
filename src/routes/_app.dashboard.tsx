@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { InlineAlert } from "@/components/mm/inline-alert";
 import { ContinueHero } from "@/components/mm/continue-hero";
+import { MmcastScene } from "@/components/mm/home-scenes";
 import { HomeSlides } from "@/components/mm/home-slides";
 import { isNewMember, splitReplays } from "@/lib/club/home-banners";
 import { WeeklyGoalCard } from "@/components/mm/weekly-goal-card";
@@ -204,9 +205,14 @@ function DashboardPage() {
 
       <div className="pt-4 md:pt-5"><ActiveProductModules /></div>
 
-      <section className="grid gap-5 lg:grid-cols-2">
+      <section className={episode && !onAir ? "grid gap-5 lg:grid-cols-3" : "grid gap-5"}>
+        {episode && (
+          <MmcastScene
+            episode={episode}
+            className={onAir ? "rounded-[28px]" : "rounded-[28px] lg:col-span-2"}
+          />
+        )}
         {onAir ? null : featuredLive ? <LiveCard live={featuredLive} /> : <WeeklyLiveCard />}
-        <MmcastBlock ep={episode} />
       </section>
 
       {olderReplays.length > 0 && (
@@ -323,38 +329,6 @@ function LiveCard({ live, wide = false }: { live: RealLive; wide?: boolean }) {
         )}
         <Link to="/lives" className="tap-target inline-flex items-center gap-2 rounded-full bg-surface-2 px-5 py-2.5 text-sm font-semibold text-foreground transition hover:bg-surface-3">
           Ver gravações
-        </Link>
-      </div>
-    </section>
-  );
-}
-
-function MmcastBlock({ ep }: { ep: MmcastEpisode | null }) {
-  if (!ep) return null;
-
-  return (
-    <section className="flex flex-col gap-4 rounded-[28px] bg-surface-1 p-6 ring-1 ring-border md:p-7">
-      <div className="flex items-center justify-between gap-3">
-        <p className="type-eyebrow">MMCast · Último episódio</p>
-        <Link to="/mmcast" className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline">
-          Ver todos <ArrowRight className="h-3 w-3" />
-        </Link>
-      </div>
-      <Link to="/mmcast/$episodeId" params={{ episodeId: ep.id }} className="group flex items-center gap-5">
-        <div className="relative aspect-square w-28 shrink-0 overflow-hidden rounded-2xl bg-surface-2 ring-1 ring-border md:w-32">
-          {ep.thumbnail_url && (
-            <img src={ep.thumbnail_url} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.05]" />
-          )}
-          <span className="absolute left-2 top-2 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">EP {ep.episode_number}</span>
-        </div>
-        <div className="min-w-0">
-          <h3 className="line-clamp-3 font-display text-lg leading-snug tracking-tight text-foreground md:text-xl">{ep.title}</h3>
-          {ep.guest_name && <p className="mt-2 text-sm text-muted-foreground">Com {ep.guest_name}</p>}
-        </div>
-      </Link>
-      <div className="mt-auto pt-1">
-        <Link to="/mmcast/$episodeId" params={{ episodeId: ep.id }} className="tap-target inline-flex items-center gap-2 rounded-full bg-surface-2 px-5 py-2.5 text-sm font-semibold text-foreground transition hover:bg-surface-3">
-          <Play className="h-3.5 w-3.5 fill-current" /> Ver episódio
         </Link>
       </div>
     </section>
