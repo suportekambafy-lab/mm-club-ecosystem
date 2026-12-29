@@ -38,10 +38,12 @@ export function useOfficeStage(meId: string, events: StageEvents) {
     }, ms);
     timers.current.add(t);
   }, []);
+  const told = useRef(0);
   const notify = useCallback(
     (t: string) => {
+      const mine = ++told.current;
       setToast(t);
-      later(4200, () => setToast((c) => (c === t ? null : c)));
+      later(4200, () => told.current === mine && setToast(null));
     },
     [later],
   );
@@ -104,7 +106,16 @@ export function useOfficeStage(meId: string, events: StageEvents) {
     set();
     const o = new ResizeObserver(set);
     if (canvas.current) o.observe(canvas.current);
-    return () => o.disconnect();
+    // Os nomes das salas ficam por baixo da barra da meta, seja qual for a altura dela.
+    const bar = canvas.current?.parentElement?.querySelector<HTMLElement>(".of-top"),
+      b = new ResizeObserver(
+        () => bar && engineRef.current?.setInsets({ hud: bar.offsetTop + bar.offsetHeight }),
+      );
+    if (bar) b.observe(bar);
+    return () => {
+      o.disconnect();
+      b.disconnect();
+    };
   }, [chatting, panel, ready]);
 
   /** Os navegadores só deixam tocar som depois de um clique: abre-se aqui, toca-se quando for preciso. */

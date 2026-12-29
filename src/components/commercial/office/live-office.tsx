@@ -25,6 +25,7 @@ import type { OfficeApi } from "./office-api";
 import { type Ask, OfficeView } from "./office-view";
 import { type ChatMessage, clock, first, Mark } from "./panels";
 import { useOfficeStage } from "./use-stage";
+import { useNewVersion } from "./use-new-version";
 import { type MediaKind, OfficeVoice } from "./voice";
 
 const AWAY_AFTER_MS = 10 * 60_000;
@@ -97,6 +98,7 @@ export function LiveOffice(props: LiveOfficeProps) {
       {...props}
       session={session}
       roster={roster.data}
+      rosterAt={roster.dataUpdatedAt}
       reload={() => void roster.refetch()}
       onElsewhere={() => setElsewhere(true)}
     />
@@ -123,7 +125,27 @@ function Notice(p: { title: string; text: string; action?: string; onAction?: ()
 }
 
 const FIELD = { microphone: "mic", camera: "cam", screen: "screen" } as const;
-type Waiting = { kind: "knock"; person: string; zone: string } | { kind: "call"; person: string };
+type Waiting = { n: number; person: string } & ({ kind: "knock"; zone: string } | { kind: "call" });
+
+/** O estado que escolhi sobrevive a recarregar a página: quem está em call continua em call. */
+const STATUS_KEY = "mm-escritorio-estado";
+const STATUS_KEPT_MS = 2 * 3600_000;
+function keptStatus(id: string): Partial<Pick<Person, "status" | "message">> {
+  try {
+    const k = JSON.parse(sessionStorage.getItem(STATUS_KEY) ?? "null");
+    if (k?.id !== id || Date.now() - k.at > STATUS_KEPT_MS || !(k.status in STATUS_INFO)) return {};
+    return { status: k.status, message: String(k.message ?? "") };
+  } catch {
+    return {};
+  }
+}
+function keepStatus({ id, status, message }: Person) {
+  try {
+    sessionStorage.setItem(STATUS_KEY, JSON.stringify({ id, status, message, at: Date.now() }));
+  } catch {
+    /* sem memória no navegador, o estado volta a "Disponível" */
+  }
+}
 
 function Office({
   me,
@@ -132,12 +154,15 @@ function Office({
   client,
   session,
   roster,
+  rosterAt,
   reload,
   onElsewhere,
   exit,
 }: LiveOfficeProps & {
   session: string;
   roster: Roster;
+  /** Quando a lista chegou: serve para voltar a acertar as portas mesmo que venha igual. */
+  rosterAt: number;
   reload: () => void;
   onElsewhere: () => void;
 }) {
@@ -158,6 +183,12 @@ function Office({
   /** Último movimento que recebi de cada colega. */
   const lastMove = useRef(new Map<string, number>());
   const knocking = useRef<string | null>(null);
+  /** Quem chamei e ainda não respondeu. */
+  const calling = useRef<string | null>(null);
+  /** Já sei quem cá está. Antes disso, uma sala cheia parece vazia. */
+  const met = useRef(false);
+  const turn = useRef(0),
+    knockTurn = useRef(0);
   const autoAway = useRef(false);
   const celebrated = useRef(new Set<string>());
   const firstTime = useRef(!parseLook(rows.get(me.id)?.look));
@@ -188,8 +219,11 @@ function Office({
       roster.locked.forEach((z) => e.locked.add(z));
       roster.admitted.forEach((z) => e.admitted.add(z));
       const mine = rows.get(me.id);
-      const at = startingPoint(mine, (p) => e.locked.has(zoneAt(p.x, p.y).id));
-      e.add({ ...makePerson(me.id, mine), ...at, dir: "up" });
+      const at = startingPoint(mine, (p) => {
+        const z = zoneAt(p.x, p.y).id;
+        return e.locked.has(z) && !e.admitted.has(z);
+      });
+      e.add({ ...makePerson(me.id, mine), ...keptStatus(me.id), ...at, dir: "up" });
       const { id, name, title, look } = HELPER,
         { to } = helperStop(Date.now());
       e.add({ ...makePerson(id, undefined), name, title, look, ...to });
@@ -261,11 +295,9 @@ function Office({
     const e = engineRef.current;
     if (!e || celebrated.current.has(id)) return false;
     celebrated.current.add(id);
-    setSale({
-      cents: info?.cents,
-      text: info?.text ?? "Parabéns, equipa!",
-    });
-    later(7000, () => setSale(null));
+    const shown = { cents: info?.cents, text: info?.text ?? "Parabéns, equipa!" };
+    setSale(shown);
+    later(7000, () => setSale((s) => (s === shown ? null : s)));
     e.celebrate();
     stage.ring(bellVolume());
     void goal.refetch();
@@ -286,6 +318,7 @@ function Office({
   const onPeople = (all: Map<string, OfficeState>) => {
     const e = engineRef.current;
     if (!e) return;
+    met.current = true;
     for (const [id, s] of all) {
       sessions.current.set(id, s.session);
       clearTimeout(gone.current.get(id));
@@ -354,6 +387,7 @@ function Office({
             from,
             text: p.text,
             at: clock(new Date(p.at)),
+            fresh: true,
           });
           showBubble(from, p.channel, p.text);
         },
@@ -368,12 +402,7 @@ function Office({
         meet: () => reload(),
         knock: (p: OfficePayload<"knock">) => {
           if (!e.locked.has(p.zone) || e.zoneOf(me.id).id !== p.zone) return;
-          setWaiting((w) => [
-            ...w.filter((k) => k.person !== from),
-            { kind: "knock", person: from, zone: p.zone },
-          ]);
-          if (hears()) stage.knockSound();
-          later(ANSWER_MS, () => dismiss(from));
+          showAsk({ kind: "knock", person: from, zone: p.zone });
         },
         answer: (p: OfficePayload<"answer">) => {
           dismiss(p.to);
@@ -391,16 +420,12 @@ function Office({
             link.current?.send("callAnswer", { to: from, ok: false });
             return;
           }
-          setWaiting((w) => [
-            ...w.filter((k) => k.person !== from),
-            { kind: "call", person: from },
-          ]);
-          if (hears()) stage.knockSound();
-          later(ANSWER_MS, () => dismiss(from));
+          showAsk({ kind: "call", person: from });
         },
         callAnswer: (p: OfficePayload<"callAnswer">) => {
-          if (p.to === me.id)
-            notify(p.ok ? `${nameOf(from)} vem aí.` : `${nameOf(from)} não pode agora.`);
+          if (p.to !== me.id) return;
+          if (calling.current === from) calling.current = null;
+          notify(p.ok ? `${nameOf(from)} vem aí.` : `${nameOf(from)} não pode agora.`);
         },
         rtc: (p: OfficePayload<"rtc">) => {
           if (p.to === me.id) void voice.current?.receiveSignal(from, p);
@@ -408,6 +433,15 @@ function Office({
         sale: (p: OfficePayload<"sale">) => void celebrate(p.id),
       };
     (on[name] as (p: OfficePayload<E>) => void)(payload);
+  };
+  /** Mostra o pedido de alguém até eu responder, ou até passar tempo a mais. */
+  const showAsk = (
+    w: { person: string } & ({ kind: "knock"; zone: string } | { kind: "call" }),
+  ) => {
+    const n = ++turn.current;
+    setWaiting((all) => [...all.filter((k) => k.person !== w.person), { ...w, n }]);
+    if (hears()) stage.knockSound();
+    later(ANSWER_MS, () => setWaiting((all) => all.filter((k) => k.n !== n)));
   };
   const dismiss = (person: string) => setWaiting((w) => w.filter((k) => k.person !== person));
   const live = useRef({ onPeople, onEvent, share });
@@ -429,7 +463,7 @@ function Office({
     live.current.share();
     const v = new OfficeVoice(me.id, {
       send: (to, signal) => l.send("rtc", { to, ...signal }),
-      ice: () => api.iceServers().catch(() => [{ urls: "stun:stun.cloudflare.com:3478" }]),
+      ice: () => api.iceServers(),
       change: () => stage.refresh(),
       error: (text) => notify(text),
       ended: (kind) => {
@@ -475,10 +509,29 @@ function Office({
           text: m.body,
           at: messageTime(m.created_at),
         }));
-        return [...old, ...now.filter((m) => !old.some((o) => o.id === m.id))];
+        const had = new Map(now.map((m) => [m.id, m])),
+          saved = new Set(old.map((m) => m.id));
+        return [...old.map((m) => had.get(m.id) ?? m), ...now.filter((m) => !saved.has(m.id))];
       }),
     );
   }, [api, status === "ligado"]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Durante um corte perdem-se avisos: ao voltar, pergunta-se à base como estão as portas. */
+  const wasOn = useRef(false);
+  useEffect(() => {
+    if (status !== "ligado") return;
+    if (wasOn.current) reload();
+    wasOn.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status]);
+  useEffect(() => {
+    const e = engineRef.current;
+    if (!e) return;
+    roster.admitted.forEach((z) => e.admitted.add(z));
+    for (const z of roster.locked) if (!e.locked.has(z) && inside(e, z).length) setLocked(z, true);
+    for (const z of [...e.locked]) if (!roster.locked.includes(z)) setLocked(z, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rosterAt]);
 
   /* ---------- sinal de vida, portas esquecidas e ausência automática ---------- */
   useEffect(() => {
@@ -656,6 +709,7 @@ function Office({
       });
     }
     e.update(me.id, rest);
+    if (rest.status || rest.message !== undefined) keepStatus(e.me);
     share();
   };
   const toggleLock = () => {
@@ -669,6 +723,7 @@ function Office({
       e.admitted.add(zone);
       setLocked(zone, now);
       link.current?.send("lock", { zone, locked: now });
+      reload();
       notify(
         now ? "Sala trancada. Quem quiser entrar tem de bater à porta." : "Sala aberta outra vez.",
       );
@@ -678,6 +733,8 @@ function Office({
     const e = engineRef.current;
     if (!e) return;
     const name = ZONES.find((k) => k.id === zone)!.name;
+    if (!link.current?.joined || !met.current)
+      return notify("Ainda estou a ligar ao escritório. Tenta daqui a uns segundos.");
     if (!inside(e, zone).length) {
       setLocked(zone, false);
       stage.goZone(zone);
@@ -686,10 +743,11 @@ function Office({
     stage.goDoor(zone, "fora");
     if (knocking.current === zone) return;
     knocking.current = zone;
+    const n = (knockTurn.current = ++turn.current);
     link.current?.send("knock", { zone });
     notify(`Bateste à porta: ${name}. À espera de resposta.`);
     later(ANSWER_MS, () => {
-      if (knocking.current !== zone) return;
+      if (knocking.current !== zone || knockTurn.current !== n) return;
       knocking.current = null;
       notify("Ninguém abriu a porta. Tenta mais tarde.");
     });
@@ -703,6 +761,13 @@ function Office({
     }
     link.current?.send("call", { to: p.id });
     notify(`Chamaste ${first(p.name)}. À espera de resposta.`);
+    if (calling.current === p.id) return;
+    calling.current = p.id;
+    later(ANSWER_MS, () => {
+      if (calling.current !== p.id) return;
+      calling.current = null;
+      notify(`${first(p.name)} não respondeu. Tenta mais tarde.`);
+    });
   };
   const onSend = (channel: string, text: string) => {
     const m = { id: newId(), channel, body: text },
@@ -724,8 +789,9 @@ function Office({
       .then((ok) => !ok && notify("Não consegui guardar o teu boneco. Tenta outra vez."));
   };
 
+  const update = useNewVersion();
   const e = engineRef.current;
-  const w = waiting[0],
+  const w = waiting.find((k) => e?.people.has(k.person)),
     from = w && e?.people.get(w.person);
   const ask: Ask | null =
     w && from
@@ -747,9 +813,9 @@ function Office({
           }
         : {
             title: `${first(from.name)} está a chamar-te`,
-            sub: `Em ${e!.zoneOf(from.id).name}`,
+            sub: `Está aqui: ${e!.zoneOf(from.id).name}`,
             from,
-            yes: "Ir ter com",
+            yes: `Ir ter com ${first(from.name)}`,
             no: "Agora não",
             answer: (ok) => {
               dismiss(w.person);
@@ -768,7 +834,19 @@ function Office({
               if (ok) set({ status: "call" });
             },
           }
-        : null;
+        : update.ready
+          ? {
+              title: "Há uma versão nova do escritório",
+              sub: "Demora uns segundos e voltas ao mesmo sítio.",
+              yes: "Atualizar",
+              no: "Mais tarde",
+              answer: (ok) => {
+                if (!ok) return update.snooze();
+                if (e) api.beat(e.me.x, e.me.y, e.zoneOf(me.id).id);
+                setTimeout(() => location.reload(), 500);
+              },
+            }
+          : null;
   const online = e?.people;
   return (
     <OfficeView

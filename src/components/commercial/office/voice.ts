@@ -22,6 +22,7 @@ const [MIC, CAM, SCREEN, SOUND] = [0, 1, 2, 3];
 const LINGER_MS = 6000;
 const ANSWER_MS = 6000;
 const SPEAKING_LEVEL = 0.02;
+const BASIC_ICE: RTCIceServer[] = [{ urls: "stun:stun.cloudflare.com:3478" }];
 
 type Peer = {
   id: string;
@@ -255,8 +256,13 @@ export class OfficeVoice {
   /* ---------- ligar ---------- */
   private async iceServers() {
     if (!this.servers.length || Date.now() - this.serversAt > 6 * 3_600_000) {
-      this.servers = await this.on.ice();
-      this.serversAt = Date.now();
+      try {
+        this.servers = await this.on.ice();
+        this.serversAt = Date.now();
+      } catch {
+        // Falhou agora: usa o básico só desta vez e volta a pedir na próxima ligação.
+        return this.servers.length ? this.servers : BASIC_ICE;
+      }
     }
     return this.servers;
   }

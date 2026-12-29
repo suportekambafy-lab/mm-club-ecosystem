@@ -57,10 +57,19 @@ export class OfficeLink {
     private meId: string,
     private on: Handlers,
   ) {
+    window.addEventListener("online", this.hurry);
+    document.addEventListener("visibilitychange", this.hurry);
     void this.connect();
   }
+  /** A rede voltou ou a pessoa voltou ao separador: não espera pela próxima tentativa. */
+  private hurry = () => {
+    if (document.hidden || !this.retry || this.channel) return;
+    clearTimeout(this.retry);
+    void this.connect();
+  };
 
   private async connect() {
+    this.retry = undefined;
     if (this.closed) return;
     this.on.status("a-ligar");
     // Canal privado: o servidor confirma quem sou pelo token da sessão.
@@ -158,6 +167,8 @@ export class OfficeLink {
   close() {
     this.closed = true;
     this.joined = false;
+    window.removeEventListener("online", this.hurry);
+    document.removeEventListener("visibilitychange", this.hurry);
     clearTimeout(this.retry);
     clearTimeout(this.trackTimer);
     clearTimeout(this.stateTimer);

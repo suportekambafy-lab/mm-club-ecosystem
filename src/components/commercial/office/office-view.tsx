@@ -51,6 +51,7 @@ import {
   Today,
   Tool,
   CallPanel,
+  useEscape,
 } from "./panels";
 import { BellIcon, PersonPhoto, Photos } from "./portrait";
 import type { Stage } from "./use-stage";
@@ -61,6 +62,22 @@ const CAN_SHARE =
   typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getDisplayMedia);
 const CAN_FULL = typeof document !== "undefined" && Boolean(document.fullscreenEnabled);
 const REACTIONS = ["👋", "👍", "😂", "❤️", "🎉", "☕"];
+/** A explicação de como se anda só aparece até a pessoa dizer que entendeu. */
+const HELP_KEY = "mm-escritorio-entendi";
+function knowsHow() {
+  try {
+    return localStorage.getItem(HELP_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+function learnt() {
+  try {
+    localStorage.setItem(HELP_KEY, "1");
+  } catch {
+    /* sem memória no navegador, volta a aparecer da próxima vez */
+  }
+}
 type Tab = "pessoas" | "salas" | "hoje" | "chat";
 
 /** Uma pergunta a quem está a usar: alguém bateu à porta, alguém chamou. */
@@ -116,7 +133,7 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
   const [menu, setMenu] = useState<"estado" | "reacoes" | null>(null);
   const [hideCall, setHideCall] = useState(false);
   const [editor, setEditor] = useState(Boolean(m.firstTime));
-  const [help, setHelp] = useState(true);
+  const [help, setHelp] = useState(() => !knowsHow());
   const e = stage.engineRef.current;
   const me = e?.me,
     zone = me && e.zoneOf(stage.meId),
@@ -167,6 +184,13 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
   };
   const place = inCall ? zone?.id : undefined;
   useEffect(() => setHideCall(false), [place]);
+  // Mensagens por ler: só as que a pessoa pode abrir (o Geral e a sala onde está).
+  const read = useRef(new Set<string>()),
+    reading = panel && tab === "chat",
+    fresh = m.chat.filter((k) => k.fresh && (k.channel === "geral" || k.channel === zone?.id));
+  if (reading) fresh.forEach((k) => read.current.add(k.id));
+  const unread = fresh.filter((k) => !read.current.has(k.id)).length;
+  useEscape(() => (menu ? setMenu(null) : setSelected(null)));
   const talking = Boolean(m.askHelper) && selected === HELPER.id;
   useEffect(() => e?.holdHelper(talking), [e, talking]);
   const person = selected ? e?.people.get(selected) : undefined;
@@ -181,6 +205,7 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
           ref={stage.canvas}
           className="of-map"
           tabIndex={0}
+          onPointerDown={() => setMenu(null)}
           aria-label="Mapa do escritório. Usa as setas para andar, ou o painel Pessoas e Salas para ir ter com alguém."
         />
         {me && zone && (
@@ -198,11 +223,18 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
               <button
                 type="button"
                 className="of-icon"
-                aria-label={panel ? "Esconder painel" : "Mostrar painel"}
+                aria-label={
+                  panel
+                    ? "Esconder painel"
+                    : unread
+                      ? `Mostrar painel, ${unread} mensagens por ler`
+                      : "Mostrar painel"
+                }
                 aria-expanded={panel}
                 onClick={() => setPanel((p) => !p)}
               >
                 {panel && isNarrow() ? <X /> : <PanelLeft />}
+                {!panel && unread > 0 && <b className="of-unread">{Math.min(unread, 99)}</b>}
               </button>
             </header>
             {panel && (
@@ -225,6 +257,9 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
                     >
                       {i}
                       {l}
+                      {k === "chat" && unread > 0 && (
+                        <b className="of-unread">{Math.min(unread, 99)}</b>
+                      )}
                     </button>
                   ))}
                 </div>
@@ -253,7 +288,6 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
                 )}
                 {tab === "chat" && (
                   <Chat
-                    key={zone.id}
                     zone={zone}
                     meId={stage.meId}
                     who={m.who}
@@ -276,7 +310,7 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
                   <strong>{zone.name}</strong>
                   <span>
                     {zone.voice === "silencio"
-                      ? "Aqui ninguém te chama nem toca o sino"
+                      ? "Aqui ninguém te chama e o sino toca baixinho"
                       : me.status === "call"
                         ? "Em call: ninguém te ouve"
                         : near.length
@@ -457,7 +491,14 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
                   Liga o microfone e aproxima-te de alguém, ou entrem na mesma sala, para falarem.{" "}
                   {isNarrow() ? "Toca" : "Clica"} numa pessoa para veres os dados dela.
                 </p>
-                <button type="button" className="of-main" onClick={() => setHelp(false)}>
+                <button
+                  type="button"
+                  className="of-main"
+                  onClick={() => {
+                    setHelp(false);
+                    learnt();
+                  }}
+                >
                   Entendi
                 </button>
               </div>

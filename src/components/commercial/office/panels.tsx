@@ -37,7 +37,15 @@ import {
 import type { OfficeEngine, Person } from "./engine";
 import { BellIcon, PersonPhoto, Portrait } from "./portrait";
 
-export type ChatMessage = { id: string; channel: string; from: string; text: string; at: string };
+export type ChatMessage = {
+  /** Chegou agora, com o escritório aberto: conta para o aviso de mensagens por ler. */
+  fresh?: boolean;
+  id: string;
+  channel: string;
+  from: string;
+  text: string;
+  at: string;
+};
 export type OfflinePerson = { id: string; name: string; title: string; look: Look; seen: string };
 
 /** Largura do próprio escritório: dentro do Comercial, o menu ao lado também ocupa espaço. */
@@ -330,9 +338,11 @@ export function Chat({
   onSend: (channel: string, text: string) => void;
 }) {
   const hasRoom = ZONES.some((z) => z.id === zone.id);
-  const [channel, setChannel] = useState("geral"),
+  const [picked, setChannel] = useState("geral"),
     [text, setText] = useState(""),
     end = useRef<HTMLDivElement>(null);
+  // Ao mudar de sala volta-se ao Geral, sem perder o que se estava a escrever.
+  const channel = picked === zone.id && hasRoom ? picked : "geral";
   const list = messages.filter((m) => m.channel === channel);
   useEffect(() => {
     end.current?.scrollIntoView({ block: "nearest" });
@@ -366,7 +376,7 @@ export function Chat({
       </div>
       <div className="of-scroll">
         {list.length === 0 && (
-          <p className="of-empty">Ainda não há mensagens nesta sala. Escreve a primeira.</p>
+          <p className="of-empty">Ainda não há mensagens aqui. Escreve a primeira.</p>
         )}
         {list.map((m) => {
           const p = who(m.from);
@@ -680,7 +690,7 @@ function LiveVideo({ stream, mirror }: { stream?: MediaStream; mirror?: boolean 
     <video ref={ref} className={mirror ? "is-mirror" : undefined} autoPlay playsInline muted />
   );
 }
-function useEscape(onClose: () => void) {
+export function useEscape(onClose: () => void) {
   const f = useRef(onClose);
   f.current = onClose;
   useEffect(() => {
