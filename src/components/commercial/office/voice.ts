@@ -2,6 +2,15 @@ import type { OfficePayload } from "@/lib/commercial/office/protocol";
 
 type Signal = Omit<OfficePayload<"rtc">, "from" | "to">;
 type Ice = NonNullable<Signal["ice"]>;
+/** O que é preciso para perceber uma falha à distância: se o outro respondeu e que caminhos havia. */
+export type VoiceReport = {
+  ok: boolean;
+  tries: number;
+  answered: boolean;
+  ice: string;
+  mine: string;
+  theirs: string;
+};
 export type MediaKind = "microphone" | "camera" | "screen";
 /** Alguém ao alcance da minha voz. A sessão muda quando essa pessoa abre o escritório outra vez. */
 export type InReach = { id: string; session: string; volume: number };
@@ -25,6 +34,9 @@ type Peer = {
   video: (MediaStream | undefined)[];
   ice: RTCIceCandidateInit[];
   out: RTCIceCandidateInit[];
+  /** Tipos de caminho que cada lado ofereceu (host, srflx, relay). */
+  mine: Set<string>;
+  theirs: Set<string>;
   outTimer?: ReturnType<typeof setTimeout>;
   linger?: ReturnType<typeof setTimeout>;
   watch?: ReturnType<typeof setTimeout>;
@@ -60,6 +72,8 @@ export class OfficeVoice {
       error: (message: string) => void;
       /** O navegador parou uma faixa minha ("Parar partilha", microfone desligado do cabo). */
       ended: (kind: MediaKind) => void;
+      /** Uma ligação falhou ou abriu: vai para os registos, sem nomes nem endereços. */
+      report?: (r: VoiceReport) => void;
     },
   ) {
     window.addEventListener("pointerdown", this.unlock);
@@ -260,11 +274,14 @@ export class OfficeVoice {
       video: [],
       ice: this.earlyIce.get(sid) ?? [],
       out: [],
+      mine: new Set(),
+      theirs: new Set(),
     };
     this.earlyIce.delete(sid);
     this.peers.set(r.id, p);
     pc.onicecandidate = (ev) => {
       if (!ev.candidate) return;
+      p.mine.add(`${ev.candidate.type}/${ev.candidate.protocol}`);
       p.out.push(ev.candidate.toJSON());
       p.outTimer ??= setTimeout(() => {
         p.outTimer = undefined;
@@ -276,6 +293,7 @@ export class OfficeVoice {
       const s = pc.connectionState;
       if (s === "connected") {
         clearTimeout(p.watch);
+        this.report(p, true);
         this.fails.delete(p.id);
         this.give(p);
         this.on.change();
@@ -357,7 +375,20 @@ export class OfficeVoice {
     });
   }
   private async addIce(p: Peer) {
-    for (const c of p.ice.splice(0)) await p.pc.addIceCandidate(c).catch(() => {});
+    for (const c of p.ice.splice(0)) {
+      p.theirs.add(/ typ (\w+)/.exec(c.candidate ?? "")?.[1] ?? "?");
+      await p.pc.addIceCandidate(c).catch(() => {});
+    }
+  }
+  private report(p: Peer, ok: boolean) {
+    this.on.report?.({
+      ok,
+      tries: this.fails.get(p.id) ?? 0,
+      answered: Boolean(p.pc.remoteDescription),
+      ice: p.pc.iceConnectionState,
+      mine: [...p.mine].join(),
+      theirs: [...p.theirs].join(),
+    });
   }
   async receiveSignal(from: string, s: Signal) {
     if (this.closed) return;
@@ -393,9 +424,15 @@ export class OfficeVoice {
     const n = (this.fails.get(p.id) ?? 0) + 1;
     this.fails.set(p.id, n);
     this.retryAt.set(p.id, Date.now() + Math.min(30_000, 1000 * 2 ** n));
+    if (n <= 3) this.report(p, false);
+    const answered = Boolean(p.pc.remoteDescription);
     this.end(p, true);
     if (n === 3)
-      this.on.error("A tua rede não está a deixar passar a voz. Vou continuar a tentar.");
+      this.on.error(
+        answered
+          ? "A rede de um de vocês não está a deixar passar a voz. Vou continuar a tentar."
+          : "O teu colega não respondeu à chamada. Se tiver a página aberta há muito tempo, pede-lhe para a recarregar.",
+      );
   }
   private end(p: Peer, tell: boolean) {
     if (tell) this.on.send(p.id, { sid: p.sid, kind: "bye" });

@@ -48,6 +48,8 @@ export type OfficeState = z.infer<typeof stateSchema>;
 
 const from = id;
 export const eventSchemas = {
+  /** Como estou agora. Vai por mensagem porque a presença do Supabase só aguenta 5 mudanças em 30 segundos. */
+  state: z.object({ from, state: stateSchema }),
   move: z.object({ from, n: z.number(), move: moveSchema }),
   react: z.object({ from, emoji: z.string().min(1).max(8) }),
   bell: z.object({ from }),

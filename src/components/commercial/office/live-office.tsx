@@ -328,6 +328,8 @@ function Office({
     if (!e) return;
     const from = payload.from,
       on = {
+        // O estado já chega tratado por onPeople.
+        state: () => {},
         move: (p: OfficePayload<"move">) => {
           e.catchUp();
           lastMove.current.set(from, p.n);
@@ -426,6 +428,7 @@ function Office({
         engineRef.current?.update(me.id, { [FIELD[kind]]: false });
         live.current.share();
       },
+      report: (r) => void api.voiceReport?.(r).catch(() => {}),
     });
     voice.current = v;
     // Quem está ao alcance, com que volume, e quem está a falar.
@@ -775,6 +778,7 @@ function Office({
         goalNote: goal.isError ? "A meta do mês não está disponível agora" : undefined,
         month,
         media: (id, kind) => voice.current?.media(id, kind),
+        linked: (id) => voice.current?.connected(id) ?? false,
         exit,
         scores: dayScores(roster.people),
         calls: calls.data

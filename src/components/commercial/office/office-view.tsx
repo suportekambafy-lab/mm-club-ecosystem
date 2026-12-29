@@ -80,6 +80,8 @@ export type OfficeModel = {
   corner?: ReactNode;
   /** Imagem da câmara ou do ecrã de quem está comigo. */
   media?: MediaOf;
+  /** Se a voz com esta pessoa já está mesmo ligada. */
+  linked?: (id: string) => boolean;
   /** Volta ao resto do Comercial. */
   exit?: ReactNode;
   scores: { calls: Score[]; closes: Score[] };
@@ -259,6 +261,7 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
                 meId={me.id}
                 title={zone.name}
                 media={m.media}
+                linked={m.linked}
                 speaking={(id) => e!.isSpeaking(id)}
                 onMic={me.mic || !canTalk(me.status) ? undefined : () => m.set({ mic: true })}
                 onClose={() => setHideCall(true)}

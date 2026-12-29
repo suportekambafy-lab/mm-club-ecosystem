@@ -565,6 +565,7 @@ export function CallPanel({
   meId,
   title,
   media,
+  linked,
   speaking,
   onMic,
   onClose,
@@ -573,6 +574,7 @@ export function CallPanel({
   meId: string;
   title: string;
   media?: MediaOf;
+  linked?: (id: string) => boolean;
   speaking: (id: string) => boolean;
   /** Ligar o microfone; vazio quando já está ligado. */
   onMic?: () => void;
@@ -627,6 +629,9 @@ export function CallPanel({
               <b role="img" aria-label="Mão levantada">
                 ✋
               </b>
+            )}
+            {p.id !== meId && linked && !linked(p.id) && (
+              <em className="of-linking">A ligar a voz…</em>
             )}
           </div>
         ))}

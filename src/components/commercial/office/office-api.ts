@@ -1,8 +1,9 @@
 import type { ScheduledCall } from "@/lib/aplicacao/call-rules";
 import { listMyCalls } from "@/lib/aplicacao/aplicacao.functions";
+import type { VoiceReport } from "./voice";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Look } from "@/lib/commercial/office/look";
-import { officeGoal, officeIce } from "@/lib/commercial/office/office.functions";
+import { officeGoal, officeIce, officeVoiceReport } from "@/lib/commercial/office/office.functions";
 import type { Roster } from "@/lib/commercial/office/roster";
 import type { GoalView } from "@/lib/commercial/office/rules";
 import { resolveAvatarUrl } from "@/lib/avatar-cache";
@@ -30,6 +31,7 @@ export type OfficeApi = {
   unlock: (zone: string) => Promise<boolean>;
   admit: (zone: string, guest: string) => Promise<boolean>;
   iceServers: () => Promise<RTCIceServer[]>;
+  voiceReport?: (r: VoiceReport) => Promise<unknown>;
 };
 
 /** As tabelas e funções do escritório (migração 0063) só respondem à equipa: quem decide é a base. */
@@ -85,5 +87,6 @@ export function officeApi(client: SupabaseClient): OfficeApi {
     unlock: (zone) => yes("office_unlock", { _zone: zone }),
     admit: (zone, guest) => yes("office_admit", { _zone: zone, _guest: guest }),
     iceServers: async () => (await officeIce()).iceServers,
+    voiceReport: (r) => officeVoiceReport({ data: r }),
   };
 }

@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { monthlyGoalEurCents, monthlyWindow } from "../goal-rules";
 import { goalView, type GoalView } from "./rules";
@@ -64,7 +65,9 @@ export const officeGoal = createServerFn({ method: "GET" })
 export const officeIce = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<{ iceServers: IceServer[] }> => {
-    const stun: IceServer[] = [{ urls: ["stun:stun.cloudflare.com:3478"] }];
+    const stun: IceServer[] = [
+      { urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"] },
+    ];
     const { data: member } = await (context as unknown as Ctx).supabase.rpc("office_can_enter", {
       _zone: "geral",
     });
@@ -84,10 +87,33 @@ export const officeIce = createServerFn({ method: "GET" })
       );
       if (!res.ok) throw new Error(String(res.status));
       const { iceServers } = (await res.json()) as { iceServers: IceServer[] };
-      return { iceServers: iceServers?.length ? iceServers : stun };
+      // Os navegadores bloqueiam a porta 53: esses endereços só atrasavam a ligação.
+      const usable = (iceServers ?? [])
+        .map((s) => ({ ...s, urls: [s.urls].flat().filter((u) => !/:53(\?|$)/.test(u)) }))
+        .filter((s) => s.urls.length);
+      return { iceServers: usable.length ? usable : stun };
     } catch (err) {
       console.error("[office] TURN indisponível:", (err as Error).message);
       return { iceServers: stun };
     }
+  });
+/** Regista se a voz ligou ou porque falhou: só tipos de caminho, nunca nomes nem endereços. */
+export const officeVoiceReport = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        ok: z.boolean(),
+        tries: z.number().int().max(1000),
+        answered: z.boolean(),
+        ice: z.string().max(20),
+        mine: z.string().max(80),
+        theirs: z.string().max(80),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    console[data.ok ? "log" : "warn"]("[office-voz]", JSON.stringify(data));
+    return { ok: true };
   });
 type IceServer = { urls: string | string[]; username?: string; credential?: string };
