@@ -48,7 +48,7 @@ export function ContinueHero({
   return (
     <section
       className={cn(
-        "hero-theme group relative isolate flex min-h-[340px] flex-col justify-end overflow-hidden rounded-[28px] text-foreground ring-1 ring-border md:min-h-[380px]",
+        "hero-theme group relative isolate flex min-h-[340px] bg-background flex-col justify-end overflow-hidden rounded-[28px] text-foreground ring-1 ring-border md:min-h-[380px]",
         className,
       )}
     >
