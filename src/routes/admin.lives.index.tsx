@@ -585,8 +585,7 @@ function AdminLives() {
           />
           <span className="text-xs text-muted-foreground">
             <span className="block text-sm text-foreground">A live é do Victor</span>
-            A capa usa uma das fotos do Victor, com um fundo criado por IA para o tema. Desliga se for outra pessoa a
-            apresentar.
+            A capa usa uma das fotos do Victor com o fundo MM Club. Desliga se for outra pessoa a apresentar.
           </span>
         </label>
 

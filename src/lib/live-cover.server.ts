@@ -46,21 +46,14 @@ export async function generateAndStoreLiveCover({
   /** A live é do Victor: usa as fotos dele (a não ser que venha outra foto do palestrante). */
   useHostPhotos?: boolean;
 }): Promise<string> {
-  const apiKey = process.env.LOVABLE_API_KEY;
-  if (!apiKey) throw new Error("LOVABLE_API_KEY não configurada para gerar capas.");
-
   const hostMode = Boolean(useHostPhotos) && !speakerImageUrl;
   if (hostMode && !guestImageUrl) {
-    const { buildHostBackgroundPrompt, composeHostCover } = await import("@/lib/live-host-cover.server");
-    let background: Uint8Array | null = null;
-    try {
-      background = decodeBase64(await generateFromPrompt(apiKey, buildHostBackgroundPrompt(title)));
-    } catch (e) {
-      // Sem IA (ex.: conta sem saldo) a capa sai na mesma, com o fundo de reserva.
-      console.error("[lives] AI background failed, using the default one", e);
-    }
-    return storeCover(supabaseAdmin, await composeHostCover(background), "jpg", `${pathPrefix ?? "lives-covers"}/${liveId}`);
+    const { composeHostCover } = await import("@/lib/live-host-cover.server");
+    return storeCover(supabaseAdmin, await composeHostCover(), "jpg", `${pathPrefix ?? "lives-covers"}/${liveId}`);
   }
+
+  const apiKey = process.env.LOVABLE_API_KEY;
+  if (!apiKey) throw new Error("LOVABLE_API_KEY não configurada para gerar capas.");
   if (hostMode) speakerImageUrl = (await import("@/lib/live-host-cover.server")).HOST_PORTRAIT;
 
   const people = [speakerImageUrl, guestImageUrl].filter(Boolean) as string[];
