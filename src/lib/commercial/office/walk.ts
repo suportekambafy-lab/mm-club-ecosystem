@@ -24,14 +24,17 @@ export function walkable(x: number, y: number, blocked: Blocked = never): boolea
   );
 }
 
-/** Portas trancadas que esta pessoa não pode atravessar. Quem está dentro da sala sai sempre. */
+/**
+ * Portas trancadas que esta pessoa não pode atravessar, nem para entrar nem para sair: quem está
+ * dentro destranca primeiro. Só passa quem foi autorizado, e a porta fecha-se atrás dessa pessoa.
+ */
 export function lockedDoors(
   locked: ReadonlySet<string>,
   currentZone: string,
   admitted?: ReadonlySet<string>,
 ): Blocked {
   const doors = ZONES.filter(
-    (z) => z.door && locked.has(z.id) && z.id !== currentZone && !admitted?.has(z.id),
+    (z) => z.door && locked.has(z.id) && (z.id === currentZone || !admitted?.has(z.id)),
   ).map((z) => z.door!);
   return doors.length ? (x, y) => doors.some((d) => inside(d, x, y)) : never;
 }

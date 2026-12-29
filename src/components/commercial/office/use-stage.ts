@@ -72,6 +72,7 @@ export function useOfficeStage(meId: string, events: StageEvents) {
         if (isNarrow()) setPanel(false);
       },
       onLockedDoor: (z) => ev.current.onLockedDoor(z),
+      onShutIn: () => notify("A porta está trancada. Carrega em Destrancar para saíres."),
       onBell: () => bellClick.current(),
       ...(ev.current.onMove ? { onMove: (m: Move) => ev.current.onMove?.(m) } : {}),
     });
@@ -90,7 +91,7 @@ export function useOfficeStage(meId: string, events: StageEvents) {
       void audio.current?.close().catch(() => {});
       audio.current = null;
     };
-  }, [meId]);
+  }, [meId, notify]);
 
   const chatting = selected === HELPER.id;
   useEffect(() => {
@@ -181,7 +182,7 @@ export function useOfficeStage(meId: string, events: StageEvents) {
     closePanels();
     const z = e.zoneOf(p.id).id;
     if (!doorOpenFor(e, z)) return ev.current.onLockedDoor(z);
-    if (!e.walkToPerson(meId, p.id)) notify("Não há caminho até lá.");
+    if (!e.walkToPerson(meId, p.id) && !e.shutIn) notify("Não há caminho até lá.");
   };
   const goZone = (id: string) => {
     const e = engineRef.current;

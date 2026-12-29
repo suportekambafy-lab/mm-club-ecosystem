@@ -238,7 +238,7 @@ function Office({
     });
   }, [engineRef, session, me.id]);
   const inside = (e: OfficeEngine, zone: string) =>
-    [...e.people.keys()].filter((id) => e.zoneOf(id).id === zone);
+    [...e.people.keys()].filter((id) => id !== HELPER.id && e.zoneOf(id).id === zone);
   const nameOf = (id: string) =>
     first(engineRef.current?.people.get(id)?.name ?? rowsRef.current.get(id)?.name ?? "Colega");
   const setLocked = (zone: string, locked: boolean) => {

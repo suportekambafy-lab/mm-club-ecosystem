@@ -90,6 +90,8 @@ export type OfficeEvents = {
   onChange: () => void;
   onPerson: (id: string) => void;
   onLockedDoor: (zoneId: string) => void;
+  /** Quis sair de uma sala trancada: tem de a destrancar primeiro. */
+  onShutIn: () => void;
   /** Clicou no sino, ou carregou em E ao lado dele. */
   onBell: () => void;
   onMove?: (m: Move) => void;
@@ -377,7 +379,10 @@ export class OfficeEngine {
     const seat = opts.sit === false ? null : this.freeSeat(to, id);
     const target = seat ? this.approach(seat) : to;
     const path = findPath(p, target, this.blockedFor(id));
-    if (!path) return false;
+    if (!path) {
+      if (id === this.meId) this.tellShutIn();
+      return false;
+    }
     p.seat = null;
     m.path = seat ? [...path, { x: seat.x, y: seat.y }] : path;
     m.sitAt = seat;
@@ -386,6 +391,22 @@ export class OfficeEngine {
       this.ev.onMove?.({ k: "path", x: p.x, y: p.y, path: [...m.path], sit: Boolean(seat) });
     }
     return true;
+  }
+  get shutIn() {
+    return this.locked.has(this.zoneOf(this.meId).id);
+  }
+  private toldShutIn = -1e6;
+  private tellShutIn() {
+    const now = performance.now();
+    if (!this.shutIn || now - this.toldShutIn < 3000) return;
+    this.toldShutIn = now;
+    this.ev.onShutIn();
+  }
+  /** A porta trancada em cujo vão está este ponto. */
+  private shutDoorAt(at: Point) {
+    return ZONES.find(
+      (z) => z.door && this.locked.has(z.id) && inside(z.door, Math.floor(at.x), Math.floor(at.y)),
+    );
   }
   walkToPerson(id: string, otherId: string) {
     const o = this.people.get(otherId)!;
@@ -471,11 +492,14 @@ export class OfficeEngine {
   private callHelper(c: Person) {
     if (!this.walkToPerson(c.id, this.meId)) return;
     const m = this.motion.get(c.id)!,
-      skip = m.path[m.path.length - 1 - COMING_TILES];
+      // Nunca se vê atravessar uma porta trancada: aparece já do meu lado.
+      door = m.path.map((q) => Boolean(this.shutDoorAt(q))).lastIndexOf(true),
+      from = Math.max(m.path.length - 1 - COMING_TILES, door < 0 ? -1 : door + 1),
+      skip = m.path[from];
     if (!skip) return;
     c.x = skip.x;
     c.y = skip.y;
-    m.path = m.path.slice(-COMING_TILES);
+    m.path = m.path.slice(from + 1);
   }
   private roam() {
     const c = this.people.get(HELPER.id);
@@ -742,8 +766,23 @@ export class OfficeEngine {
     }
   }
 
+  /** A porta trancou-se enquanto eu ia a caminho: paro, e se estava no vão fico do lado de fora. */
+  private mindDoors() {
+    const { me } = this,
+      m = this.motion.get(me.id)!,
+      z = this.shutDoorAt(me),
+      blocked = this.blockedFor(me.id);
+    if (z?.door && !this.admitted.has(z.id)) {
+      me.y = z.door.y + z.door.h + 0.5;
+    } else if (!m.path.some((q) => blocked(Math.floor(q.x), Math.floor(q.y)))) return;
+    m.path = [];
+    m.sitAt = null;
+    m.moving = false;
+    this.stopped = true;
+  }
   private simulate(dt: number) {
     if (this.me) this.tellGoing(performance.now());
+    if (this.me && this.locked.size) this.mindDoors();
     for (const p of this.people.values()) {
       const m = this.motion.get(p.id)!;
       let dx = 0,
@@ -764,6 +803,9 @@ export class OfficeEngine {
             this.blockedFor(p.id),
           );
           m.moving = s.x !== p.x || s.y !== p.y;
+          const door = ZONES.find((k) => k.id === this.zoneOf(p.id).id)?.door;
+          if (!m.moving && dy > 0 && door && inside(door, Math.floor(p.x), Math.floor(p.y) + 1))
+            this.tellShutIn();
           p.x = s.x;
           p.y = s.y;
         }
@@ -1084,7 +1126,12 @@ export class OfficeEngine {
           base: (q.door.y + q.door.h) * T,
           draw: () =>
             g.drawImage(
-              this.locked.has(q.id) ? this.doors.shut : this.doors.open,
+              this.locked.has(q.id) &&
+                ![...this.people.values()].some((p) =>
+                  inside(q.door!, Math.floor(p.x), Math.floor(p.y)),
+                )
+                ? this.doors.shut
+                : this.doors.open,
               q.door!.x * T,
               (q.door!.y + 1) * T,
             ),

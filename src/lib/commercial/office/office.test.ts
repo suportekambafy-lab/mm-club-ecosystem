@@ -10,6 +10,7 @@ import {
   nearBell,
   SEATS,
   seatsIn,
+  zoneAt,
   ZONES,
 } from "./map";
 import { dayScores, type RosterRow } from "./roster";
@@ -56,12 +57,22 @@ describe("porta trancada", () => {
   const door = ZONES.find((z) => z.id === "gestor")!.door!,
     to = { x: door.x + 1, y: door.y - 1.5 },
     locked = new Set(["gestor"]);
-  it("fecha a quem está fora, abre a quem foi aceite e deixa sair quem está dentro", () => {
+  it("ninguém a atravessa, nem para dentro nem para fora; só entra quem foi aceite", () => {
     expect(findPath(ENTRANCE, to, lockedDoors(locked, "corredor"))).toBeNull();
     expect(
       findPath(ENTRANCE, to, lockedDoors(locked, "corredor", new Set(["gestor"]))),
     ).not.toBeNull();
-    expect(findPath(to, ENTRANCE, lockedDoors(locked, "gestor"))).not.toBeNull();
+    // Quem está dentro também não a atravessa: destranca primeiro. Mesmo quem foi autorizado a entrar.
+    expect(findPath(to, ENTRANCE, lockedDoors(locked, "gestor", new Set(["gestor"])))).toBeNull();
+    for (const [zone, y, dy] of [
+      ["gestor", 11, 0.3],
+      ["corredor", 16, -0.3],
+    ] as const) {
+      let at: { x: number; y: number } = { x: 53, y };
+      for (let i = 0; i < 60; i++) at = step(at.x, at.y, 0, dy, lockedDoors(locked, zone));
+      expect(zoneAt(at.x, at.y).id).toBe(zone);
+      expect(at.y < 12 || at.y >= 15).toBe(true);
+    }
   });
 });
 
