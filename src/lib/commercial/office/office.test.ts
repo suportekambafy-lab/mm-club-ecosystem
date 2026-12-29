@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import { ENTRANCE, SEATS, seatsIn, ZONES } from "./map";
+import { canBeCalled, goalView, hearingVolume } from "./rules";
+import { findPath, lockedDoors, step, walkable } from "./walk";
+
+const centre = (id: string) => {
+  const z = ZONES.find((k) => k.id === id)!;
+  return { x: z.x + z.w / 2, y: z.y + z.h / 2 };
+};
+
+describe("mapa do escritório", () => {
+  it("todas as salas e todas as cadeiras têm caminho desde a entrada", () => {
+    for (const z of ZONES)
+      expect(findPath(ENTRANCE, { x: z.x + z.w / 2, y: z.y + z.h - 1.4 }), z.id).not.toBeNull();
+    for (const s of SEATS) expect(findPath(ENTRANCE, s), `${s.x},${s.y}`).not.toBeNull();
+  });
+  it("cada sala de trabalho tem lugares", () => {
+    for (const id of [
+      "victor",
+      "reunioes",
+      "gestor",
+      "sdr",
+      "closers",
+      "atendimento",
+      "cabine1",
+      "cabine2",
+      "cabine3",
+      "cabine4",
+      "cafe",
+    ])
+      expect(seatsIn(id).length, id).toBeGreaterThan(0);
+  });
+  it("não se atravessam paredes a andar", () => {
+    let p = { x: 32, y: 33.4 };
+    for (let i = 0; i < 2000; i++) {
+      p = step(p.x, p.y, 0.09, 0);
+      expect(walkable(p.x, p.y)).toBe(true);
+    }
+  });
+});
+
+describe("porta trancada", () => {
+  const door = ZONES.find((z) => z.id === "gestor")!.door!,
+    to = { x: door.x + 1, y: door.y - 1.5 },
+    locked = new Set(["gestor"]);
+  it("fecha a quem está fora, abre a quem foi aceite e deixa sair quem está dentro", () => {
+    expect(findPath(ENTRANCE, to, lockedDoors(locked, "corredor"))).toBeNull();
+    expect(
+      findPath(ENTRANCE, to, lockedDoors(locked, "corredor", new Set(["gestor"]))),
+    ).not.toBeNull();
+    expect(findPath(to, ENTRANCE, lockedDoors(locked, "gestor"))).not.toBeNull();
+  });
+});
+
+describe("quem se ouve", () => {
+  it("na mesma sala ouve-se tudo e entre salas nada", () => {
+    expect(hearingVolume(centre("closers"), centre("closers"))).toBe(1);
+    expect(hearingVolume(centre("closers"), centre("sdr"))).toBe(0);
+    expect(hearingVolume(centre("foco"), centre("foco"))).toBe(0);
+  });
+  it("no corredor o volume desce com a distância", () => {
+    const v = [2, 5, 8].map((d) => hearingVolume({ x: 32, y: 33.4 }, { x: 32 + d, y: 33.4 }));
+    expect(v[0]).toBe(1);
+    expect(v[1]).toBeGreaterThan(0);
+    expect(v[1]).toBeLessThan(1);
+    expect(v[2]).toBe(0);
+  });
+  it("só se chama quem está disponível e fora da sala de foco", () => {
+    expect(canBeCalled("disponivel", "sdr")).toBe(true);
+    expect(canBeCalled("call", "sdr")).toBe(false);
+    expect(canBeCalled("disponivel", "foco")).toBe(false);
+  });
+});
+
+describe("meta", () => {
+  const input = { revenueCents: 21_480_00, baseGoalCents: 20_000_00, sales: 31, daysLeft: 3 };
+  it("a equipa nunca recebe valores em euros", () => {
+    const team = goalView({ ...input, full: false });
+    expect(team.money).toBeUndefined();
+    expect(JSON.stringify(team)).not.toMatch(/cents|2148000|2000000/i);
+  });
+  it("com acesso total vê os euros", () =>
+    expect(goalView({ ...input, full: true }).money?.revenueCents).toBe(21_480_00));
+});
