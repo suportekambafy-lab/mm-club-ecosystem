@@ -109,6 +109,7 @@ import { Route as AuthenticatedComercialCandidaturasRouteImport } from './routes
 import { Route as AuthenticatedComercialConfiguracoesRouteImport } from './routes/_authenticated/comercial.configuracoes'
 import { Route as AuthenticatedComercialDesempenhoRouteImport } from './routes/_authenticated/comercial.desempenho'
 import { Route as AuthenticatedComercialEquipaRouteImport } from './routes/_authenticated/comercial.equipa'
+import { Route as AuthenticatedComercialEscritorioRouteImport } from './routes/_authenticated/comercial.escritorio'
 import { Route as AuthenticatedComercialFinanceiroRouteImport } from './routes/_authenticated/comercial.financeiro'
 import { Route as AuthenticatedComercialMateriaisRouteImport } from './routes/_authenticated/comercial.materiais'
 import { Route as AuthenticatedComercialMetasRouteImport } from './routes/_authenticated/comercial.metas'
@@ -726,6 +727,12 @@ const AuthenticatedComercialEquipaRoute =
   AuthenticatedComercialEquipaRouteImport.update({
     id: '/equipa',
     path: '/equipa',
+    getParentRoute: () => AuthenticatedComercialRoute,
+  } as any)
+const AuthenticatedComercialEscritorioRoute =
+  AuthenticatedComercialEscritorioRouteImport.update({
+    id: '/escritorio',
+    path: '/escritorio',
     getParentRoute: () => AuthenticatedComercialRoute,
   } as any)
 const AuthenticatedComercialFinanceiroRoute =
@@ -1450,6 +1457,7 @@ export interface FileRoutesByFullPath {
   '/comercial/configuracoes': typeof AuthenticatedComercialConfiguracoesRoute
   '/comercial/desempenho': typeof AuthenticatedComercialDesempenhoRoute
   '/comercial/equipa': typeof AuthenticatedComercialEquipaRoute
+  '/comercial/escritorio': typeof AuthenticatedComercialEscritorioRoute
   '/comercial/financeiro': typeof AuthenticatedComercialFinanceiroRoute
   '/comercial/materiais': typeof AuthenticatedComercialMateriaisRoute
   '/comercial/metas': typeof AuthenticatedComercialMetasRoute
@@ -1648,6 +1656,7 @@ export interface FileRoutesByTo {
   '/comercial/configuracoes': typeof AuthenticatedComercialConfiguracoesRoute
   '/comercial/desempenho': typeof AuthenticatedComercialDesempenhoRoute
   '/comercial/equipa': typeof AuthenticatedComercialEquipaRoute
+  '/comercial/escritorio': typeof AuthenticatedComercialEscritorioRoute
   '/comercial/financeiro': typeof AuthenticatedComercialFinanceiroRoute
   '/comercial/materiais': typeof AuthenticatedComercialMateriaisRoute
   '/comercial/metas': typeof AuthenticatedComercialMetasRoute
@@ -1859,6 +1868,7 @@ export interface FileRoutesById {
   '/_authenticated/comercial/configuracoes': typeof AuthenticatedComercialConfiguracoesRoute
   '/_authenticated/comercial/desempenho': typeof AuthenticatedComercialDesempenhoRoute
   '/_authenticated/comercial/equipa': typeof AuthenticatedComercialEquipaRoute
+  '/_authenticated/comercial/escritorio': typeof AuthenticatedComercialEscritorioRoute
   '/_authenticated/comercial/financeiro': typeof AuthenticatedComercialFinanceiroRoute
   '/_authenticated/comercial/materiais': typeof AuthenticatedComercialMateriaisRoute
   '/_authenticated/comercial/metas': typeof AuthenticatedComercialMetasRoute
@@ -2069,6 +2079,7 @@ export interface FileRouteTypes {
     | '/comercial/configuracoes'
     | '/comercial/desempenho'
     | '/comercial/equipa'
+    | '/comercial/escritorio'
     | '/comercial/financeiro'
     | '/comercial/materiais'
     | '/comercial/metas'
@@ -2267,6 +2278,7 @@ export interface FileRouteTypes {
     | '/comercial/configuracoes'
     | '/comercial/desempenho'
     | '/comercial/equipa'
+    | '/comercial/escritorio'
     | '/comercial/financeiro'
     | '/comercial/materiais'
     | '/comercial/metas'
@@ -2477,6 +2489,7 @@ export interface FileRouteTypes {
     | '/_authenticated/comercial/configuracoes'
     | '/_authenticated/comercial/desempenho'
     | '/_authenticated/comercial/equipa'
+    | '/_authenticated/comercial/escritorio'
     | '/_authenticated/comercial/financeiro'
     | '/_authenticated/comercial/materiais'
     | '/_authenticated/comercial/metas'
@@ -3386,6 +3399,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedComercialEquipaRouteImport
       parentRoute: typeof AuthenticatedComercialRoute
     }
+    '/_authenticated/comercial/escritorio': {
+      id: '/_authenticated/comercial/escritorio'
+      path: '/escritorio'
+      fullPath: '/comercial/escritorio'
+      preLoaderRoute: typeof AuthenticatedComercialEscritorioRouteImport
+      parentRoute: typeof AuthenticatedComercialRoute
+    }
     '/_authenticated/comercial/financeiro': {
       id: '/_authenticated/comercial/financeiro'
       path: '/financeiro'
@@ -4154,6 +4174,7 @@ interface AuthenticatedComercialRouteChildren {
   AuthenticatedComercialConfiguracoesRoute: typeof AuthenticatedComercialConfiguracoesRoute
   AuthenticatedComercialDesempenhoRoute: typeof AuthenticatedComercialDesempenhoRoute
   AuthenticatedComercialEquipaRoute: typeof AuthenticatedComercialEquipaRoute
+  AuthenticatedComercialEscritorioRoute: typeof AuthenticatedComercialEscritorioRoute
   AuthenticatedComercialFinanceiroRoute: typeof AuthenticatedComercialFinanceiroRoute
   AuthenticatedComercialMateriaisRoute: typeof AuthenticatedComercialMateriaisRoute
   AuthenticatedComercialMetasRoute: typeof AuthenticatedComercialMetasRoute
@@ -4183,6 +4204,8 @@ const AuthenticatedComercialRouteChildren: AuthenticatedComercialRouteChildren =
     AuthenticatedComercialDesempenhoRoute:
       AuthenticatedComercialDesempenhoRoute,
     AuthenticatedComercialEquipaRoute: AuthenticatedComercialEquipaRoute,
+    AuthenticatedComercialEscritorioRoute:
+      AuthenticatedComercialEscritorioRoute,
     AuthenticatedComercialFinanceiroRoute:
       AuthenticatedComercialFinanceiroRoute,
     AuthenticatedComercialMateriaisRoute: AuthenticatedComercialMateriaisRoute,

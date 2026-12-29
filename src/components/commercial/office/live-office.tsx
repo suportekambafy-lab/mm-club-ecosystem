@@ -1,0 +1,699 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { lastActivity, SALE_EVENT, type SaleDetail } from "@/lib/commercial/office/activity";
+import type { Look } from "@/lib/commercial/office/look";
+import { ZONES, zoneAt } from "@/lib/commercial/office/map";
+import type { OfficeEvent, OfficePayload, OfficeState } from "@/lib/commercial/office/protocol";
+import {
+  parseLook,
+  type Roster,
+  type RosterRow,
+  rosterTitle,
+  seenLabel,
+  startingLook,
+  startingPoint,
+  todayCounts,
+} from "@/lib/commercial/office/roster";
+import { canBeCalled, canHearSounds, STATUS_INFO } from "@/lib/commercial/office/rules";
+import type { Move, OfficeEngine, Person } from "./engine";
+import { type LinkStatus, OfficeLink } from "./link";
+import type { OfficeApi } from "./office-api";
+import { type Ask, OfficeView } from "./office-view";
+import { type ChatMessage, clock, first, Mark } from "./panels";
+import { useOfficeStage } from "./use-stage";
+
+const AWAY_AFTER_MS = 10 * 60_000;
+const BEAT_MS = 45_000;
+/** Quem perde a rede por instantes não desaparece logo do mapa. */
+const GONE_AFTER_MS = 6000;
+const ANSWER_MS = 30_000;
+
+export type LiveOfficeProps = {
+  me: { id: string; name: string; title: string };
+  /** Mostra os euros da meta (o servidor só os manda a quem tem acesso total). */
+  full: boolean;
+  api: OfficeApi;
+  client: SupabaseClient;
+};
+const newId = () =>
+  crypto.randomUUID?.() ??
+  "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) =>
+    (+c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (+c / 4)))).toString(16),
+  );
+
+/** Carrega a equipa e só depois abre a porta. */
+export function LiveOffice(props: LiveOfficeProps) {
+  const { api, me } = props;
+  const [session, setSession] = useState(newId);
+  const [elsewhere, setElsewhere] = useState(false);
+  const roster = useQuery({
+    queryKey: ["office-roster", me.id],
+    queryFn: api.roster,
+    refetchInterval: 120_000,
+    refetchOnWindowFocus: false,
+    retry: 2,
+  });
+  if (elsewhere)
+    return (
+      <Notice
+        title="O escritório está aberto noutra janela"
+        text="Só podes estar num sítio de cada vez."
+        action="Usar aqui"
+        onAction={() => {
+          setSession(newId());
+          setElsewhere(false);
+        }}
+      />
+    );
+  if (roster.isPending) return <Notice title="A abrir o escritório" text="Um momento." />;
+  if (!roster.data)
+    return (
+      <Notice
+        title="Não consegui abrir o escritório"
+        text="Vê a tua ligação à internet e tenta outra vez."
+        action="Tentar outra vez"
+        onAction={() => void roster.refetch()}
+      />
+    );
+  if (!roster.data.ready)
+    return (
+      <Notice
+        title="Falta ligar o escritório"
+        text="O escritório está pronto, mas falta correr o SQL dele no Supabase. Depois disso, abre esta página outra vez."
+        action="Já corri, tentar"
+        onAction={() => void roster.refetch()}
+      />
+    );
+  return (
+    <Office
+      key={session}
+      {...props}
+      session={session}
+      roster={roster.data}
+      reload={() => void roster.refetch()}
+      onElsewhere={() => setElsewhere(true)}
+    />
+  );
+}
+
+function Notice(p: { title: string; text: string; action?: string; onAction?: () => void }) {
+  return (
+    <div className="mm-office">
+      <div className="of-notice">
+        <div className="of-card" role="status">
+          <Mark />
+          <h2>{p.title}</h2>
+          <p>{p.text}</p>
+          {p.action && (
+            <button type="button" className="of-main" onClick={p.onAction}>
+              {p.action}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type Waiting = { kind: "knock"; person: string; zone: string } | { kind: "call"; person: string };
+
+function Office({
+  me,
+  full,
+  api,
+  client,
+  session,
+  roster,
+  reload,
+  onElsewhere,
+}: LiveOfficeProps & {
+  session: string;
+  roster: Roster;
+  reload: () => void;
+  onElsewhere: () => void;
+}) {
+  const rows = useMemo(() => new Map(roster.people.map((r) => [r.id, r])), [roster]);
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
+  const [status, setStatus] = useState<LinkStatus>("a-ligar");
+  const [chat, setChat] = useState<ChatMessage[]>([]);
+  const [waiting, setWaiting] = useState<Waiting[]>([]);
+  const [sale, setSale] = useState<{ cents?: number; text: string } | null>(null);
+  const link = useRef<OfficeLink | null>(null);
+  const since = useRef(Date.now()),
+    // Começa na hora atual, para uma janela nova contar sempre mais do que a antiga.
+    count = useRef(Date.now());
+  /** Último movimento que recebi de cada colega. */
+  const lastMove = useRef(new Map<string, number>());
+  const knocking = useRef<string | null>(null);
+  const autoAway = useRef(false);
+  const celebrated = useRef(new Set<string>());
+  const firstTime = useRef(!parseLook(rows.get(me.id)?.look));
+
+  const makePerson = useCallback(
+    (id: string, r: RosterRow | undefined, s?: OfficeState): Person => ({
+      id,
+      name: (id === me.id ? me.name : r?.name) || s?.name || "Colega",
+      title: (id === me.id ? me.title : s?.title) || (r ? rosterTitle(r) : ""),
+      look: parseLook(s?.look) ?? parseLook(r?.look) ?? startingLook(id),
+      status: s?.status ?? "disponivel",
+      message: s?.message ?? "",
+      meet: s?.meet ?? false,
+      hand: s?.hand ?? false,
+      x: s?.at.x ?? 0,
+      y: s?.at.y ?? 0,
+      dir: s?.at.dir ?? "down",
+      seat: null,
+      today: r ? todayCounts(r) : [],
+    }),
+    [me],
+  );
+
+  const stage = useOfficeStage(me.id, {
+    onStart: (e) => {
+      roster.locked.forEach((z) => e.locked.add(z));
+      roster.admitted.forEach((z) => e.admitted.add(z));
+      const mine = rows.get(me.id);
+      const at = startingPoint(mine, (p) => e.locked.has(zoneAt(p.x, p.y).id));
+      e.add({ ...makePerson(me.id, mine), ...at, dir: "up" });
+    },
+    onMove: (move) => {
+      link.current?.send("move", { move, n: ++count.current });
+      if (move.k === "stop") share();
+    },
+    onLockedDoor: (z) => knockAt(z),
+    onRing: () => {
+      stage.ring(2, !hears());
+      link.current?.send("bell", {});
+      notify("Tocaste o sino. Todo o escritório ouviu.");
+    },
+  });
+  const { engineRef, ready, notify, later } = stage;
+  const hears = () => {
+    const e = engineRef.current;
+    return Boolean(e?.me && canHearSounds(e.me.status, e.zoneOf(me.id).id, e.me.meet));
+  };
+
+  /** Diz a todos como estou agora. */
+  const share = useCallback(() => {
+    const e = engineRef.current;
+    if (!e) return;
+    const { name, title, look, status, message, meet, hand } = e.me,
+      at = e.spot as OfficeState["at"];
+    link.current?.track({
+      session,
+      since: since.current,
+      n: ++count.current,
+      name,
+      title,
+      look,
+      status,
+      message,
+      meet,
+      hand,
+      at,
+      walking: e.isMoving(me.id),
+    });
+  }, [engineRef, session, me.id]);
+  const inside = (e: OfficeEngine, zone: string) =>
+    [...e.people.keys()].filter((id) => e.zoneOf(id).id === zone);
+  const nameOf = (id: string) =>
+    first(engineRef.current?.people.get(id)?.name ?? rowsRef.current.get(id)?.name ?? "Colega");
+  const setLocked = (zone: string, locked: boolean) => {
+    const e = engineRef.current;
+    if (!e) return;
+    if (locked) e.locked.add(zone);
+    else {
+      e.locked.delete(zone);
+      e.admitted.delete(zone);
+      if (knocking.current === zone) {
+        knocking.current = null;
+        notify("A sala abriu. Podes entrar.");
+      }
+      setWaiting((w) => w.filter((k) => k.kind !== "knock" || k.zone !== zone));
+    }
+    stage.refresh();
+  };
+  /** Cada venda festeja-se uma vez por pessoa, venha o aviso de onde vier. */
+  const celebrate = (id: string, info?: { cents: number; text?: string }) => {
+    const e = engineRef.current;
+    if (!e || celebrated.current.has(id)) return false;
+    celebrated.current.add(id);
+    setSale({
+      cents: info?.cents,
+      text: info?.text ?? "Parabéns, equipa!",
+    });
+    later(7000, () => setSale(null));
+    e.celebrate();
+    stage.ring(3, !hears());
+    void goal.refetch();
+    reload();
+    return true;
+  };
+  const addMessage = (m: ChatMessage) =>
+    setChat((c) => (c.some((k) => k.id === m.id) ? c : [...c.slice(-299), m]));
+  const showBubble = (id: string, channel: string, text: string) => {
+    const e = engineRef.current;
+    if (!e?.people.has(id)) return;
+    if (channel === "geral" || e.zoneOf(me.id).id === channel)
+      e.say(id, text.length > 38 ? `${text.slice(0, 36)}…` : text);
+  };
+
+  /* ---------- o que chega dos colegas ---------- */
+  const gone = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const onPeople = (all: Map<string, OfficeState>) => {
+    const e = engineRef.current;
+    if (!e) return;
+    for (const [id, s] of all) {
+      clearTimeout(gone.current.get(id));
+      gone.current.delete(id);
+      const known = e.people.get(id);
+      if (!known) {
+        const p = makePerson(id, rowsRef.current.get(id), s);
+        e.add(p);
+        e.follow(id, s.at);
+        // Alguém que ainda não estava na lista (entrou hoje para a equipa).
+        if (!rowsRef.current.has(id)) reload();
+        continue;
+      }
+      const look = parseLook(s.look);
+      e.update(id, {
+        status: s.status,
+        message: s.message,
+        meet: s.meet,
+        hand: s.hand,
+        ...(look && JSON.stringify(look) !== JSON.stringify(known.look) ? { look } : {}),
+      });
+      // A presença só corrige a posição se me escapou o último movimento; se vier atrasada, não conta.
+      if (
+        !s.walking &&
+        s.n > (lastMove.current.get(id) ?? 0) &&
+        Math.hypot(known.x - s.at.x, known.y - s.at.y) > 0.3
+      )
+        e.follow(id, s.at);
+    }
+    for (const id of e.people.keys())
+      if (id !== me.id && !all.has(id) && !gone.current.has(id))
+        gone.current.set(
+          id,
+          setTimeout(() => {
+            gone.current.delete(id);
+            lastMove.current.delete(id);
+            engineRef.current?.remove(id);
+            setWaiting((w) => w.filter((k) => k.person !== id));
+            reload();
+          }, GONE_AFTER_MS),
+        );
+  };
+  const onEvent = <E extends OfficeEvent>(name: E, payload: OfficePayload<E>) => {
+    const e = engineRef.current;
+    if (!e) return;
+    const from = payload.from,
+      on = {
+        move: (p: OfficePayload<"move">) => {
+          e.catchUp();
+          lastMove.current.set(from, p.n);
+          e.follow(from, p.move as Move);
+        },
+        react: (p: OfficePayload<"react">) => e.people.has(from) && e.react(from, p.emoji),
+        bell: () => {
+          stage.ring(2, !hears());
+          notify(`${nameOf(from)} tocou o sino!`);
+        },
+        chat: (p: OfficePayload<"chat">) => {
+          addMessage({
+            id: p.id,
+            channel: p.channel,
+            from,
+            text: p.text,
+            at: clock(new Date(p.at)),
+          });
+          showBubble(from, p.channel, p.text);
+        },
+        takeover: (p: OfficePayload<"takeover">) => {
+          if (from === me.id && p.session !== session) onElsewhere();
+        },
+        lock: (p: OfficePayload<"lock">) => {
+          setLocked(p.zone, p.locked);
+          reload();
+          if (p.locked && e.zoneOf(me.id).id === p.zone) e.admitted.add(p.zone);
+        },
+        knock: (p: OfficePayload<"knock">) => {
+          if (!e.locked.has(p.zone) || e.zoneOf(me.id).id !== p.zone) return;
+          setWaiting((w) => [
+            ...w.filter((k) => k.person !== from),
+            { kind: "knock", person: from, zone: p.zone },
+          ]);
+          if (hears()) stage.knockSound();
+          later(ANSWER_MS, () => dismiss(from));
+        },
+        answer: (p: OfficePayload<"answer">) => {
+          dismiss(p.to);
+          if (p.to !== me.id || knocking.current !== p.zone) return;
+          knocking.current = null;
+          if (!p.ok) return notify(`${nameOf(from)} está ocupado agora. Tenta mais tarde.`);
+          e.admitted.add(p.zone);
+          reload();
+          notify(`${nameOf(from)} deixou-te entrar.`);
+          stage.goDoor(p.zone, "dentro");
+        },
+        call: (p: OfficePayload<"call">) => {
+          if (p.to !== me.id) return;
+          if (!canBeCalled(e.me.status, e.zoneOf(me.id).id, e.me.meet)) {
+            link.current?.send("callAnswer", { to: from, ok: false });
+            return;
+          }
+          setWaiting((w) => [
+            ...w.filter((k) => k.person !== from),
+            { kind: "call", person: from },
+          ]);
+          if (hears()) stage.knockSound();
+          later(ANSWER_MS, () => dismiss(from));
+        },
+        callAnswer: (p: OfficePayload<"callAnswer">) => {
+          if (p.to === me.id)
+            notify(p.ok ? `${nameOf(from)} vem aí.` : `${nameOf(from)} não pode agora.`);
+        },
+        meet: () => reload(),
+        sale: (p: OfficePayload<"sale">) => void celebrate(p.id),
+      };
+    (on[name] as (p: OfficePayload<E>) => void)(payload);
+  };
+  const dismiss = (person: string) => setWaiting((w) => w.filter((k) => k.person !== person));
+  const live = useRef({ onPeople, onEvent, share });
+  live.current = { onPeople, onEvent, share };
+
+  /* ---------- ligação ---------- */
+  useEffect(() => {
+    if (!ready) return;
+    const pending = gone.current;
+    const l = new OfficeLink(client, me.id, {
+      status: (s) => {
+        setStatus(s);
+        if (s === "ligado") l.send("takeover", { session });
+      },
+      people: (all) => live.current.onPeople(all),
+      event: (n, p) => live.current.onEvent(n, p),
+    });
+    link.current = l;
+    live.current.share();
+    return () => {
+      l.close();
+      link.current = null;
+      pending.forEach(clearTimeout);
+      pending.clear();
+    };
+    // Uma ligação por sessão: o resto lê-se por referência.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, session]);
+
+  useEffect(() => {
+    void api.messages().then((list) =>
+      setChat((now) => {
+        const old = list.map((m) => ({
+          id: m.id,
+          channel: m.channel,
+          from: m.user_id,
+          text: m.body,
+          at: messageTime(m.created_at),
+        }));
+        return [...old, ...now.filter((m) => !old.some((o) => o.id === m.id))];
+      }),
+    );
+  }, [api, status === "ligado"]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* ---------- sinal de vida, portas esquecidas e ausência automática ---------- */
+  useEffect(() => {
+    if (!ready) return;
+    const beat = () => {
+      const e = engineRef.current;
+      if (e) api.beat(e.me.x, e.me.y, e.zoneOf(me.id).id);
+    };
+    beat();
+    const a = setInterval(beat, BEAT_MS);
+    const opened = Date.now();
+    const b = setInterval(() => {
+      const e = engineRef.current;
+      if (!e) return;
+      // Uma sala trancada sem ninguém lá dentro abre-se.
+      if (link.current?.joined && Date.now() - opened > 15_000)
+        for (const z of [...e.locked]) if (!inside(e, z).length) setLocked(z, false);
+      const idle = Date.now() - Math.max(lastActivity(), opened) > AWAY_AFTER_MS;
+      if (idle && e.me.status === "disponivel" && !e.me.meet) {
+        autoAway.current = true;
+        e.update(me.id, { status: "ausente" });
+        share();
+      } else if (!idle && autoAway.current) {
+        autoAway.current = false;
+        if (e.me.status === "ausente") e.update(me.id, { status: "disponivel" });
+        share();
+      }
+    }, 5000);
+    return () => {
+      clearInterval(a);
+      clearInterval(b);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, api]);
+
+  /** Ao mudar de sala: já não estou no Meet da anterior e, se fui o último, destranco-a. */
+  const myZone = engineRef.current?.me && engineRef.current.zoneOf(me.id).id;
+  const lastZone = useRef(myZone);
+  useEffect(() => {
+    const e = engineRef.current,
+      before = lastZone.current;
+    lastZone.current = myZone;
+    if (e?.me.meet && before !== myZone) set({ meet: false });
+    if (e && before && before !== myZone && e.locked.has(before) && !inside(e, before).length) {
+      setLocked(before, false);
+      void api.unlock(before);
+      link.current?.send("lock", { zone: before, locked: false });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myZone]);
+
+  /* ---------- vendas e meta ---------- */
+  const goal = useQuery({
+    queryKey: ["office-goal", me.id],
+    queryFn: api.goal,
+    refetchInterval: 60_000,
+    retry: 1,
+  });
+  const photos = useQuery({
+    queryKey: ["commercial-staff-photos"],
+    queryFn: api.photos,
+    staleTime: 30 * 60_000,
+    retry: false,
+  });
+  const celebrateRef = useRef(celebrate);
+  celebrateRef.current = celebrate;
+  useEffect(() => {
+    const f = (ev: Event) => {
+      const d = (ev as CustomEvent<SaleDetail>).detail;
+      ev.preventDefault();
+      celebrateRef.current(d.id, d);
+      // O suporte não recebe o aviso das vendas: chega-lhe por aqui, sem valores.
+      // Os fechos à mão ("lead:") já chegam a cada um com um número diferente: não se repetem.
+      if (!d.id.startsWith("lead:")) link.current?.send("sale", { id: d.id });
+    };
+    window.addEventListener(SALE_EVENT, f);
+    return () => window.removeEventListener(SALE_EVENT, f);
+  }, []);
+  const view = useMemo(() => {
+    const g = goal.data;
+    if (!g || full) return g ?? null;
+    return { ...g, money: undefined, steps: g.steps.map(({ cents: _, ...s }) => s) };
+  }, [goal.data, full]);
+  const month = new Date().toLocaleDateString("pt-PT", { month: "long" });
+  useEffect(() => {
+    const e = engineRef.current;
+    if (e)
+      e.goalText = view
+        ? {
+            big: `${view.percent}% da ${view.tier}.ª meta`,
+            small: month.toUpperCase(),
+            percent: view.percent,
+          }
+        : { big: "Meta do mês", small: month.toUpperCase(), percent: 0 };
+  }, [view, month, ready, engineRef]);
+  useEffect(() => {
+    const e = engineRef.current;
+    if (e)
+      for (const [id, r] of rows)
+        if (e.people.has(id)) Object.assign(e.people.get(id)!, { today: todayCounts(r) });
+  }, [rows, engineRef]);
+
+  /* ---------- o que eu faço ---------- */
+  const set = (patch: Partial<Person>) => {
+    const e = engineRef.current;
+    if (!e) return;
+    if (patch.status) autoAway.current = false;
+    e.update(me.id, patch);
+    share();
+  };
+  const toggleLock = () => {
+    const e = engineRef.current;
+    if (!e) return;
+    const zone = e.zoneOf(me.id).id,
+      now = !e.locked.has(zone);
+    const others = inside(e, zone);
+    void (now ? api.lock(zone, others) : api.unlock(zone)).then((ok) => {
+      if (!ok) return notify("Não consegui mudar a porta. Tenta outra vez.");
+      e.admitted.add(zone);
+      setLocked(zone, now);
+      link.current?.send("lock", { zone, locked: now });
+      notify(
+        now ? "Sala trancada. Quem quiser entrar tem de bater à porta." : "Sala aberta outra vez.",
+      );
+    });
+  };
+  const knockAt = (zone: string) => {
+    const e = engineRef.current;
+    if (!e) return;
+    const name = ZONES.find((k) => k.id === zone)!.name;
+    if (!inside(e, zone).length) {
+      setLocked(zone, false);
+      stage.goZone(zone);
+      return;
+    }
+    stage.goDoor(zone, "fora");
+    if (knocking.current === zone) return;
+    knocking.current = zone;
+    link.current?.send("knock", { zone });
+    notify(`Bateste à porta: ${name}. À espera de resposta.`);
+    later(ANSWER_MS, () => {
+      if (knocking.current !== zone) return;
+      knocking.current = null;
+      notify("Ninguém abriu a porta. Tenta mais tarde.");
+    });
+  };
+  const call = (p: Person) => {
+    const e = engineRef.current;
+    if (!e?.people.has(p.id)) return;
+    if (!canBeCalled(p.status, e.zoneOf(p.id).id, p.meet)) {
+      const why =
+        p.status !== "disponivel" ? STATUS_INFO[p.status].label : p.meet ? "Meet" : "Foco";
+      return notify(`${first(p.name)} está em "${why}" e não recebe chamadas agora.`);
+    }
+    link.current?.send("call", { to: p.id });
+    notify(`Chamaste ${first(p.name)}. À espera de resposta.`);
+  };
+  const onSend = (channel: string, text: string) => {
+    const m = { id: newId(), channel, body: text },
+      at = new Date();
+    addMessage({ id: m.id, channel, from: me.id, text, at: clock(at) });
+    showBubble(me.id, channel, text);
+    void api.sendMessage(m).then((ok) => {
+      if (ok) link.current?.send("chat", { id: m.id, channel, text, at: at.toISOString() });
+      else {
+        setChat((c) => c.filter((k) => k.id !== m.id));
+        notify("A mensagem não foi enviada. Tenta outra vez.");
+      }
+    });
+  };
+  const saveLook = (look: Look) => {
+    set({ look });
+    void api
+      .saveLook(me.id, look)
+      .then((ok) => !ok && notify("Não consegui guardar o teu boneco. Tenta outra vez."));
+  };
+
+  const e = engineRef.current;
+  const w = waiting[0],
+    from = w && e?.people.get(w.person);
+  const ask: Ask | null =
+    w && from
+      ? w.kind === "knock"
+        ? {
+            title: `${first(from.name)} está a bater à porta`,
+            sub: ZONES.find((z) => z.id === w.zone)!.name,
+            look: from.look,
+            yes: "Deixar entrar",
+            no: "Agora não",
+            answer: (ok) => {
+              dismiss(w.person);
+              void (ok ? api.admit(w.zone, w.person) : Promise.resolve(true)).then((done) =>
+                done
+                  ? link.current?.send("answer", { to: w.person, zone: w.zone, ok })
+                  : notify("Não consegui abrir a porta. Tenta outra vez."),
+              );
+            },
+          }
+        : {
+            title: `${first(from.name)} está a chamar-te`,
+            sub: `Em ${e!.zoneOf(from.id).name}`,
+            look: from.look,
+            yes: "Ir ter com",
+            no: "Agora não",
+            answer: (ok) => {
+              dismiss(w.person);
+              link.current?.send("callAnswer", { to: w.person, ok });
+              if (ok) stage.goTo(from);
+            },
+          }
+      : null;
+  const online = e?.people;
+  return (
+    <OfficeView
+      stage={stage}
+      model={{
+        note:
+          status === "ligado"
+            ? undefined
+            : status === "a-ligar"
+              ? "A ligar…"
+              : "Sem ligação, a tentar de novo",
+        offline: roster.people
+          .filter((r) => r.id !== me.id && !online?.has(r.id))
+          .map((r) => ({
+            id: r.id,
+            name: r.name || "Colega",
+            title: rosterTitle(r),
+            look: parseLook(r.look) ?? startingLook(r.id),
+            seen: seenLabel(r.seen),
+          })),
+        who: (id) => {
+          const p = online?.get(id),
+            r = rows.get(id);
+          return (
+            p ?? (r && { name: r.name || "Colega", look: parseLook(r.look) ?? startingLook(id) })
+          );
+        },
+        photo: (id) => photos.data?.find((p) => p.id === id)?.photo,
+        chat,
+        onSend,
+        goal: view,
+        goalNote: goal.isError ? "A meta do mês não está disponível agora" : undefined,
+        month,
+        meets: roster.meets,
+        saveMeet: async (zone, url) => {
+          const ok = await api.setMeet(zone, url);
+          if (ok) {
+            reload();
+            link.current?.send("meet", { zone });
+          }
+          return ok;
+        },
+        ask,
+        sale,
+        toggleLock,
+        call,
+        react: (emoji) => {
+          e?.react(me.id, emoji);
+          link.current?.send("react", { emoji });
+        },
+        set,
+        saveLook,
+        firstTime: firstTime.current,
+      }}
+    />
+  );
+}
+
+function messageTime(iso: string) {
+  const d = new Date(iso);
+  return d.toDateString() === new Date().toDateString()
+    ? clock(d)
+    : `${d.toLocaleDateString("pt-PT", { day: "numeric", month: "short" })}, ${clock(d)}`;
+}

@@ -14,12 +14,7 @@ import {
   zoneAt,
   ZONES,
 } from "@/lib/commercial/office/map";
-import {
-  HEARING_TILES,
-  hearingVolume,
-  type Status,
-  STATUS_INFO,
-} from "@/lib/commercial/office/rules";
+import { isWithMe, type Status, STATUS_INFO } from "@/lib/commercial/office/rules";
 import { findPath, lockedDoors, type Point, step, walkable } from "@/lib/commercial/office/walk";
 import {
   AV_FEET,
@@ -42,8 +37,8 @@ export type Person = {
   look: Look;
   status: Status;
   message: string;
-  mic: boolean;
-  cam: boolean;
+  /** Está no Google Meet da sala onde está. */
+  meet: boolean;
   hand: boolean;
   x: number;
   y: number;
@@ -55,6 +50,11 @@ export type Person = {
 type Motion = {
   path: Point[];
   sitAt: Seat | null;
+  /** Direção em que um colega vai com as teclas, tal como chegou pela rede. */
+  going: Point | null;
+  goingUntil: number;
+  /** Diferença para a posição que ele enviou, gasta aos poucos para não haver saltos. */
+  drift: Point;
   walked: number;
   moving: boolean;
   speakUntil: number;
@@ -63,6 +63,12 @@ type Motion = {
 };
 type Confetti = { x: number; y: number; vx: number; vy: number; c: string; s: number; r: number };
 
+/** O que os outros precisam de saber do meu andar: só quando começo, viro ou paro. */
+export type Move =
+  | { k: "path"; x: number; y: number; path: Point[]; sit: boolean }
+  | { k: "go"; x: number; y: number; vx: number; vy: number }
+  | { k: "stop"; x: number; y: number; dir: Dir; sit: boolean };
+
 export type OfficeEvents = {
   /** Algo que os painéis mostram mudou (sala, sentado, quem ouço...). */
   onChange: () => void;
@@ -70,9 +76,13 @@ export type OfficeEvents = {
   onLockedDoor: (zoneId: string) => void;
   /** Clicou no sino, ou carregou em E ao lado dele. */
   onBell: () => void;
+  onMove?: (m: Move) => void;
 };
 
 const SPEED = 5.2;
+/** Com uma tecla carregada, repete-se o aviso de vez em quando; sem ele, o colega para aqui. */
+const KEEP_GOING_MS = 2000;
+const SNAP_TILES = 6;
 const ZOOMS = [1, 1.5, 2, 2.5, 3, 4];
 const FONT = '600 12px Inter, "Plus Jakarta Sans", system-ui, sans-serif';
 
@@ -150,10 +160,23 @@ export class OfficeEngine {
       this.drag = null;
     });
     this.raf = requestAnimationFrame(this.frame);
+    // Com o separador escondido o navegador não desenha, mas as pessoas continuam a andar e os avisos a chegar.
+    this.idle = setInterval(() => document.hidden && this.catchUp(), 500);
   }
   private wheel = 0;
+  private idle: ReturnType<typeof setInterval>;
+  /** Avança o tempo que passou sem fotogramas. */
+  catchUp() {
+    const now = performance.now();
+    if (now - this.last < 200) return;
+    let left = Math.min(20, (now - this.last) / 1000);
+    this.last = now;
+    for (; left > 0; left -= 0.05) this.simulate(Math.min(0.05, left));
+    this.emit(now);
+  }
   destroy() {
     cancelAnimationFrame(this.raf);
+    clearInterval(this.idle);
     this.off.forEach((f) => f());
   }
 
@@ -165,6 +188,9 @@ export class OfficeEngine {
     this.motion.set(p.id, {
       path: [],
       sitAt: null,
+      going: null,
+      goingUntil: 0,
+      drift: { x: 0, y: 0 },
       walked: 0,
       moving: false,
       speakUntil: 0,
@@ -177,13 +203,75 @@ export class OfficeEngine {
       p.dir = p.seat.dir;
     }
   }
+  remove(id: string) {
+    this.people.delete(id);
+    this.motion.delete(id);
+    this.dropSprites(id);
+    this.ev.onChange();
+  }
+  private dropSprites(id: string) {
+    for (const k of [...this.sprites.keys()]) if (k.startsWith(`${id}|`)) this.sprites.delete(k);
+  }
+  /** Aplica o andar de um colega que chegou pela rede. */
+  follow(id: string, move: Move) {
+    const p = this.people.get(id),
+      m = this.motion.get(id);
+    if (!p || !m || id === this.meId) return;
+    const away = Math.hypot(move.x - p.x, move.y - p.y);
+    if (away > SNAP_TILES) {
+      p.x = move.x;
+      p.y = move.y;
+    }
+    m.going = null;
+    m.drift = { x: 0, y: 0 };
+    if (move.k === "go") {
+      p.seat = null;
+      m.path = [];
+      m.sitAt = null;
+      m.going = { x: move.vx, y: move.vy };
+      m.goingUntil = performance.now() + KEEP_GOING_MS * 2;
+      if (away <= SNAP_TILES) m.drift = { x: move.x - p.x, y: move.y - p.y };
+      return;
+    }
+    const end = move.k === "path" ? move.path.at(-1)! : { x: move.x, y: move.y };
+    if (move.k === "stop" && Math.hypot(end.x - p.x, end.y - p.y) < 0.08) {
+      m.path = [];
+      m.sitAt = null;
+      p.x = end.x;
+      p.y = end.y;
+      p.dir = move.dir;
+      p.seat = move.sit ? this.seatAt(end) : null;
+      return;
+    }
+    p.seat = null;
+    m.path = move.k === "path" ? move.path.map((q) => ({ ...q })) : [end];
+    m.sitAt = move.sit ? this.seatAt(end) : null;
+  }
+  private seatAt(at: Point) {
+    return SEATS.find((s) => Math.hypot(s.x - at.x, s.y - at.y) < 0.3) ?? null;
+  }
+  /** Onde estou, para quem entra depois de mim. */
+  get spot(): Move {
+    const { x, y, dir, seat } = this.me;
+    return { k: "stop", x, y, dir, sit: Boolean(seat) };
+  }
+  private sent = { vx: 0, vy: 0, at: 0 };
+  private tellGoing(now: number) {
+    const vx = (this.keys.has("r") ? 1 : 0) - (this.keys.has("l") ? 1 : 0),
+      vy = (this.keys.has("d") ? 1 : 0) - (this.keys.has("u") ? 1 : 0),
+      s = this.sent;
+    const same = vx === s.vx && vy === s.vy;
+    if (same && (!(vx || vy) || now - s.at < KEEP_GOING_MS)) return;
+    this.sent = { vx, vy, at: now };
+    if (vx || vy) this.ev.onMove?.({ k: "go", x: this.me.x, y: this.me.y, vx, vy });
+    // Largou as teclas: o "parou" sai no fim deste passo, já sentado se parou numa cadeira.
+    else this.stopped = true;
+  }
   update(id: string, patch: Partial<Person>) {
     const p = this.people.get(id);
     if (p) {
       Object.assign(p, patch);
-      if (patch.look)
-        for (const k of [...this.sprites.keys()])
-          if (k.startsWith(`${id}|`)) this.sprites.delete(k);
+      if (patch.look) this.dropSprites(id);
       this.ev.onChange();
     }
   }
@@ -200,13 +288,9 @@ export class OfficeEngine {
   isSpeaking(id: string) {
     return (this.motion.get(id)?.speakUntil ?? 0) > performance.now();
   }
-  /** Quem eu ouço agora, do mais alto para o mais baixo. */
-  hearing(): { person: Person; volume: number }[] {
-    return [...this.people.values()]
-      .filter((p) => p.id !== this.meId)
-      .map((person) => ({ person, volume: hearingVolume(this.me, person) }))
-      .filter((h) => h.volume > 0.02)
-      .sort((a, b) => b.volume - a.volume);
+  /** Quem está comigo, na sala ou por perto. */
+  nearby(): Person[] {
+    return [...this.people.values()].filter((p) => p.id !== this.meId && isWithMe(this.me, p));
   }
 
   zoomBy(d: number) {
@@ -227,7 +311,10 @@ export class OfficeEngine {
     p.seat = null;
     m.path = seat ? [...path, { x: seat.x, y: seat.y }] : path;
     m.sitAt = seat;
-    if (id === this.meId) this.cam.free = false;
+    if (id === this.meId) {
+      this.cam.free = false;
+      this.ev.onMove?.({ k: "path", x: p.x, y: p.y, path: [...m.path], sit: Boolean(seat) });
+    }
     return true;
   }
   walkToPerson(id: string, otherId: string) {
@@ -460,6 +547,10 @@ export class OfficeEngine {
     this.last = now;
     this.simulate(dt);
     this.draw(now, dt);
+    this.emit(now);
+    this.raf = requestAnimationFrame(this.frame);
+  };
+  private emit(now: number) {
     if (now - this.lastEmit > 250) {
       this.lastEmit = now;
       const sig =
@@ -468,8 +559,8 @@ export class OfficeEngine {
             (p) => `${p.id}${zoneAt(p.x, p.y).id}${p.seat ? 1 : 0}${this.isSpeaking(p.id) ? 1 : 0}`,
           )
           .join() +
-        this.hearing()
-          .map((h) => h.person.id + Math.round(h.volume * 10))
+        this.nearby()
+          .map((p) => p.id)
           .join() +
         (this.atBell ? "b" : "");
       if (sig !== this.signature) {
@@ -477,10 +568,10 @@ export class OfficeEngine {
         this.ev.onChange();
       }
     }
-    this.raf = requestAnimationFrame(this.frame);
-  };
+  }
 
   private simulate(dt: number) {
+    if (this.me) this.tellGoing(performance.now());
     for (const p of this.people.values()) {
       const m = this.motion.get(p.id)!;
       let dx = 0,
@@ -504,8 +595,18 @@ export class OfficeEngine {
           p.x = s.x;
           p.y = s.y;
         }
+      } else if (m.going && performance.now() < m.goingUntil) {
+        dx = m.going.x;
+        dy = m.going.y;
+        const n = Math.hypot(dx, dy) || 1,
+          k = Math.min(1, dt * 7),
+          s = step(p.x, p.y, (dx / n) * SPEED * dt, (dy / n) * SPEED * dt);
+        p.x = s.x + m.drift.x * k;
+        p.y = s.y + m.drift.y * k;
+        m.drift = { x: m.drift.x * (1 - k), y: m.drift.y * (1 - k) };
+        m.moving = true;
       } else if (m.path.length) {
-        let left = SPEED * dt * (p.id === this.meId ? 1.1 : 0.8);
+        let left = SPEED * dt * (this.ev.onMove || p.id === this.meId ? 1.1 : 0.8);
         while (left > 0 && m.path.length) {
           const t = m.path[0],
             d = Math.hypot(t.x - p.x, t.y - p.y);
@@ -534,9 +635,14 @@ export class OfficeEngine {
             }
             m.sitAt = null;
           }
+          if (p.id === this.meId) this.stopped = true;
         }
+      } else if (m.moving && p.id !== this.meId && this.ev.onMove) {
+        // Um colega parou: onde e se está sentado é ele que diz.
+        m.moving = false;
       } else if (m.moving) {
         m.moving = false;
+        if (p.id === this.meId) this.stopped = true;
         // Parou em cima de uma cadeira livre: senta-se.
         const s = this.freeSeat(p, p.id);
         if (s && Math.hypot(s.x - p.x, s.y - p.y) < 0.45) {
@@ -557,7 +663,12 @@ export class OfficeEngine {
               : "up";
       m.walked = m.moving ? m.walked + dt : 0;
     }
+    if (this.stopped) {
+      this.stopped = false;
+      this.ev.onMove?.(this.spot);
+    }
   }
+  private stopped = false;
 
   private sprite(p: Person, m: Motion): HTMLCanvasElement {
     const facing: Facing = p.dir === "left" ? "right" : p.dir;
@@ -608,18 +719,6 @@ export class OfficeEngine {
     this.drawGoalScreen(g);
 
     const zone = zoneAt(me.x, me.y);
-    if (zone.voice === "aberta" && this.hearing().length) {
-      g.beginPath();
-      g.ellipse(me.x * T, me.y * T, HEARING_TILES * T, HEARING_TILES * T, 0, 0, 7);
-      g.fillStyle = "rgba(226,191,135,.13)";
-      g.fill();
-      g.strokeStyle = "rgba(185,145,91,.6)";
-      g.lineWidth = 1;
-      g.setLineDash([4, 4]);
-      g.stroke();
-      g.setLineDash([]);
-    }
-
     // Tudo o que tem altura, de trás para a frente.
     type Layer = { base: number; draw: () => void };
     const layers: Layer[] = [];
@@ -770,8 +869,8 @@ export class OfficeEngine {
         top = y0 - (p.seat ? 23 : 25) * this.zoom;
       const label = p.id === this.meId ? `${p.name.split(" ")[0]} (tu)` : p.name.split(" ")[0],
         tw = g.measureText(label).width,
-        muted = !p.mic,
-        w = tw + 27 + (muted ? 15 : 0);
+        inMeet = p.meet,
+        w = tw + 27 + (inMeet ? 17 : 0);
       let y = top - 13;
       for (
         let k = 0;
@@ -780,7 +879,7 @@ export class OfficeEngine {
       )
         y -= 22;
       used.push({ x, y, w });
-      const talking = m.speakUntil > now && p.mic;
+      const talking = m.speakUntil > now;
       if (talking) {
         g.strokeStyle = "#35c27b";
         g.lineWidth = 2;
@@ -798,17 +897,16 @@ export class OfficeEngine {
       g.stroke();
       g.fillStyle = "#fff";
       g.fillText(label, x - w / 2 + 20, y + 0.5);
-      if (muted) {
-        const mx = x + w / 2 - 14;
-        g.strokeStyle = "#ff9b93";
-        g.lineWidth = 1.5;
+      if (inMeet) {
+        // Uma câmara pequena: está no Google Meet desta sala.
+        const mx = x + w / 2 - 19;
+        g.fillStyle = "#4fd08d";
         g.beginPath();
-        g.roundRect(mx + 1.5, y - 5, 4, 7, 2);
-        g.stroke();
-        g.beginPath();
-        g.moveTo(mx - 1, y - 5);
-        g.lineTo(mx + 8, y + 5);
-        g.stroke();
+        g.roundRect(mx, y - 4, 8, 8, 2);
+        g.moveTo(mx + 8.5, y - 0.5);
+        g.lineTo(mx + 12, y - 3.5);
+        g.lineTo(mx + 12, y + 3.5);
+        g.fill();
       }
       if (p.hand) {
         g.font = "20px sans-serif";

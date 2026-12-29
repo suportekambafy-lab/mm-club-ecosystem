@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { summarizeByChannel, type ChannelPayment, type ManualLeadSale } from "./sales-channel-rules";
-import { isCommercial, paidEntries, paidTotals, totalsByOrigin } from "./commercial-scope-rules";
+import { isCommercial, paidTotals, totalsByOrigin } from "./commercial-scope-rules";
 import { bucketRevenue, dayWindow, goalTiers, monthlyGoalEurCents, monthlyWindow, previousMonthWindow, summarizeGoal } from "./goal-rules";
 
 type Ctx = { supabase: any; userId: string; claims?: unknown };
@@ -25,21 +25,8 @@ async function goalsFor(db: any, monthKey: string) {
   };
 }
 
-/**
- * Vendas do intervalo e o que entrou nele, para o faturamento pelo mês pago (Victor, 16/12/2026):
- * `rows` são as vendas (valor contratado, por origem); `entries` é o dinheiro do Comercial pela data em que
- * entrou: o primeiro pagamento de cada venda e cada prestação seguinte paga no intervalo, mesmo de vendas antigas.
- */
 async function loadPaid(from: string, to: string) {
-  const { loadSales } = await import("./commercial-sales.server");
-  const { loadInstallmentCharges } = await import("./installment-commissions.server");
-  const [sales, installments] = await Promise.all([loadSales(from, to, { detail: "totals" }), loadInstallmentCharges(from, to, { withSdr: false })]);
-  // Uma prestação que conta para o Comercial não aparece outra vez em "fora do Comercial".
-  const counted = new Set(installments.map(i => i.id));
-  const rows = sales.filter(r => !(r.kind === "charge" && counted.has(r.id)));
-  // Prestações de vendas de meses anteriores: somam também no bruto do mês em que foram pagas (Victor, 24/12/2026).
-  const later = installments.filter(i => i.laterMonth).map(i => ({ at: i.at, cents: i.cents }));
-  return { rows, later, entries: paidEntries(rows, installments) };
+  return (await import("./commercial-month.server")).loadPaid(from, to);
 }
 
 /**

@@ -13,10 +13,11 @@ import { StaffAvatar } from "@/components/commercial/staff-avatar";
 import { CommercialAppSetup } from "@/components/commercial/commercial-app-setup";
 import mmIconGold from "@/assets/mm-icon-gold.png";
 import { useNavyChrome } from "@/components/landing/navy-chrome";
-import { ArrowLeftRight, LogOut, Users, UsersRound, UserPlus, LayoutGrid, PanelLeftClose, PanelLeftOpen, Receipt, Store, KeyRound, BarChart3, ShoppingCart, CalendarDays, CreditCard, GraduationCap, Repeat, Trophy, BookOpen, Landmark, Settings2, Presentation } from "lucide-react";
+import { ArrowLeftRight, Building2, LogOut, Users, UsersRound, UserPlus, LayoutGrid, PanelLeftClose, PanelLeftOpen, Receipt, Store, KeyRound, BarChart3, ShoppingCart, CalendarDays, CreditCard, GraduationCap, Repeat, Trophy, BookOpen, Landmark, Settings2, Presentation } from "lucide-react";
 import { useEffect, useState } from "react";
 import { blockedForSupport, canSee, VIEW_AS_LABEL, type NavKey, type ViewAs } from "@/lib/commercial/access-rules";
 import { sessionFlags, setViewAs, useAccess, useViewAs } from "@/lib/commercial/use-access";
+import { useOfficeActivity } from "@/lib/commercial/office/activity";
 import { Button } from "@/components/ui/button";
 import { CommercialShellSkeleton } from "@/components/ui/page-skeleton";
 
@@ -38,6 +39,7 @@ export const Route = createFileRoute("/_authenticated/comercial")({
 function CommercialLayout() {
   // Nova identidade: zonas do telemóvel (barra de estado) em azul-marinho.
   useNavyChrome();
+  useOfficeActivity();
   const session = Route.useRouteContext() as { isAdmin: boolean; isFounder?: boolean; isTeam?: boolean; isSdr?: boolean; isCloser?: boolean; isSupport?: boolean; isPartner?: boolean; title?: string; userId?: string; displayName?: string | null };
   const { userId, displayName } = session;
   // Cargos com que o menu é desenhado: os da sessão, ou os do "Ver como" de quem tem acesso total.
@@ -86,6 +88,7 @@ function CommercialLayout() {
       ...item("recorrentes", "/comercial/recorrentes", "Recorrentes", Repeat),
     ] },
     { title: "EQUIPA", items: [
+      ...item("escritorio", "/comercial/escritorio", "Escritório", Building2),
       ...item("equipa", "/comercial/equipa", "Equipa", UsersRound),
       ...item("metas", "/comercial/metas", "Metas e recordes", Trophy),
       ...item("materiais", "/comercial/materiais", "Materiais", BookOpen),
@@ -94,7 +97,7 @@ function CommercialLayout() {
     { title: "FUNDADORES", items: [...item("financeiro", "/comercial/financeiro", "Financeiro", Landmark), ...item("configuracoes", "/comercial/configuracoes", "Configurações", Settings2)] },
     { title: "MM CLUB", items: [...item("candidaturas", "/comercial/candidaturas", "Candidaturas", UserPlus), ...item("recuperacao", "/comercial/recuperacao", "Recuperar checkouts", ShoppingCart)] },
   ].filter(g => g.items.length > 0);
-  const fullBleed = pathname === "/comercial/ao-vivo";
+  const fullBleed = pathname === "/comercial/ao-vivo" || pathname === "/comercial/escritorio";
   // Telemóvel: o separador ativo fica sempre à vista na barra que desliza para o lado.
   useEffect(() => {
     const el = document.querySelector<HTMLElement>(".commercial-nav [data-active]");

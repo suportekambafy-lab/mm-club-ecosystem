@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bellSamples } from "@/components/commercial/office/bell";
 import { BELL, ENTRANCE, nearBell, SEATS, seatsIn, ZONES } from "./map";
-import { canBeCalled, goalView, hearingVolume } from "./rules";
+import { canBeCalled, goalView, isWithMe, meetLink } from "./rules";
 import { findPath, lockedDoors, step, walkable } from "./walk";
 
 const centre = (id: string) => {
@@ -53,24 +53,39 @@ describe("porta trancada", () => {
   });
 });
 
-describe("quem se ouve", () => {
-  it("na mesma sala ouve-se tudo e entre salas nada", () => {
-    expect(hearingVolume(centre("closers"), centre("closers"))).toBe(1);
-    expect(hearingVolume(centre("closers"), centre("sdr"))).toBe(0);
-    expect(hearingVolume(centre("foco"), centre("foco"))).toBe(0);
+describe("quem está comigo", () => {
+  it("na mesma sala sim, entre salas e na sala de foco não", () => {
+    expect(isWithMe(centre("closers"), centre("closers"))).toBe(true);
+    expect(isWithMe(centre("closers"), centre("sdr"))).toBe(false);
+    expect(isWithMe(centre("foco"), centre("foco"))).toBe(false);
   });
-  it("no corredor o volume desce com a distância", () => {
-    const v = [2, 5, 8].map((d) => hearingVolume({ x: 32, y: 33.4 }, { x: 32 + d, y: 33.4 }));
-    expect(v[0]).toBe(1);
-    expect(v[1]).toBeGreaterThan(0);
-    expect(v[1]).toBeLessThan(1);
-    expect(v[2]).toBe(0);
+  it("no corredor só quem está perto", () => {
+    const at = (d: number) => isWithMe({ x: 32, y: 33.4 }, { x: 32 + d, y: 33.4 });
+    expect([at(2), at(8)]).toEqual([true, false]);
   });
   it("só se chama quem está disponível e fora da sala de foco", () => {
     expect(canBeCalled("disponivel", "sdr")).toBe(true);
     expect(canBeCalled("call", "sdr")).toBe(false);
     expect(canBeCalled("disponivel", "foco")).toBe(false);
   });
+});
+
+describe("Google Meet da sala", () => {
+  it("aceita o link como se copia e só do Google Meet", () => {
+    const ok = "https://meet.google.com/abc-defg-hij";
+    for (const t of [ok, "meet.google.com/abc-defg-hij", " ABC-defg-hij ", `${ok}?authuser=0`])
+      expect(meetLink(t), t).toBe(ok);
+    for (const t of [
+      "",
+      "https://meet.google.com/new",
+      "https://zoom.us/j/123",
+      "https://mau.pt/meet.google.com/abc-defg-hij",
+      "javascript:alert(1)//abc-defg-hij",
+    ])
+      expect(meetLink(t), t).toBeNull();
+  });
+  it("quem está num Meet não é chamado", () =>
+    expect(canBeCalled("disponivel", "sdr", true)).toBe(false));
 });
 
 describe("meta", () => {

@@ -70,3 +70,19 @@ export function playBell(ctx: AudioContext, strikes: number) {
     src.start(ctx.currentTime + 0.02 + i * STRIKE_GAP);
   }
 }
+/** Dois toques secos na madeira: alguém bateu à porta ou chamou. */
+export function playKnock(ctx: AudioContext) {
+  for (const at of [0.02, 0.2]) {
+    const osc = ctx.createOscillator(),
+      g = ctx.createGain(),
+      t = ctx.currentTime + at;
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(260, t);
+    osc.frequency.exponentialRampToValueAtTime(90, t + 0.09);
+    g.gain.setValueAtTime(0.5, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+    osc.connect(g).connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.15);
+  }
+}

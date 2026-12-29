@@ -2,6 +2,7 @@ import { DEFAULT_LOOK, type Look } from "@/lib/commercial/office/look";
 import { type Seat, SEATS, seatsIn } from "@/lib/commercial/office/map";
 import { goalView, type Status } from "@/lib/commercial/office/rules";
 import type { Person } from "./engine";
+import type { ChatMessage } from "./panels";
 
 /** Pessoas e números inventados, só para experimentar o ecrã. Nenhum nome é da equipa. */
 type Seed = [
@@ -12,8 +13,8 @@ type Seed = [
   seat: number,
   status: Status,
   message: string,
-  mic: boolean,
-  cam: boolean,
+  talks: boolean,
+  meet: boolean,
   look: Look,
   today: [string, number][],
 ];
@@ -197,8 +198,7 @@ export function demoPeople(): Person[] {
     look: DEFAULT_LOOK,
     status: "disponivel",
     message: "",
-    mic: false,
-    cam: false,
+    meet: false,
     hand: false,
     x: 32,
     y: 33.4,
@@ -211,7 +211,7 @@ export function demoPeople(): Person[] {
   return [
     me,
     ...SEEDS.map(
-      ([id, name, title, zone, seat, status, message, mic, cam, look, today]): Person => {
+      ([id, name, title, zone, seat, status, message, _talks, meet, look, today]): Person => {
         const s: Seat = seatsIn(zone)[seat] ?? SEATS[0];
         return {
           id,
@@ -220,8 +220,7 @@ export function demoPeople(): Person[] {
           look,
           status,
           message,
-          mic,
-          cam,
+          meet,
           hand: false,
           x: s.x,
           y: s.y,
@@ -248,7 +247,6 @@ export const DEMO_GOAL: DemoGoal = {
 };
 export const demoGoalView = (g: DemoGoal, full: boolean) => goalView({ ...g, full });
 
-export type ChatMessage = { id: string; channel: string; from: string; text: string; at: string };
 export const DEMO_CHAT: ChatMessage[] = [
   {
     id: "1",
@@ -307,3 +305,5 @@ export const DEMO_LINES = [
   "Já respondeu!",
   "Vou buscar café.",
 ];
+/** Quem vai conversando, para dar vida ao mapa. */
+export const DEMO_TALKERS = SEEDS.filter((s) => s[7]).map((s) => s[0]);

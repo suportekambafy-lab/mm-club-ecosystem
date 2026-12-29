@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { SaleCelebration, useSaleBell } from "./sale-celebration";
 import { useServerFn } from "@tanstack/react-start";
 import { listPaidSaleNotifications } from "@/lib/commercial/paid-sale.functions";
+import { announceSale } from "@/lib/commercial/office/activity";
 import { createPaidSaleTracker } from "@/lib/commercial/paid-sale-tracker";
 
 export const SALE_CHANNEL = "mm-sales";
@@ -47,6 +48,8 @@ export function SaleBroadcastListener() {
         for (const notice of track(result.notices)) {
           queue = queue.then(async () => {
             if (stopped) return;
+            // Com o escritório virtual aberto, é lá que o sino toca.
+            if (announceSale({ id: notice.id, cents: notice.amount, text: notice.buyer ? `Comprou: ${notice.buyer}` : undefined })) return;
             bellRef.current.prepare();
             setSale({ amount: notice.amount, buyer: notice.buyer ?? null });
             await bellRef.current.ring();
@@ -68,6 +71,7 @@ export function SaleBroadcastListener() {
     channel.on("broadcast", { event: SALE_EVENT }, ({ payload }) => {
       const data = payload as Partial<SaleBroadcast>;
       if (typeof data?.amount !== "number" || data.amount <= 0) return;
+      if (announceSale({ id: `lead:${crypto.randomUUID()}`, cents: data.amount, text: `Fechado por: ${data.closer ?? "Equipa"}` })) return;
       bellRef.current.prepare();
       setSale({ amount: data.amount, closer: String(data.closer ?? "Equipa"), lead: String(data.lead ?? "") });
       void bellRef.current.ring();
