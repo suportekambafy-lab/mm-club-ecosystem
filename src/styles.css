@@ -1172,11 +1172,18 @@ html.brand-navy.dark[data-dark="preto"] {
   mask-image: radial-gradient(closest-side, black 15%, transparent 95%);
 }
 .hs-tilt { transform: rotate(3deg); }
+/* A foto funde-se no dourado: para baixo no telemóvel, para a esquerda no computador. */
+.hs-photo { mask-image: linear-gradient(to bottom, black 62%, transparent); }
+@media (min-width: 640px) {
+  .hs-photo { mask-image: linear-gradient(to right, transparent, black 38%); }
+}
+@keyframes hs-zoom { 50% { transform: scale(1.06); } }
 @media (prefers-reduced-motion: no-preference) {
   .hs-rays { animation: hs-spin 90s linear infinite; }
   .hs-float { animation: hs-float 5s ease-in-out infinite; }
   .hs-float-late { animation: hs-float 6s ease-in-out -2.5s infinite; }
   .hs-float-slow { animation: hs-float 9s ease-in-out infinite; }
+  .hs-zoom { animation: hs-zoom 18s ease-in-out infinite; }
   .hs-ping { animation: hs-ping 2s cubic-bezier(0.2, 0.6, 0.3, 1) infinite; }
   .hs-eq { animation: hs-eq 1.3s ease-in-out infinite; }
   .hs-drift { animation: hs-drift 16s ease-in-out infinite; }

@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { Calendar, MessageCircle, Play, Sparkles } from "lucide-react";
-import mentorCutout from "@/assets/mentores/victor-recorte.webp";
-import markGold from "@/assets/mm-watermark.png";
+import mentorPhoto from "@/assets/home-mentor.webp";
 import creative1 from "@/assets/home-criativo-1.webp";
 import creative2 from "@/assets/home-criativo-2.webp";
 import creative5 from "@/assets/home-criativo-5.webp";
@@ -101,7 +100,7 @@ function Title({
   );
 }
 
-/** Dourado, com a foto recortada, o símbolo a rodar por trás e o progresso real. */
+/** Dourado a fundir-se na foto do mentor, com o progresso real por cima. */
 export function WelcomeScene({
   name,
   isNew,
@@ -126,25 +125,22 @@ export function WelcomeScene({
       background={
         <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
           <div className="hs-rays absolute -left-[52%] top-[22%] aspect-square w-[170%] -translate-y-1/2 sm:-right-[12%] sm:left-auto sm:top-1/2 sm:w-[75%]" />
+          <div className="hs-photo absolute inset-x-0 top-0 h-[290px] overflow-hidden sm:inset-y-0 sm:left-[34%] sm:h-auto">
+            <img
+              src={mentorPhoto}
+              alt=""
+              className="hs-zoom h-full w-full object-cover object-[88%_20%] sm:object-[50%_25%]"
+            />
+          </div>
         </div>
       }
       art={
         <div aria-hidden className="absolute inset-0">
-          <img
-            src={markGold}
-            alt=""
-            className="hs-float-slow absolute left-1/2 top-1/2 w-[78%] max-w-[460px] -translate-x-1/2 -translate-y-1/2 opacity-25 brightness-0"
-          />
-          <img
-            src={mentorCutout}
-            alt=""
-            className="absolute bottom-0 left-[33%] h-[96%] w-auto max-w-none -translate-x-1/2 max-sm:[mask-image:linear-gradient(black_72%,transparent)] sm:left-1/2 sm:h-[122%] sm:translate-y-[24%] sm:drop-shadow-[0_20px_40px_rgb(7_33_53/0.35)]"
-          />
           {step && (
             <div
               className={cn(
                 chip,
-                "hs-float bottom-8 right-3 w-[145px] sm:bottom-[16%] sm:left-0 sm:right-auto sm:w-[190px]",
+                "hs-float bottom-8 right-3 w-[145px] sm:bottom-[24%] sm:right-[6%] sm:w-[190px]",
               )}
             >
               <p className="text-xs font-semibold opacity-75">
