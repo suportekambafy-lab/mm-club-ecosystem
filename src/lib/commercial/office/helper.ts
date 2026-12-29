@@ -5,16 +5,16 @@ import { seenLabel, type RosterRow, rosterTitle } from "./roster";
 import type { GoalView } from "./rules";
 
 /** O colega de IA. Tem secretária à entrada e passeia pelo escritório; não vem pela rede. */
-export const CLAUDE = {
-  id: "claude",
-  name: "Claude",
-  title: "Colega de IA",
+export const HELPER = {
+  id: "assistente",
+  name: "Max",
+  title: "Assistente de IA",
   look: {
-    skin: "#e8b48f",
+    skin: "#cf9468",
     hair: "risco",
-    hairColor: "#a8482e",
-    outfit: "hoodie",
-    shirt: "#d97757",
+    hairColor: "#3b2a20",
+    outfit: "camisa",
+    shirt: "#b9915b",
     extra: "auscultadores",
   } satisfies Look,
   /** Tem de ser um dos lugares do mapa. */
@@ -23,8 +23,8 @@ export const CLAUDE = {
   reach: 3,
 };
 /** Por onde ele passeia: só sítios abertos a toda a equipa, nunca salas com porta, cabines ou foco. */
-export const CLAUDE_STOPS: Point[] = [
-  CLAUDE.seat,
+export const HELPER_STOPS: Point[] = [
+  HELPER.seat,
   { x: 12.5, y: 27 },
   { x: 41.5, y: 40 },
   { x: 32, y: 16.6 },
@@ -38,9 +38,9 @@ export const CLAUDE_STOPS: Point[] = [
 ];
 const STAY_MS = 30_000;
 /** Onde ele deve estar a esta hora. Sai só do relógio, para todos o verem no mesmo sítio sem mensagens. */
-export function claudeStop(now: number) {
+export function helperStop(now: number) {
   const turn = Math.floor(now / STAY_MS),
-    at = (t: number) => CLAUDE_STOPS[(t * 4) % CLAUDE_STOPS.length];
+    at = (t: number) => HELPER_STOPS[(t * 4) % HELPER_STOPS.length];
   return { turn, to: at(turn), from: at(turn - 1), walking: now % STAY_MS < STAY_MS / 3 };
 }
 
@@ -62,7 +62,7 @@ export function recentTalk(messages: Talk): Talk {
   return last.slice(last.findIndex((m) => m.role === "user"));
 }
 
-export const CLAUDE_SYSTEM = `És o Claude, um modelo de IA da Anthropic, e trabalhas como colega no escritório virtual da equipa comercial do MM Club. O MM Club ensina e-commerce por mentoria e cursos. A equipa são SDRs (falam com os contactos e marcam calls), closers (fazem as calls e fecham as vendas) e atendimento.
+export const HELPER_SYSTEM = `És o Max, o assistente de IA que ajuda toda a gente no escritório virtual da equipa comercial do MM Club. O MM Club ensina e-commerce por mentoria e cursos. A equipa são SDRs (falam com os contactos e marcam calls), closers (fazem as calls e fecham as vendas) e atendimento.
 
 As pessoas chegam à tua secretária e escrevem-te. Ajudas com os números do dia, a preparar calls, a responder a objeções, a escrever mensagens de seguimento e a pensar no que fazer a seguir.
 
@@ -80,7 +80,7 @@ const plain = (s: string) =>
     .replace(/[<>\s]+/g, " ")
     .trim()
     .slice(0, 80);
-/** O que o Claude fica a saber em cada pergunta: só o que quem pergunta já vê no escritório. */
+/** O que o Max fica a saber em cada pergunta: só o que quem pergunta já vê no escritório. */
 export function officeFacts(input: {
   me: string;
   now: Date;
@@ -131,4 +131,45 @@ export function officeFacts(input: {
       ),
     "</dados_do_escritorio>",
   ].join("\n");
+}
+
+/**
+ * O que ele diz em voz alta enquanto passeia: contas feitas aqui, sem IA e sem euros,
+ * porque aparece no ecrã de toda a equipa.
+ */
+export function helperLines(input: {
+  goal: Pick<GoalView, "percent" | "tier" | "missingPercent"> | null;
+  people: Pick<RosterRow, "name" | "calls" | "closes">[];
+  nextCall?: Date;
+}): string[] {
+  const { goal, people, nextCall } = input;
+  const sum = (k: "calls" | "closes") => people.reduce((n, p) => n + p[k], 0),
+    many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`,
+    calls = sum("calls"),
+    closes = sum("closes"),
+    top = [...people].sort((a, b) => b.calls - a.calls)[0];
+  return [
+    ...(goal
+      ? [
+          goal.missingPercent > 0
+            ? `Estamos a ${goal.percent}% da ${goal.tier}.ª meta. Faltam ${goal.missingPercent}%.`
+            : "Batemos todas as metas do mês!",
+        ]
+      : []),
+    calls
+      ? `Hoje já marcámos ${many(calls, "call", "calls")}.`
+      : "Hoje ainda não marcámos calls. Quem abre?",
+    ...(nextCall
+      ? [
+          `A tua próxima call é às ${nextCall.toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}.`,
+        ]
+      : []),
+    ...(closes ? [`Hoje já temos ${many(closes, "fecho", "fechos")}.`] : []),
+    ...(top?.calls
+      ? [
+          `${plain(top.name || "Colega").split(" ")[0]} lidera hoje, com ${many(top.calls, "call marcada", "calls marcadas")}.`,
+        ]
+      : []),
+    "Clica em mim e pergunta-me o que quiseres.",
+  ];
 }

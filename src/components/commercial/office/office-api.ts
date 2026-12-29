@@ -3,9 +3,9 @@ import { listMyCalls } from "@/lib/aplicacao/aplicacao.functions";
 import type { VoiceReport } from "./voice";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Look } from "@/lib/commercial/office/look";
-import type { Talk } from "@/lib/commercial/office/claude";
+import type { Talk } from "@/lib/commercial/office/helper";
 import {
-  officeAskClaude,
+  officeAskHelper,
   officeGoal,
   officeIce,
   officeVoiceReport,
@@ -38,7 +38,7 @@ export type OfficeApi = {
   admit: (zone: string, guest: string) => Promise<boolean>;
   setMeet: (zone: string, url: string) => Promise<boolean>;
   iceServers: () => Promise<RTCIceServer[]>;
-  askClaude: (messages: Talk) => Promise<{ text: string } | { error: string }>;
+  askHelper: (messages: Talk) => Promise<{ text: string } | { error: string }>;
   voiceReport?: (r: VoiceReport) => Promise<unknown>;
 };
 
@@ -96,7 +96,7 @@ export function officeApi(client: SupabaseClient): OfficeApi {
     admit: (zone, guest) => yes("office_admit", { _zone: zone, _guest: guest }),
     setMeet: (zone, url) => yes("office_set_meet", { _zone: zone, _url: url }),
     iceServers: async () => (await officeIce()).iceServers,
-    askClaude: (messages) => officeAskClaude({ data: { messages } }),
+    askHelper: (messages) => officeAskHelper({ data: { messages } }),
     voiceReport: (r) => officeVoiceReport({ data: r }),
   };
 }

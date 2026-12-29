@@ -1,17 +1,16 @@
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ASK_MAX,
-  CLAUDE,
-  CLAUDE_STOPS,
-  claudeStop,
+  HELPER,
+  HELPER_STOPS,
+  helperLines,
+  helperStop,
   officeFacts,
   recentTalk,
   talkSchema,
   type Talk,
-} from "./claude";
-import { askClaude } from "./claude.server";
+} from "./helper";
+import { askHelper } from "./helper.server";
 import { SEATS, zoneAt } from "./map";
 import { findPath, walkable } from "./walk";
 import type { RosterRow } from "./roster";
@@ -30,21 +29,21 @@ const row = (id: string, name: string, over = {}) =>
 const goal = { percent: 91, missingPercent: 9, tier: 2, tiers: 3 };
 const base = { me: "a", now, people: [row("a", "Ana Reis")], calls: [] };
 
-describe("Claude do escritório", () => {
+describe("Max do escritório", () => {
   it("senta-se num lugar que existe", () => {
-    expect(SEATS.some((s) => s.x === CLAUDE.seat.x && s.y === CLAUDE.seat.y)).toBe(true);
+    expect(SEATS.some((s) => s.x === HELPER.seat.x && s.y === HELPER.seat.y)).toBe(true);
   });
   it("passeia só por sítios abertos, com caminho entre cada paragem", () => {
     const seen = new Set<unknown>();
-    for (let t = 0; t < CLAUDE_STOPS.length; t++) {
-      const { from, to } = claudeStop((t + CLAUDE_STOPS.length) * 30_000);
+    for (let t = 0; t < HELPER_STOPS.length; t++) {
+      const { from, to } = helperStop((t + HELPER_STOPS.length) * 30_000);
       seen.add(to);
       expect(zoneAt(to.x, to.y).door).toBeUndefined();
       expect(zoneAt(to.x, to.y).voice).not.toBe("silencio");
-      if (to !== CLAUDE.seat) expect(walkable(to.x, to.y)).toBe(true);
+      if (to !== HELPER.seat) expect(walkable(to.x, to.y)).toBe(true);
       expect(findPath(from, to, () => false)).toBeTruthy();
     }
-    expect(seen.size).toBe(CLAUDE_STOPS.length);
+    expect(seen.size).toBe(HELPER_STOPS.length);
   });
   it("só recebe euros quando quem pergunta os pode ver", () => {
     const team = officeFacts({ ...base, goal: { ...goal, money: null } as never });
@@ -88,56 +87,55 @@ describe("Claude do escritório", () => {
   });
 });
 
-describe("pedido ao Claude", () => {
-  let server: Server,
-    status = 200,
-    reply: object = {},
-    sent: { headers: Record<string, unknown>; body: Record<string, unknown> } | null = null;
-  beforeAll(async () => {
-    server = createServer((req, res) => {
-      let raw = "";
-      req.on("data", (c) => (raw += c));
-      req.on("end", () => {
-        sent = { headers: req.headers, body: JSON.parse(raw) };
-        res.writeHead(status, { "content-type": "application/json", "x-should-retry": "false" });
-        res.end(JSON.stringify(reply));
-      });
-    });
-    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
-    vi.stubEnv("ANTHROPIC_BASE_URL", `http://127.0.0.1:${(server.address() as AddressInfo).port}`);
-    vi.spyOn(console, "error").mockImplementation(() => {});
+describe("o que o assistente diz a passear", () => {
+  it("fala da meta e das calls sem euros, e da próxima call só a quem a tem", () => {
+    const people = [
+      { name: "Ana Reis", calls: 4, closes: 0 },
+      { name: "Caio", calls: 1, closes: 1 },
+    ];
+    const lines = helperLines({ goal, people });
+    expect(lines).toContain("Estamos a 91% da 2.ª meta. Faltam 9%.");
+    expect(lines).toContain("Hoje já marcámos 5 calls.");
+    expect(lines).toContain("Hoje já temos 1 fecho.");
+    expect(lines).toContain("Ana lidera hoje, com 4 calls marcadas.");
+    expect(lines.join()).not.toMatch(/€|próxima call/);
+    expect(helperLines({ goal: null, people: [], nextCall: now }).join()).toContain("próxima call");
   });
-  afterAll(() => {
+});
+
+describe("pedido à IA", () => {
+  const ask = () =>
+    askHelper([{ role: "user", text: "Olá" }], "<dados_do_escritorio></dados_do_escritorio>");
+  let status = 200,
+    content = "",
+    sent: { url: string; body: { messages: unknown[] } } | null = null;
+  beforeEach(() => {
+    vi.stubEnv("OPENAI_API_KEY", "chave-de-teste");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      sent = { url: String(url), body: JSON.parse(String(init.body)) };
+      return status === 200
+        ? Response.json({
+            choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
+          })
+        : Response.json({ error: { message: "segredo" } }, { status });
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
-    server.close();
   });
-  beforeEach(() => vi.stubEnv("ANTHROPIC_API_KEY", "chave-de-teste"));
-  const ask = () =>
-    askClaude([{ role: "user", text: "Olá" }], "<dados_do_escritorio></dados_do_escritorio>");
-
-  it("junta os dados só à última mensagem e devolve o texto", async () => {
-    status = 200;
-    reply = {
-      type: "message",
-      role: "assistant",
-      stop_reason: "end_turn",
-      content: [{ type: "text", text: " Olá, Ana. " }],
-    };
+  it("vai à OpenAI, com os dados só na última mensagem", async () => {
+    content = " Olá, Ana. ";
     expect(await ask()).toBe("Olá, Ana.");
-    expect(sent?.body.model).toBe("claude-opus-5-6");
-    expect(JSON.stringify(sent?.body.messages)).toContain("dados_do_escritorio");
+    expect(sent?.url).toBe("https://api.openai.com/v1/chat/completions");
+    expect(JSON.stringify(sent?.body.messages.at(-1))).toContain("dados_do_escritorio");
   });
   it("explica o que falhou sem mostrar detalhes", async () => {
-    status = 200;
-    reply = { type: "message", role: "assistant", stop_reason: "refusal", content: [] };
-    await expect(ask()).rejects.toThrow("Não consigo ajudar com isso");
-    reply = { type: "error", error: { type: "x", message: "segredo" } };
-    status = 401;
-    await expect(ask()).rejects.toThrow("não foi aceite");
     status = 400;
-    await expect(ask()).rejects.toThrow("não conseguiu responder");
-    vi.stubEnv("ANTHROPIC_API_KEY", "");
-    await expect(ask()).rejects.toThrow("ainda não está ligado");
+    await expect(ask()).rejects.toThrow("O Max não conseguiu responder agora");
+    vi.stubEnv("OPENAI_API_KEY", "");
+    await expect(ask()).rejects.toThrow("não está ligado");
   });
 });

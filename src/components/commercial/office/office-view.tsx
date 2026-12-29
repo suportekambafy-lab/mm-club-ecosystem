@@ -24,12 +24,12 @@ import {
   VideoOff,
   X,
 } from "lucide-react";
-import { CLAUDE } from "@/lib/commercial/office/claude";
+import { HELPER } from "@/lib/commercial/office/helper";
 import type { Look } from "@/lib/commercial/office/look";
 import { ZONES } from "@/lib/commercial/office/map";
 import { canTalk, type GoalView, STATUS_INFO } from "@/lib/commercial/office/rules";
 import type { Score } from "@/lib/commercial/office/roster";
-import { type AskClaude, ClaudeChat } from "./claude-chat";
+import { type AskHelper, HelperChat } from "./helper-chat";
 import type { Person } from "./engine";
 import {
   Chat,
@@ -95,8 +95,8 @@ export type OfficeModel = {
   calls: NextCall[] | null;
   ask: Ask | null;
   sale: { cents?: number; text: string } | null;
-  /** Conversa com o Claude; sem isto (na demonstração) ele não está no escritório. */
-  askClaude?: AskClaude;
+  /** Conversa com o Max; sem isto (na demonstração) ele não está no escritório. */
+  askHelper?: AskHelper;
   toggleLock: () => void;
   /** Google Meet de cada sala, para quem preferir falar por lá ou trazer alguém de fora. */
   meets: Record<string, string>;
@@ -167,8 +167,8 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
   };
   const place = inCall ? zone?.id : undefined;
   useEffect(() => setHideCall(false), [place]);
-  const talking = Boolean(m.askClaude) && selected === CLAUDE.id;
-  useEffect(() => e?.holdClaude(talking), [e, talking]);
+  const talking = Boolean(m.askHelper) && selected === HELPER.id;
+  useEffect(() => e?.holdHelper(talking), [e, talking]);
   const person = selected ? e?.people.get(selected) : undefined;
 
   return (
@@ -191,7 +191,7 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
                 <strong>Escritório MM Club</strong>
                 <span>
                   {m.note ??
-                    `${people.filter((p) => p.id !== CLAUDE.id).length} online · ${zone.name}`}
+                    `${people.filter((p) => p.id !== HELPER.id).length} online · ${zone.name}`}
                 </span>
               </div>
               {m.exit}
@@ -341,14 +341,14 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
                   <kbd>E</kbd>
                 </button>
               )}
-              {m.askClaude && !talking && e!.atClaude && (
+              {m.askHelper && !talking && e!.atHelper && (
                 <button
                   type="button"
                   className="of-ring of-talk"
-                  onClick={() => setSelected(CLAUDE.id)}
+                  onClick={() => setSelected(HELPER.id)}
                 >
                   <MessageCircle />
-                  Falar com o Claude
+                  Falar com o Max
                 </button>
               )}
             </div>
@@ -369,12 +369,12 @@ export function OfficeView({ stage, model: m }: { stage: Stage; model: OfficeMod
                 onClose={() => (big ? toggleBig() : setHideCall(true))}
               />
             )}
-            {m.askClaude && (
-              <ClaudeChat
+            {m.askHelper && (
+              <HelperChat
                 open={talking}
                 me={me}
-                ask={m.askClaude}
-                onAnswer={() => e!.speak(CLAUDE.id, 2500)}
+                ask={m.askHelper}
+                onAnswer={() => e!.speak(HELPER.id, 2500)}
                 onClose={() => setSelected(null)}
               />
             )}

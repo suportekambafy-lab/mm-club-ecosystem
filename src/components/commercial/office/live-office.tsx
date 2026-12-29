@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { lastActivity, SALE_EVENT, type SaleDetail } from "@/lib/commercial/office/activity";
 import type { Look } from "@/lib/commercial/office/look";
-import { CLAUDE, claudeStop } from "@/lib/commercial/office/claude";
+import { HELPER, helperLines, helperStop } from "@/lib/commercial/office/helper";
 import { SEATS, ZONES, zoneAt } from "@/lib/commercial/office/map";
 import type { OfficeEvent, OfficePayload, OfficeState } from "@/lib/commercial/office/protocol";
 import { callReminderStage } from "@/lib/aplicacao/call-rules";
@@ -191,10 +191,10 @@ function Office({
       const at = startingPoint(mine, (p) => e.locked.has(zoneAt(p.x, p.y).id));
       e.add({ ...makePerson(me.id, mine), ...at, dir: "up" });
       // Se ele estiver a meio do caminho, começa onde vinha; senão já lá está.
-      const stop = claudeStop(Date.now()),
+      const stop = helperStop(Date.now()),
         spot = stop.walking ? stop.from : stop.to,
         seat = SEATS.find((s) => s.x === spot.x && s.y === spot.y) ?? null;
-      const { id, name, title, look } = CLAUDE;
+      const { id, name, title, look } = HELPER;
       e.add({ ...makePerson(id, undefined), name, title, look, ...spot, seat });
     },
     onMove: (move) => {
@@ -321,7 +321,7 @@ function Office({
         e.follow(id, s.at);
     }
     for (const id of e.people.keys())
-      if (id !== me.id && id !== CLAUDE.id && !all.has(id) && !gone.current.has(id))
+      if (id !== me.id && id !== HELPER.id && !all.has(id) && !gone.current.has(id))
         gone.current.set(
           id,
           setTimeout(() => {
@@ -614,6 +614,23 @@ function Office({
         if (e.people.has(id)) Object.assign(e.people.get(id)!, { today: todayCounts(r) });
   }, [rows, engineRef]);
 
+  // O assistente vai dizendo os números do dia; a próxima call só aparece a quem a tem.
+  useEffect(() => {
+    const e = engineRef.current;
+    if (!e) return;
+    e.helperSays = (turn) => {
+      const next = calls.data
+          ?.map((c) => new Date(c.call_scheduled_at))
+          .find((d) => d.getTime() > Date.now()),
+        lines = helperLines({
+          goal: view,
+          people: [...rows.values()],
+          nextCall: next?.toDateString() === new Date().toDateString() ? next : undefined,
+        });
+      return lines[turn % lines.length];
+    };
+  }, [view, rows, calls.data, ready, engineRef]);
+
   /* ---------- o que eu faço ---------- */
   const set = (patch: Partial<Person>) => {
     const e = engineRef.current;
@@ -802,7 +819,7 @@ function Office({
           : null,
         ask,
         sale,
-        askClaude: api.askClaude,
+        askHelper: api.askHelper,
         toggleLock,
         meets: roster.meets ?? {},
         saveMeet: async (zone, url) => {

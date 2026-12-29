@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { monthlyGoalEurCents, monthlyWindow } from "../goal-rules";
-import { officeFacts, recentTalk, talkSchema } from "./claude";
+import { officeFacts, recentTalk, talkSchema } from "./helper";
 import type { RosterRow } from "./roster";
 import { goalView, type GoalView } from "./rules";
 
@@ -133,15 +133,15 @@ function tooMany(userId: string, now = Date.now()) {
   asks.set(userId, [...recent, now]);
   return false;
 }
-/** Conversa com o Claude do escritório. Vê o mesmo que quem pergunta vê, e nada fica guardado. */
-export const officeAskClaude = createServerFn({ method: "POST" })
+/** Conversa com o Max do escritório. Vê o mesmo que quem pergunta vê, e nada fica guardado. */
+export const officeAskHelper = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => talkSchema.parse(d))
   .handler(async ({ context, data }): Promise<{ text: string } | { error: string }> => {
     const ctx = context as unknown as Ctx;
     // As funções da base respondem com a conta de quem pergunta: quem não é da equipa não passa daqui.
     const { data: roster, error } = await ctx.supabase.rpc("office_roster");
-    if (error || !roster) throw new Error("Só a equipa fala com o Claude do escritório.");
+    if (error || !roster) throw new Error("Só a equipa fala com o Max do escritório.");
     if (tooMany(ctx.userId))
       return { error: "Fizeste muitas perguntas seguidas. Volta daqui a uns minutos." };
     const now = new Date();
@@ -156,7 +156,7 @@ export const officeAskClaude = createServerFn({ method: "POST" })
         .order("call_scheduled_at", { ascending: true })
         .limit(15),
     ]);
-    const { askClaude, ClaudeError } = await import("./claude.server");
+    const { askHelper, HelperError } = await import("./helper.server");
     const facts = officeFacts({
       me: ctx.userId,
       now,
@@ -165,9 +165,9 @@ export const officeAskClaude = createServerFn({ method: "POST" })
       calls: calls.error ? null : calls.data,
     });
     try {
-      return { text: await askClaude(recentTalk(data.messages), facts) };
+      return { text: await askHelper(recentTalk(data.messages), facts) };
     } catch (e) {
-      if (e instanceof ClaudeError) return { error: e.message };
+      if (e instanceof HelperError) return { error: e.message };
       throw e;
     }
   });

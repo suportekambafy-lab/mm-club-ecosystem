@@ -55,8 +55,6 @@ const SAFE_BASE_ALLOW = [
   // AI providers: they never message students or move money.
   "api.openai.com",
   "generativelanguage.googleapis.com",
-  // Claude, o colega de IA do escritório: só responde a quem lhe escreve.
-  "api.anthropic.com",
   // fal.ai (Kling video edit, voice changer) and its file CDN.
   "fal.run",
   "fal.media",

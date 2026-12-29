@@ -1,6 +1,6 @@
 import mmIconGold from "@/assets/mm-icon-gold.png";
 import { STRIKE_GAP } from "./bell";
-import { CLAUDE, claudeStop } from "@/lib/commercial/office/claude";
+import { HELPER, helperStop } from "@/lib/commercial/office/helper";
 import type { Look } from "@/lib/commercial/office/look";
 import {
   BELL,
@@ -304,7 +304,7 @@ export class OfficeEngine {
   hearing(): { person: Person; volume: number }[] {
     if (!canTalk(this.me.status)) return [];
     return [...this.people.values()]
-      .filter((p) => p.id !== this.meId && p.id !== CLAUDE.id && canTalk(p.status))
+      .filter((p) => p.id !== this.meId && p.id !== HELPER.id && canTalk(p.status))
       .map((person) => ({ person, volume: hearingVolume(this.me, person) }))
       .filter((h) => h.volume > 0.02)
       .sort((a, b) => b.volume - a.volume);
@@ -382,38 +382,46 @@ export class OfficeEngine {
   ringBell(strikes: number) {
     this.bell = { at: performance.now(), strikes };
   }
-  /** O Claude está parado perto de mim, à espera de conversa. */
-  get atClaude() {
-    const c = this.people.get(CLAUDE.id);
+  /** O Max está parado perto de mim, à espera de conversa. */
+  get atHelper() {
+    const c = this.people.get(HELPER.id);
     return Boolean(
       c &&
       !this.isMoving(c.id) &&
-      Math.hypot(c.x - this.me.x, c.y - this.me.y) <= CLAUDE.reach &&
+      Math.hypot(c.x - this.me.x, c.y - this.me.y) <= HELPER.reach &&
       zoneAt(c.x, c.y).id === zoneAt(this.me.x, this.me.y).id,
     );
   }
-  /** Enquanto falo com ele, o Claude fica parado virado para mim. */
-  holdClaude(on: boolean) {
-    this.claudeHeld = on;
-    const m = this.motion.get(CLAUDE.id);
+  /** Enquanto falo com ele, o Max fica parado virado para mim. */
+  holdHelper(on: boolean) {
+    this.helperHeld = on;
+    const m = this.motion.get(HELPER.id);
     if (!on || !m) return;
     m.path = [];
     m.sitAt = null;
-    this.claudeTurn = -1;
-    this.face(CLAUDE.id, this.meId);
+    this.helperTurn = -1;
+    this.face(HELPER.id, this.meId);
   }
-  private claudeHeld = false;
-  private claudeTurn = -1;
+  /** O que o assistente diz ao chegar a cada sítio. */
+  helperSays: ((turn: number) => string | undefined) | null = null;
+  private helperSaid = -1;
+  private helperHeld = false;
+  private helperTurn = -1;
   private roam() {
-    const c = this.people.get(CLAUDE.id);
-    if (!c || this.claudeHeld) return;
-    const { turn, to } = claudeStop(Date.now());
-    if (turn !== this.claudeTurn) {
-      this.claudeTurn = turn;
+    const c = this.people.get(HELPER.id);
+    if (!c || this.helperHeld) return;
+    const { turn, to } = helperStop(Date.now());
+    if (turn !== this.helperTurn) {
+      this.helperTurn = turn;
       if (Math.hypot(c.x - to.x, c.y - to.y) > 0.3)
-        this.walkTo(c.id, to, { sit: to === CLAUDE.seat });
+        this.walkTo(c.id, to, { sit: to === HELPER.seat });
     } else if (!c.seat && !this.isMoving(c.id) && !this.motion.get(c.id)!.path.length)
       c.dir = "down";
+    if (turn !== this.helperSaid && !this.isMoving(c.id) && !this.motion.get(c.id)!.path.length) {
+      this.helperSaid = turn;
+      const line = this.helperSays?.(turn);
+      if (line) this.say(c.id, line, 9000);
+    }
   }
   get atBell() {
     return nearBell(this.me);
@@ -615,7 +623,7 @@ export class OfficeEngine {
           .map((p) => p.id)
           .join() +
         (this.atBell ? "b" : "") +
-        (this.atClaude ? "c" : "");
+        (this.atHelper ? "c" : "");
       if (sig !== this.signature) {
         this.signature = sig;
         this.ev.onChange();
@@ -662,7 +670,7 @@ export class OfficeEngine {
         let left =
           SPEED *
           dt *
-          (p.id === CLAUDE.id ? 0.65 : this.ev.onMove || p.id === this.meId ? 1.1 : 0.8);
+          (p.id === HELPER.id ? 0.65 : this.ev.onMove || p.id === this.meId ? 1.1 : 0.8);
         while (left > 0 && m.path.length) {
           const t = m.path[0],
             d = Math.hypot(t.x - p.x, t.y - p.y);
@@ -943,7 +951,7 @@ export class OfficeEngine {
         top = y0 - (p.seat ? 23 : 25) * this.zoom;
       const label = p.id === this.meId ? `${p.name.split(" ")[0]} (tu)` : p.name.split(" ")[0],
         tw = g.measureText(label).width,
-        ai = p.id === CLAUDE.id,
+        ai = p.id === HELPER.id,
         muted = !p.mic && !ai,
         w = tw + 27 + (muted ? 15 : 0);
       let y = top - 13;
@@ -967,7 +975,7 @@ export class OfficeEngine {
         y - 11,
         w,
         22,
-        p.id === this.meId ? "#b9915b" : ai ? "#a94f30" : "rgba(17,26,38,.88)",
+        p.id === this.meId ? "#b9915b" : ai ? "#8a6a34" : "rgba(17,26,38,.88)",
       );
       g.fillStyle = STATUS_INFO[p.status].color;
       g.beginPath();

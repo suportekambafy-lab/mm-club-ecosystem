@@ -1,19 +1,19 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Check, Copy, Send, X } from "lucide-react";
-import { ASK_MAX, CLAUDE, type Talk } from "@/lib/commercial/office/claude";
+import { ASK_MAX, HELPER, type Talk } from "@/lib/commercial/office/helper";
 import type { Person } from "./engine";
 import { first } from "./panels";
 import { PersonPhoto } from "./portrait";
 
-export type AskClaude = (messages: Talk) => Promise<{ text: string } | { error: string }>;
+export type AskHelper = (messages: Talk) => Promise<{ text: string } | { error: string }>;
 const IDEAS = [
   "Como está a correr o dia da equipa?",
   "Prepara-me para a próxima call",
   'Responde à objeção "está caro"',
 ];
 
-/** Conversa privada com o Claude. Continua aqui enquanto o escritório estiver aberto; não fica guardada. */
-export function ClaudeChat({
+/** Conversa privada com o Max. Continua aqui enquanto o escritório estiver aberto; não fica guardada. */
+export function HelperChat({
   open,
   me,
   ask,
@@ -22,7 +22,7 @@ export function ClaudeChat({
 }: {
   open: boolean;
   me: Person;
-  ask: AskClaude;
+  ask: AskHelper;
   onAnswer: () => void;
   onClose: () => void;
 }) {
@@ -48,7 +48,7 @@ export function ClaudeChat({
     setError("");
     setBusy(true);
     const r = await ask(next.slice(-40)).catch(() => ({
-      error: "O Claude não conseguiu responder agora. Tenta outra vez.",
+      error: "O Max não conseguiu responder agora. Tenta outra vez.",
     }));
     setBusy(false);
     if ("text" in r) {
@@ -70,11 +70,11 @@ export function ClaudeChat({
     }
   };
   return (
-    <aside className="of-claude of-card" aria-label="Conversa com o Claude">
+    <aside className="of-helper of-card" aria-label="Conversa com o Max">
       <header>
-        <PersonPhoto p={CLAUDE} />
+        <PersonPhoto p={HELPER} />
         <div>
-          <strong>Claude</strong>
+          <strong>Max</strong>
           <span>Colega de IA, só tu vês esta conversa</span>
         </div>
         <button type="button" className="of-icon" aria-label="Fechar conversa" onClick={onClose}>
@@ -103,7 +103,7 @@ export function ClaudeChat({
             </div>
           </div>
         ))}
-        {busy && <p className="of-thinking">O Claude está a escrever…</p>}
+        {busy && <p className="of-thinking">O Max está a escrever…</p>}
         {error && (
           <p className="of-error" role="alert">
             {error}
@@ -119,14 +119,14 @@ export function ClaudeChat({
       >
         <textarea
           ref={input}
-          id="of-claude-text"
+          id="of-helper-text"
           rows={2}
           value={text}
           maxLength={ASK_MAX}
           onChange={(ev) => setText(ev.target.value)}
           onKeyDown={keys}
-          placeholder="Escreve ao Claude"
-          aria-label="Mensagem para o Claude"
+          placeholder="Escreve ao Max"
+          aria-label="Mensagem para o Max"
         />
         <button
           type="submit"
@@ -137,7 +137,7 @@ export function ClaudeChat({
           <Send />
         </button>
       </form>
-      <small>O Claude é uma IA e pode enganar-se. Confirma os números importantes.</small>
+      <small>O Max é uma IA e pode enganar-se. Confirma os números importantes.</small>
     </aside>
   );
 }
