@@ -25,7 +25,7 @@
     "@hookform/resolvers": "^5.2.2",
     "@livekit/components-react": "^2.9.23",
     "@livekit/components-styles": "^1.2.0",
-    "@lovable.dev/email-js": "0.1.0",
+    "@lovable.dev/email-js": "0.20.0",
     "@lovable.dev/webhooks-js": "^0.0.1",
     "@paddle/paddle-js": "^1.6.4",
     "@paddle/paddle-node-sdk": "^3.8.0",
