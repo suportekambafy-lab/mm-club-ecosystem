@@ -415,6 +415,26 @@ export const createManualMmpaySubscription = createServerFn({ method: "POST" })
     return { ok: true, ...result };
   });
 
+/** Divide o que falta pagar em mais ou menos prestações. Fica registado o plano anterior. */
+export const changeMmpaySubscriptionPlan = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({
+      id: z.string().uuid(), installments: z.number().int().min(1).max(36), firstDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      expected: z.object({ chargesCount: z.number().int().min(0), leftCents: z.number().int() }),
+    }).parse(input),
+  )
+  .handler(async ({ context, data }) => {
+    await requireCommercial(context);
+    const { changeSubscriptionPlan } = await import("@/lib/billing/mmpay-subscriptions.server");
+    const { before, after, ...result } = await changeSubscriptionPlan(data);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("admin_action_log").insert({
+      actor_id: context.userId, action: "mmpay.change_subscription_plan", entity_type: "mmpay_subscription", entity_id: data.id, before, after,
+    } as never);
+    return result;
+  });
+
 export const cancelMmpaySubscription = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>

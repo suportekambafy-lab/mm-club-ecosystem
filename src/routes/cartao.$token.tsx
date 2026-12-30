@@ -4,6 +4,7 @@ import { CheckCircle2, Clock, Lock } from "lucide-react";
 import type { ReactNode } from "react";
 import { MMLogo } from "@/components/mm/logo";
 import { formatMoney } from "@/lib/billing/types";
+import { installmentsLabel } from "@/lib/mmpay/subscription-rules";
 import { getMmpayCardLink, startMmpayCardUpdate } from "@/lib/mmpay.functions";
 
 export const Route = createFileRoute("/cartao/$token")({
@@ -53,6 +54,7 @@ function CardForm({ token }: { token: string }) {
   if (link.isError) return <Notice title="Não foi possível abrir">Verifica a tua ligação e atualiza a página.</Notice>;
   if (!d) return <Notice title="Link indisponível">Este link já não é válido ou a assinatura já não tem prestações por pagar. Fala com a equipa MM Club para receberes um novo.</Notice>;
   const amount = formatMoney(d.amountCents, d.currency);
+  const later = d.later.length ? ` Depois ${d.later.length === 1 ? "falta" : "faltam"} ${installmentsLabel(d.later, (c) => formatMoney(c, d.currency))}, neste cartão.` : "";
   const busy = start.isPending || start.isSuccess;
   return (
     <Shell>
@@ -64,8 +66,8 @@ function CardForm({ token }: { token: string }) {
         <p className="mt-1 font-display text-4xl leading-none tracking-tight text-foreground">{d.mode === "pay" ? amount : formatMoney(0, d.currency)}</p>
         <p className="mt-3 text-sm text-foreground">
           {d.mode === "pay"
-            ? `É a prestação ${d.cycle}${d.totalCycles ? ` de ${d.totalCycles}` : ""}, que está por pagar. As seguintes são cobradas neste cartão.`
-            : `O cartão novo é só verificado.${d.nextChargeAt ? ` A próxima prestação, de ${amount}, é cobrada nele a ${day(d.nextChargeAt)}.` : ""}`}
+            ? `É a prestação ${d.cycle}${d.totalCycles ? ` de ${d.totalCycles}` : ""}, que está por pagar.${d.totalCycles ? later : " As seguintes são cobradas neste cartão."}`
+            : `O cartão novo é só verificado.${d.nextChargeAt ? ` A próxima prestação, de ${amount}, é cobrada nele a ${day(d.nextChargeAt)}.${later}` : ""}`}
         </p>
       </div>
       {start.isError ? <p role="alert" className="mt-4 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{(start.error as Error).message}</p> : null}

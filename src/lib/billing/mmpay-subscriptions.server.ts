@@ -13,6 +13,7 @@ import {
   installmentAmounts,
   isManualSubscription,
   manualSubscriptionPlan,
+  replanInstallments,
   MANUAL_SUBSCRIPTION_PREFIX,
   type BillingInterval,
 } from "@/lib/mmpay/subscription-rules";
@@ -194,7 +195,7 @@ export async function runDueSubscriptionCharges(limit = 20) {
 export async function listSubscriptions() {
   const { data, error } = await supabaseAdmin
     .from("mmpay_subscriptions")
-    .select("id,product_title,customer_email,customer_name,customer_phone,amount_cents,currency,billing_interval,billing_interval_count,total_cycles,total_amount_cents,charges_count,status,started_at,next_charge_at,last_charge_at,completed_at,cancelled_at,cancel_reason,viva_initial_order_code")
+    .select("id,product_title,customer_email,customer_name,customer_phone,amount_cents,currency,billing_interval,billing_interval_count,total_cycles,total_amount_cents,installment_schedule_cents,charges_count,status,started_at,next_charge_at,last_charge_at,completed_at,cancelled_at,cancel_reason,viva_initial_order_code")
     .order("created_at", { ascending: false })
     .limit(300);
   if (error) throw new Error(error.message);
@@ -206,7 +207,7 @@ export async function listSubscriptions() {
     if (paidErr) throw new Error(paidErr.message);
     for (const c of paid ?? []) paidBySub.set(c.subscription_id, (paidBySub.get(c.subscription_id) ?? 0) + c.amount_cents);
   }
-  return (data ?? []).map(({ viva_initial_order_code, ...s }) => {
+  return (data ?? []).map(({ viva_initial_order_code, installment_schedule_cents, ...s }) => {
     const manual = isManualSubscription(viva_initial_order_code);
     const paid_cents = paidBySub.get(s.id) ?? 0;
     // Só se sabe o que falta nos planos com fim definido e ainda em curso.
@@ -216,7 +217,10 @@ export async function listSubscriptions() {
     const overdueSince = manual && s.status === "past_due" && !s.next_charge_at && s.started_at
       ? cycleDueDate(new Date(s.started_at), s.billing_interval as BillingInterval, s.billing_interval_count, s.charges_count + 1).toISOString()
       : null;
-    return { ...s, manual, paid_cents, total_cents, left_cents, next_charge_at: s.next_charge_at ?? overdueSince };
+    // Planos com prestações diferentes entre si (1.ª à parte ou plano alterado a meio): o valor da próxima.
+    const uneven_next_cents = installment_schedule_cents && total_cents != null && s.total_cycles
+      ? installmentAmounts(total_cents, s.total_cycles, installment_schedule_cents)[s.charges_count] ?? s.amount_cents : null;
+    return { ...s, manual, uneven: Boolean(installment_schedule_cents), uneven_next_cents, paid_cents, total_cents, left_cents, next_charge_at: s.next_charge_at ?? overdueSince };
   });
 }
 
@@ -258,6 +262,59 @@ export async function chargeSubscriptionNow(id: string, overrideCents?: number) 
   const result = await chargeOne(sub, overrideCents, true);
   if (result === "skipped") throw new Error("Esta prestação já foi cobrada ou está em curso.");
   if (result === "failed") throw new Error("O banco recusou a cobrança. Vê o motivo no histórico de cobranças.");
+}
+
+/**
+ * Altera o plano a meio: divide só o que falta pagar em `installments` prestações, a partir de `firstDate`.
+ * O total, o que já foi pago e o cartão ficam iguais; não cobra nada. `expected` é o que a equipa viu no
+ * ecrã: se entretanto entrou um pagamento, não altera.
+ */
+export async function changeSubscriptionPlan(input: { id: string; installments: number; firstDate: string; expected: { chargesCount: number; leftCents: number } }) {
+  const now = new Date();
+  const lisbonToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Lisbon" }).format(now);
+  if (input.firstDate < lisbonToday) throw new Error("A data da próxima prestação não pode ser no passado.");
+  // Hoje = já por pagar, para o link do cartão a cobrar logo.
+  const nextAt = input.firstDate === lisbonToday ? now : new Date(`${input.firstDate}T12:00:00.000Z`);
+  if (Number.isNaN(nextAt.getTime()) || nextAt.getTime() > now.getTime() + 366 * 86_400_000) throw new Error("A data da próxima prestação tem de ser dentro de um ano.");
+
+  const { data, error } = await supabaseAdmin
+    .from("mmpay_subscriptions")
+    .update({ locked_until: new Date(now.getTime() + 5 * 60_000).toISOString() } as never)
+    .eq("id", input.id)
+    .in("status", ["active", "past_due"])
+    .or(`locked_until.is.null,locked_until.lt.${now.toISOString()}`)
+    .select("id,amount_cents,total_cycles,total_amount_cents,installment_schedule_cents,charges_count,status,next_charge_at");
+  if (error) throw new Error(error.message);
+  const sub = data?.[0] as SubRow | undefined;
+  if (!sub) throw new Error("Esta assinatura não está ativa ou o cliente está a pagar neste momento. Tenta daqui a meia hora.");
+  const save = async (patch: Record<string, unknown>) => {
+    const { error: e } = await supabaseAdmin.from("mmpay_subscriptions").update({ ...patch, locked_until: null, updated_at: new Date().toISOString() } as never).eq("id", input.id).in("status", ["active", "past_due"]);
+    if (e) throw new Error("Não foi possível guardar o plano novo.");
+  };
+  try {
+    if (!sub.total_cycles) throw new Error("Esta assinatura não tem fim definido, por isso não há um valor em falta para dividir.");
+    const { data: rows, error: chargesErr } = await supabaseAdmin.from("mmpay_subscription_charges").select("cycle_number,amount_cents,status").eq("subscription_id", input.id).in("status", ["paid", "processing"]).order("cycle_number");
+    if (chargesErr) throw new Error(chargesErr.message);
+    if (rows?.some((r) => r.status === "processing")) throw new Error("Há uma prestação a ser cobrada neste momento. Tenta daqui a uns minutos.");
+    const paid = (rows ?? []).map((r) => r.amount_cents);
+    if (paid.length !== sub.charges_count || (rows ?? []).some((r, i) => r.cycle_number !== i + 1)) throw new Error("O histórico de cobranças não bate certo com as prestações pagas. O plano não foi alterado.");
+    const total = sub.total_amount_cents ?? sub.amount_cents * sub.total_cycles;
+    const left = total - paid.reduce((a, b) => a + b, 0);
+    if (sub.charges_count !== input.expected.chargesCount || left !== input.expected.leftCents) throw new Error("Entrou um pagamento entretanto. Atualiza a página e tenta de novo.");
+    const { schedule, rest } = replanInstallments(total, paid, input.installments);
+    await save({
+      total_amount_cents: total, total_cycles: schedule.length, installment_schedule_cents: schedule, amount_cents: rest[0],
+      status: "active", failed_attempts: 0, next_charge_at: nextAt.toISOString(),
+    });
+    return {
+      rest, nextChargeAt: nextAt.toISOString(),
+      before: { total_cycles: sub.total_cycles, total_amount_cents: sub.total_amount_cents, installment_schedule_cents: sub.installment_schedule_cents, amount_cents: sub.amount_cents, status: sub.status, next_charge_at: sub.next_charge_at },
+      after: { total_cycles: schedule.length, total_amount_cents: total, installment_schedule_cents: schedule, amount_cents: rest[0], next_charge_at: nextAt.toISOString() },
+    };
+  } catch (e) {
+    await save({});
+    throw e;
+  }
 }
 
 /** Cancela: sem cobranças futuras; o histórico financeiro fica intacto. */

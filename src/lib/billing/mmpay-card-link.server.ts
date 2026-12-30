@@ -54,6 +54,12 @@ function dueCents(sub: Sub): number {
   return installmentAmounts(sub.total_amount_cents, sub.total_cycles, sub.installment_schedule_cents)[sub.charges_count] ?? sub.amount_cents;
 }
 
+/** As prestações que ficam por cobrar depois da próxima (vazio se não houver fim definido). */
+function laterCents(sub: Sub): number[] {
+  if (!sub.total_cycles) return [];
+  return installmentAmounts(sub.total_amount_cents ?? sub.amount_cents * sub.total_cycles, sub.total_cycles, sub.installment_schedule_cents).slice(sub.charges_count + 1);
+}
+
 const modeOf = (sub: Sub) => (isManualSubscription(sub.viva_initial_order_code) ? null : cardLinkMode(sub));
 
 /** Para a equipa: cria o link e a mensagem pronta a enviar. */
@@ -80,7 +86,7 @@ export async function getCardLink(token: string) {
   if (!sub || !mode) return { found: false as const };
   return {
     found: true as const, mode, product: sub.product_title, firstName: sub.customer_name?.trim().split(/\s+/)[0] ?? null,
-    cycle: sub.charges_count + 1, totalCycles: sub.total_cycles, amountCents: dueCents(sub), currency: sub.currency, nextChargeAt: sub.next_charge_at,
+    cycle: sub.charges_count + 1, totalCycles: sub.total_cycles, amountCents: dueCents(sub), currency: sub.currency, nextChargeAt: sub.next_charge_at, later: laterCents(sub),
   };
 }
 

@@ -322,8 +322,10 @@ export const updateManualSale = createServerFn({ method: "POST" })
     if (!lead || lead.status !== "fechou") throw new Error("Venda não encontrada.");
     if (lead.sale_payment_id) throw new Error("Esta venda veio de um pagamento MMpay: o valor, a data e o produto são os do pagamento.");
     const plan = installmentPlan(data.amountCents, data.cycles);
-    const { data: sub } = await db.from("mmpay_subscriptions").select("id, total_cycles, amount_cents, charges_count, product_title").eq("viva_initial_order_code", manualLeadCode(lead.id)).maybeSingle();
+    const { data: sub } = await db.from("mmpay_subscriptions").select("id, total_cycles, amount_cents, charges_count, product_title, installment_schedule_cents").eq("viva_initial_order_code", manualLeadCode(lead.id)).maybeSingle();
     const planChanged = (data.cycles > 1) !== Boolean(sub) || Boolean(sub && (sub.total_cycles !== data.cycles || sub.amount_cents !== plan.perCents));
+    // Plano alterado a meio em Recorrentes: guardar aqui voltava a dividi-lo em partes iguais.
+    if (planChanged && sub?.installment_schedule_cents) throw new Error("O plano desta venda foi alterado em Recorrentes. Muda-o lá.");
     if (planChanged && sub && (sub.charges_count ?? 0) > 1) throw new Error("Esta venda já tem prestações seguintes pagas. Para mudar o plano, trata primeiro das prestações em Recorrentes.");
     const email = data.email ?? lead.email ?? null;
     const { error } = await db.from("leads").update({

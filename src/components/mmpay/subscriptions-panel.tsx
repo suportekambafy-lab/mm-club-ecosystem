@@ -2,8 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Copy, CreditCard, MessageCircle, Plus, Repeat, Search } from "lucide-react";
-import { cancelMmpaySubscription, createMmpayCardLink, chargeMmpaySubscriptionNow, createManualMmpaySubscription, deleteMmpaySubscription, listMmpaySubscriptionCharges, listMmpaySubscriptions, markMmpaySubscriptionChargePaid } from "@/lib/mmpay.functions";
-import { daysUntil, dueInLabel, intervalLabel, manualSubscriptionPlan, type BillingInterval } from "@/lib/mmpay/subscription-rules";
+import { cancelMmpaySubscription, changeMmpaySubscriptionPlan, createMmpayCardLink, chargeMmpaySubscriptionNow, createManualMmpaySubscription, deleteMmpaySubscription, listMmpaySubscriptionCharges, listMmpaySubscriptions, markMmpaySubscriptionChargePaid } from "@/lib/mmpay.functions";
+import { daysUntil, dueInLabel, installmentsLabel, intervalLabel, MAX_REPLAN_INSTALLMENTS, replanInstallments, manualSubscriptionPlan, type BillingInterval } from "@/lib/mmpay/subscription-rules";
 import { CARD_LINK_DAYS } from "@/lib/mmpay/card-link";
 import { formatMoney } from "@/lib/billing/types";
 import { Button } from "@/components/ui/button";
@@ -140,6 +140,47 @@ function CardLinkBox({ id, phone }: { id: string; phone: string | null }) {
   );
 }
 
+type PlanSub = { id: string; customer_name: string | null; customer_email: string; currency: string; manual: boolean; charges_count: number; paid_cents: number; total_cents: number | null; left_cents: number | null; next_charge_at: string | null; billing_interval: string; billing_interval_count: number };
+
+/** Divide de novo só o que falta pagar (ex.: pagou 166 € de 997 € e quer o resto em 3x). Usar com key={id}. */
+function ChangePlanBox({ sub, onDone }: { sub: PlanSub; onDone: () => void }) {
+  const today = todayKey();
+  const planned = sub.next_charge_at ? new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Lisbon" }).format(new Date(sub.next_charge_at)) : today;
+  const [count, setCount] = useState("");
+  const [first, setFirst] = useState(planned > today ? planned : today);
+  const left = sub.left_cents ?? 0;
+  const money = (c: number) => formatMoney(c, sub.currency);
+  let rest: number[] | null = null;
+  let problem: string | null = null;
+  if (count) {
+    try { rest = replanInstallments(left, [], Number(count)).rest; } catch (e) { problem = (e as Error).message; }
+    if (!first || first < today) { rest = null; problem = "A data da próxima prestação não pode ser no passado."; }
+  }
+  const day = first ? date(`${first}T12:00:00.000Z`) : "";
+  const save = useMutation({
+    mutationFn: () => changeMmpaySubscriptionPlan({ data: { id: sub.id, installments: Number(count), firstDate: first, expected: { chargesCount: sub.charges_count, leftCents: left } } }),
+    onSuccess: () => { toast.success("Plano alterado."); setCount(""); onDone(); },
+    onError: (e: Error) => { toast.error(e.message); onDone(); },
+  });
+  return (
+    <div className="space-y-2 border-t border-border pt-4">
+      <h3 className="font-semibold">Alterar plano</h3>
+      <p className="text-xs text-muted-foreground">Já pagou {money(sub.paid_cents)} de {money(sub.total_cents ?? 0)}. Escolhe em quantas prestações paga os {money(left)} que faltam. Alterar não cobra nada.</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <label className="space-y-1"><span className="text-xs text-muted-foreground">Dividir o que falta em</span><input className={FIELD} inputMode="numeric" placeholder={`1 a ${MAX_REPLAN_INSTALLMENTS} prestações`} value={count} onChange={(e) => setCount(e.target.value.replace(/\D/g, "").slice(0, 2))} /></label>
+        <label className="space-y-1"><span className="text-xs text-muted-foreground">Data da próxima prestação</span><input className={FIELD} type="date" min={today} value={first} onChange={(e) => setFirst(e.target.value)} /></label>
+      </div>
+      {problem ? <p className="text-xs text-destructive">{problem}</p> : rest ? <p className="rounded-xl bg-muted/60 px-3.5 py-3 text-[13px]">
+        <span className="font-medium">{installmentsLabel(rest, money)}</span>, {intervalLabel(sub.billing_interval as BillingInterval, sub.billing_interval_count)}, a começar {first === today ? "hoje" : `a ${day}`}.
+        {first === today && !sub.manual ? " Para receber já a primeira, cria o link do cartão ou usa \"Cobrar agora\"." : ""}
+      </p> : null}
+      <Button variant="outline" disabled={!rest || save.isPending} onClick={() => {
+        if (rest && window.confirm(`Alterar o plano de ${sub.customer_name ?? sub.customer_email} para ${installmentsLabel(rest, money)}, a começar ${first === today ? "hoje" : `a ${day}`}? Confirma que o cliente concordou.`)) save.mutate();
+      }}><Repeat className="mr-1.5 h-4 w-4" />{save.isPending ? "A guardar…" : "Alterar plano"}</Button>
+    </div>
+  );
+}
+
 /** `canManage` (só o super admin, em Recorrentes) mostra "marcar como paga" e "apagar". `heading` mostra o título "Assinaturas". */
 export function MmpaySubscriptions({ canManage = false, heading = true, readOnly = false }: { canManage?: boolean; heading?: boolean; readOnly?: boolean } = {}) {
   const qc = useQueryClient();
@@ -270,7 +311,7 @@ export function MmpaySubscriptions({ canManage = false, heading = true, readOnly
                   <td className="max-w-[190px] truncate px-4 py-3.5 text-muted-foreground">{s.product_title}{s.manual ? <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">à mão</span> : null}</td>
                   <td className="px-4 py-3.5">
                     <p className="font-bold tabular-nums">{formatMoney(s.total_cents ?? s.amount_cents, s.currency)}</p>
-                    <p className="whitespace-nowrap text-xs text-muted-foreground">{s.total_cycles ? `${s.total_cycles}x de ${formatMoney(s.amount_cents, s.currency)} · ` : ""}{intervalLabel(s.billing_interval as BillingInterval, s.billing_interval_count)}{s.total_cycles ? "" : " · sem fim"}</p>
+                    <p className="whitespace-nowrap text-xs text-muted-foreground">{!s.total_cycles ? "" : s.uneven ? `${s.total_cycles}x${s.left_cents ? `, próxima ${formatMoney(s.uneven_next_cents ?? s.amount_cents, s.currency)}` : ""} · ` : `${s.total_cycles}x de ${formatMoney(s.amount_cents, s.currency)} · `}{intervalLabel(s.billing_interval as BillingInterval, s.billing_interval_count)}{s.total_cycles ? "" : " · sem fim"}</p>
                   </td>
                   <td className="px-4 py-3.5 tabular-nums">{s.charges_count}{s.total_cycles ? ` / ${s.total_cycles}` : ""}</td>
                   <td className="px-4 py-3.5 text-right tabular-nums">{formatMoney(s.paid_cents, s.currency)}</td>
@@ -360,6 +401,7 @@ export function MmpaySubscriptions({ canManage = false, heading = true, readOnly
                 </div>
               ) : null}
               {!readOnly && !open.manual && ["active", "past_due"].includes(open.status) && (!open.total_cycles || open.charges_count < open.total_cycles) ? <CardLinkBox key={open.id} id={open.id} phone={open.customer_phone} /> : null}
+              {!readOnly && ["active", "past_due"].includes(open.status) && open.total_cycles && open.left_cents ? <ChangePlanBox key={`plano-${open.id}`} sub={open} onDone={refresh} /> : null}
               {canManage && ["active", "past_due"].includes(open.status) && (!open.total_cycles || open.charges_count < open.total_cycles) ? (
                 <div className="space-y-2 border-t border-border pt-4">
                   <h3 className="font-semibold">Marcar prestação como paga</h3>

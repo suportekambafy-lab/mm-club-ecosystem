@@ -96,7 +96,8 @@ export async function createVivaCardVerification(input: {
     },
     body: "grant_type=client_credentials",
   });
-  const token = ((await auth.json().catch(() => null)) as { access_token?: string } | null)?.access_token;
+  const grant = (await auth.json().catch(() => null)) as { access_token?: string; scope?: string } | null;
+  const token = grant?.access_token;
   if (!auth.ok || !token) {
     console.error("[viva] token", auth.status);
     throw new Error("A Viva não aceitou o pedido. Tenta novamente mais tarde.");
@@ -115,9 +116,12 @@ export async function createVivaCardVerification(input: {
       customer: { email: input.email, fullName: input.name ?? undefined, phone: input.phone ?? undefined, requestLang: "pt-PT" },
     }),
   });
-  const json = parseVivaJson(await res.text().catch(() => ""));
+  const text = await res.text().catch(() => "");
+  const json = parseVivaJson(text);
   if (!res.ok || !json?.orderCode) {
-    console.error("[viva] card verification", res.status, json?.message ?? json?.detail);
+    // Corpo e permissões (nunca o token), para se perceber o que a Viva recusou.
+    console.error("[viva] card verification", res.status, text.slice(0, 400) || "(sem corpo)", res.headers.get("www-authenticate") ?? "", "scope:", grant?.scope ?? "?");
+    if (res.status === 401 || res.status === 403) throw new Error("A Viva ainda não autoriza a troca sem pagamento. Fala com a equipa MM Club.");
     throw new Error("A Viva não conseguiu abrir a troca de cartão. Tenta novamente mais tarde.");
   }
   const orderCode = String(json.orderCode);

@@ -71,6 +71,27 @@ export function firstThenSplit(totalCents: number, cycles: number, firstCents: n
   return [firstCents, ...splitInstallments(totalCents - firstCents, cycles - 1)];
 }
 
+export const MAX_REPLAN_INSTALLMENTS = 36;
+
+/**
+ * Alterar o plano a meio: o que já foi pago fica como está e só o que falta é dividido de novo.
+ * 997 € com 166 € pagos, o resto em 3x → [166, 277, 277, 277]. O total do plano nunca muda.
+ */
+export function replanInstallments(totalCents: number, paidCents: number[], installments: number): { schedule: number[]; rest: number[] } {
+  const left = totalCents - paidCents.reduce((a, b) => a + b, 0);
+  if (left <= 0) throw new Error("Este plano já não tem nada por pagar.");
+  if (!Number.isInteger(installments) || installments < 1 || installments > MAX_REPLAN_INSTALLMENTS) throw new Error(`O número de prestações tem de ser entre 1 e ${MAX_REPLAN_INSTALLMENTS}.`);
+  const rest = splitInstallments(left, installments);
+  if (rest.some((c) => c < 100)) throw new Error("Cada prestação tem de ser pelo menos 1 €.");
+  return { schedule: [...paidCents, ...rest], rest };
+}
+
+/** "3x de 277,00 €"; quando os cêntimos não dividem certo, diz que é aproximado. */
+export function installmentsLabel(cents: number[], money: (c: number) => string): string {
+  const same = cents.every((c) => c === cents[0]);
+  return cents.length === 1 ? `1x de ${money(cents[0])}` : `${cents.length}x de ${same ? "" : "cerca de "}${money(cents[0])}`;
+}
+
 /** Depois de `chargesDone` cobranças pagas, a assinatura terminou? */
 export function isSubscriptionComplete(chargesDone: number, totalCycles: number | null): boolean {
   return totalCycles != null && chargesDone >= totalCycles;
