@@ -6,6 +6,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { secured } from "@/lib/security/gate";
+import { cardTokenSchema } from "@/lib/mmpay/card-link";
 import {
   confirmKlarnaOrderSchema,
   confirmMmpayPaymentSchema,
@@ -243,6 +244,48 @@ export const resolveVivaReturn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { resolveVivaReturn: resolve } = await import("@/lib/billing/mmpay.server");
     return resolve(data.orderCode);
+  });
+
+/** Equipa: cria o link para o cliente trocar o cartão de uma assinatura. */
+export const createMmpayCardLink = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ context, data }) => {
+    await requireCommercial(context);
+    const { createCardLink } = await import("@/lib/billing/mmpay-card-link.server");
+    const link = await createCardLink(data.id);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("admin_action_log").insert({
+      actor_id: context.userId, action: "mmpay.create_card_link", entity_type: "mmpay_subscription", entity_id: data.id, after: { mode: link.mode },
+    } as never);
+    return link;
+  });
+
+/** Página pública /cartao/:token. */
+export const getMmpayCardLink = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) => z.object({ token: z.string().max(120) }).parse(input))
+  .handler(async ({ data }) => {
+    const { getCardLink } = await import("@/lib/billing/mmpay-card-link.server");
+    return getCardLink(data.token);
+  });
+
+/** O cliente abre a Viva para pôr o cartão novo (visitante, sem conta). */
+export const startMmpayCardUpdate = createServerFn({ method: "POST" })
+  .middleware([
+    ...secured({
+      name: "mmpay.startCardUpdate",
+      write: true,
+      auth: false,
+      emergency: "block",
+      limit: { bucket: "mmpay-card-update", max: 20, windowSeconds: 3600, scope: "ip" },
+    }),
+  ])
+  .inputValidator((input: unknown) =>
+    z.object({ token: cardTokenSchema, mode: z.enum(["pay", "verify"]), amountCents: z.number().int().min(0) }).strict().parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { startCardUpdate } = await import("@/lib/billing/mmpay-card-link.server");
+    return startCardUpdate(data.token, { mode: data.mode, amountCents: data.amountCents });
   });
 
 export const listMmpaySubscriptions = createServerFn({ method: "GET" })

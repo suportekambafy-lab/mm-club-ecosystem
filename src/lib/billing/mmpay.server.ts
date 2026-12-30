@@ -428,7 +428,12 @@ export async function resolveVivaReturn(
       .eq("gateway", "viva")
       .eq("gateway_payment_id", orderCode)
       .maybeSingle();
-    if (!bp) return { code: null };
+    if (!bp) {
+      const { cardOrderSubscription } = await import("./mmpay-card-link.server");
+      if (!(await cardOrderSubscription(orderCode, null))) return { code: null };
+      const done = await settleVivaOrder(orderCode).catch((e) => { console.error("[viva cartão]", e); return { paid: false }; });
+      return { code: null, redirect: `/cartao/${done.paid ? "concluido" : "por-confirmar"}` };
+    }
     const { handleGatewayPayment } = await import("./commands.server");
     await handleGatewayPayment("viva", orderCode).catch((e) => console.error("[viva return]", e));
     return { code: null, redirect: "/ferramentas/studio?topup=success" };
@@ -602,11 +607,24 @@ async function reportMetaPurchase(paymentId: string): Promise<void> {
   }
 }
 
+/** Troca de cartão de uma assinatura (link /cartao): não é uma venda, segue o seu próprio caminho. */
+async function settleIfCardOrder(orderCode: string, status: { reference: string | null; transactionId: string | null; amountCents: number | null }): Promise<boolean> {
+  const { data: sale, error } = await supabaseAdmin.from("mmpay_payments").select("id").eq("stripe_session_id", `vvo_${orderCode}`).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (sale) return false;
+  const { cardOrderSubscription, settleCardOrder } = await import("./mmpay-card-link.server");
+  const subscriptionId = await cardOrderSubscription(orderCode, status.reference);
+  if (!subscriptionId) return false;
+  await settleCardOrder({ subscriptionId, orderCode, transactionId: status.transactionId, amountCents: status.amountCents ?? 0 });
+  return true;
+}
+
 /** Marca uma ordem Viva como paga depois de confirmar na própria Viva. Idempotente. */
 export async function settleVivaOrder(orderCode: string): Promise<{ paid: boolean; paymentId?: string; amountCents?: number }> {
   const { getVivaOrderStatus } = await import("./viva.server");
   const status = await getVivaOrderStatus(orderCode);
   if (!status.paid) return { paid: false };
+  if (await settleIfCardOrder(orderCode, status)) return { paid: true };
   const update: { status: string; payment_method: string | null; paid_at: string; amount_cents?: number } = {
     status: "paid",
     payment_method: status.method,

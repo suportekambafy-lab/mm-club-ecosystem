@@ -75,6 +75,7 @@ import { Route as AdminTranscricoesRouteImport } from './routes/admin.transcrico
 import { Route as ApiChatRouteImport } from './routes/api.chat'
 import { Route as ApiSupportRouteImport } from './routes/api.support'
 import { Route as ApiTranscribeRouteImport } from './routes/api.transcribe'
+import { Route as CartaoTokenRouteImport } from './routes/cartao.$token'
 import { Route as CertificadoCodeRouteImport } from './routes/certificado.$code'
 import { Route as CheckoutIndexRouteImport } from './routes/checkout.index'
 import { Route as CheckoutReturnRouteImport } from './routes/checkout.return'
@@ -547,6 +548,11 @@ const ApiSupportRoute = ApiSupportRouteImport.update({
 const ApiTranscribeRoute = ApiTranscribeRouteImport.update({
   id: '/api/transcribe',
   path: '/api/transcribe',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CartaoTokenRoute = CartaoTokenRouteImport.update({
+  id: '/cartao/$token',
+  path: '/cartao/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CertificadoCodeRoute = CertificadoCodeRouteImport.update({
@@ -1433,6 +1439,7 @@ export interface FileRoutesByFullPath {
   '/api/chat': typeof ApiChatRoute
   '/api/support': typeof ApiSupportRoute
   '/api/transcribe': typeof ApiTranscribeRoute
+  '/cartao/$token': typeof CartaoTokenRoute
   '/certificado/$code': typeof CertificadoCodeRoute
   '/checkout/return': typeof CheckoutReturnRoute
   '/convidado/$liveId': typeof ConvidadoLiveIdRoute
@@ -1635,6 +1642,7 @@ export interface FileRoutesByTo {
   '/api/chat': typeof ApiChatRoute
   '/api/support': typeof ApiSupportRoute
   '/api/transcribe': typeof ApiTranscribeRoute
+  '/cartao/$token': typeof CartaoTokenRoute
   '/certificado/$code': typeof CertificadoCodeRoute
   '/checkout/return': typeof CheckoutReturnRoute
   '/convidado/$liveId': typeof ConvidadoLiveIdRoute
@@ -1846,6 +1854,7 @@ export interface FileRoutesById {
   '/api/chat': typeof ApiChatRoute
   '/api/support': typeof ApiSupportRoute
   '/api/transcribe': typeof ApiTranscribeRoute
+  '/cartao/$token': typeof CartaoTokenRoute
   '/certificado/$code': typeof CertificadoCodeRoute
   '/checkout/return': typeof CheckoutReturnRoute
   '/convidado/$liveId': typeof ConvidadoLiveIdRoute
@@ -2058,6 +2067,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/api/support'
     | '/api/transcribe'
+    | '/cartao/$token'
     | '/certificado/$code'
     | '/checkout/return'
     | '/convidado/$liveId'
@@ -2260,6 +2270,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/api/support'
     | '/api/transcribe'
+    | '/cartao/$token'
     | '/certificado/$code'
     | '/checkout/return'
     | '/convidado/$liveId'
@@ -2470,6 +2481,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/api/support'
     | '/api/transcribe'
+    | '/cartao/$token'
     | '/certificado/$code'
     | '/checkout/return'
     | '/convidado/$liveId'
@@ -2641,6 +2653,7 @@ export interface RootRouteChildren {
   ApiChatRoute: typeof ApiChatRoute
   ApiSupportRoute: typeof ApiSupportRoute
   ApiTranscribeRoute: typeof ApiTranscribeRoute
+  CartaoTokenRoute: typeof CartaoTokenRoute
   CertificadoCodeRoute: typeof CertificadoCodeRoute
   CheckoutReturnRoute: typeof CheckoutReturnRoute
   ConvidadoLiveIdRoute: typeof ConvidadoLiveIdRoute
@@ -3172,6 +3185,13 @@ declare module '@tanstack/react-router' {
       path: '/api/transcribe'
       fullPath: '/api/transcribe'
       preLoaderRoute: typeof ApiTranscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cartao/$token': {
+      id: '/cartao/$token'
+      path: '/cartao/$token'
+      fullPath: '/cartao/$token'
+      preLoaderRoute: typeof CartaoTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/certificado/$code': {
@@ -4586,6 +4606,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiChatRoute: ApiChatRoute,
   ApiSupportRoute: ApiSupportRoute,
   ApiTranscribeRoute: ApiTranscribeRoute,
+  CartaoTokenRoute: CartaoTokenRoute,
   CertificadoCodeRoute: CertificadoCodeRoute,
   CheckoutReturnRoute: CheckoutReturnRoute,
   ConvidadoLiveIdRoute: ConvidadoLiveIdRoute,

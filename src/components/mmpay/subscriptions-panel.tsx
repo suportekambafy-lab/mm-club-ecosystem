@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Plus, Repeat, Search } from "lucide-react";
-import { cancelMmpaySubscription, chargeMmpaySubscriptionNow, createManualMmpaySubscription, deleteMmpaySubscription, listMmpaySubscriptionCharges, listMmpaySubscriptions, markMmpaySubscriptionChargePaid } from "@/lib/mmpay.functions";
+import { Copy, CreditCard, MessageCircle, Plus, Repeat, Search } from "lucide-react";
+import { cancelMmpaySubscription, createMmpayCardLink, chargeMmpaySubscriptionNow, createManualMmpaySubscription, deleteMmpaySubscription, listMmpaySubscriptionCharges, listMmpaySubscriptions, markMmpaySubscriptionChargePaid } from "@/lib/mmpay.functions";
 import { daysUntil, dueInLabel, intervalLabel, manualSubscriptionPlan, type BillingInterval } from "@/lib/mmpay/subscription-rules";
+import { CARD_LINK_DAYS } from "@/lib/mmpay/card-link";
 import { formatMoney } from "@/lib/billing/types";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -110,6 +111,33 @@ export function AddSubscriptionButton() {
       </DialogContent>
     </Dialog>
   </>;
+}
+
+/** Cria o link que o cliente abre para trocar o cartão. Usar com key={id}, para nunca mostrar o link de outro cliente. */
+function CardLinkBox({ id, phone }: { id: string; phone: string | null }) {
+  const link = useMutation({ mutationFn: () => createMmpayCardLink({ data: { id } }), onError: (e: Error) => toast.error(e.message) });
+  const copy = (text: string, done: string) => navigator.clipboard.writeText(text).then(() => toast.success(done), () => toast.error("Não foi possível copiar. Copia o link à mão."));
+  const digits = (phone ?? "").replace(/\D/g, "");
+  return (
+    <div className="space-y-2 border-t border-border pt-4">
+      <h3 className="font-semibold">Trocar o cartão</h3>
+      <p className="text-xs text-muted-foreground">
+        Cria um link para o cliente pôr um cartão novo. Se tiver uma prestação vencida, paga-a ao trocar; senão, não paga nada. O link vale {CARD_LINK_DAYS} dias.
+      </p>
+      {!link.data ? (
+        <Button variant="outline" disabled={link.isPending} onClick={() => link.mutate()}><CreditCard className="mr-1.5 h-4 w-4" />{link.isPending ? "A criar…" : "Criar link do cartão"}</Button>
+      ) : (
+        <div className="space-y-2">
+          <input readOnly aria-label="Link para trocar o cartão" value={link.data.url} onFocus={(e) => e.currentTarget.select()} className={FIELD} />
+          <div className="flex flex-wrap gap-2">
+            <Button asChild><a href={`https://wa.me/${digits}?text=${encodeURIComponent(link.data.message)}`} target="_blank" rel="noreferrer"><MessageCircle className="mr-1.5 h-4 w-4" />Enviar no WhatsApp</a></Button>
+            <Button variant="outline" onClick={() => copy(link.data.url, "Link copiado.")}><Copy className="mr-1.5 h-4 w-4" />Copiar link</Button>
+            <Button variant="outline" onClick={() => copy(link.data.message, "Mensagem copiada.")}>Copiar mensagem</Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** `canManage` (só o super admin, em Recorrentes) mostra "marcar como paga" e "apagar". `heading` mostra o título "Assinaturas". */
@@ -331,6 +359,7 @@ export function MmpaySubscriptions({ canManage = false, heading = true, readOnly
                   </div>
                 </div>
               ) : null}
+              {!readOnly && !open.manual && ["active", "past_due"].includes(open.status) && (!open.total_cycles || open.charges_count < open.total_cycles) ? <CardLinkBox key={open.id} id={open.id} phone={open.customer_phone} /> : null}
               {canManage && ["active", "past_due"].includes(open.status) && (!open.total_cycles || open.charges_count < open.total_cycles) ? (
                 <div className="space-y-2 border-t border-border pt-4">
                   <h3 className="font-semibold">Marcar prestação como paga</h3>

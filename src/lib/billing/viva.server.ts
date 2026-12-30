@@ -71,23 +71,79 @@ export async function createVivaOrder(input: {
   return { orderCode, checkoutUrl: `${WWW}/web/checkout?ref=${orderCode}` };
 }
 
+/** A verificação de cartão (0 €) só existe na API nova da Viva, que usa credenciais próprias. */
+export function vivaCardVerificationReady(): boolean {
+  return Boolean(process.env.VIVA_CLIENT_ID && process.env.VIVA_CLIENT_SECRET);
+}
+
+/**
+ * Ordem de 0 € que só verifica o cartão e autoriza cobranças futuras (Smart Checkout, isCardVerification).
+ * https://developer.viva.com/tutorials/payments/card-verification/
+ */
+export async function createVivaCardVerification(input: {
+  title: string;
+  email: string;
+  name?: string | null;
+  phone?: string | null;
+  reference: string;
+}): Promise<{ orderCode: string; checkoutUrl: string }> {
+  const demo = process.env.VIVA_ENV === "demo" ? "demo-" : "";
+  const auth = await fetch(`https://${demo}accounts.vivapayments.com/connect/token`, {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${btoa(`${env("VIVA_CLIENT_ID")}:${env("VIVA_CLIENT_SECRET")}`)}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: "grant_type=client_credentials",
+  });
+  const token = ((await auth.json().catch(() => null)) as { access_token?: string } | null)?.access_token;
+  if (!auth.ok || !token) {
+    console.error("[viva] token", auth.status);
+    throw new Error("A Viva não aceitou o pedido. Tenta novamente mais tarde.");
+  }
+  const res = await fetch(`https://${demo}api.vivapayments.com/checkout/v2/orders`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      amount: 0,
+      isCardVerification: true,
+      allowRecurring: true,
+      customerTrns: input.title.slice(0, 2048),
+      merchantTrns: input.reference,
+      sourceCode: env("VIVA_SOURCE_CODE"),
+      paymentTimeout: 1800,
+      customer: { email: input.email, fullName: input.name ?? undefined, phone: input.phone ?? undefined, requestLang: "pt-PT" },
+    }),
+  });
+  const json = parseVivaJson(await res.text().catch(() => ""));
+  if (!res.ok || !json?.orderCode) {
+    console.error("[viva] card verification", res.status, json?.message ?? json?.detail);
+    throw new Error("A Viva não conseguiu abrir a troca de cartão. Tenta novamente mais tarde.");
+  }
+  const orderCode = String(json.orderCode);
+  return { orderCode, checkoutUrl: `${WWW}/web/checkout?ref=${orderCode}` };
+}
+
 /** Consulta a ordem diretamente na Viva: nunca confiamos no que chega pelo navegador. */
 export async function getVivaOrderStatus(orderCode: string): Promise<{
   paid: boolean;
   amountCents: number | null;
   method: string | null;
   transactionId: string | null;
+  /** Referência que nós pusemos na ordem (MerchantTrns). */
+  reference: string | null;
 }> {
   const json = await viva("GET", `/api/transactions?ordercode=${encodeURIComponent(orderCode)}`);
   const txs: any[] = json?.Transactions ?? [];
   const ok = txs.find((t) => t?.StatusId === "F");
-  if (!ok) return { paid: false, amountCents: null, method: null, transactionId: null };
+  if (!ok) return { paid: false, amountCents: null, method: null, transactionId: null, reference: null };
   const method = /mbway|mb way/i.test(JSON.stringify(ok.PaymentMethod ?? ok.CardType ?? "")) ? "mb_way" : "card";
   return {
     paid: true,
     amountCents: Math.round(Number(ok.Amount) * 100),
     method,
     transactionId: ok.TransactionId ? String(ok.TransactionId) : null,
+    reference: ok.MerchantTrns ? String(ok.MerchantTrns) : null,
   };
 }
 
