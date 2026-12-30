@@ -342,7 +342,7 @@ export function MmpaySubscriptions({ canManage = false, heading = true, readOnly
       {canManage && all.length > 0 && <p className="max-w-4xl text-xs leading-relaxed text-muted-foreground">"Pagou a 2.ª" marca a prestação seguinte como paga e atualiza tudo: o recebido, o que falta e a comissão do closer e do SDR dessa venda, no mês em que a marcares. As cobradas pelo MMpay no cartão atualizam sozinhas. Carrega numa assinatura para ver as cobranças, corrigir o valor, cancelar ou apagar.</p>}
 
       <Dialog open={Boolean(open)} onOpenChange={(o) => { if (!o) { setOpenId(null); setSellerPick(null); } }}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto overscroll-contain">
           <DialogHeader><DialogTitle>{open?.product_title}</DialogTitle></DialogHeader>
           {open ? (
             <div className="space-y-5 text-sm">
