@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Bot, Check, Truck, Lock, LogOut, Package, ShoppingCart, UserRound } from "lucide-react";
+import { Award, Bot, Check, Truck, Lock, LogOut, Package, ShoppingCart, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
@@ -48,6 +48,9 @@ export function AccountMenu({ avatarSrc, initials, displayName, planLabel, expan
         <DropdownMenuLabel className="truncate">{displayName}</DropdownMenuLabel>
         <DropdownMenuItem asChild onSelect={onPicked}>
           <Link to="/perfil"><UserRound /> A minha conta</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild onSelect={onPicked}>
+          <Link to="/certificados"><Award /> Certificados</Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Os meus clubes</DropdownMenuLabel>
