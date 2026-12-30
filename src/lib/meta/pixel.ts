@@ -7,6 +7,15 @@
 
 export const META_PIXEL_ID = "993683323010678";
 
+/**
+ * Pixels extra que recebem exatamente os mesmos eventos (pedido do victor,
+ * 10/12/2026). Com vários `fbq('init')`, cada `fbq('track')` vai para todos os
+ * pixels; o Meta deduplica por pixel + event_id, por isso nada fica a dobrar.
+ */
+export const META_EXTRA_PIXEL_IDS = ["1052786717867160"];
+
+export const META_ALL_PIXEL_IDS = [META_PIXEL_ID, ...META_EXTRA_PIXEL_IDS];
+
 export type MetaEventName =
   | "PageView"
   | "ViewContent"
@@ -51,7 +60,7 @@ n.queue=[];t=b.createElement(e);t.async=!0;
 t.src=v;s=b.getElementsByTagName(e)[0];
 s.parentNode.insertBefore(t,s)}(window,document,'script',
 'https://connect.facebook.net/en_US/fbevents.js');
-fbq('init', '${META_PIXEL_ID}');
+${META_ALL_PIXEL_IDS.map((id) => `fbq('init', '${id}');`).join("\n")}
 `;
 
 function readCookie(name: string): string | null {
@@ -78,9 +87,12 @@ export async function trackMeta(
   event: MetaEventName,
   data: MetaEventData = {},
   user: MetaUserData = {},
+  options: { eventId?: string } = {},
 ): Promise<void> {
   if (typeof window === "undefined") return;
-  const eventId = newEventId();
+  // Um event_id fixo (ex.: "mmpay_<id do pagamento>") deixa o Meta juntar este
+  // evento com o que o servidor envia quando a venda fica paga.
+  const eventId = options.eventId ?? newEventId();
 
   try {
     window.fbq?.("track", event, data, { eventID: eventId });

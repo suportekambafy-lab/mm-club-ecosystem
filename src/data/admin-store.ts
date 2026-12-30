@@ -5,6 +5,7 @@
 import { courses, coursesById } from "./courses";
 import { experts, expertsById } from "./experts";
 import type { Course, Expert, Lesson, Module } from "./types";
+import { cachedLegacyMedia, replaceLegacyMedia, resolveLegacyMedia } from "@/lib/legacy-media";
 
 const STORAGE_KEY = "mm-club.admin.overrides.v3";
 const REMOTE_ROW_ID = "courses";
@@ -165,9 +166,28 @@ function countLessons(mods: Module[]) {
 const injectedCourseIds = new Set<string>();
 const injectedExpertIds = new Set<string>();
 
+// Troca, nos cursos de base, os links de imagens do Supabase antigo pelos do novo.
+function patchBaseLegacyMedia(map: Record<string, string>) {
+  const swap = (u?: string) => (u && map[u]) || u;
+  for (const c of courses) {
+    if (injectedCourseIds.has(c.id)) continue;
+    c.cover = swap(c.cover) as string;
+    c.logo = swap(c.logo);
+    for (const m of c.modules ?? []) {
+      m.cover = swap(m.cover);
+      for (const l of m.lessons) l.cover = swap(l.cover);
+    }
+    const orig = originalCourses.get(c.id);
+    if (orig) {
+      orig.cover = swap(orig.cover);
+      orig.logo = swap(orig.logo);
+    }
+  }
+}
+
 export function applyOverrides(o: Overrides) {
   snapshot();
-  const clean = normalizeOverrides(o);
+  const clean = normalizeOverrides(replaceLegacyMedia(o, cachedLegacyMedia()));
   currentOverrides = cloneOverrides(clean);
 
   // Rebuild custom courses: drop previously injected ones, then add current.
@@ -326,6 +346,11 @@ export async function refreshAdminOverrides(options: { force?: boolean } = {}) {
       if (error) throw error;
 
       if (data?.data) {
+        // Primeiro prepara os links novos das imagens (no máximo 4 s).
+        await Promise.race([
+          resolveLegacyMedia([data.data, courses]).then(patchBaseLegacyMedia),
+          new Promise((r) => setTimeout(r, 4000)),
+        ]);
         const remote = normalizeOverrides(data.data);
         remoteUpdatedAt = data.updated_at ?? new Date().toISOString();
         saveOverrides(remote);
@@ -352,6 +377,7 @@ export async function refreshAdminOverrides(options: { force?: boolean } = {}) {
 // Apply on load (browser only) — first localStorage (instant), then pull the
 // shared server copy so admin edits show up in production for every visitor.
 if (typeof window !== "undefined") {
+  patchBaseLegacyMedia(cachedLegacyMedia());
   currentOverrides = loadLocalOverrides();
   applyOverrides(currentOverrides);
   void clearLegacyRuntimeCaches();
@@ -418,3 +444,16 @@ export async function pushOverridesToServer(o: Overrides) {
   }
 }
 
+
+/**
+ * Cursos criados no admin só existem depois de os overrides chegarem da base
+ * de dados. Ao abrir um link de curso/aula diretamente (atualizar a página,
+ * link partilhado), o loader corre antes disso: esperamos pelos overrides
+ * antes de concluir que o curso não existe.
+ */
+export async function ensureCourseLoaded(courseId: string) {
+  if (coursesById[courseId] || typeof window === "undefined") return coursesById[courseId];
+  if (remotePromise) await remotePromise;
+  else if (!remoteLoaded) await refreshAdminOverrides();
+  return coursesById[courseId];
+}

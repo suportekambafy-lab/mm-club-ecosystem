@@ -6,8 +6,10 @@ import { useEffect, useState } from "react";
 import { z } from "zod";
 import {
   confirmKlarnaMmpayOrder,
+  reportKlarnaOutcome,
   confirmMmpayPayment,
   getMmpayLink,
+  getVisitorCountry,
   startKlarnaMmpayPayment,
   startMmpayCheckout,
 } from "@/lib/mmpay.functions";
@@ -17,9 +19,11 @@ import { trackMeta } from "@/lib/meta/pixel";
 import { useTrackCheckoutPresence } from "@/lib/mmpay/checkout-live";
 import { MMLogo } from "@/components/mm/logo";
 import { CardBrandsLogo, KlarnaLogo, MbWayLogo } from "@/components/mmpay/payment-logos";
+import { CountryPhoneInput } from "@/components/mmpay/country-phone-input";
+import { buildInternationalPhone, DEFAULT_COUNTRY, findCountry } from "@/lib/mmpay/countries";
 
 export const Route = createFileRoute("/pagar/$code")({
-  validateSearch: z.object({ session_id: z.string().optional() }),
+  validateSearch: z.object({ session_id: z.string().optional(), ref: z.string().regex(/^[A-Za-z0-9]{10}$/).optional().catch(undefined) }),
   head: () => ({
     meta: [
       { title: "Pagamento seguro — MM Club" },
@@ -62,15 +66,21 @@ async function loadKlarnaSdk(): Promise<any> {
 
 function MmpayPage() {
   const { code } = useParams({ from: "/pagar/$code" });
-  const { session_id } = Route.useSearch();
+  const { session_id, ref } = Route.useSearch();
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [country, setCountry] = useState(DEFAULT_COUNTRY);
+  const [countryTouched, setCountryTouched] = useState(false);
+  const fullPhone = buildInternationalPhone(country, phone);
   const [method, setMethod] = useState<PayMethod>("card");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [bumpChosen, setBumpChosen] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(true);
   const [klarna, setKlarna] = useState<{ clientToken: string; sessionRef: string } | null>(null);
   const [klarnaPaid, setKlarnaPaid] = useState(false);
+  const [klarnaPaymentId, setKlarnaPaymentId] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ["mmpay-link", code],
@@ -84,35 +94,69 @@ function MmpayPage() {
   });
 
   const link = data?.found ? data.link : null;
+  const bump = link?.orderBump ?? null;
+  const withExtra = Boolean(bump && bumpChosen);
+  const payCents = (link?.amountCents ?? 0) + (bump && bumpChosen ? bump.amountCents : 0);
+
+  // Abre no país de quem está a ver (pelo IP); se não houver, usa a língua do navegador.
+  const visitorCountry = useQuery({
+    queryKey: ["mmpay-visitor-country"],
+    queryFn: () => getVisitorCountry(),
+    staleTime: Infinity,
+    retry: false,
+  });
+  useEffect(() => {
+    if (countryTouched) return;
+    const fromIp = findCountry(visitorCountry.data?.country)?.code;
+    if (fromIp) return setCountry(fromIp);
+    if (visitorCountry.isFetched) {
+      const region = typeof navigator !== "undefined" ? navigator.language?.split("-")[1] : undefined;
+      const fromBrowser = findCountry(region)?.code;
+      if (fromBrowser) setCountry(fromBrowser);
+    }
+  }, [visitorCountry.data?.country, visitorCountry.isFetched, countryTouched]);
 
   const allowedMethods = (link?.paymentMethods ?? ["card"]) as PayMethod[];
 
   useEffect(() => { if (allowedMethods.length && !allowedMethods.includes(method)) setMethod(allowedMethods[0]); }, [allowedMethods.join(","), method]);
   const metaData = link ? { value: link.amountCents / 100, currency: (link.currency || "eur").toUpperCase(), content_name: link.title, content_ids: [code], content_type: "product" } : null;
   const isPaid = klarnaPaid || Boolean(session_id && confirmQuery.data?.paid);
-  useTrackCheckoutPresence(link && !session_id && !isPaid ? { code, title: link.title, stage: pending || klarna ? "paying" : (email || name || phone) ? "filling" : "viewing", method, amountCents: link.amountCents, currency: link.currency || "eur" } : null);
+  useTrackCheckoutPresence(link && !session_id && !isPaid ? { code, title: link.title, commercial: Boolean(ref), stage: pending || klarna ? "paying" : (email || name || phone) ? "filling" : "viewing", method, amountCents: payCents, currency: link.currency || "eur" } : null);
   useEffect(() => { if (metaData && !session_id) void trackMeta("ViewContent", metaData); }, [link?.title]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!isPaid || !metaData) return;
     const key = `mm.purchase.${session_id ?? code + "-klarna"}`;
     try { if (localStorage.getItem(key)) return; localStorage.setItem(key, "1"); } catch { /* noop */ }
-    void trackMeta("Purchase", metaData, { email: email || null, phone: phone || null });
+    const paymentId = klarnaPaymentId ?? confirmQuery.data?.paymentId ?? null;
+    // Mesmo event_id que o servidor envia para a API de conversões: o Meta conta a compra uma vez.
+    const paidCents = klarnaPaid ? payCents : (confirmQuery.data?.amountCents ?? link?.amountCents ?? 0);
+    void trackMeta("Purchase", { ...metaData, value: paidCents / 100 }, { email: email || null, phone: fullPhone || null }, paymentId ? { eventId: `mmpay_${paymentId}` } : {});
   }, [isPaid, link?.title]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!acceptedTerms) {
+      setError("Para continuar, aceita os termos e o acesso imediato ao conteúdo digital.");
+      return;
+    }
     setPending(true);
     setError(null);
     if (metaData) {
       const [fn, ...rest] = name.trim().split(/\s+/);
-      void trackMeta("InitiateCheckout", metaData, { email: email.trim(), phone: phone.trim(), firstName: fn || null, lastName: rest.pop() ?? null });
+      void trackMeta("InitiateCheckout", { ...metaData, value: payCents / 100 }, { email: email.trim(), phone: fullPhone, firstName: fn || null, lastName: rest.pop() ?? null });
     }
     try {
       if (method === "klarna") {
         const res = await startKlarnaMmpayPayment({
-          data: { code, email: email.trim(), name: name.trim(), phone: phone.trim() },
+          data: { code, email: email.trim(), name: name.trim(), phone: fullPhone, ref, ...(withExtra ? { bump: true } : {}) },
         });
-        const Klarna = await loadKlarnaSdk();
+        let Klarna: any;
+        try {
+          Klarna = await loadKlarnaSdk();
+        } catch (err) {
+          reportKlarna(res.sessionRef, "sdk_error");
+          throw err;
+        }
         Klarna.Payments.init({ client_token: res.clientToken });
         setKlarna(res);
         Klarna.Payments.load(
@@ -120,6 +164,7 @@ function MmpayPage() {
           {},
           (r: { show_form?: boolean }) => {
             if (r && r.show_form === false) {
+              reportKlarna(res.sessionRef, "not_available");
               setError("O Klarna não está disponível para este pagamento. Experimenta cartão ou MB WAY.");
               setPending(false);
               return;
@@ -130,7 +175,7 @@ function MmpayPage() {
         return;
       }
       const res = await startMmpayCheckout({
-        data: { code, email: email.trim(), name: name.trim(), phone: phone.trim(), origin: window.location.origin, method },
+        data: { code, email: email.trim(), name: name.trim(), phone: fullPhone, origin: window.location.origin, method, ref, ...(withExtra ? { bump: true } : {}) },
       });
       window.location.href = res.checkoutUrl;
     } catch (err) {
@@ -139,13 +184,22 @@ function MmpayPage() {
     }
   };
 
+  /** Conta ao servidor o que a Klarna respondeu, para a equipa ver o motivo nas transações. Nunca bloqueia o cliente. */
+  const reportKlarna = (sessionRef: string, outcome: "not_available" | "declined" | "closed" | "invalid_fields" | "sdk_error", fields?: string[]) => {
+    void reportKlarnaOutcome({ data: { code, sessionRef, outcome, ...(fields?.length ? { fields: fields.slice(0, 10) } : {}) } }).catch(() => {});
+  };
+
   const authorizeKlarna = (klarna: { clientToken: string; sessionRef: string }) => {
     const Klarna = (window as any).Klarna;
     Klarna.Payments.authorize(
       { payment_method_category: "pay_later" },
       {},
-      async (res: { approved?: boolean; authorization_token?: string }) => {
+      async (res: { approved?: boolean; show_form?: boolean; authorization_token?: string; error?: { invalid_fields?: string[] } }) => {
         if (!res.approved || !res.authorization_token) {
+          const invalid = res.error?.invalid_fields ?? [];
+          if (invalid.length) reportKlarna(klarna.sessionRef, "invalid_fields", invalid);
+          else if (res.show_form === false) reportKlarna(klarna.sessionRef, "declined");
+          else reportKlarna(klarna.sessionRef, "closed");
           setError("O Klarna não aprovou este pagamento. Experimenta outro método.");
           setPending(false);
           return;
@@ -154,7 +208,7 @@ function MmpayPage() {
           const done = await confirmKlarnaMmpayOrder({
             data: { code, sessionRef: klarna.sessionRef, authorizationToken: res.authorization_token },
           });
-          if (done.paid) setKlarnaPaid(true);
+          if (done.paid) { setKlarnaPaymentId(done.paymentId ?? null); setKlarnaPaid(true); }
           else setError("Não foi possível concluir o pagamento. Fala com a equipa MM Club.");
         } catch (err) {
           setError(err instanceof Error ? err.message : "Não foi possível concluir o pagamento.");
@@ -251,15 +305,22 @@ function MmpayPage() {
                   </p>
                 </div>
               ) : (
-                <div className="mt-4 flex items-baseline gap-2 rounded-2xl bg-background px-4 py-2.5 ring-1 ring-border">
-                  <span className="font-display text-3xl leading-none tracking-tight text-foreground sm:text-4xl">
-                    {formatMoney(link.amountCents, link.currency)}
-                  </span>
-                  <span className="text-sm text-muted-foreground">
-                    {link.billing.type === "subscription"
-                      ? intervalLabel(link.billing.interval, link.billing.intervalCount)
-                      : "pagamento único"}
-                  </span>
+                <div className="mt-4 rounded-2xl bg-background px-4 py-2.5 ring-1 ring-border">
+                  <div className="flex items-baseline gap-2">
+                    <span className="font-display text-3xl leading-none tracking-tight text-foreground sm:text-4xl">
+                      {formatMoney(link.amountCents, link.currency)}
+                    </span>
+                    <span className="text-sm text-muted-foreground">
+                      {link.billing.type === "subscription"
+                        ? intervalLabel(link.billing.interval, link.billing.intervalCount)
+                        : "pagamento único"}
+                    </span>
+                  </div>
+                  {link.billing.type !== "subscription" && (link.paymentMethods ?? []).includes("klarna") ? (
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      ou <span className="font-semibold text-foreground">3x de {formatMoney(Math.ceil(link.amountCents / 3), link.currency)}</span> sem juros
+                    </p>
+                  ) : null}
                 </div>
               )}
 
@@ -295,14 +356,44 @@ function MmpayPage() {
               <label className="mt-3 block text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                 Telemóvel
               </label>
-              <input
-                type="tel"
-                required
+              <CountryPhoneInput
+                country={country}
+                onCountryChange={(c) => {
+                  setCountry(c);
+                  setCountryTouched(true);
+                }}
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+351 912 345 678"
-                className="mt-2 w-full rounded-full border border-border bg-background px-5 py-3 text-sm text-foreground outline-none focus:border-primary"
+                onChange={setPhone}
               />
+
+              {bump ? (
+                <label
+                  className={`mt-4 flex cursor-pointer items-start gap-3 rounded-2xl border-2 border-dashed p-4 transition-colors ${
+                    withExtra ? "border-primary bg-primary/10" : "border-primary/50 bg-background hover:border-primary"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={bumpChosen}
+                    disabled={pending}
+                    onChange={(e) => {
+                      setBumpChosen(e.target.checked);
+                      setKlarna(null);
+                      setError(null);
+                    }}
+                    className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--primary)]"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-start justify-between gap-3 text-sm font-semibold leading-snug text-foreground">
+                      <span className="min-w-0 break-words">Sim, quero juntar: {bump.title}</span>
+                      <span className="shrink-0 tabular-nums">+{formatMoney(bump.amountCents, link.currency)}</span>
+                    </span>
+                    {bump.description ? (
+                      <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">{bump.description}</span>
+                    ) : null}
+                  </span>
+                </label>
+              ) : null}
 
               <p className="mt-4 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                 Método de pagamento
@@ -353,7 +444,7 @@ function MmpayPage() {
                             animate={{ scale: [1, 1.08, 1] }}
                             transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
                           >
-                            3x {formatMoney(Math.ceil(link.amountCents / 3), link.currency)}
+                            3x {formatMoney(Math.ceil(payCents / 3), link.currency)}
                           </motion.span>
                         ) : (
                           <span className="w-full truncate text-center text-[11px] font-semibold leading-tight">
@@ -376,7 +467,7 @@ function MmpayPage() {
                 >
                   {method === "klarna" && link ? (
                     <>
-                      Paga em <span className="font-semibold text-foreground">3x de {formatMoney(Math.ceil(link.amountCents / 3), link.currency)}</span> sem juros com Klarna
+                      Paga em <span className="font-semibold text-foreground">3x de {formatMoney(Math.ceil(payCents / 3), link.currency)}</span> sem juros com Klarna
                     </>
                   ) : (
                     METHOD_OPTIONS.find((o) => o.id === method)?.hint
@@ -384,9 +475,37 @@ function MmpayPage() {
                 </motion.p>
               </AnimatePresence>
 
+              <label className="mt-4 flex cursor-pointer items-start gap-2.5 text-left text-[11px] leading-snug text-muted-foreground">
+                <input
+                  type="checkbox"
+                  required
+                  checked={acceptedTerms}
+                  onChange={(e) => {
+                    setAcceptedTerms(e.target.checked);
+                    if (e.target.checked) setError(null);
+                  }}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--primary)]"
+                />
+                <span>
+                  Li e aceito os{" "}
+                  <Link to="/termos" target="_blank" className="font-medium text-foreground underline">
+                    Termos do Contrato
+                  </Link>
+                  . Peço o acesso imediato ao conteúdo digital e sei que perco o direito de desistência de 14 dias
+                  assim que começar a usar qualquer conteúdo.
+                </span>
+              </label>
+
               {error ? (
                 <p className="mt-4 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
                   {error}
+                </p>
+              ) : null}
+
+              {bump ? (
+                <p aria-live="polite" className="mt-4 flex items-baseline justify-between text-sm text-muted-foreground">
+                  Total a pagar
+                  <span className="text-lg font-semibold tabular-nums text-foreground">{formatMoney(payCents, link.currency)}</span>
                 </p>
               ) : null}
 
@@ -426,9 +545,8 @@ function MmpayPage() {
 
         <footer className="mt-5 text-center text-xs text-muted-foreground sm:mt-6">
           <nav className="flex flex-wrap justify-center gap-x-5 gap-y-2">
-            <Link to="/termos" className="underline hover:text-foreground">Termos</Link>
+            <Link to="/termos" className="underline hover:text-foreground">Termos do Contrato</Link>
             <Link to="/privacidade" className="underline hover:text-foreground">Privacidade</Link>
-            <Link to="/reembolsos" className="underline hover:text-foreground">Reembolsos</Link>
           </nav>
           <p className="mt-3">© {new Date().getFullYear()} MM Club · Kambafy, LLC</p>
         </footer>

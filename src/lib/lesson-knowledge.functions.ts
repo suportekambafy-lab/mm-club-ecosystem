@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { courses as staticCourses } from "@/data/courses";
 
 const EMBEDDING_MODEL = "openai/text-embedding-3-small";
 const TRANSCRIBE_MODEL = "openai/gpt-4o-mini-transcribe";
@@ -728,6 +729,10 @@ async function ingestTranscriptRaw(params: {
  */
 const MAX_PARALLEL_LESSONS = 3;
 
+function staticCourseTitle(courseId: string): string | null {
+  return staticCourses.find((c) => c.id === courseId)?.title ?? null;
+}
+
 export async function runAutoTranscribeTick(): Promise<{
   ok: boolean;
   skipped?: string;
@@ -768,6 +773,7 @@ export async function runAutoTranscribeTick(): Promise<{
     .maybeSingle();
   const overrides = (ov?.data ?? {}) as {
     courses?: Record<string, { title?: string }>;
+    newCourses?: Array<{ id?: string; title?: string }>;
     modulesByCourse?: Record<
       string,
       Array<{ lessons: Array<{ id: string; title?: string; videoUrl?: string }> }>
@@ -785,7 +791,12 @@ export async function runAutoTranscribeTick(): Promise<{
   };
   const candidates: Candidate[] = [];
   for (const [courseId, mods] of Object.entries(modulesByCourse)) {
-    const courseTitle = overrides.courses?.[courseId]?.title ?? null;
+    // O título dos cursos criados no admin vive em newCourses; o dos cursos
+    // base vem do catálogo estático. Sem isto o course_title ficava vazio.
+    const courseTitle =
+      overrides.courses?.[courseId]?.title ??
+      overrides.newCourses?.find((c) => c?.id === courseId)?.title ??
+      staticCourseTitle(courseId);
     for (const m of mods ?? []) {
       for (const l of m.lessons ?? []) {
         if (l.videoUrl && /^https?:\/\//i.test(l.videoUrl)) {

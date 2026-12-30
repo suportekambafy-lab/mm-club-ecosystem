@@ -98,3 +98,71 @@ export function intervalLabel(interval: BillingInterval, count: number): string 
   const many = { week: "semanas", month: "meses", year: "anos" }[interval];
   return count === 1 ? `por ${one}` : `a cada ${count} ${many}`;
 }
+
+/** Assinaturas adicionadas à mão (sem cartão guardado) levam este prefixo no código do pedido inicial. */
+export const MANUAL_SUBSCRIPTION_PREFIX = "manual-";
+export const isManualSubscription = (initialOrderCode: string | null | undefined) =>
+  Boolean(initialOrderCode?.startsWith(MANUAL_SUBSCRIPTION_PREFIX));
+
+/** Data em que vence a prestação `cycle` (1 = a primeira), contada sempre a partir do início. */
+export function cycleDueDate(startedAt: Date, interval: BillingInterval, intervalCount: number, cycle: number): Date {
+  return addBillingInterval(startedAt, interval, intervalCount * Math.max(0, cycle - 1));
+}
+
+/**
+ * Estado de uma assinatura adicionada à mão, com `paidCycles` prestações já pagas.
+ * Cada prestação paga fica datada no dia em que vencia (nunca no futuro). Sem cartão guardado o MMpay
+ * não cobra sozinho: se a prestação seguinte já venceu, a assinatura nasce "em atraso".
+ */
+export function manualSubscriptionPlan(input: {
+  startedAt: Date;
+  interval: BillingInterval;
+  intervalCount: number;
+  totalCycles: number | null;
+  paidCycles: number;
+  amountCents: number;
+  now: Date;
+}): {
+  status: "active" | "past_due" | "completed";
+  paidDates: Date[];
+  nextDueAt: Date | null;
+  nextChargeAt: Date | null;
+  lastChargeAt: Date | null;
+  totalAmountCents: number | null;
+  leftCents: number | null;
+} {
+  const { startedAt, interval, intervalCount, totalCycles, amountCents, now } = input;
+  const paid = Math.max(0, totalCycles == null ? input.paidCycles : Math.min(input.paidCycles, totalCycles));
+  const paidDates = Array.from({ length: paid }, (_, i) => {
+    const due = cycleDueDate(startedAt, interval, intervalCount, i + 1);
+    return due.getTime() > now.getTime() ? now : due;
+  });
+  const totalAmountCents = totalCycles == null ? null : amountCents * totalCycles;
+  const base = { paidDates, lastChargeAt: paidDates[paidDates.length - 1] ?? null, totalAmountCents };
+  if (isSubscriptionComplete(paid, totalCycles)) return { ...base, status: "completed", nextDueAt: null, nextChargeAt: null, leftCents: 0 };
+  const nextDueAt = cycleDueDate(startedAt, interval, intervalCount, paid + 1);
+  const overdue = nextDueAt.getTime() <= now.getTime();
+  return {
+    ...base,
+    status: overdue ? "past_due" : "active",
+    nextDueAt,
+    nextChargeAt: overdue ? null : nextDueAt,
+    leftCents: totalAmountCents == null ? null : totalAmountCents - amountCents * paid,
+  };
+}
+
+/** Dias (de calendário, em Lisboa) até uma data: 0 = hoje, negativo = já passou. */
+export function daysUntil(iso: string, now = new Date()): number {
+  const day = (d: Date) => Date.parse(`${d.toLocaleDateString("sv-SE", { timeZone: "Europe/Lisbon" })}T12:00:00Z`);
+  return Math.round((day(new Date(iso)) - day(now)) / 86_400_000);
+}
+
+/** "hoje", "amanhã", "em 12 dias", "ontem", "há 3 dias". */
+export function dueInLabel(iso: string, now = new Date()): string {
+  const d = daysUntil(iso, now);
+  if (d === 0) return "hoje";
+  if (d === 1) return "amanhã";
+  if (d === -1) return "ontem";
+  return d > 0 ? `em ${d} dias` : `há ${-d} dias`;
+}
+

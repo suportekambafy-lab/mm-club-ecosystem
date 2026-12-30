@@ -1,3 +1,4 @@
+import { COMMUNITY_CHAT_ENABLED, EVENTS_ENABLED } from "@/lib/features";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -6,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { runModeration } from "@/lib/moderation-client";
 import { RichText, RichTextInline } from "@/components/mm/rich-text";
 import { cachedAvatarUrl, resolveAvatarUrl } from "@/lib/avatar-cache";
+import { withCurrentMedia } from "@/lib/legacy-media";
 import { assertUploadAllowed } from "@/lib/security/uploads";
 import { SanctionBanner, useActiveSanction } from "@/components/mm/sanction-banner";
 import { LinkPreview, extractFirstUrl } from "@/components/mm/link-preview";
@@ -13,6 +15,8 @@ import {
   Heart,
   MessageCircle,
   ImagePlus,
+  Plus,
+  Trophy,
   Send,
   Loader2,
   X,
@@ -34,6 +38,7 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import communityCover from "@/assets/dashboard-hero.jpg";
 import { toast } from "sonner";
 import { VerifiedBadge } from "@/components/mm/verified-badge";
 import { RankBadge } from "@/components/mm/rank-badge";
@@ -202,7 +207,8 @@ function usePosts(categoryId: string | null, userId: string | null, enabled: boo
       if (categoryId) q = q.eq("category_id", categoryId);
       const { data, error } = await q;
       if (error) throw error;
-      return (data ?? []).map((p: any) => ({
+      const rows = await withCurrentMedia(data ?? []);
+      return rows.map((p: any) => ({
         id: p.id,
         author_id: p.author_id,
         category_id: p.category_id,
@@ -356,119 +362,91 @@ function CommunityPageInner() {
 
   return (
     <div className="mx-auto w-full max-w-[1600px] 2xl:max-w-[1760px]">
-      {/* Header — compacto, content-first */}
-      <header
-        className={cn(
-          "sticky top-16 z-20 -mx-3 mb-3 flex items-center justify-between gap-3 border-b border-border/60 bg-background/90 px-3 py-2.5 backdrop-blur-xl transition-all duration-300 ease-out sm:-mx-4 sm:px-4 md:-mx-8 md:px-8 md:py-3",
-          headerHidden && "pointer-events-none -translate-y-4 opacity-0",
-        )}
-      >
-        <h1 className="min-w-0 truncate font-display text-lg text-foreground md:text-2xl">
-          {activeCategoryName ?? "Comunidade"}
-        </h1>
-        <div className="inline-flex shrink-0 rounded-full border border-border bg-surface-1 p-0.5">
-          <TabButton
-            active={tab === "feed"}
-            onClick={() => setTab("feed")}
-            icon={<Newspaper className="h-3.5 w-3.5" />}
-            label="Feed"
-          />
-          <TabButton
-            active={tab === "chat"}
-            onClick={() => setTab("chat")}
-            icon={<MessagesSquare className="h-3.5 w-3.5" />}
-            label="Chat"
-          />
+      {/* Capa do grupo + separadores (estilo grupo do Facebook) */}
+      <header className="-mx-3 mb-5 sm:-mx-4 md:mx-0">
+        <div className="relative h-[150px] overflow-hidden md:h-[220px] md:rounded-[28px]">
+          <img src={communityCover} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover object-[center_30%]" />
+          <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-background via-background/30 to-background/5" />
         </div>
+        <div className="relative -mt-14 flex items-end gap-3 px-4 md:-mt-[72px] md:gap-5 md:px-8">
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary font-display text-lg font-extrabold text-primary-foreground shadow-[0_0_0_4px_var(--color-background)] md:h-[104px] md:w-[104px] md:rounded-[28px] md:text-[32px] md:shadow-[0_0_0_6px_var(--color-background)]">
+            MM
+          </span>
+          <div className="min-w-0 flex-1 pb-1 md:pb-2">
+            <h1 className="truncate font-display text-[19px] font-bold leading-tight tracking-tight text-foreground md:text-[34px]">
+              Comunidade MM Club
+            </h1>
+            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground md:text-sm">
+              Grupo privado
+              {onlineMembers.length > 0 && (
+                <>
+                  <span>·</span>
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  <span className="text-emerald-500">{onlineMembers.length} online</span>
+                </>
+              )}
+            </p>
+          </div>
+          {user && !sanction && (
+            <button
+              type="button"
+              onClick={() => {
+                setTab("feed");
+                requestAnimationFrame(() => {
+                  const el = document.querySelector<HTMLElement>("[data-community-composer-open]");
+                  el?.click();
+                  el?.scrollIntoView({ behavior: "smooth", block: "center" });
+                });
+              }}
+              className="mb-1 inline-flex shrink-0 items-center gap-2 rounded-full bg-primary px-3.5 py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90 md:mb-3 md:px-5"
+            >
+              <Plus className="h-4 w-4" />
+              <span className="hidden sm:inline">Publicar</span>
+            </button>
+          )}
+        </div>
+        <nav
+          className={cn(
+            "sticky top-16 z-20 mt-3 flex gap-2 overflow-x-auto bg-background/90 px-3 py-2 backdrop-blur-xl [scrollbar-width:none] md:static md:mt-4 md:gap-7 md:border-b md:border-border md:bg-transparent md:px-8 md:py-0 md:backdrop-blur-none",
+            headerHidden && "max-md:pointer-events-none max-md:opacity-0",
+          )}
+        >
+          <GroupTab active={tab === "feed" && activeCategory === null} onClick={() => { setTab("feed"); setActiveCategory(null); }} label="Feed" />
+          {catQ.data?.map((c) => (
+            <GroupTab
+              key={c.id}
+              active={tab === "feed" && activeCategory === c.id}
+              onClick={() => { setTab("feed"); setActiveCategory(c.id); }}
+              label={c.name}
+            />
+          ))}
+          {COMMUNITY_CHAT_ENABLED && (
+            <GroupTab active={tab === "chat"} onClick={() => setTab("chat")} label="Chat" />
+          )}
+        </nav>
       </header>
 
 
 
-      <div className="grid items-start gap-8 lg:grid-cols-[220px_minmax(0,1fr)] xl:gap-10 2xl:grid-cols-[240px_minmax(0,1fr)_300px]">
-        {/* LEFT SIDEBAR — categorias + membros ativos */}
-        <aside className="hidden space-y-4 lg:sticky lg:top-24 lg:block lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:pr-1 [scrollbar-width:thin]">
-          <SidebarCard title="Categorias">
-            <nav className="space-y-0.5">
-              <CategoryNavItem
-                active={activeCategory === null}
-                onClick={() => setActiveCategory(null)}
-                label="Todas"
-                color={null}
-                count={totalPosts}
-              />
-              {catQ.data?.map((c) => (
-                <CategoryNavItem
-                  key={c.id}
-                  active={activeCategory === c.id}
-                  onClick={() => setActiveCategory(c.id)}
-                  label={c.name}
-                  color={c.color}
-                />
-              ))}
-            </nav>
-          </SidebarCard>
-
-          <SidebarCard title="Membros online" subtitle={`${onlineMembers.length} online`}>
-            <div className="grid grid-cols-5 gap-2">
-              {onlineMembers.slice(0, 15).map((m) => (
-                <button
-                  type="button"
-                  key={m.id}
-                  onClick={() => openMember(m.id)}
-                  className="group relative transition hover:opacity-80"
-                  title={m.display_name ?? "Membro"}
-                >
-                  <Avatar name={m.display_name ?? "Membro"} url={m.avatar_url} size={36} />
-                  <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border-2 border-surface-1 bg-emerald-500" />
-                </button>
-              ))}
-              {onlineMembers.length === 0 && (
-                <p className="col-span-5 text-center text-xs text-muted-foreground">
-                  Ninguém online neste momento.
-                </p>
-              )}
-            </div>
-          </SidebarCard>
-        </aside>
+      <div className="grid items-start gap-8 md:px-8 xl:grid-cols-[minmax(0,1fr)_330px] 2xl:gap-10">
 
         {/* CENTER — feed ou chat */}
-        <section className="min-w-0 space-y-3">
+        <section className="mx-auto w-full min-w-0 max-w-[860px] space-y-4">
           {tab === "feed" ? (
             <>
               {/* Destaque contextual: live a decorrer ou próximo evento */}
-              {user != null && <CommunitySpotlight enabled={user != null} />}
-
-              {/* Filtros horizontais — fixos ao fazer scroll (mobile) */}
-              <div className="sticky top-[3.9rem] z-10 -mx-3 flex gap-2 overflow-x-auto bg-background/90 px-3 py-2 backdrop-blur-xl sm:-mx-4 sm:px-4 lg:static lg:hidden lg:bg-transparent lg:p-0">
-                <CategoryPill
-                  active={activeCategory === null}
-                  onClick={() => setActiveCategory(null)}
-                  label="Todas"
-                />
-                {catQ.data?.map((c) => (
-                  <CategoryPill
-                    key={c.id}
-                    active={activeCategory === c.id}
-                    color={c.color ?? undefined}
-                    onClick={() => setActiveCategory(c.id)}
-                    label={c.name}
-                  />
-                ))}
-              </div>
-
-              {/* Sinal de atividade */}
-              {todayCount > 0 && (
-                <p className="flex items-center gap-1.5 px-0.5 text-[11px] text-muted-foreground">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                  {todayCount === 1
-                    ? "1 nova publicação nas últimas 24 h"
-                    : `${todayCount} novas publicações nas últimas 24 h`}
-                </p>
+              {user != null && (
+                <div className="xl:hidden">
+                  <CommunitySpotlight enabled={user != null} />
+                </div>
               )}
+
+
+
 
               {/* Composer or sign-in gate */}
               {user === undefined ? (
-                <div className="h-14 rounded-2xl border border-border bg-surface-1" />
+                <div className="h-14 rounded-[24px] bg-surface-1 ring-1 ring-border" />
               ) : user === null ? (
                 <SignInGate />
               ) : sanction ? (
@@ -483,12 +461,12 @@ function CommunityPageInner() {
 
 
               {/* Feed */}
-              <div className="space-y-4">
+              <div className="space-y-3 sm:space-y-4">
                 {postsQ.isLoading &&
                   Array.from({ length: 3 }).map((_, i) => (
                     <div
                       key={i}
-                      className="rounded-2xl border border-border bg-surface-1 p-5"
+                      className="rounded-[24px] bg-surface-1 ring-1 ring-border p-5"
                     >
                       <div className="flex items-center gap-3">
                         <Skeleton className="h-10 w-10 rounded-full" />
@@ -511,7 +489,7 @@ function CommunityPageInner() {
                   </div>
                 )}
                 {!postsQ.isLoading && posts.length === 0 && (
-                  <div className="rounded-2xl border border-dashed border-border bg-surface-1 p-10 text-center">
+                  <div className="rounded-[24px] border border-dashed border-border bg-surface-1/60 p-10 text-center">
                     <p className="text-sm text-muted-foreground">
                       Ainda não há publicações
                       {activeCategoryName ? ` em ${activeCategoryName}` : ""}.
@@ -554,7 +532,7 @@ function CommunityPageInner() {
                   </div>
                 )}
                 {postsQ.isFetchingNextPage && (
-                  <div className="rounded-2xl border border-border bg-surface-1 p-5">
+                  <div className="rounded-[24px] bg-surface-1 ring-1 ring-border p-5">
                     <div className="flex items-center gap-3">
                       <Skeleton className="h-10 w-10 rounded-full" />
                       <div className="space-y-2">
@@ -571,30 +549,91 @@ function CommunityPageInner() {
               </div>
             </>
           ) : user === undefined ? (
-            <div className="h-96 rounded-2xl border border-border bg-surface-1" />
+            <div className="h-96 rounded-[24px] bg-surface-1 ring-1 ring-border" />
           ) : user === null ? (
             <SignInGate />
           ) : (
             <ChatRoom user={user} />
           )}
 
-          {/* Cards que só aparecem na sidebar direita a partir de 2xl — em telas menores ficam por baixo do feed */}
-          {tab === "feed" && (
-            <div className="grid gap-4 pt-2 sm:grid-cols-2 xl:grid-cols-3 2xl:hidden">
-              <CommunityLeaderboard />
-              <LatestUpdatesCard posts={posts} />
-              <QuickLinksCard />
-            </div>
-          )}
         </section>
 
         {/* RIGHT SIDEBAR — ranking + últimas atualizações + atalhos */}
-        <aside className="hidden space-y-4 2xl:sticky 2xl:top-24 2xl:block 2xl:max-h-[calc(100vh-7rem)] 2xl:overflow-y-auto 2xl:pr-1 [scrollbar-width:thin]">
+        <aside className="hidden space-y-4 xl:sticky xl:top-24 xl:block xl:max-h-[calc(100vh-7rem)] xl:overflow-y-auto xl:pr-1 [scrollbar-width:thin]">
+          <div className="rounded-[24px] bg-surface-1 p-5 ring-1 ring-border">
+            <h3 className="font-display text-lg tracking-tight text-foreground">Sobre o grupo</h3>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              O espaço dos alunos do MM Club para partilhar vitórias, tirar dúvidas e crescer juntos.
+            </p>
+            <div className="my-4 h-px bg-border" />
+            <p className="text-sm font-semibold text-foreground">Regras</p>
+            <ol className="mt-2 space-y-2 text-sm text-foreground">
+              {["Respeito acima de tudo", "Partilha resultados reais", "Sem spam nem vendas diretas"].map((r, i) => (
+                <li key={r} className="flex gap-3">
+                  <span className="font-display font-bold text-primary">{i + 1}</span>
+                  {r}
+                </li>
+              ))}
+            </ol>
+            <Link to="/codigo" className="mt-4 inline-flex text-sm font-semibold text-primary hover:underline">
+              Ler o Código do Clube
+            </Link>
+          </div>
+          {user != null && <CommunitySpotlight enabled={user != null} />}
           <CommunityLeaderboard />
-          <LatestUpdatesCard posts={posts} />
-          <QuickLinksCard />
         </aside>
       </div>
+    </div>
+  );
+}
+
+/* ---------------- Separador do grupo ---------------- */
+function GroupTab({ active, onClick, label }: { active: boolean; onClick: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-semibold transition md:rounded-none md:px-1 md:py-3.5 md:text-[14.5px]",
+        active
+          ? "bg-primary text-primary-foreground md:bg-transparent md:text-primary md:shadow-[inset_0_-3px_0_var(--color-primary)]"
+          : "bg-surface-1 text-muted-foreground hover:text-foreground md:bg-transparent",
+      )}
+    >
+      {label}
+    </button>
+  );
+}
+
+/* ---------------- Histórias (mobile) ---------------- */
+function MemberStories({
+  members,
+  onOpen,
+}: {
+  members: Array<{ id: string; display_name: string | null; avatar_url: string | null }>;
+  onOpen: (id: string) => void;
+}) {
+  if (members.length === 0) return null;
+  return (
+    <div className="-mx-3 flex gap-3.5 overflow-x-auto px-3 pb-1 pt-1 [scrollbar-width:none] sm:mx-0 sm:gap-4 sm:px-0">
+      {members.slice(0, 24).map((m) => {
+        const name = m.display_name ?? "Membro";
+        return (
+          <button
+            type="button"
+            key={m.id}
+            onClick={() => onOpen(m.id)}
+            className="flex w-[66px] shrink-0 flex-col items-center gap-1.5"
+          >
+            <span className="rounded-full bg-[conic-gradient(from_200deg,var(--color-primary),oklch(0.65_0.16_50),var(--color-primary))] p-[2px]">
+              <span className="block rounded-full bg-background p-[2px]">
+                <Avatar name={name} url={m.avatar_url} size={56} />
+              </span>
+            </span>
+            <span className="w-full truncate text-center text-[11px] text-muted-foreground">{name.split(" ")[0]}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -610,11 +649,9 @@ function SidebarCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-border bg-surface-1 p-4">
+    <div className="rounded-[24px] bg-surface-1 ring-1 ring-border p-4">
       <div className="mb-3 flex items-baseline justify-between gap-2">
-        <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-          {title}
-        </h3>
+        <h3 className="type-eyebrow">{title}</h3>
         {subtitle && (
           <span className="text-[10px] text-muted-foreground">{subtitle}</span>
         )}
@@ -703,7 +740,7 @@ function LatestUpdatesCard({ posts }: { posts: Post[] }) {
 function QuickLinksCard() {
   const links = [
     { to: "/lives" as const, label: "Próximas lives" },
-    { to: "/eventos" as const, label: "Eventos MM" },
+    ...(EVENTS_ENABLED ? [{ to: "/eventos" as const, label: "Eventos MM" }] : []),
     { to: "/academia" as const, label: "Academia" },
     { to: "/ferramentas" as const, label: "Ferramentas" },
   ];
@@ -743,7 +780,7 @@ function TabButton({
     <button
       onClick={onClick}
       className={cn(
-        "flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium transition",
+        "flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition",
         active
           ? "bg-primary text-primary-foreground shadow-sm"
           : "text-muted-foreground hover:text-foreground",
@@ -786,7 +823,7 @@ function CategoryPill({
 /* ---------------- Sign-in gate ---------------- */
 function SignInGate() {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-surface-1 p-6 text-center">
+    <div className="flex flex-col items-center gap-3 rounded-[24px] bg-surface-1 ring-1 ring-border p-6 text-center">
       <p className="text-sm text-foreground">
         Entre para publicar, comentar e curtir.
       </p>
@@ -923,51 +960,30 @@ function Composer({
 
   if (!expanded) {
     return (
-      <div className="flex items-center gap-2.5 rounded-2xl border border-border bg-surface-1 p-2.5">
-        <Avatar name={displayName} url={myAvatar} size={34} />
-        <button
-          type="button"
-          onClick={() => {
-            setExpanded(true);
-            requestAnimationFrame(() => taRef.current?.focus());
-          }}
-          className="min-w-0 flex-1 truncate rounded-full bg-surface-2 px-4 py-2 text-left text-sm text-muted-foreground transition hover:text-foreground"
-        >
-          No que estás a pensar?
-        </button>
-        <div className="flex shrink-0 items-center gap-1 text-muted-foreground">
+      <div className="rounded-[22px] bg-surface-1 p-3 ring-1 ring-border sm:rounded-[24px] sm:px-4">
+        <div className="flex items-center gap-3">
+          <Avatar name={displayName} url={myAvatar} size={42} />
           <button
             type="button"
-            aria-label="Adicionar imagem"
-            onClick={() => {
-              setExpanded(true);
-              requestAnimationFrame(() => fileRef.current?.click());
-            }}
-            className="flex h-8 w-8 items-center justify-center rounded-full transition hover:bg-surface-2 hover:text-foreground"
-          >
-            <ImagePlus className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            aria-label="Anexar ficheiro"
-            onClick={() => {
-              setExpanded(true);
-              requestAnimationFrame(() => fileRef.current?.click());
-            }}
-            className="flex h-8 w-8 items-center justify-center rounded-full transition hover:bg-surface-2 hover:text-foreground"
-          >
-            <Paperclip className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            aria-label="Escrever publicação"
+            data-community-composer-open
             onClick={() => {
               setExpanded(true);
               requestAnimationFrame(() => taRef.current?.focus());
             }}
-            className="flex h-8 w-8 items-center justify-center rounded-full transition hover:bg-surface-2 hover:text-foreground"
+            className="min-w-0 flex-1 truncate rounded-full bg-surface-2 px-4 py-3 text-left text-[14.5px] text-muted-foreground transition hover:bg-surface-3 hover:text-foreground"
           >
-            <SmilePlus className="h-4 w-4" />
+            Escreve algo para o grupo…
+          </button>
+          <button
+            type="button"
+            aria-label="Adicionar foto ou vídeo"
+            onClick={() => {
+              setExpanded(true);
+              requestAnimationFrame(() => fileRef.current?.click());
+            }}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-primary transition hover:bg-surface-2"
+          >
+            <ImagePlus className="h-5 w-5" />
           </button>
         </div>
         <input
@@ -985,7 +1001,7 @@ function Composer({
   }
 
   return (
-    <div className="rounded-2xl border border-primary/30 bg-surface-1 p-4">
+    <div className="rounded-[24px] bg-surface-1 p-4 ring-1 ring-primary/40">
       <div className="flex gap-3">
         <Avatar name={displayName} url={myAvatar} size={40} />
 
@@ -1125,6 +1141,70 @@ function PdfAttachment({ url }: { url: string }) {
 }
 
 /* ---------------- Reaction bar ---------------- */
+/** Gosto simples (coração), como num grupo do Facebook. Usa a reação ❤️. */
+function HeartButton({
+  target,
+  targetId,
+  reactions,
+  currentUserId,
+}: {
+  target: "post" | "comment";
+  targetId: string;
+  reactions: Reaction[];
+  currentUserId: string | null;
+}) {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const mine = reactions.some((r) => r.emoji === "❤️" && r.user_id === currentUserId);
+  const [optimistic, setOptimistic] = useState<boolean | null>(null);
+  const liked = optimistic ?? mine;
+  const total = reactions.length + (optimistic === null ? 0 : optimistic === mine ? 0 : optimistic ? 1 : -1);
+
+  const toggle = async () => {
+    if (!currentUserId) {
+      toast.error("Entre para gostar.");
+      return;
+    }
+    if (busy) return;
+    setBusy(true);
+    setOptimistic(!liked);
+    try {
+      if (liked) {
+        const q: any = supabase.from("community_reactions").delete().eq("user_id", currentUserId).eq("emoji", "❤️");
+        const { error } = await (target === "post" ? q.eq("post_id", targetId) : q.eq("comment_id", targetId));
+        if (error) throw error;
+      } else {
+        const row: any = { user_id: currentUserId, emoji: "❤️" };
+        if (target === "post") row.post_id = targetId;
+        else row.comment_id = targetId;
+        const { error } = await (supabase.from("community_reactions") as any).insert(row);
+        if (error) throw error;
+      }
+      await qc.invalidateQueries({ queryKey: ["community", "posts"] });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erro");
+    } finally {
+      setOptimistic(null);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      aria-pressed={liked}
+      className={cn(
+        "flex items-center gap-2 text-sm font-semibold transition",
+        liked ? "text-primary" : "text-muted-foreground hover:text-foreground",
+      )}
+    >
+      <Heart className={cn("h-[19px] w-[19px]", liked && "fill-current")} />
+      <span className="tabular-nums">{Math.max(0, total)}</span>
+    </button>
+  );
+}
+
 function ReactionBar({
   target,
   targetId,
@@ -1285,6 +1365,28 @@ function Avatar({
 }
 
 /* ---------------- Post card ---------------- */
+/** Imagem do post; se o ficheiro já não existir, mostra um aviso discreto. */
+function PostImage({ src }: { src: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return (
+      <div className="w-full bg-surface-2 px-4 py-6 text-center text-sm text-muted-foreground">
+        Esta imagem já não está disponível.
+      </div>
+    );
+  }
+  return (
+    <img
+      loading="lazy"
+      decoding="async"
+      src={src}
+      alt=""
+      onError={() => setFailed(true)}
+      className="max-h-[520px] w-full object-cover"
+    />
+  );
+}
+
 /** Renderiza texto com URLs clicáveis. */
 function PostText({ text }: { text: string }) {
   return <RichTextInline text={text} />;
@@ -1453,8 +1555,8 @@ function PostCard({ post, currentUserId }: { post: Post; currentUserId: string |
     <article
       ref={cardRef}
       className={cn(
-        "surface-card p-5",
-        isPinned && "ring-1 ring-primary/25",
+        "relative rounded-[22px] bg-surface-1 px-4 py-4 ring-1 ring-border sm:rounded-[24px] sm:px-6 sm:py-5",
+        
       )}
 
     >
@@ -1468,33 +1570,22 @@ function PostCard({ post, currentUserId }: { post: Post; currentUserId: string |
         <div className="flex items-center gap-3">
           <Avatar name={authorName} url={post.author?.avatar_url ?? null} />
           <div>
-            <p className="text-sm font-medium text-foreground flex items-center gap-1.5">
+            <p className="flex items-center gap-1.5 text-[15px] font-bold text-foreground">
               <MemberNameButton userId={post.author_id}>{authorName}</MemberNameButton>
               {authorIsAdmin && <VerifiedBadge size={14} />}
-              <RankBadge rank={ranks.get(post.author_id)} userId={post.author_id} name={authorName} compact />
-              {memberTenureLabel(post.author?.created_at) && (
-                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary ring-1 ring-primary/20">{memberTenureLabel(post.author?.created_at)}</span>
-              )}
             </p>
             <div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
               <span>{timeAgo(post.created_at)}</span>
               {post.edited_at && <span className="italic">· editado</span>}
-              {post.category && (
-                <>
-                  <span>·</span>
-                  <span className="flex items-center gap-1.5">
-                    <span
-                      className="h-1.5 w-1.5 rounded-full"
-                      style={{ background: post.category.color ?? "var(--primary)" }}
-                    />
-                    {post.category.name}
-                  </span>
-                </>
-              )}
             </div>
           </div>
         </div>
         <div className="flex items-center gap-1">
+        {post.category && (
+          <span className="mr-1 rounded-full bg-primary/[0.14] px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-[0.08em] text-primary">
+            {post.category.name}
+          </span>
+        )}
         {viewerIsAdmin && !editing && (
           <button
             onClick={() => pin.mutate()}
@@ -1572,7 +1663,7 @@ function PostCard({ post, currentUserId }: { post: Post; currentUserId: string |
         </div>
       ) : (
         <>
-          <div className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-foreground">
+          <div className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed text-foreground">
             <PostText text={post.content} />
           </div>
           {postLinkUrl && <LinkPreview url={postLinkUrl} />}
@@ -1583,30 +1674,24 @@ function PostCard({ post, currentUserId }: { post: Post; currentUserId: string |
         isPdfUrl(post.image_url) ? (
           <PdfAttachment url={post.image_url} />
         ) : (
-          <div className="mt-3 flex justify-center overflow-hidden rounded-xl border border-border bg-surface-2">
+          <div className="mt-3.5 flex justify-center overflow-hidden rounded-2xl bg-black">
             {isVideoUrl(post.image_url) ? (
               <video
                 src={post.image_url}
                 controls
                 playsInline
                 preload="metadata"
-                className="max-h-[560px] w-auto max-w-full sm:max-w-[560px]"
+                className="max-h-[680px] w-full"
               />
             ) : (
-              <img
-                loading="lazy"
-                decoding="async"
-                src={post.image_url}
-                alt=""
-                className="max-h-[560px] w-auto max-w-full object-contain sm:max-w-[560px]"
-              />
+              <PostImage key={post.image_url} src={post.image_url} />
             )}
           </div>
         )
       )}
 
-      <div className="mt-4 flex items-center gap-2 border-t border-border pt-3">
-        <ReactionBar
+      <div className="mt-3.5 flex items-center gap-5">
+        <HeartButton
           target="post"
           targetId={post.id}
           reactions={post.reactions}
@@ -1614,19 +1699,19 @@ function PostCard({ post, currentUserId }: { post: Post; currentUserId: string |
         />
         <button
           onClick={() => setShowComments((s) => !s)}
-          className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-muted-foreground transition hover:text-foreground"
+          className="flex items-center gap-2 text-sm font-semibold text-muted-foreground transition hover:text-foreground"
         >
-          <MessageCircle className="h-4 w-4" />
-          <span>{commentCount}</span>
+          <MessageCircle className="h-[19px] w-[19px]" />
+          <span className="tabular-nums">{commentCount}</span>
         </button>
         <button
           type="button"
           onClick={() => setShowViewers(true)}
-          className="ml-auto flex items-center gap-1.5 rounded-full px-2 py-1.5 text-xs text-muted-foreground transition hover:text-foreground"
+          className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground transition hover:text-foreground"
           title="Ver quem visualizou"
         >
           <Eye className="h-4 w-4" />
-          <span>{viewCount.toLocaleString("pt-PT")}</span>
+          <span className="tabular-nums">{viewCount.toLocaleString("pt-PT")}</span>
         </button>
       </div>
 
@@ -2019,7 +2104,7 @@ function ChatRoom({ user }: { user: User }) {
       )}
       <div
         className={cn(
-          "flex flex-col rounded-2xl border border-border bg-surface-1",
+          "flex flex-col rounded-[24px] bg-surface-1 ring-1 ring-border",
           expanded
             ? "fixed inset-3 z-50 md:inset-8 shadow-2xl"
             : "h-[calc(100vh-20rem)] min-h-[420px]",

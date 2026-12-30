@@ -29,7 +29,7 @@ export function MonthlyGoal() {
         </div>
       </div>
       <div className="text-right">
-        <p className="text-3xl font-semibold tabular-nums">{formatSaleAmount(data.revenueCents)}</p>
+        <p className="text-2xl font-semibold tabular-nums sm:text-3xl">{formatSaleAmount(data.revenueCents)}</p>
         <p className="mt-1 text-xs text-muted-foreground">de {formatSaleAmount(data.goalCents)}</p>
       </div>
     </div>

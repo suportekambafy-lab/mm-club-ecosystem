@@ -128,7 +128,7 @@ export function JadeCallOverlay({ onClose }: { onClose: () => void }) {
               output = results.length
                 ? results
                     .map((m, i) => {
-                      const label = [m.course, m.lesson].filter(Boolean).join(" · ") || "Aula";
+                      const label = m.lesson || m.course || "Aula";
                       return `[${i + 1}] ${label}\n${m.content ?? ""}`;
                     })
                     .join("\n\n")

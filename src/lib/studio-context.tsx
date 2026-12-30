@@ -4,6 +4,8 @@ export type StudioCtx = {
   balance: number;
   brand: Record<string, unknown> | null;
   products: Array<Record<string, unknown>>;
+  /** Trocar pessoa: só aberta para quem o servidor liberta (Em breve para os outros). */
+  swapUnlocked: boolean;
   refresh: () => void;
 };
 

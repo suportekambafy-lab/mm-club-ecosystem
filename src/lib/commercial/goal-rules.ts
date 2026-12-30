@@ -61,6 +61,25 @@ export function monthlyWindow(date: Date, timeZone = TIME_ZONE): MonthlyWindow {
 
 export type GoalProgress = { percent: number; remainingCents: number; reached: boolean };
 
+/**
+ * Metas do mês em degraus (pedido do Victor, 11/12/2026): 1.ª, 2.ª e 3.ª meta de faturamento.
+ * Para já são fixas a partir da meta base do mês: base, +20 % e +50 %, em euros certos
+ * (10 000 € → 12 000 € → 15 000 €).
+ */
+export const GOAL_TIER_FACTORS = [1, 1.2, 1.5] as const;
+
+export function goalTiers(baseCents: number): number[] {
+  return baseCents > 0 ? GOAL_TIER_FACTORS.map(f => Math.round((baseCents * f) / 100) * 100) : [];
+}
+
+/** O degrau em jogo: a primeira meta ainda por bater, ou a última quando já foram todas. */
+export function activeGoalTier(revenueCents: number, tiers: number[]): { index: number; goalCents: number } {
+  if (!tiers.length) return { index: 0, goalCents: 0 };
+  const i = tiers.findIndex(t => revenueCents < t);
+  const index = i === -1 ? tiers.length - 1 : i;
+  return { index, goalCents: tiers[index] };
+}
+
 /** Percentagem inteira (0-100), quanto falta e se a meta foi atingida. */
 export function summarizeGoal(revenueCents: number, goalCents: number): GoalProgress {
   if (goalCents <= 0) return { percent: 0, remainingCents: 0, reached: false };

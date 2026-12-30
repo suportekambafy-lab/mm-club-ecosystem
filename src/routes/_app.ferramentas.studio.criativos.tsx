@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { directDownloadUrl, creativeFilename } from "@/lib/download-url";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -9,6 +10,8 @@ import { MergedDownloadButton } from "@/components/mm/merged-download-button";
 import { useStudio } from "@/lib/studio-context";
 import { cn } from "@/lib/utils";
 import { useConfirm } from "@/components/mm/confirm-dialog";
+import { Thumb, thumbSrc } from "@/components/mm/studio/media-thumb";
+
 
 export const Route = createFileRoute("/_app/ferramentas/studio/criativos")({
   component: CriativosPage,
@@ -115,12 +118,12 @@ function CriativosPage() {
               key={a.id}
               type="button"
               onClick={() => setActive(a)}
-              className="group relative block overflow-hidden rounded-2xl border border-[color:var(--hairline)] bg-black text-left"
+              className="group relative block overflow-hidden rounded-[20px] ring-1 ring-border bg-black text-left"
             >
               {a.kind === "image" ? (
-                <img src={a.thumb_url ?? a.url} alt="" loading="lazy" className="aspect-square w-full object-cover" />
+                <Thumb src={a.url} className="aspect-square" />
               ) : (
-                <VideoThumb src={a.url} poster={a.thumb_url} />
+                <VideoThumb src={a.url} />
               )}
               <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between p-2">
                 <span className="rounded-full bg-black/60 px-2 py-0.5 text-[10px] text-white backdrop-blur">
@@ -151,7 +154,7 @@ function CriativosPage() {
   );
 }
 
-function VideoThumb({ src, poster }: { src: string; poster: string | null }) {
+function VideoThumb({ src }: { src: string }) {
   const ref = useRef<HTMLVideoElement | null>(null);
   return (
     <div
@@ -162,11 +165,12 @@ function VideoThumb({ src, poster }: { src: string; poster: string | null }) {
       <video
         ref={ref}
         src={src}
-        poster={poster ?? undefined}
+        // Capa leve (imagem do próprio vídeo); o vídeo só descarrega quando toca.
+        poster={thumbSrc(src)}
         muted
         playsInline
         loop
-        preload="metadata"
+        preload="none"
         className="h-full w-full object-cover"
       />
     </div>
@@ -248,18 +252,42 @@ function AssetModal({ asset, onClose, onDelete }: { asset: AssetRow; onClose: ()
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur" onClick={onClose}>
-      <div className="relative flex max-h-[90vh] w-full max-w-4xl flex-col gap-4 overflow-y-auto rounded-3xl border border-[color:var(--hairline)] bg-surface-1 p-4 md:p-6" onClick={(e) => e.stopPropagation()}>
+      <div className="relative flex max-h-[90vh] w-full max-w-4xl flex-col gap-4 overflow-y-auto rounded-[28px] ring-1 ring-border bg-surface-1 p-4 md:p-6" onClick={(e) => e.stopPropagation()}>
         <button type="button" onClick={onClose} className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur hover:bg-black/80">
           <X className="h-4 w-4" />
         </button>
 
         <div className="grid gap-4 md:grid-cols-[1.4fr_1fr]">
-          <div className="overflow-hidden rounded-2xl bg-black">
+          <div className="flex items-center justify-center overflow-hidden rounded-2xl bg-black">
             {asset.kind === "video" ? (
               (() => {
                 const segs = (asset.metadata as { segments?: Array<{ url?: string }> } | null)?.segments;
-                const urls = segs && segs.length > 0 ? segs.map((s) => s.url).filter((u): u is string => !!u) : [asset.url];
-                return <VideoPlaylist urls={urls} poster={asset.thumb_url ?? undefined} className="h-full max-h-[70vh] w-full" />;
+                const segUrls = segs && segs.length > 1 ? segs.map((s) => s.url).filter((u): u is string => !!u) : [];
+                if (segUrls.length > 1) {
+                  // Vários segmentos: o leitor precisa de uma caixa com altura própria.
+                  const square = asset.format === "facebook";
+                  return (
+                    <VideoPlaylist
+                      urls={segUrls}
+                      poster={thumbSrc(asset.url)}
+                      className={(square ? "aspect-square" : "aspect-[9/16]") + " h-[60vh] max-h-[70vh] max-w-full"}
+                    />
+                  );
+                }
+                // Um só vídeo: leitor normal, com tamanho próprio e controlos.
+                return (
+                  <video
+                    key={asset.url}
+                    src={asset.url}
+                    poster={thumbSrc(asset.url)}
+                    controls
+                    autoPlay
+                    muted
+                    playsInline
+                    preload="metadata"
+                    className="block max-h-[70vh] w-full bg-black object-contain"
+                  />
+                );
               })()
             ) : (
               <img loading="lazy" decoding="async" src={asset.url} alt="" className="h-full max-h-[70vh] w-full object-contain" />
@@ -281,8 +309,12 @@ function AssetModal({ asset, onClose, onDelete }: { asset: AssetRow; onClose: ()
                   return <MergedDownloadButton urls={urls} filename={`mm-studio-${asset.id}.mp4`} />;
                 }
                 return (
-                  <a href={asset.url} download target="_blank" rel="noreferrer" className="inline-flex items-center justify-center gap-2 rounded-full bg-secondary px-4 py-2.5 text-sm font-semibold text-background">
-                    <Download className="h-4 w-4" /> Descarregar MP4
+                  <a
+                    href={directDownloadUrl(asset.url, creativeFilename(asset.id, asset.kind, asset.url))}
+                    download={creativeFilename(asset.id, asset.kind, asset.url)}
+                    className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:brightness-110"
+                  >
+                    <Download className="h-4 w-4" /> {asset.kind === "video" ? "Descarregar vídeo (MP4)" : "Descarregar imagem"}
                   </a>
                 );
               })()}
@@ -293,7 +325,7 @@ function AssetModal({ asset, onClose, onDelete }: { asset: AssetRow; onClose: ()
             </div>
 
             {asset.kind === "video" && (
-              <div className="mt-2 rounded-2xl border border-[color:var(--hairline)] bg-background/40 p-3">
+              <div className="mt-2 rounded-[20px] ring-1 ring-border bg-background/40 p-3">
                 <div className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-secondary">
                   <Wand2 className="h-3 w-3" /> Remix com prompt
                 </div>
@@ -302,7 +334,7 @@ function AssetModal({ asset, onClose, onDelete }: { asset: AssetRow; onClose: ()
                   onChange={(e) => setPrompt(e.target.value)}
                   rows={3}
                   placeholder="Ex.: refaz com câmara a orbitar, luz dourada ao pôr-do-sol…"
-                  className="w-full rounded-xl border border-[color:var(--hairline)] bg-background/40 px-3 py-2 text-sm"
+                  className="w-full rounded-xl ring-1 ring-border bg-background/40 px-3 py-2 text-sm"
                   disabled={busy}
                 />
                 <button type="button" onClick={onRemix} disabled={busy || !prompt.trim()} className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-40">

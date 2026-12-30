@@ -14,14 +14,18 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AplicacaoRouteImport } from './routes/aplicacao'
+import { Route as AtendimentoLoginRouteImport } from './routes/atendimento-login'
 import { Route as AtivarRouteImport } from './routes/ativar'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as CandidaturaCloserRouteImport } from './routes/candidatura-closer'
 import { Route as ComercialLoginRouteImport } from './routes/comercial-login'
 import { Route as PagamentoRouteImport } from './routes/pagamento'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
+import { Route as ProgramasRouteImport } from './routes/programas'
 import { Route as QuizRouteImport } from './routes/quiz'
 import { Route as ReembolsosRouteImport } from './routes/reembolsos'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as SuporteRouteImport } from './routes/suporte'
 import { Route as TermosRouteImport } from './routes/termos'
 import { Route as Trial14RouteImport } from './routes/trial14'
 import { Route as VipRouteImport } from './routes/vip'
@@ -42,7 +46,9 @@ import { Route as AppPerfilRouteImport } from './routes/_app.perfil'
 import { Route as AppServicosRouteImport } from './routes/_app.servicos'
 import { Route as AppShortsRouteImport } from './routes/_app.shorts'
 import { Route as AppSubscricaoRouteImport } from './routes/_app.subscricao'
+import { Route as AuthenticatedAtendimentoRouteImport } from './routes/_authenticated/atendimento'
 import { Route as AuthenticatedComercialRouteImport } from './routes/_authenticated/comercial'
+import { Route as AuthenticatedWebinarRouteImport } from './routes/_authenticated/webinar'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAplicacoesRouteImport } from './routes/admin.aplicacoes'
 import { Route as AdminAtivacoesRouteImport } from './routes/admin.ativacoes'
@@ -76,7 +82,10 @@ import { Route as ConvidadoLiveIdRouteImport } from './routes/convidado.$liveId'
 import { Route as EgressCompositeRouteImport } from './routes/egress.composite'
 import { Route as PagarCodeRouteImport } from './routes/pagar.$code'
 import { Route as PagarRetornoRouteImport } from './routes/pagar.retorno'
+import { Route as ProgramasProgramaRouteImport } from './routes/programas_.$programa'
 import { Route as UpsellTrial14RouteImport } from './routes/upsell.trial14'
+import { Route as WorkshopIndexRouteImport } from './routes/workshop.index'
+import { Route as WorkshopConfirmadoRouteImport } from './routes/workshop.confirmado'
 import { Route as AppAcademiaIndexRouteImport } from './routes/_app.academia.index'
 import { Route as AppAcademiaCourseIdRouteImport } from './routes/_app.academia.$courseId'
 import { Route as AppAcademiaPesquisaRouteImport } from './routes/_app.academia.pesquisa'
@@ -92,15 +101,35 @@ import { Route as AppLivesIndexRouteImport } from './routes/_app.lives.index'
 import { Route as AppLivesLiveIdRouteImport } from './routes/_app.lives.$liveId'
 import { Route as AppMmcastEpisodeIdRouteImport } from './routes/_app.mmcast_.$episodeId'
 import { Route as AuthenticatedComercialIndexRouteImport } from './routes/_authenticated/comercial.index'
+import { Route as AuthenticatedComercialAgendaRouteImport } from './routes/_authenticated/comercial.agenda'
+import { Route as AuthenticatedComercialAlunosRouteImport } from './routes/_authenticated/comercial.alunos'
 import { Route as AuthenticatedComercialAoVivoRouteImport } from './routes/_authenticated/comercial.ao-vivo'
 import { Route as AuthenticatedComercialAplicacoesRouteImport } from './routes/_authenticated/comercial.aplicacoes'
+import { Route as AuthenticatedComercialCandidaturasRouteImport } from './routes/_authenticated/comercial.candidaturas'
+import { Route as AuthenticatedComercialConfiguracoesRouteImport } from './routes/_authenticated/comercial.configuracoes'
+import { Route as AuthenticatedComercialDesempenhoRouteImport } from './routes/_authenticated/comercial.desempenho'
 import { Route as AuthenticatedComercialEquipaRouteImport } from './routes/_authenticated/comercial.equipa'
+import { Route as AuthenticatedComercialEscritorioRouteImport } from './routes/_authenticated/comercial.escritorio'
+import { Route as AuthenticatedComercialFinanceiroRouteImport } from './routes/_authenticated/comercial.financeiro'
+import { Route as AuthenticatedComercialMateriaisRouteImport } from './routes/_authenticated/comercial.materiais'
 import { Route as AuthenticatedComercialMetasRouteImport } from './routes/_authenticated/comercial.metas'
+import { Route as AuthenticatedComercialMeuFinanceiroRouteImport } from './routes/_authenticated/comercial.meu-financeiro'
 import { Route as AuthenticatedComercialMmpayRouteImport } from './routes/_authenticated/comercial.mmpay'
+import { Route as AuthenticatedComercialRecorrentesRouteImport } from './routes/_authenticated/comercial.recorrentes'
+import { Route as AuthenticatedComercialRecuperacaoRouteImport } from './routes/_authenticated/comercial.recuperacao'
 import { Route as AuthenticatedComercialServicosRouteImport } from './routes/_authenticated/comercial.servicos'
 import { Route as AuthenticatedComercialTransacoesRouteImport } from './routes/_authenticated/comercial.transacoes'
 import { Route as AuthenticatedComercialUtilizadoresRouteImport } from './routes/_authenticated/comercial.utilizadores'
 import { Route as AuthenticatedComercialVendasRouteImport } from './routes/_authenticated/comercial.vendas'
+import { Route as AuthenticatedComercialWorkshopRouteImport } from './routes/_authenticated/comercial.workshop'
+import { Route as AuthenticatedWebinarIndexRouteImport } from './routes/_authenticated/webinar.index'
+import { Route as AuthenticatedWebinarAoVivoRouteImport } from './routes/_authenticated/webinar.ao-vivo'
+import { Route as AuthenticatedWebinarEntregasRouteImport } from './routes/_authenticated/webinar.entregas'
+import { Route as AuthenticatedWebinarMmpayRouteImport } from './routes/_authenticated/webinar.mmpay'
+import { Route as AuthenticatedWebinarRecuperacaoRouteImport } from './routes/_authenticated/webinar.recuperacao'
+import { Route as AuthenticatedWebinarUtilizadoresRouteImport } from './routes/_authenticated/webinar.utilizadores'
+import { Route as AuthenticatedWebinarVendasRouteImport } from './routes/_authenticated/webinar.vendas'
+import { Route as AuthenticatedWebinarWorkshopRouteImport } from './routes/_authenticated/webinar.workshop'
 import { Route as AdminFinanceiroIndexRouteImport } from './routes/admin.financeiro.index'
 import { Route as AdminFinanceiroCatalogoRouteImport } from './routes/admin.financeiro.catalogo'
 import { Route as AdminFinanceiroCobrancasRouteImport } from './routes/admin.financeiro.cobrancas'
@@ -113,24 +142,36 @@ import { Route as AdminFinanceiroRecoveryRouteImport } from './routes/admin.fina
 import { Route as AdminFinanceiroSubscricoesRouteImport } from './routes/admin.financeiro.subscricoes'
 import { Route as AdminLivesIndexRouteImport } from './routes/admin.lives.index'
 import { Route as ApiKnowledgeSearchRouteImport } from './routes/api.knowledge.search'
+import { Route as ApiPublicOfficeVersionRouteImport } from './routes/api/public/office-version'
+import { Route as ApiPublicStudioThumbRouteImport } from './routes/api/public/studio-thumb'
 import { Route as ApiRealtimeSessionRouteImport } from './routes/api.realtime.session'
+import { Route as ApiVoiceEnviarReplayRouteImport } from './routes/api/voice/enviar-replay'
+import { Route as ApiVoiceReenviarAcessoRouteImport } from './routes/api/voice/reenviar-acesso'
 import { Route as AppAcademiaCourseIdIndexRouteImport } from './routes/_app.academia.$courseId.index'
 import { Route as AppAcademiaCourseIdLessonIdRouteImport } from './routes/_app.academia.$courseId.$lessonId'
 import { Route as AppFerramentasProductLabIndexRouteImport } from './routes/_app.ferramentas.product-lab.index'
 import { Route as AppFerramentasProductLabProductIdRouteImport } from './routes/_app.ferramentas.product-lab.$productId'
 import { Route as AppFerramentasStudioIndexRouteImport } from './routes/_app.ferramentas.studio.index'
+import { Route as AppFerramentasStudioAnuncioRouteImport } from './routes/_app.ferramentas.studio.anuncio'
+import { Route as AppFerramentasStudioAvataresRouteImport } from './routes/_app.ferramentas.studio.avatares'
 import { Route as AppFerramentasStudioCriativosRouteImport } from './routes/_app.ferramentas.studio.criativos'
 import { Route as AppFerramentasStudioImagensRouteImport } from './routes/_app.ferramentas.studio.imagens'
 import { Route as AppFerramentasStudioLogotiposRouteImport } from './routes/_app.ferramentas.studio.logotipos'
 import { Route as AppFerramentasStudioMarcaRouteImport } from './routes/_app.ferramentas.studio.marca'
 import { Route as AppFerramentasStudioProdutosRouteImport } from './routes/_app.ferramentas.studio.produtos'
+import { Route as AppFerramentasStudioTrocarRouteImport } from './routes/_app.ferramentas.studio.trocar'
 import { Route as AppFerramentasStudioVideosRouteImport } from './routes/_app.ferramentas.studio.videos'
 import { Route as AppLivesLiveIdSalaRouteImport } from './routes/_app.lives_.$liveId.sala'
+import { Route as AuthenticatedWebinarDisparosIndexRouteImport } from './routes/_authenticated/webinar.disparos.index'
+import { Route as AuthenticatedWebinarDisparosSmsRouteImport } from './routes/_authenticated/webinar.disparos.sms'
+import { Route as AuthenticatedWebinarDisparosWhatsappRouteImport } from './routes/_authenticated/webinar.disparos.whatsapp'
 import { Route as AdminFinanceiroClienteUserIdRouteImport } from './routes/admin.financeiro.cliente.$userId'
 import { Route as AdminLivesLiveIdEditorRouteImport } from './routes/admin.lives.$liveId.editor'
 import { Route as AdminLivesLiveIdStudioRouteImport } from './routes/admin.lives.$liveId.studio'
 import { Route as ApiPublicCloudflareStreamWebhookRouteImport } from './routes/api/public/cloudflare-stream/webhook'
 import { Route as ApiPublicCronCallRemindersRouteImport } from './routes/api/public/cron/call-reminders'
+import { Route as ApiPublicGTagRouteImport } from './routes/api/public/g/$tag'
+import { Route as ApiPublicHooksAiSpendCheckRouteImport } from './routes/api/public/hooks/ai-spend-check'
 import { Route as ApiPublicHooksAutoTranscribeRouteImport } from './routes/api/public/hooks/auto-transcribe'
 import { Route as ApiPublicHooksBillingTickRouteImport } from './routes/api/public/hooks/billing-tick'
 import { Route as ApiPublicHooksCourseReleasedRouteImport } from './routes/api/public/hooks/course-released'
@@ -139,27 +180,39 @@ import { Route as ApiPublicHooksForceEndLiveRouteImport } from './routes/api/pub
 import { Route as ApiPublicHooksInactivityNudgeRouteImport } from './routes/api/public/hooks/inactivity-nudge'
 import { Route as ApiPublicHooksLegacyTeaserRouteImport } from './routes/api/public/hooks/legacy-teaser'
 import { Route as ApiPublicHooksLegacyWinbackRouteImport } from './routes/api/public/hooks/legacy-winback'
+import { Route as ApiPublicHooksLiveRemindersTickRouteImport } from './routes/api/public/hooks/live-reminders-tick'
 import { Route as ApiPublicHooksLiveTestEmailRouteImport } from './routes/api/public/hooks/live-test-email'
 import { Route as ApiPublicHooksLivesAnnounceCatchupRouteImport } from './routes/api/public/hooks/lives-announce-catchup'
 import { Route as ApiPublicHooksLivesEgressGuardRouteImport } from './routes/api/public/hooks/lives-egress-guard'
 import { Route as ApiPublicHooksLivesRecordingCheckRouteImport } from './routes/api/public/hooks/lives-recording-check'
 import { Route as ApiPublicHooksMmpaySubscriptionsRouteImport } from './routes/api/public/hooks/mmpay-subscriptions'
 import { Route as ApiPublicHooksModerationSweepRouteImport } from './routes/api/public/hooks/moderation-sweep'
+import { Route as ApiPublicHooksNovawebinarPresencasRouteImport } from './routes/api/public/hooks/novawebinar-presencas'
 import { Route as ApiPublicHooksNovidadesEmailRouteImport } from './routes/api/public/hooks/novidades-email'
 import { Route as ApiPublicHooksPushNotificationsRouteImport } from './routes/api/public/hooks/push-notifications'
 import { Route as ApiPublicHooksRecordingSelftestRouteImport } from './routes/api/public/hooks/recording-selftest'
 import { Route as ApiPublicHooksRecoveryChargeAllRouteImport } from './routes/api/public/hooks/recovery-charge-all'
+import { Route as ApiPublicHooksReplayMergeRouteImport } from './routes/api/public/hooks/replay-merge'
 import { Route as ApiPublicHooksRetentionTestEmailRouteImport } from './routes/api/public/hooks/retention-test-email'
+import { Route as ApiPublicHooksSaleNotifyTickRouteImport } from './routes/api/public/hooks/sale-notify-tick'
+import { Route as ApiPublicHooksSmsDispatchRouteImport } from './routes/api/public/hooks/sms-dispatch'
+import { Route as ApiPublicHooksSmsManualRouteImport } from './routes/api/public/hooks/sms-manual'
 import { Route as ApiPublicHooksStreakGuardRouteImport } from './routes/api/public/hooks/streak-guard'
 import { Route as ApiPublicHooksSupportBotSweepRouteImport } from './routes/api/public/hooks/support-bot-sweep'
 import { Route as ApiPublicHooksUpcomingCoursesRouteImport } from './routes/api/public/hooks/upcoming-courses'
 import { Route as ApiPublicHooksWaitlistBroadcastRouteImport } from './routes/api/public/hooks/waitlist-broadcast'
 import { Route as ApiPublicHooksWeeklySummaryRouteImport } from './routes/api/public/hooks/weekly-summary'
+import { Route as ApiPublicHooksWhatsappDispatchRouteImport } from './routes/api/public/hooks/whatsapp-dispatch'
 import { Route as ApiPublicHooksWinbackIntelligenceRouteImport } from './routes/api/public/hooks/winback-intelligence'
+import { Route as ApiPublicHooksWorkshopLiveEmailsRouteImport } from './routes/api/public/hooks/workshop-live-emails'
+import { Route as ApiPublicHooksWorkshopSeqTickRouteImport } from './routes/api/public/hooks/workshop-seq-tick'
+import { Route as ApiPublicHooksWorkshopTestEmailsRouteImport } from './routes/api/public/hooks/workshop-test-emails'
 import { Route as ApiPublicPartnersClickRouteImport } from './routes/api/public/partners/click'
 import { Route as ApiPublicPaymentsGatewayWebhookRouteImport } from './routes/api/public/payments/gateway-webhook'
+import { Route as ApiPublicPaymentsStripeWebhookRouteImport } from './routes/api/public/payments/stripe-webhook'
 import { Route as ApiPublicPaymentsVivaWebhookRouteImport } from './routes/api/public/payments/viva-webhook'
 import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
+import { Route as ApiPublicWhatsappWebhookRouteImport } from './routes/api/public/whatsapp/webhook'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
@@ -190,6 +243,11 @@ const AplicacaoRoute = AplicacaoRouteImport.update({
   path: '/aplicacao',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AtendimentoLoginRoute = AtendimentoLoginRouteImport.update({
+  id: '/atendimento-login',
+  path: '/atendimento-login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AtivarRoute = AtivarRouteImport.update({
   id: '/ativar',
   path: '/ativar',
@@ -198,6 +256,11 @@ const AtivarRoute = AtivarRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CandidaturaCloserRoute = CandidaturaCloserRouteImport.update({
+  id: '/candidatura-closer',
+  path: '/candidatura-closer',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ComercialLoginRoute = ComercialLoginRouteImport.update({
@@ -215,6 +278,11 @@ const PrivacidadeRoute = PrivacidadeRouteImport.update({
   path: '/privacidade',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProgramasRoute = ProgramasRouteImport.update({
+  id: '/programas',
+  path: '/programas',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const QuizRoute = QuizRouteImport.update({
   id: '/quiz',
   path: '/quiz',
@@ -228,6 +296,11 @@ const ReembolsosRoute = ReembolsosRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SuporteRoute = SuporteRouteImport.update({
+  id: '/suporte',
+  path: '/suporte',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TermosRoute = TermosRouteImport.update({
@@ -330,9 +403,20 @@ const AppSubscricaoRoute = AppSubscricaoRouteImport.update({
   path: '/subscricao',
   getParentRoute: () => AppRoute,
 } as any)
+const AuthenticatedAtendimentoRoute =
+  AuthenticatedAtendimentoRouteImport.update({
+    id: '/atendimento',
+    path: '/atendimento',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedComercialRoute = AuthenticatedComercialRouteImport.update({
   id: '/comercial',
   path: '/comercial',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedWebinarRoute = AuthenticatedWebinarRouteImport.update({
+  id: '/webinar',
+  path: '/webinar',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -500,9 +584,24 @@ const PagarRetornoRoute = PagarRetornoRouteImport.update({
   path: '/pagar/retorno',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProgramasProgramaRoute = ProgramasProgramaRouteImport.update({
+  id: '/programas_/$programa',
+  path: '/programas/$programa',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UpsellTrial14Route = UpsellTrial14RouteImport.update({
   id: '/upsell/trial14',
   path: '/upsell/trial14',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorkshopIndexRoute = WorkshopIndexRouteImport.update({
+  id: '/workshop/',
+  path: '/workshop/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorkshopConfirmadoRoute = WorkshopConfirmadoRouteImport.update({
+  id: '/workshop/confirmado',
+  path: '/workshop/confirmado',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppAcademiaIndexRoute = AppAcademiaIndexRouteImport.update({
@@ -583,6 +682,18 @@ const AuthenticatedComercialIndexRoute =
     path: '/',
     getParentRoute: () => AuthenticatedComercialRoute,
   } as any)
+const AuthenticatedComercialAgendaRoute =
+  AuthenticatedComercialAgendaRouteImport.update({
+    id: '/agenda',
+    path: '/agenda',
+    getParentRoute: () => AuthenticatedComercialRoute,
+  } as any)
+const AuthenticatedComercialAlunosRoute =
+  AuthenticatedComercialAlunosRouteImport.update({
+    id: '/alunos',
+    path: '/alunos',
+    getParentRoute: () => AuthenticatedComercialRoute,
+  } as any)
 const AuthenticatedComercialAoVivoRoute =
   AuthenticatedComercialAoVivoRouteImport.update({
     id: '/ao-vivo',
@@ -595,10 +706,46 @@ const AuthenticatedComercialAplicacoesRoute =
     path: '/aplicacoes',
     getParentRoute: () => AuthenticatedComercialRoute,
   } as any)
+const AuthenticatedComercialCandidaturasRoute =
+  AuthenticatedComercialCandidaturasRouteImport.update({
+    id: '/candidaturas',
+    path: '/candidaturas',
+    getParentRoute: () => AuthenticatedComercialRoute,
+  } as any)
+const AuthenticatedComercialConfiguracoesRoute =
+  AuthenticatedComercialConfiguracoesRouteImport.update({
+    id: '/configuracoes',
+    path: '/configuracoes',
+    getParentRoute: () => AuthenticatedComercialRoute,
+  } as any)
+const AuthenticatedComercialDesempenhoRoute =
+  AuthenticatedComercialDesempenhoRouteImport.update({
+    id: '/desempenho',
+    path: '/desempenho',
+    getParentRoute: () => AuthenticatedComercialRoute,
+  } as any)
 const AuthenticatedComercialEquipaRoute =
   AuthenticatedComercialEquipaRouteImport.update({
     id: '/equipa',
     path: '/equipa',
+    getParentRoute: () => AuthenticatedComercialRoute,
+  } as any)
+const AuthenticatedComercialEscritorioRoute =
+  AuthenticatedComercialEscritorioRouteImport.update({
+    id: '/escritorio',
+    path: '/escritorio',
+    getParentRoute: () => AuthenticatedComercialRoute,
+  } as any)
+const AuthenticatedComercialFinanceiroRoute =
+  AuthenticatedComercialFinanceiroRouteImport.update({
+    id: '/financeiro',
+    path: '/financeiro',
+    getParentRoute: () => AuthenticatedComercialRoute,
+  } as any)
+const AuthenticatedComercialMateriaisRoute =
+  AuthenticatedComercialMateriaisRouteImport.update({
+    id: '/materiais',
+    path: '/materiais',
     getParentRoute: () => AuthenticatedComercialRoute,
   } as any)
 const AuthenticatedComercialMetasRoute =
@@ -607,10 +754,28 @@ const AuthenticatedComercialMetasRoute =
     path: '/metas',
     getParentRoute: () => AuthenticatedComercialRoute,
   } as any)
+const AuthenticatedComercialMeuFinanceiroRoute =
+  AuthenticatedComercialMeuFinanceiroRouteImport.update({
+    id: '/meu-financeiro',
+    path: '/meu-financeiro',
+    getParentRoute: () => AuthenticatedComercialRoute,
+  } as any)
 const AuthenticatedComercialMmpayRoute =
   AuthenticatedComercialMmpayRouteImport.update({
     id: '/mmpay',
     path: '/mmpay',
+    getParentRoute: () => AuthenticatedComercialRoute,
+  } as any)
+const AuthenticatedComercialRecorrentesRoute =
+  AuthenticatedComercialRecorrentesRouteImport.update({
+    id: '/recorrentes',
+    path: '/recorrentes',
+    getParentRoute: () => AuthenticatedComercialRoute,
+  } as any)
+const AuthenticatedComercialRecuperacaoRoute =
+  AuthenticatedComercialRecuperacaoRouteImport.update({
+    id: '/recuperacao',
+    path: '/recuperacao',
     getParentRoute: () => AuthenticatedComercialRoute,
   } as any)
 const AuthenticatedComercialServicosRoute =
@@ -636,6 +801,60 @@ const AuthenticatedComercialVendasRoute =
     id: '/vendas',
     path: '/vendas',
     getParentRoute: () => AuthenticatedComercialRoute,
+  } as any)
+const AuthenticatedComercialWorkshopRoute =
+  AuthenticatedComercialWorkshopRouteImport.update({
+    id: '/workshop',
+    path: '/workshop',
+    getParentRoute: () => AuthenticatedComercialRoute,
+  } as any)
+const AuthenticatedWebinarIndexRoute =
+  AuthenticatedWebinarIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedWebinarRoute,
+  } as any)
+const AuthenticatedWebinarAoVivoRoute =
+  AuthenticatedWebinarAoVivoRouteImport.update({
+    id: '/ao-vivo',
+    path: '/ao-vivo',
+    getParentRoute: () => AuthenticatedWebinarRoute,
+  } as any)
+const AuthenticatedWebinarEntregasRoute =
+  AuthenticatedWebinarEntregasRouteImport.update({
+    id: '/entregas',
+    path: '/entregas',
+    getParentRoute: () => AuthenticatedWebinarRoute,
+  } as any)
+const AuthenticatedWebinarMmpayRoute =
+  AuthenticatedWebinarMmpayRouteImport.update({
+    id: '/mmpay',
+    path: '/mmpay',
+    getParentRoute: () => AuthenticatedWebinarRoute,
+  } as any)
+const AuthenticatedWebinarRecuperacaoRoute =
+  AuthenticatedWebinarRecuperacaoRouteImport.update({
+    id: '/recuperacao',
+    path: '/recuperacao',
+    getParentRoute: () => AuthenticatedWebinarRoute,
+  } as any)
+const AuthenticatedWebinarUtilizadoresRoute =
+  AuthenticatedWebinarUtilizadoresRouteImport.update({
+    id: '/utilizadores',
+    path: '/utilizadores',
+    getParentRoute: () => AuthenticatedWebinarRoute,
+  } as any)
+const AuthenticatedWebinarVendasRoute =
+  AuthenticatedWebinarVendasRouteImport.update({
+    id: '/vendas',
+    path: '/vendas',
+    getParentRoute: () => AuthenticatedWebinarRoute,
+  } as any)
+const AuthenticatedWebinarWorkshopRoute =
+  AuthenticatedWebinarWorkshopRouteImport.update({
+    id: '/workshop',
+    path: '/workshop',
+    getParentRoute: () => AuthenticatedWebinarRoute,
   } as any)
 const AdminFinanceiroIndexRoute = AdminFinanceiroIndexRouteImport.update({
   id: '/',
@@ -700,9 +919,29 @@ const ApiKnowledgeSearchRoute = ApiKnowledgeSearchRouteImport.update({
   path: '/api/knowledge/search',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicOfficeVersionRoute = ApiPublicOfficeVersionRouteImport.update({
+  id: '/api/public/office-version',
+  path: '/api/public/office-version',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicStudioThumbRoute = ApiPublicStudioThumbRouteImport.update({
+  id: '/api/public/studio-thumb',
+  path: '/api/public/studio-thumb',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRealtimeSessionRoute = ApiRealtimeSessionRouteImport.update({
   id: '/api/realtime/session',
   path: '/api/realtime/session',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiVoiceEnviarReplayRoute = ApiVoiceEnviarReplayRouteImport.update({
+  id: '/api/voice/enviar-replay',
+  path: '/api/voice/enviar-replay',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiVoiceReenviarAcessoRoute = ApiVoiceReenviarAcessoRouteImport.update({
+  id: '/api/voice/reenviar-acesso',
+  path: '/api/voice/reenviar-acesso',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppAcademiaCourseIdIndexRoute =
@@ -735,6 +974,18 @@ const AppFerramentasStudioIndexRoute =
     path: '/',
     getParentRoute: () => AppFerramentasStudioRoute,
   } as any)
+const AppFerramentasStudioAnuncioRoute =
+  AppFerramentasStudioAnuncioRouteImport.update({
+    id: '/anuncio',
+    path: '/anuncio',
+    getParentRoute: () => AppFerramentasStudioRoute,
+  } as any)
+const AppFerramentasStudioAvataresRoute =
+  AppFerramentasStudioAvataresRouteImport.update({
+    id: '/avatares',
+    path: '/avatares',
+    getParentRoute: () => AppFerramentasStudioRoute,
+  } as any)
 const AppFerramentasStudioCriativosRoute =
   AppFerramentasStudioCriativosRouteImport.update({
     id: '/criativos',
@@ -765,6 +1016,12 @@ const AppFerramentasStudioProdutosRoute =
     path: '/produtos',
     getParentRoute: () => AppFerramentasStudioRoute,
   } as any)
+const AppFerramentasStudioTrocarRoute =
+  AppFerramentasStudioTrocarRouteImport.update({
+    id: '/trocar',
+    path: '/trocar',
+    getParentRoute: () => AppFerramentasStudioRoute,
+  } as any)
 const AppFerramentasStudioVideosRoute =
   AppFerramentasStudioVideosRouteImport.update({
     id: '/videos',
@@ -776,6 +1033,24 @@ const AppLivesLiveIdSalaRoute = AppLivesLiveIdSalaRouteImport.update({
   path: '/lives/$liveId/sala',
   getParentRoute: () => AppRoute,
 } as any)
+const AuthenticatedWebinarDisparosIndexRoute =
+  AuthenticatedWebinarDisparosIndexRouteImport.update({
+    id: '/disparos/',
+    path: '/disparos/',
+    getParentRoute: () => AuthenticatedWebinarRoute,
+  } as any)
+const AuthenticatedWebinarDisparosSmsRoute =
+  AuthenticatedWebinarDisparosSmsRouteImport.update({
+    id: '/disparos/sms',
+    path: '/disparos/sms',
+    getParentRoute: () => AuthenticatedWebinarRoute,
+  } as any)
+const AuthenticatedWebinarDisparosWhatsappRoute =
+  AuthenticatedWebinarDisparosWhatsappRouteImport.update({
+    id: '/disparos/whatsapp',
+    path: '/disparos/whatsapp',
+    getParentRoute: () => AuthenticatedWebinarRoute,
+  } as any)
 const AdminFinanceiroClienteUserIdRoute =
   AdminFinanceiroClienteUserIdRouteImport.update({
     id: '/cliente/$userId',
@@ -802,6 +1077,17 @@ const ApiPublicCronCallRemindersRoute =
   ApiPublicCronCallRemindersRouteImport.update({
     id: '/api/public/cron/call-reminders',
     path: '/api/public/cron/call-reminders',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicGTagRoute = ApiPublicGTagRouteImport.update({
+  id: '/api/public/g/$tag',
+  path: '/api/public/g/$tag',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicHooksAiSpendCheckRoute =
+  ApiPublicHooksAiSpendCheckRouteImport.update({
+    id: '/api/public/hooks/ai-spend-check',
+    path: '/api/public/hooks/ai-spend-check',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicHooksAutoTranscribeRoute =
@@ -852,6 +1138,12 @@ const ApiPublicHooksLegacyWinbackRoute =
     path: '/api/public/hooks/legacy-winback',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksLiveRemindersTickRoute =
+  ApiPublicHooksLiveRemindersTickRouteImport.update({
+    id: '/api/public/hooks/live-reminders-tick',
+    path: '/api/public/hooks/live-reminders-tick',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksLiveTestEmailRoute =
   ApiPublicHooksLiveTestEmailRouteImport.update({
     id: '/api/public/hooks/live-test-email',
@@ -888,6 +1180,12 @@ const ApiPublicHooksModerationSweepRoute =
     path: '/api/public/hooks/moderation-sweep',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksNovawebinarPresencasRoute =
+  ApiPublicHooksNovawebinarPresencasRouteImport.update({
+    id: '/api/public/hooks/novawebinar-presencas',
+    path: '/api/public/hooks/novawebinar-presencas',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksNovidadesEmailRoute =
   ApiPublicHooksNovidadesEmailRouteImport.update({
     id: '/api/public/hooks/novidades-email',
@@ -912,12 +1210,35 @@ const ApiPublicHooksRecoveryChargeAllRoute =
     path: '/api/public/hooks/recovery-charge-all',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksReplayMergeRoute =
+  ApiPublicHooksReplayMergeRouteImport.update({
+    id: '/api/public/hooks/replay-merge',
+    path: '/api/public/hooks/replay-merge',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksRetentionTestEmailRoute =
   ApiPublicHooksRetentionTestEmailRouteImport.update({
     id: '/api/public/hooks/retention-test-email',
     path: '/api/public/hooks/retention-test-email',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksSaleNotifyTickRoute =
+  ApiPublicHooksSaleNotifyTickRouteImport.update({
+    id: '/api/public/hooks/sale-notify-tick',
+    path: '/api/public/hooks/sale-notify-tick',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksSmsDispatchRoute =
+  ApiPublicHooksSmsDispatchRouteImport.update({
+    id: '/api/public/hooks/sms-dispatch',
+    path: '/api/public/hooks/sms-dispatch',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksSmsManualRoute = ApiPublicHooksSmsManualRouteImport.update({
+  id: '/api/public/hooks/sms-manual',
+  path: '/api/public/hooks/sms-manual',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksStreakGuardRoute =
   ApiPublicHooksStreakGuardRouteImport.update({
     id: '/api/public/hooks/streak-guard',
@@ -948,10 +1269,34 @@ const ApiPublicHooksWeeklySummaryRoute =
     path: '/api/public/hooks/weekly-summary',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksWhatsappDispatchRoute =
+  ApiPublicHooksWhatsappDispatchRouteImport.update({
+    id: '/api/public/hooks/whatsapp-dispatch',
+    path: '/api/public/hooks/whatsapp-dispatch',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksWinbackIntelligenceRoute =
   ApiPublicHooksWinbackIntelligenceRouteImport.update({
     id: '/api/public/hooks/winback-intelligence',
     path: '/api/public/hooks/winback-intelligence',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksWorkshopLiveEmailsRoute =
+  ApiPublicHooksWorkshopLiveEmailsRouteImport.update({
+    id: '/api/public/hooks/workshop-live-emails',
+    path: '/api/public/hooks/workshop-live-emails',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksWorkshopSeqTickRoute =
+  ApiPublicHooksWorkshopSeqTickRouteImport.update({
+    id: '/api/public/hooks/workshop-seq-tick',
+    path: '/api/public/hooks/workshop-seq-tick',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksWorkshopTestEmailsRoute =
+  ApiPublicHooksWorkshopTestEmailsRouteImport.update({
+    id: '/api/public/hooks/workshop-test-emails',
+    path: '/api/public/hooks/workshop-test-emails',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicPartnersClickRoute = ApiPublicPartnersClickRouteImport.update({
@@ -965,6 +1310,12 @@ const ApiPublicPaymentsGatewayWebhookRoute =
     path: '/api/public/payments/gateway-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicPaymentsStripeWebhookRoute =
+  ApiPublicPaymentsStripeWebhookRouteImport.update({
+    id: '/api/public/payments/stripe-webhook',
+    path: '/api/public/payments/stripe-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicPaymentsVivaWebhookRoute =
   ApiPublicPaymentsVivaWebhookRouteImport.update({
     id: '/api/public/payments/viva-webhook',
@@ -975,6 +1326,12 @@ const ApiPublicPaymentsWebhookRoute =
   ApiPublicPaymentsWebhookRouteImport.update({
     id: '/api/public/payments/webhook',
     path: '/api/public/payments/webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicWhatsappWebhookRoute =
+  ApiPublicWhatsappWebhookRouteImport.update({
+    id: '/api/public/whatsapp/webhook',
+    path: '/api/public/whatsapp/webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
 const LovableEmailAuthPreviewRoute = LovableEmailAuthPreviewRouteImport.update({
@@ -1016,14 +1373,18 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
   '/aplicacao': typeof AplicacaoRoute
+  '/atendimento-login': typeof AtendimentoLoginRoute
   '/ativar': typeof AtivarRoute
   '/auth': typeof AuthRoute
+  '/candidatura-closer': typeof CandidaturaCloserRoute
   '/comercial-login': typeof ComercialLoginRoute
   '/pagamento': typeof PagamentoRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/programas': typeof ProgramasRoute
   '/quiz': typeof QuizRoute
   '/reembolsos': typeof ReembolsosRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/suporte': typeof SuporteRoute
   '/termos': typeof TermosRoute
   '/trial14': typeof Trial14Route
   '/vip': typeof VipRoute
@@ -1044,7 +1405,9 @@ export interface FileRoutesByFullPath {
   '/servicos': typeof AppServicosRoute
   '/shorts': typeof AppShortsRoute
   '/subscricao': typeof AppSubscricaoRoute
+  '/atendimento': typeof AuthenticatedAtendimentoRoute
   '/comercial': typeof AuthenticatedComercialRouteWithChildren
+  '/webinar': typeof AuthenticatedWebinarRouteWithChildren
   '/admin/aplicacoes': typeof AdminAplicacoesRoute
   '/admin/ativacoes': typeof AdminAtivacoesRoute
   '/admin/aulas': typeof AdminAulasRoute
@@ -1076,9 +1439,12 @@ export interface FileRoutesByFullPath {
   '/egress/composite': typeof EgressCompositeRoute
   '/pagar/$code': typeof PagarCodeRoute
   '/pagar/retorno': typeof PagarRetornoRoute
+  '/programas/$programa': typeof ProgramasProgramaRoute
   '/upsell/trial14': typeof UpsellTrial14Route
+  '/workshop/confirmado': typeof WorkshopConfirmadoRoute
   '/admin/': typeof AdminIndexRoute
   '/checkout/': typeof CheckoutIndexRoute
+  '/workshop/': typeof WorkshopIndexRoute
   '/academia/$courseId': typeof AppAcademiaCourseIdRouteWithChildren
   '/academia/pesquisa': typeof AppAcademiaPesquisaRoute
   '/ajuda/$slug': typeof AppAjudaSlugRoute
@@ -1089,15 +1455,34 @@ export interface FileRoutesByFullPath {
   '/jade/$threadId': typeof AppJadeThreadIdRoute
   '/lives/$liveId': typeof AppLivesLiveIdRoute
   '/mmcast/$episodeId': typeof AppMmcastEpisodeIdRoute
+  '/comercial/agenda': typeof AuthenticatedComercialAgendaRoute
+  '/comercial/alunos': typeof AuthenticatedComercialAlunosRoute
   '/comercial/ao-vivo': typeof AuthenticatedComercialAoVivoRoute
   '/comercial/aplicacoes': typeof AuthenticatedComercialAplicacoesRoute
+  '/comercial/candidaturas': typeof AuthenticatedComercialCandidaturasRoute
+  '/comercial/configuracoes': typeof AuthenticatedComercialConfiguracoesRoute
+  '/comercial/desempenho': typeof AuthenticatedComercialDesempenhoRoute
   '/comercial/equipa': typeof AuthenticatedComercialEquipaRoute
+  '/comercial/escritorio': typeof AuthenticatedComercialEscritorioRoute
+  '/comercial/financeiro': typeof AuthenticatedComercialFinanceiroRoute
+  '/comercial/materiais': typeof AuthenticatedComercialMateriaisRoute
   '/comercial/metas': typeof AuthenticatedComercialMetasRoute
+  '/comercial/meu-financeiro': typeof AuthenticatedComercialMeuFinanceiroRoute
   '/comercial/mmpay': typeof AuthenticatedComercialMmpayRoute
+  '/comercial/recorrentes': typeof AuthenticatedComercialRecorrentesRoute
+  '/comercial/recuperacao': typeof AuthenticatedComercialRecuperacaoRoute
   '/comercial/servicos': typeof AuthenticatedComercialServicosRoute
   '/comercial/transacoes': typeof AuthenticatedComercialTransacoesRoute
   '/comercial/utilizadores': typeof AuthenticatedComercialUtilizadoresRoute
   '/comercial/vendas': typeof AuthenticatedComercialVendasRoute
+  '/comercial/workshop': typeof AuthenticatedComercialWorkshopRoute
+  '/webinar/ao-vivo': typeof AuthenticatedWebinarAoVivoRoute
+  '/webinar/entregas': typeof AuthenticatedWebinarEntregasRoute
+  '/webinar/mmpay': typeof AuthenticatedWebinarMmpayRoute
+  '/webinar/recuperacao': typeof AuthenticatedWebinarRecuperacaoRoute
+  '/webinar/utilizadores': typeof AuthenticatedWebinarUtilizadoresRoute
+  '/webinar/vendas': typeof AuthenticatedWebinarVendasRoute
+  '/webinar/workshop': typeof AuthenticatedWebinarWorkshopRoute
   '/admin/financeiro/catalogo': typeof AdminFinanceiroCatalogoRoute
   '/admin/financeiro/cobrancas': typeof AdminFinanceiroCobrancasRoute
   '/admin/financeiro/cupoes': typeof AdminFinanceiroCupoesRoute
@@ -1108,28 +1493,40 @@ export interface FileRoutesByFullPath {
   '/admin/financeiro/recovery': typeof AdminFinanceiroRecoveryRoute
   '/admin/financeiro/subscricoes': typeof AdminFinanceiroSubscricoesRoute
   '/api/knowledge/search': typeof ApiKnowledgeSearchRoute
+  '/api/public/office-version': typeof ApiPublicOfficeVersionRoute
+  '/api/public/studio-thumb': typeof ApiPublicStudioThumbRoute
   '/api/realtime/session': typeof ApiRealtimeSessionRoute
+  '/api/voice/enviar-replay': typeof ApiVoiceEnviarReplayRoute
+  '/api/voice/reenviar-acesso': typeof ApiVoiceReenviarAcessoRoute
   '/academia/': typeof AppAcademiaIndexRoute
   '/ajuda/': typeof AppAjudaIndexRoute
   '/jade/': typeof AppJadeIndexRoute
   '/lives/': typeof AppLivesIndexRoute
   '/comercial/': typeof AuthenticatedComercialIndexRoute
+  '/webinar/': typeof AuthenticatedWebinarIndexRoute
   '/admin/financeiro/': typeof AdminFinanceiroIndexRoute
   '/admin/lives/': typeof AdminLivesIndexRoute
   '/academia/$courseId/$lessonId': typeof AppAcademiaCourseIdLessonIdRoute
   '/ferramentas/product-lab/$productId': typeof AppFerramentasProductLabProductIdRoute
+  '/ferramentas/studio/anuncio': typeof AppFerramentasStudioAnuncioRoute
+  '/ferramentas/studio/avatares': typeof AppFerramentasStudioAvataresRoute
   '/ferramentas/studio/criativos': typeof AppFerramentasStudioCriativosRoute
   '/ferramentas/studio/imagens': typeof AppFerramentasStudioImagensRoute
   '/ferramentas/studio/logotipos': typeof AppFerramentasStudioLogotiposRoute
   '/ferramentas/studio/marca': typeof AppFerramentasStudioMarcaRoute
   '/ferramentas/studio/produtos': typeof AppFerramentasStudioProdutosRoute
+  '/ferramentas/studio/trocar': typeof AppFerramentasStudioTrocarRoute
   '/ferramentas/studio/videos': typeof AppFerramentasStudioVideosRoute
   '/lives/$liveId/sala': typeof AppLivesLiveIdSalaRoute
+  '/webinar/disparos/sms': typeof AuthenticatedWebinarDisparosSmsRoute
+  '/webinar/disparos/whatsapp': typeof AuthenticatedWebinarDisparosWhatsappRoute
   '/admin/financeiro/cliente/$userId': typeof AdminFinanceiroClienteUserIdRoute
   '/admin/lives/$liveId/editor': typeof AdminLivesLiveIdEditorRoute
   '/admin/lives/$liveId/studio': typeof AdminLivesLiveIdStudioRoute
   '/api/public/cloudflare-stream/webhook': typeof ApiPublicCloudflareStreamWebhookRoute
   '/api/public/cron/call-reminders': typeof ApiPublicCronCallRemindersRoute
+  '/api/public/g/$tag': typeof ApiPublicGTagRoute
+  '/api/public/hooks/ai-spend-check': typeof ApiPublicHooksAiSpendCheckRoute
   '/api/public/hooks/auto-transcribe': typeof ApiPublicHooksAutoTranscribeRoute
   '/api/public/hooks/billing-tick': typeof ApiPublicHooksBillingTickRoute
   '/api/public/hooks/course-released': typeof ApiPublicHooksCourseReleasedRoute
@@ -1138,33 +1535,46 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/inactivity-nudge': typeof ApiPublicHooksInactivityNudgeRoute
   '/api/public/hooks/legacy-teaser': typeof ApiPublicHooksLegacyTeaserRoute
   '/api/public/hooks/legacy-winback': typeof ApiPublicHooksLegacyWinbackRoute
+  '/api/public/hooks/live-reminders-tick': typeof ApiPublicHooksLiveRemindersTickRoute
   '/api/public/hooks/live-test-email': typeof ApiPublicHooksLiveTestEmailRoute
   '/api/public/hooks/lives-announce-catchup': typeof ApiPublicHooksLivesAnnounceCatchupRoute
   '/api/public/hooks/lives-egress-guard': typeof ApiPublicHooksLivesEgressGuardRoute
   '/api/public/hooks/lives-recording-check': typeof ApiPublicHooksLivesRecordingCheckRoute
   '/api/public/hooks/mmpay-subscriptions': typeof ApiPublicHooksMmpaySubscriptionsRoute
   '/api/public/hooks/moderation-sweep': typeof ApiPublicHooksModerationSweepRoute
+  '/api/public/hooks/novawebinar-presencas': typeof ApiPublicHooksNovawebinarPresencasRoute
   '/api/public/hooks/novidades-email': typeof ApiPublicHooksNovidadesEmailRoute
   '/api/public/hooks/push-notifications': typeof ApiPublicHooksPushNotificationsRoute
   '/api/public/hooks/recording-selftest': typeof ApiPublicHooksRecordingSelftestRoute
   '/api/public/hooks/recovery-charge-all': typeof ApiPublicHooksRecoveryChargeAllRoute
+  '/api/public/hooks/replay-merge': typeof ApiPublicHooksReplayMergeRoute
   '/api/public/hooks/retention-test-email': typeof ApiPublicHooksRetentionTestEmailRoute
+  '/api/public/hooks/sale-notify-tick': typeof ApiPublicHooksSaleNotifyTickRoute
+  '/api/public/hooks/sms-dispatch': typeof ApiPublicHooksSmsDispatchRoute
+  '/api/public/hooks/sms-manual': typeof ApiPublicHooksSmsManualRoute
   '/api/public/hooks/streak-guard': typeof ApiPublicHooksStreakGuardRoute
   '/api/public/hooks/support-bot-sweep': typeof ApiPublicHooksSupportBotSweepRoute
   '/api/public/hooks/upcoming-courses': typeof ApiPublicHooksUpcomingCoursesRoute
   '/api/public/hooks/waitlist-broadcast': typeof ApiPublicHooksWaitlistBroadcastRoute
   '/api/public/hooks/weekly-summary': typeof ApiPublicHooksWeeklySummaryRoute
+  '/api/public/hooks/whatsapp-dispatch': typeof ApiPublicHooksWhatsappDispatchRoute
   '/api/public/hooks/winback-intelligence': typeof ApiPublicHooksWinbackIntelligenceRoute
+  '/api/public/hooks/workshop-live-emails': typeof ApiPublicHooksWorkshopLiveEmailsRoute
+  '/api/public/hooks/workshop-seq-tick': typeof ApiPublicHooksWorkshopSeqTickRoute
+  '/api/public/hooks/workshop-test-emails': typeof ApiPublicHooksWorkshopTestEmailsRoute
   '/api/public/partners/click': typeof ApiPublicPartnersClickRoute
   '/api/public/payments/gateway-webhook': typeof ApiPublicPaymentsGatewayWebhookRoute
+  '/api/public/payments/stripe-webhook': typeof ApiPublicPaymentsStripeWebhookRoute
   '/api/public/payments/viva-webhook': typeof ApiPublicPaymentsVivaWebhookRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
+  '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/academia/$courseId/': typeof AppAcademiaCourseIdIndexRoute
   '/ferramentas/product-lab/': typeof AppFerramentasProductLabIndexRoute
   '/ferramentas/studio/': typeof AppFerramentasStudioIndexRoute
+  '/webinar/disparos/': typeof AuthenticatedWebinarDisparosIndexRoute
   '/academia/$courseId/live/$liveId': typeof AppAcademiaCourseIdLiveLiveIdRoute
   '/api/public/lives/$liveId/cover/png': typeof ApiPublicLivesLiveIdCoverPngRoute
   '/api/public/lives/$liveId/cover/svg': typeof ApiPublicLivesLiveIdCoverSvgRoute
@@ -1172,14 +1582,18 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/aplicacao': typeof AplicacaoRoute
+  '/atendimento-login': typeof AtendimentoLoginRoute
   '/ativar': typeof AtivarRoute
   '/auth': typeof AuthRoute
+  '/candidatura-closer': typeof CandidaturaCloserRoute
   '/comercial-login': typeof ComercialLoginRoute
   '/pagamento': typeof PagamentoRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/programas': typeof ProgramasRoute
   '/quiz': typeof QuizRoute
   '/reembolsos': typeof ReembolsosRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/suporte': typeof SuporteRoute
   '/termos': typeof TermosRoute
   '/trial14': typeof Trial14Route
   '/vip': typeof VipRoute
@@ -1197,6 +1611,7 @@ export interface FileRoutesByTo {
   '/servicos': typeof AppServicosRoute
   '/shorts': typeof AppShortsRoute
   '/subscricao': typeof AppSubscricaoRoute
+  '/atendimento': typeof AuthenticatedAtendimentoRoute
   '/admin/aplicacoes': typeof AdminAplicacoesRoute
   '/admin/ativacoes': typeof AdminAtivacoesRoute
   '/admin/aulas': typeof AdminAulasRoute
@@ -1226,9 +1641,12 @@ export interface FileRoutesByTo {
   '/egress/composite': typeof EgressCompositeRoute
   '/pagar/$code': typeof PagarCodeRoute
   '/pagar/retorno': typeof PagarRetornoRoute
+  '/programas/$programa': typeof ProgramasProgramaRoute
   '/upsell/trial14': typeof UpsellTrial14Route
+  '/workshop/confirmado': typeof WorkshopConfirmadoRoute
   '/admin': typeof AdminIndexRoute
   '/checkout': typeof CheckoutIndexRoute
+  '/workshop': typeof WorkshopIndexRoute
   '/academia/pesquisa': typeof AppAcademiaPesquisaRoute
   '/ajuda/$slug': typeof AppAjudaSlugRoute
   '/especialistas/$expertId': typeof AppEspecialistasExpertIdRoute
@@ -1237,15 +1655,34 @@ export interface FileRoutesByTo {
   '/jade/$threadId': typeof AppJadeThreadIdRoute
   '/lives/$liveId': typeof AppLivesLiveIdRoute
   '/mmcast/$episodeId': typeof AppMmcastEpisodeIdRoute
+  '/comercial/agenda': typeof AuthenticatedComercialAgendaRoute
+  '/comercial/alunos': typeof AuthenticatedComercialAlunosRoute
   '/comercial/ao-vivo': typeof AuthenticatedComercialAoVivoRoute
   '/comercial/aplicacoes': typeof AuthenticatedComercialAplicacoesRoute
+  '/comercial/candidaturas': typeof AuthenticatedComercialCandidaturasRoute
+  '/comercial/configuracoes': typeof AuthenticatedComercialConfiguracoesRoute
+  '/comercial/desempenho': typeof AuthenticatedComercialDesempenhoRoute
   '/comercial/equipa': typeof AuthenticatedComercialEquipaRoute
+  '/comercial/escritorio': typeof AuthenticatedComercialEscritorioRoute
+  '/comercial/financeiro': typeof AuthenticatedComercialFinanceiroRoute
+  '/comercial/materiais': typeof AuthenticatedComercialMateriaisRoute
   '/comercial/metas': typeof AuthenticatedComercialMetasRoute
+  '/comercial/meu-financeiro': typeof AuthenticatedComercialMeuFinanceiroRoute
   '/comercial/mmpay': typeof AuthenticatedComercialMmpayRoute
+  '/comercial/recorrentes': typeof AuthenticatedComercialRecorrentesRoute
+  '/comercial/recuperacao': typeof AuthenticatedComercialRecuperacaoRoute
   '/comercial/servicos': typeof AuthenticatedComercialServicosRoute
   '/comercial/transacoes': typeof AuthenticatedComercialTransacoesRoute
   '/comercial/utilizadores': typeof AuthenticatedComercialUtilizadoresRoute
   '/comercial/vendas': typeof AuthenticatedComercialVendasRoute
+  '/comercial/workshop': typeof AuthenticatedComercialWorkshopRoute
+  '/webinar/ao-vivo': typeof AuthenticatedWebinarAoVivoRoute
+  '/webinar/entregas': typeof AuthenticatedWebinarEntregasRoute
+  '/webinar/mmpay': typeof AuthenticatedWebinarMmpayRoute
+  '/webinar/recuperacao': typeof AuthenticatedWebinarRecuperacaoRoute
+  '/webinar/utilizadores': typeof AuthenticatedWebinarUtilizadoresRoute
+  '/webinar/vendas': typeof AuthenticatedWebinarVendasRoute
+  '/webinar/workshop': typeof AuthenticatedWebinarWorkshopRoute
   '/admin/financeiro/catalogo': typeof AdminFinanceiroCatalogoRoute
   '/admin/financeiro/cobrancas': typeof AdminFinanceiroCobrancasRoute
   '/admin/financeiro/cupoes': typeof AdminFinanceiroCupoesRoute
@@ -1256,28 +1693,40 @@ export interface FileRoutesByTo {
   '/admin/financeiro/recovery': typeof AdminFinanceiroRecoveryRoute
   '/admin/financeiro/subscricoes': typeof AdminFinanceiroSubscricoesRoute
   '/api/knowledge/search': typeof ApiKnowledgeSearchRoute
+  '/api/public/office-version': typeof ApiPublicOfficeVersionRoute
+  '/api/public/studio-thumb': typeof ApiPublicStudioThumbRoute
   '/api/realtime/session': typeof ApiRealtimeSessionRoute
+  '/api/voice/enviar-replay': typeof ApiVoiceEnviarReplayRoute
+  '/api/voice/reenviar-acesso': typeof ApiVoiceReenviarAcessoRoute
   '/academia': typeof AppAcademiaIndexRoute
   '/ajuda': typeof AppAjudaIndexRoute
   '/jade': typeof AppJadeIndexRoute
   '/lives': typeof AppLivesIndexRoute
   '/comercial': typeof AuthenticatedComercialIndexRoute
+  '/webinar': typeof AuthenticatedWebinarIndexRoute
   '/admin/financeiro': typeof AdminFinanceiroIndexRoute
   '/admin/lives': typeof AdminLivesIndexRoute
   '/academia/$courseId/$lessonId': typeof AppAcademiaCourseIdLessonIdRoute
   '/ferramentas/product-lab/$productId': typeof AppFerramentasProductLabProductIdRoute
+  '/ferramentas/studio/anuncio': typeof AppFerramentasStudioAnuncioRoute
+  '/ferramentas/studio/avatares': typeof AppFerramentasStudioAvataresRoute
   '/ferramentas/studio/criativos': typeof AppFerramentasStudioCriativosRoute
   '/ferramentas/studio/imagens': typeof AppFerramentasStudioImagensRoute
   '/ferramentas/studio/logotipos': typeof AppFerramentasStudioLogotiposRoute
   '/ferramentas/studio/marca': typeof AppFerramentasStudioMarcaRoute
   '/ferramentas/studio/produtos': typeof AppFerramentasStudioProdutosRoute
+  '/ferramentas/studio/trocar': typeof AppFerramentasStudioTrocarRoute
   '/ferramentas/studio/videos': typeof AppFerramentasStudioVideosRoute
   '/lives/$liveId/sala': typeof AppLivesLiveIdSalaRoute
+  '/webinar/disparos/sms': typeof AuthenticatedWebinarDisparosSmsRoute
+  '/webinar/disparos/whatsapp': typeof AuthenticatedWebinarDisparosWhatsappRoute
   '/admin/financeiro/cliente/$userId': typeof AdminFinanceiroClienteUserIdRoute
   '/admin/lives/$liveId/editor': typeof AdminLivesLiveIdEditorRoute
   '/admin/lives/$liveId/studio': typeof AdminLivesLiveIdStudioRoute
   '/api/public/cloudflare-stream/webhook': typeof ApiPublicCloudflareStreamWebhookRoute
   '/api/public/cron/call-reminders': typeof ApiPublicCronCallRemindersRoute
+  '/api/public/g/$tag': typeof ApiPublicGTagRoute
+  '/api/public/hooks/ai-spend-check': typeof ApiPublicHooksAiSpendCheckRoute
   '/api/public/hooks/auto-transcribe': typeof ApiPublicHooksAutoTranscribeRoute
   '/api/public/hooks/billing-tick': typeof ApiPublicHooksBillingTickRoute
   '/api/public/hooks/course-released': typeof ApiPublicHooksCourseReleasedRoute
@@ -1286,33 +1735,46 @@ export interface FileRoutesByTo {
   '/api/public/hooks/inactivity-nudge': typeof ApiPublicHooksInactivityNudgeRoute
   '/api/public/hooks/legacy-teaser': typeof ApiPublicHooksLegacyTeaserRoute
   '/api/public/hooks/legacy-winback': typeof ApiPublicHooksLegacyWinbackRoute
+  '/api/public/hooks/live-reminders-tick': typeof ApiPublicHooksLiveRemindersTickRoute
   '/api/public/hooks/live-test-email': typeof ApiPublicHooksLiveTestEmailRoute
   '/api/public/hooks/lives-announce-catchup': typeof ApiPublicHooksLivesAnnounceCatchupRoute
   '/api/public/hooks/lives-egress-guard': typeof ApiPublicHooksLivesEgressGuardRoute
   '/api/public/hooks/lives-recording-check': typeof ApiPublicHooksLivesRecordingCheckRoute
   '/api/public/hooks/mmpay-subscriptions': typeof ApiPublicHooksMmpaySubscriptionsRoute
   '/api/public/hooks/moderation-sweep': typeof ApiPublicHooksModerationSweepRoute
+  '/api/public/hooks/novawebinar-presencas': typeof ApiPublicHooksNovawebinarPresencasRoute
   '/api/public/hooks/novidades-email': typeof ApiPublicHooksNovidadesEmailRoute
   '/api/public/hooks/push-notifications': typeof ApiPublicHooksPushNotificationsRoute
   '/api/public/hooks/recording-selftest': typeof ApiPublicHooksRecordingSelftestRoute
   '/api/public/hooks/recovery-charge-all': typeof ApiPublicHooksRecoveryChargeAllRoute
+  '/api/public/hooks/replay-merge': typeof ApiPublicHooksReplayMergeRoute
   '/api/public/hooks/retention-test-email': typeof ApiPublicHooksRetentionTestEmailRoute
+  '/api/public/hooks/sale-notify-tick': typeof ApiPublicHooksSaleNotifyTickRoute
+  '/api/public/hooks/sms-dispatch': typeof ApiPublicHooksSmsDispatchRoute
+  '/api/public/hooks/sms-manual': typeof ApiPublicHooksSmsManualRoute
   '/api/public/hooks/streak-guard': typeof ApiPublicHooksStreakGuardRoute
   '/api/public/hooks/support-bot-sweep': typeof ApiPublicHooksSupportBotSweepRoute
   '/api/public/hooks/upcoming-courses': typeof ApiPublicHooksUpcomingCoursesRoute
   '/api/public/hooks/waitlist-broadcast': typeof ApiPublicHooksWaitlistBroadcastRoute
   '/api/public/hooks/weekly-summary': typeof ApiPublicHooksWeeklySummaryRoute
+  '/api/public/hooks/whatsapp-dispatch': typeof ApiPublicHooksWhatsappDispatchRoute
   '/api/public/hooks/winback-intelligence': typeof ApiPublicHooksWinbackIntelligenceRoute
+  '/api/public/hooks/workshop-live-emails': typeof ApiPublicHooksWorkshopLiveEmailsRoute
+  '/api/public/hooks/workshop-seq-tick': typeof ApiPublicHooksWorkshopSeqTickRoute
+  '/api/public/hooks/workshop-test-emails': typeof ApiPublicHooksWorkshopTestEmailsRoute
   '/api/public/partners/click': typeof ApiPublicPartnersClickRoute
   '/api/public/payments/gateway-webhook': typeof ApiPublicPaymentsGatewayWebhookRoute
+  '/api/public/payments/stripe-webhook': typeof ApiPublicPaymentsStripeWebhookRoute
   '/api/public/payments/viva-webhook': typeof ApiPublicPaymentsVivaWebhookRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
+  '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/academia/$courseId': typeof AppAcademiaCourseIdIndexRoute
   '/ferramentas/product-lab': typeof AppFerramentasProductLabIndexRoute
   '/ferramentas/studio': typeof AppFerramentasStudioIndexRoute
+  '/webinar/disparos': typeof AuthenticatedWebinarDisparosIndexRoute
   '/academia/$courseId/live/$liveId': typeof AppAcademiaCourseIdLiveLiveIdRoute
   '/api/public/lives/$liveId/cover/png': typeof ApiPublicLivesLiveIdCoverPngRoute
   '/api/public/lives/$liveId/cover/svg': typeof ApiPublicLivesLiveIdCoverSvgRoute
@@ -1324,14 +1786,18 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/admin': typeof AdminRouteWithChildren
   '/aplicacao': typeof AplicacaoRoute
+  '/atendimento-login': typeof AtendimentoLoginRoute
   '/ativar': typeof AtivarRoute
   '/auth': typeof AuthRoute
+  '/candidatura-closer': typeof CandidaturaCloserRoute
   '/comercial-login': typeof ComercialLoginRoute
   '/pagamento': typeof PagamentoRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/programas': typeof ProgramasRoute
   '/quiz': typeof QuizRoute
   '/reembolsos': typeof ReembolsosRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/suporte': typeof SuporteRoute
   '/termos': typeof TermosRoute
   '/trial14': typeof Trial14Route
   '/vip': typeof VipRoute
@@ -1352,7 +1818,9 @@ export interface FileRoutesById {
   '/_app/servicos': typeof AppServicosRoute
   '/_app/shorts': typeof AppShortsRoute
   '/_app/subscricao': typeof AppSubscricaoRoute
+  '/_authenticated/atendimento': typeof AuthenticatedAtendimentoRoute
   '/_authenticated/comercial': typeof AuthenticatedComercialRouteWithChildren
+  '/_authenticated/webinar': typeof AuthenticatedWebinarRouteWithChildren
   '/admin/aplicacoes': typeof AdminAplicacoesRoute
   '/admin/ativacoes': typeof AdminAtivacoesRoute
   '/admin/aulas': typeof AdminAulasRoute
@@ -1384,9 +1852,12 @@ export interface FileRoutesById {
   '/egress/composite': typeof EgressCompositeRoute
   '/pagar/$code': typeof PagarCodeRoute
   '/pagar/retorno': typeof PagarRetornoRoute
+  '/programas_/$programa': typeof ProgramasProgramaRoute
   '/upsell/trial14': typeof UpsellTrial14Route
+  '/workshop/confirmado': typeof WorkshopConfirmadoRoute
   '/admin/': typeof AdminIndexRoute
   '/checkout/': typeof CheckoutIndexRoute
+  '/workshop/': typeof WorkshopIndexRoute
   '/_app/academia/$courseId': typeof AppAcademiaCourseIdRouteWithChildren
   '/_app/academia/pesquisa': typeof AppAcademiaPesquisaRoute
   '/_app/ajuda/$slug': typeof AppAjudaSlugRoute
@@ -1397,15 +1868,34 @@ export interface FileRoutesById {
   '/_app/jade/$threadId': typeof AppJadeThreadIdRoute
   '/_app/lives/$liveId': typeof AppLivesLiveIdRoute
   '/_app/mmcast_/$episodeId': typeof AppMmcastEpisodeIdRoute
+  '/_authenticated/comercial/agenda': typeof AuthenticatedComercialAgendaRoute
+  '/_authenticated/comercial/alunos': typeof AuthenticatedComercialAlunosRoute
   '/_authenticated/comercial/ao-vivo': typeof AuthenticatedComercialAoVivoRoute
   '/_authenticated/comercial/aplicacoes': typeof AuthenticatedComercialAplicacoesRoute
+  '/_authenticated/comercial/candidaturas': typeof AuthenticatedComercialCandidaturasRoute
+  '/_authenticated/comercial/configuracoes': typeof AuthenticatedComercialConfiguracoesRoute
+  '/_authenticated/comercial/desempenho': typeof AuthenticatedComercialDesempenhoRoute
   '/_authenticated/comercial/equipa': typeof AuthenticatedComercialEquipaRoute
+  '/_authenticated/comercial/escritorio': typeof AuthenticatedComercialEscritorioRoute
+  '/_authenticated/comercial/financeiro': typeof AuthenticatedComercialFinanceiroRoute
+  '/_authenticated/comercial/materiais': typeof AuthenticatedComercialMateriaisRoute
   '/_authenticated/comercial/metas': typeof AuthenticatedComercialMetasRoute
+  '/_authenticated/comercial/meu-financeiro': typeof AuthenticatedComercialMeuFinanceiroRoute
   '/_authenticated/comercial/mmpay': typeof AuthenticatedComercialMmpayRoute
+  '/_authenticated/comercial/recorrentes': typeof AuthenticatedComercialRecorrentesRoute
+  '/_authenticated/comercial/recuperacao': typeof AuthenticatedComercialRecuperacaoRoute
   '/_authenticated/comercial/servicos': typeof AuthenticatedComercialServicosRoute
   '/_authenticated/comercial/transacoes': typeof AuthenticatedComercialTransacoesRoute
   '/_authenticated/comercial/utilizadores': typeof AuthenticatedComercialUtilizadoresRoute
   '/_authenticated/comercial/vendas': typeof AuthenticatedComercialVendasRoute
+  '/_authenticated/comercial/workshop': typeof AuthenticatedComercialWorkshopRoute
+  '/_authenticated/webinar/ao-vivo': typeof AuthenticatedWebinarAoVivoRoute
+  '/_authenticated/webinar/entregas': typeof AuthenticatedWebinarEntregasRoute
+  '/_authenticated/webinar/mmpay': typeof AuthenticatedWebinarMmpayRoute
+  '/_authenticated/webinar/recuperacao': typeof AuthenticatedWebinarRecuperacaoRoute
+  '/_authenticated/webinar/utilizadores': typeof AuthenticatedWebinarUtilizadoresRoute
+  '/_authenticated/webinar/vendas': typeof AuthenticatedWebinarVendasRoute
+  '/_authenticated/webinar/workshop': typeof AuthenticatedWebinarWorkshopRoute
   '/admin/financeiro/catalogo': typeof AdminFinanceiroCatalogoRoute
   '/admin/financeiro/cobrancas': typeof AdminFinanceiroCobrancasRoute
   '/admin/financeiro/cupoes': typeof AdminFinanceiroCupoesRoute
@@ -1416,28 +1906,40 @@ export interface FileRoutesById {
   '/admin/financeiro/recovery': typeof AdminFinanceiroRecoveryRoute
   '/admin/financeiro/subscricoes': typeof AdminFinanceiroSubscricoesRoute
   '/api/knowledge/search': typeof ApiKnowledgeSearchRoute
+  '/api/public/office-version': typeof ApiPublicOfficeVersionRoute
+  '/api/public/studio-thumb': typeof ApiPublicStudioThumbRoute
   '/api/realtime/session': typeof ApiRealtimeSessionRoute
+  '/api/voice/enviar-replay': typeof ApiVoiceEnviarReplayRoute
+  '/api/voice/reenviar-acesso': typeof ApiVoiceReenviarAcessoRoute
   '/_app/academia/': typeof AppAcademiaIndexRoute
   '/_app/ajuda/': typeof AppAjudaIndexRoute
   '/_app/jade/': typeof AppJadeIndexRoute
   '/_app/lives/': typeof AppLivesIndexRoute
   '/_authenticated/comercial/': typeof AuthenticatedComercialIndexRoute
+  '/_authenticated/webinar/': typeof AuthenticatedWebinarIndexRoute
   '/admin/financeiro/': typeof AdminFinanceiroIndexRoute
   '/admin/lives/': typeof AdminLivesIndexRoute
   '/_app/academia/$courseId/$lessonId': typeof AppAcademiaCourseIdLessonIdRoute
   '/_app/ferramentas/product-lab/$productId': typeof AppFerramentasProductLabProductIdRoute
+  '/_app/ferramentas/studio/anuncio': typeof AppFerramentasStudioAnuncioRoute
+  '/_app/ferramentas/studio/avatares': typeof AppFerramentasStudioAvataresRoute
   '/_app/ferramentas/studio/criativos': typeof AppFerramentasStudioCriativosRoute
   '/_app/ferramentas/studio/imagens': typeof AppFerramentasStudioImagensRoute
   '/_app/ferramentas/studio/logotipos': typeof AppFerramentasStudioLogotiposRoute
   '/_app/ferramentas/studio/marca': typeof AppFerramentasStudioMarcaRoute
   '/_app/ferramentas/studio/produtos': typeof AppFerramentasStudioProdutosRoute
+  '/_app/ferramentas/studio/trocar': typeof AppFerramentasStudioTrocarRoute
   '/_app/ferramentas/studio/videos': typeof AppFerramentasStudioVideosRoute
   '/_app/lives_/$liveId/sala': typeof AppLivesLiveIdSalaRoute
+  '/_authenticated/webinar/disparos/sms': typeof AuthenticatedWebinarDisparosSmsRoute
+  '/_authenticated/webinar/disparos/whatsapp': typeof AuthenticatedWebinarDisparosWhatsappRoute
   '/admin/financeiro/cliente/$userId': typeof AdminFinanceiroClienteUserIdRoute
   '/admin/lives/$liveId/editor': typeof AdminLivesLiveIdEditorRoute
   '/admin/lives/$liveId/studio': typeof AdminLivesLiveIdStudioRoute
   '/api/public/cloudflare-stream/webhook': typeof ApiPublicCloudflareStreamWebhookRoute
   '/api/public/cron/call-reminders': typeof ApiPublicCronCallRemindersRoute
+  '/api/public/g/$tag': typeof ApiPublicGTagRoute
+  '/api/public/hooks/ai-spend-check': typeof ApiPublicHooksAiSpendCheckRoute
   '/api/public/hooks/auto-transcribe': typeof ApiPublicHooksAutoTranscribeRoute
   '/api/public/hooks/billing-tick': typeof ApiPublicHooksBillingTickRoute
   '/api/public/hooks/course-released': typeof ApiPublicHooksCourseReleasedRoute
@@ -1446,33 +1948,46 @@ export interface FileRoutesById {
   '/api/public/hooks/inactivity-nudge': typeof ApiPublicHooksInactivityNudgeRoute
   '/api/public/hooks/legacy-teaser': typeof ApiPublicHooksLegacyTeaserRoute
   '/api/public/hooks/legacy-winback': typeof ApiPublicHooksLegacyWinbackRoute
+  '/api/public/hooks/live-reminders-tick': typeof ApiPublicHooksLiveRemindersTickRoute
   '/api/public/hooks/live-test-email': typeof ApiPublicHooksLiveTestEmailRoute
   '/api/public/hooks/lives-announce-catchup': typeof ApiPublicHooksLivesAnnounceCatchupRoute
   '/api/public/hooks/lives-egress-guard': typeof ApiPublicHooksLivesEgressGuardRoute
   '/api/public/hooks/lives-recording-check': typeof ApiPublicHooksLivesRecordingCheckRoute
   '/api/public/hooks/mmpay-subscriptions': typeof ApiPublicHooksMmpaySubscriptionsRoute
   '/api/public/hooks/moderation-sweep': typeof ApiPublicHooksModerationSweepRoute
+  '/api/public/hooks/novawebinar-presencas': typeof ApiPublicHooksNovawebinarPresencasRoute
   '/api/public/hooks/novidades-email': typeof ApiPublicHooksNovidadesEmailRoute
   '/api/public/hooks/push-notifications': typeof ApiPublicHooksPushNotificationsRoute
   '/api/public/hooks/recording-selftest': typeof ApiPublicHooksRecordingSelftestRoute
   '/api/public/hooks/recovery-charge-all': typeof ApiPublicHooksRecoveryChargeAllRoute
+  '/api/public/hooks/replay-merge': typeof ApiPublicHooksReplayMergeRoute
   '/api/public/hooks/retention-test-email': typeof ApiPublicHooksRetentionTestEmailRoute
+  '/api/public/hooks/sale-notify-tick': typeof ApiPublicHooksSaleNotifyTickRoute
+  '/api/public/hooks/sms-dispatch': typeof ApiPublicHooksSmsDispatchRoute
+  '/api/public/hooks/sms-manual': typeof ApiPublicHooksSmsManualRoute
   '/api/public/hooks/streak-guard': typeof ApiPublicHooksStreakGuardRoute
   '/api/public/hooks/support-bot-sweep': typeof ApiPublicHooksSupportBotSweepRoute
   '/api/public/hooks/upcoming-courses': typeof ApiPublicHooksUpcomingCoursesRoute
   '/api/public/hooks/waitlist-broadcast': typeof ApiPublicHooksWaitlistBroadcastRoute
   '/api/public/hooks/weekly-summary': typeof ApiPublicHooksWeeklySummaryRoute
+  '/api/public/hooks/whatsapp-dispatch': typeof ApiPublicHooksWhatsappDispatchRoute
   '/api/public/hooks/winback-intelligence': typeof ApiPublicHooksWinbackIntelligenceRoute
+  '/api/public/hooks/workshop-live-emails': typeof ApiPublicHooksWorkshopLiveEmailsRoute
+  '/api/public/hooks/workshop-seq-tick': typeof ApiPublicHooksWorkshopSeqTickRoute
+  '/api/public/hooks/workshop-test-emails': typeof ApiPublicHooksWorkshopTestEmailsRoute
   '/api/public/partners/click': typeof ApiPublicPartnersClickRoute
   '/api/public/payments/gateway-webhook': typeof ApiPublicPaymentsGatewayWebhookRoute
+  '/api/public/payments/stripe-webhook': typeof ApiPublicPaymentsStripeWebhookRoute
   '/api/public/payments/viva-webhook': typeof ApiPublicPaymentsVivaWebhookRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
+  '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/_app/academia/$courseId/': typeof AppAcademiaCourseIdIndexRoute
   '/_app/ferramentas/product-lab/': typeof AppFerramentasProductLabIndexRoute
   '/_app/ferramentas/studio/': typeof AppFerramentasStudioIndexRoute
+  '/_authenticated/webinar/disparos/': typeof AuthenticatedWebinarDisparosIndexRoute
   '/_app/academia/$courseId/live/$liveId': typeof AppAcademiaCourseIdLiveLiveIdRoute
   '/api/public/lives/$liveId/cover/png': typeof ApiPublicLivesLiveIdCoverPngRoute
   '/api/public/lives/$liveId/cover/svg': typeof ApiPublicLivesLiveIdCoverSvgRoute
@@ -1483,14 +1998,18 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/aplicacao'
+    | '/atendimento-login'
     | '/ativar'
     | '/auth'
+    | '/candidatura-closer'
     | '/comercial-login'
     | '/pagamento'
     | '/privacidade'
+    | '/programas'
     | '/quiz'
     | '/reembolsos'
     | '/reset-password'
+    | '/suporte'
     | '/termos'
     | '/trial14'
     | '/vip'
@@ -1511,7 +2030,9 @@ export interface FileRouteTypes {
     | '/servicos'
     | '/shorts'
     | '/subscricao'
+    | '/atendimento'
     | '/comercial'
+    | '/webinar'
     | '/admin/aplicacoes'
     | '/admin/ativacoes'
     | '/admin/aulas'
@@ -1543,9 +2064,12 @@ export interface FileRouteTypes {
     | '/egress/composite'
     | '/pagar/$code'
     | '/pagar/retorno'
+    | '/programas/$programa'
     | '/upsell/trial14'
+    | '/workshop/confirmado'
     | '/admin/'
     | '/checkout/'
+    | '/workshop/'
     | '/academia/$courseId'
     | '/academia/pesquisa'
     | '/ajuda/$slug'
@@ -1556,15 +2080,34 @@ export interface FileRouteTypes {
     | '/jade/$threadId'
     | '/lives/$liveId'
     | '/mmcast/$episodeId'
+    | '/comercial/agenda'
+    | '/comercial/alunos'
     | '/comercial/ao-vivo'
     | '/comercial/aplicacoes'
+    | '/comercial/candidaturas'
+    | '/comercial/configuracoes'
+    | '/comercial/desempenho'
     | '/comercial/equipa'
+    | '/comercial/escritorio'
+    | '/comercial/financeiro'
+    | '/comercial/materiais'
     | '/comercial/metas'
+    | '/comercial/meu-financeiro'
     | '/comercial/mmpay'
+    | '/comercial/recorrentes'
+    | '/comercial/recuperacao'
     | '/comercial/servicos'
     | '/comercial/transacoes'
     | '/comercial/utilizadores'
     | '/comercial/vendas'
+    | '/comercial/workshop'
+    | '/webinar/ao-vivo'
+    | '/webinar/entregas'
+    | '/webinar/mmpay'
+    | '/webinar/recuperacao'
+    | '/webinar/utilizadores'
+    | '/webinar/vendas'
+    | '/webinar/workshop'
     | '/admin/financeiro/catalogo'
     | '/admin/financeiro/cobrancas'
     | '/admin/financeiro/cupoes'
@@ -1575,28 +2118,40 @@ export interface FileRouteTypes {
     | '/admin/financeiro/recovery'
     | '/admin/financeiro/subscricoes'
     | '/api/knowledge/search'
+    | '/api/public/office-version'
+    | '/api/public/studio-thumb'
     | '/api/realtime/session'
+    | '/api/voice/enviar-replay'
+    | '/api/voice/reenviar-acesso'
     | '/academia/'
     | '/ajuda/'
     | '/jade/'
     | '/lives/'
     | '/comercial/'
+    | '/webinar/'
     | '/admin/financeiro/'
     | '/admin/lives/'
     | '/academia/$courseId/$lessonId'
     | '/ferramentas/product-lab/$productId'
+    | '/ferramentas/studio/anuncio'
+    | '/ferramentas/studio/avatares'
     | '/ferramentas/studio/criativos'
     | '/ferramentas/studio/imagens'
     | '/ferramentas/studio/logotipos'
     | '/ferramentas/studio/marca'
     | '/ferramentas/studio/produtos'
+    | '/ferramentas/studio/trocar'
     | '/ferramentas/studio/videos'
     | '/lives/$liveId/sala'
+    | '/webinar/disparos/sms'
+    | '/webinar/disparos/whatsapp'
     | '/admin/financeiro/cliente/$userId'
     | '/admin/lives/$liveId/editor'
     | '/admin/lives/$liveId/studio'
     | '/api/public/cloudflare-stream/webhook'
     | '/api/public/cron/call-reminders'
+    | '/api/public/g/$tag'
+    | '/api/public/hooks/ai-spend-check'
     | '/api/public/hooks/auto-transcribe'
     | '/api/public/hooks/billing-tick'
     | '/api/public/hooks/course-released'
@@ -1605,33 +2160,46 @@ export interface FileRouteTypes {
     | '/api/public/hooks/inactivity-nudge'
     | '/api/public/hooks/legacy-teaser'
     | '/api/public/hooks/legacy-winback'
+    | '/api/public/hooks/live-reminders-tick'
     | '/api/public/hooks/live-test-email'
     | '/api/public/hooks/lives-announce-catchup'
     | '/api/public/hooks/lives-egress-guard'
     | '/api/public/hooks/lives-recording-check'
     | '/api/public/hooks/mmpay-subscriptions'
     | '/api/public/hooks/moderation-sweep'
+    | '/api/public/hooks/novawebinar-presencas'
     | '/api/public/hooks/novidades-email'
     | '/api/public/hooks/push-notifications'
     | '/api/public/hooks/recording-selftest'
     | '/api/public/hooks/recovery-charge-all'
+    | '/api/public/hooks/replay-merge'
     | '/api/public/hooks/retention-test-email'
+    | '/api/public/hooks/sale-notify-tick'
+    | '/api/public/hooks/sms-dispatch'
+    | '/api/public/hooks/sms-manual'
     | '/api/public/hooks/streak-guard'
     | '/api/public/hooks/support-bot-sweep'
     | '/api/public/hooks/upcoming-courses'
     | '/api/public/hooks/waitlist-broadcast'
     | '/api/public/hooks/weekly-summary'
+    | '/api/public/hooks/whatsapp-dispatch'
     | '/api/public/hooks/winback-intelligence'
+    | '/api/public/hooks/workshop-live-emails'
+    | '/api/public/hooks/workshop-seq-tick'
+    | '/api/public/hooks/workshop-test-emails'
     | '/api/public/partners/click'
     | '/api/public/payments/gateway-webhook'
+    | '/api/public/payments/stripe-webhook'
     | '/api/public/payments/viva-webhook'
     | '/api/public/payments/webhook'
+    | '/api/public/whatsapp/webhook'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
     | '/academia/$courseId/'
     | '/ferramentas/product-lab/'
     | '/ferramentas/studio/'
+    | '/webinar/disparos/'
     | '/academia/$courseId/live/$liveId'
     | '/api/public/lives/$liveId/cover/png'
     | '/api/public/lives/$liveId/cover/svg'
@@ -1639,14 +2207,18 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/aplicacao'
+    | '/atendimento-login'
     | '/ativar'
     | '/auth'
+    | '/candidatura-closer'
     | '/comercial-login'
     | '/pagamento'
     | '/privacidade'
+    | '/programas'
     | '/quiz'
     | '/reembolsos'
     | '/reset-password'
+    | '/suporte'
     | '/termos'
     | '/trial14'
     | '/vip'
@@ -1664,6 +2236,7 @@ export interface FileRouteTypes {
     | '/servicos'
     | '/shorts'
     | '/subscricao'
+    | '/atendimento'
     | '/admin/aplicacoes'
     | '/admin/ativacoes'
     | '/admin/aulas'
@@ -1693,9 +2266,12 @@ export interface FileRouteTypes {
     | '/egress/composite'
     | '/pagar/$code'
     | '/pagar/retorno'
+    | '/programas/$programa'
     | '/upsell/trial14'
+    | '/workshop/confirmado'
     | '/admin'
     | '/checkout'
+    | '/workshop'
     | '/academia/pesquisa'
     | '/ajuda/$slug'
     | '/especialistas/$expertId'
@@ -1704,15 +2280,34 @@ export interface FileRouteTypes {
     | '/jade/$threadId'
     | '/lives/$liveId'
     | '/mmcast/$episodeId'
+    | '/comercial/agenda'
+    | '/comercial/alunos'
     | '/comercial/ao-vivo'
     | '/comercial/aplicacoes'
+    | '/comercial/candidaturas'
+    | '/comercial/configuracoes'
+    | '/comercial/desempenho'
     | '/comercial/equipa'
+    | '/comercial/escritorio'
+    | '/comercial/financeiro'
+    | '/comercial/materiais'
     | '/comercial/metas'
+    | '/comercial/meu-financeiro'
     | '/comercial/mmpay'
+    | '/comercial/recorrentes'
+    | '/comercial/recuperacao'
     | '/comercial/servicos'
     | '/comercial/transacoes'
     | '/comercial/utilizadores'
     | '/comercial/vendas'
+    | '/comercial/workshop'
+    | '/webinar/ao-vivo'
+    | '/webinar/entregas'
+    | '/webinar/mmpay'
+    | '/webinar/recuperacao'
+    | '/webinar/utilizadores'
+    | '/webinar/vendas'
+    | '/webinar/workshop'
     | '/admin/financeiro/catalogo'
     | '/admin/financeiro/cobrancas'
     | '/admin/financeiro/cupoes'
@@ -1723,28 +2318,40 @@ export interface FileRouteTypes {
     | '/admin/financeiro/recovery'
     | '/admin/financeiro/subscricoes'
     | '/api/knowledge/search'
+    | '/api/public/office-version'
+    | '/api/public/studio-thumb'
     | '/api/realtime/session'
+    | '/api/voice/enviar-replay'
+    | '/api/voice/reenviar-acesso'
     | '/academia'
     | '/ajuda'
     | '/jade'
     | '/lives'
     | '/comercial'
+    | '/webinar'
     | '/admin/financeiro'
     | '/admin/lives'
     | '/academia/$courseId/$lessonId'
     | '/ferramentas/product-lab/$productId'
+    | '/ferramentas/studio/anuncio'
+    | '/ferramentas/studio/avatares'
     | '/ferramentas/studio/criativos'
     | '/ferramentas/studio/imagens'
     | '/ferramentas/studio/logotipos'
     | '/ferramentas/studio/marca'
     | '/ferramentas/studio/produtos'
+    | '/ferramentas/studio/trocar'
     | '/ferramentas/studio/videos'
     | '/lives/$liveId/sala'
+    | '/webinar/disparos/sms'
+    | '/webinar/disparos/whatsapp'
     | '/admin/financeiro/cliente/$userId'
     | '/admin/lives/$liveId/editor'
     | '/admin/lives/$liveId/studio'
     | '/api/public/cloudflare-stream/webhook'
     | '/api/public/cron/call-reminders'
+    | '/api/public/g/$tag'
+    | '/api/public/hooks/ai-spend-check'
     | '/api/public/hooks/auto-transcribe'
     | '/api/public/hooks/billing-tick'
     | '/api/public/hooks/course-released'
@@ -1753,33 +2360,46 @@ export interface FileRouteTypes {
     | '/api/public/hooks/inactivity-nudge'
     | '/api/public/hooks/legacy-teaser'
     | '/api/public/hooks/legacy-winback'
+    | '/api/public/hooks/live-reminders-tick'
     | '/api/public/hooks/live-test-email'
     | '/api/public/hooks/lives-announce-catchup'
     | '/api/public/hooks/lives-egress-guard'
     | '/api/public/hooks/lives-recording-check'
     | '/api/public/hooks/mmpay-subscriptions'
     | '/api/public/hooks/moderation-sweep'
+    | '/api/public/hooks/novawebinar-presencas'
     | '/api/public/hooks/novidades-email'
     | '/api/public/hooks/push-notifications'
     | '/api/public/hooks/recording-selftest'
     | '/api/public/hooks/recovery-charge-all'
+    | '/api/public/hooks/replay-merge'
     | '/api/public/hooks/retention-test-email'
+    | '/api/public/hooks/sale-notify-tick'
+    | '/api/public/hooks/sms-dispatch'
+    | '/api/public/hooks/sms-manual'
     | '/api/public/hooks/streak-guard'
     | '/api/public/hooks/support-bot-sweep'
     | '/api/public/hooks/upcoming-courses'
     | '/api/public/hooks/waitlist-broadcast'
     | '/api/public/hooks/weekly-summary'
+    | '/api/public/hooks/whatsapp-dispatch'
     | '/api/public/hooks/winback-intelligence'
+    | '/api/public/hooks/workshop-live-emails'
+    | '/api/public/hooks/workshop-seq-tick'
+    | '/api/public/hooks/workshop-test-emails'
     | '/api/public/partners/click'
     | '/api/public/payments/gateway-webhook'
+    | '/api/public/payments/stripe-webhook'
     | '/api/public/payments/viva-webhook'
     | '/api/public/payments/webhook'
+    | '/api/public/whatsapp/webhook'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
     | '/academia/$courseId'
     | '/ferramentas/product-lab'
     | '/ferramentas/studio'
+    | '/webinar/disparos'
     | '/academia/$courseId/live/$liveId'
     | '/api/public/lives/$liveId/cover/png'
     | '/api/public/lives/$liveId/cover/svg'
@@ -1790,14 +2410,18 @@ export interface FileRouteTypes {
     | '/_app'
     | '/admin'
     | '/aplicacao'
+    | '/atendimento-login'
     | '/ativar'
     | '/auth'
+    | '/candidatura-closer'
     | '/comercial-login'
     | '/pagamento'
     | '/privacidade'
+    | '/programas'
     | '/quiz'
     | '/reembolsos'
     | '/reset-password'
+    | '/suporte'
     | '/termos'
     | '/trial14'
     | '/vip'
@@ -1818,7 +2442,9 @@ export interface FileRouteTypes {
     | '/_app/servicos'
     | '/_app/shorts'
     | '/_app/subscricao'
+    | '/_authenticated/atendimento'
     | '/_authenticated/comercial'
+    | '/_authenticated/webinar'
     | '/admin/aplicacoes'
     | '/admin/ativacoes'
     | '/admin/aulas'
@@ -1850,9 +2476,12 @@ export interface FileRouteTypes {
     | '/egress/composite'
     | '/pagar/$code'
     | '/pagar/retorno'
+    | '/programas_/$programa'
     | '/upsell/trial14'
+    | '/workshop/confirmado'
     | '/admin/'
     | '/checkout/'
+    | '/workshop/'
     | '/_app/academia/$courseId'
     | '/_app/academia/pesquisa'
     | '/_app/ajuda/$slug'
@@ -1863,15 +2492,34 @@ export interface FileRouteTypes {
     | '/_app/jade/$threadId'
     | '/_app/lives/$liveId'
     | '/_app/mmcast_/$episodeId'
+    | '/_authenticated/comercial/agenda'
+    | '/_authenticated/comercial/alunos'
     | '/_authenticated/comercial/ao-vivo'
     | '/_authenticated/comercial/aplicacoes'
+    | '/_authenticated/comercial/candidaturas'
+    | '/_authenticated/comercial/configuracoes'
+    | '/_authenticated/comercial/desempenho'
     | '/_authenticated/comercial/equipa'
+    | '/_authenticated/comercial/escritorio'
+    | '/_authenticated/comercial/financeiro'
+    | '/_authenticated/comercial/materiais'
     | '/_authenticated/comercial/metas'
+    | '/_authenticated/comercial/meu-financeiro'
     | '/_authenticated/comercial/mmpay'
+    | '/_authenticated/comercial/recorrentes'
+    | '/_authenticated/comercial/recuperacao'
     | '/_authenticated/comercial/servicos'
     | '/_authenticated/comercial/transacoes'
     | '/_authenticated/comercial/utilizadores'
     | '/_authenticated/comercial/vendas'
+    | '/_authenticated/comercial/workshop'
+    | '/_authenticated/webinar/ao-vivo'
+    | '/_authenticated/webinar/entregas'
+    | '/_authenticated/webinar/mmpay'
+    | '/_authenticated/webinar/recuperacao'
+    | '/_authenticated/webinar/utilizadores'
+    | '/_authenticated/webinar/vendas'
+    | '/_authenticated/webinar/workshop'
     | '/admin/financeiro/catalogo'
     | '/admin/financeiro/cobrancas'
     | '/admin/financeiro/cupoes'
@@ -1882,28 +2530,40 @@ export interface FileRouteTypes {
     | '/admin/financeiro/recovery'
     | '/admin/financeiro/subscricoes'
     | '/api/knowledge/search'
+    | '/api/public/office-version'
+    | '/api/public/studio-thumb'
     | '/api/realtime/session'
+    | '/api/voice/enviar-replay'
+    | '/api/voice/reenviar-acesso'
     | '/_app/academia/'
     | '/_app/ajuda/'
     | '/_app/jade/'
     | '/_app/lives/'
     | '/_authenticated/comercial/'
+    | '/_authenticated/webinar/'
     | '/admin/financeiro/'
     | '/admin/lives/'
     | '/_app/academia/$courseId/$lessonId'
     | '/_app/ferramentas/product-lab/$productId'
+    | '/_app/ferramentas/studio/anuncio'
+    | '/_app/ferramentas/studio/avatares'
     | '/_app/ferramentas/studio/criativos'
     | '/_app/ferramentas/studio/imagens'
     | '/_app/ferramentas/studio/logotipos'
     | '/_app/ferramentas/studio/marca'
     | '/_app/ferramentas/studio/produtos'
+    | '/_app/ferramentas/studio/trocar'
     | '/_app/ferramentas/studio/videos'
     | '/_app/lives_/$liveId/sala'
+    | '/_authenticated/webinar/disparos/sms'
+    | '/_authenticated/webinar/disparos/whatsapp'
     | '/admin/financeiro/cliente/$userId'
     | '/admin/lives/$liveId/editor'
     | '/admin/lives/$liveId/studio'
     | '/api/public/cloudflare-stream/webhook'
     | '/api/public/cron/call-reminders'
+    | '/api/public/g/$tag'
+    | '/api/public/hooks/ai-spend-check'
     | '/api/public/hooks/auto-transcribe'
     | '/api/public/hooks/billing-tick'
     | '/api/public/hooks/course-released'
@@ -1912,33 +2572,46 @@ export interface FileRouteTypes {
     | '/api/public/hooks/inactivity-nudge'
     | '/api/public/hooks/legacy-teaser'
     | '/api/public/hooks/legacy-winback'
+    | '/api/public/hooks/live-reminders-tick'
     | '/api/public/hooks/live-test-email'
     | '/api/public/hooks/lives-announce-catchup'
     | '/api/public/hooks/lives-egress-guard'
     | '/api/public/hooks/lives-recording-check'
     | '/api/public/hooks/mmpay-subscriptions'
     | '/api/public/hooks/moderation-sweep'
+    | '/api/public/hooks/novawebinar-presencas'
     | '/api/public/hooks/novidades-email'
     | '/api/public/hooks/push-notifications'
     | '/api/public/hooks/recording-selftest'
     | '/api/public/hooks/recovery-charge-all'
+    | '/api/public/hooks/replay-merge'
     | '/api/public/hooks/retention-test-email'
+    | '/api/public/hooks/sale-notify-tick'
+    | '/api/public/hooks/sms-dispatch'
+    | '/api/public/hooks/sms-manual'
     | '/api/public/hooks/streak-guard'
     | '/api/public/hooks/support-bot-sweep'
     | '/api/public/hooks/upcoming-courses'
     | '/api/public/hooks/waitlist-broadcast'
     | '/api/public/hooks/weekly-summary'
+    | '/api/public/hooks/whatsapp-dispatch'
     | '/api/public/hooks/winback-intelligence'
+    | '/api/public/hooks/workshop-live-emails'
+    | '/api/public/hooks/workshop-seq-tick'
+    | '/api/public/hooks/workshop-test-emails'
     | '/api/public/partners/click'
     | '/api/public/payments/gateway-webhook'
+    | '/api/public/payments/stripe-webhook'
     | '/api/public/payments/viva-webhook'
     | '/api/public/payments/webhook'
+    | '/api/public/whatsapp/webhook'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
     | '/_app/academia/$courseId/'
     | '/_app/ferramentas/product-lab/'
     | '/_app/ferramentas/studio/'
+    | '/_authenticated/webinar/disparos/'
     | '/_app/academia/$courseId/live/$liveId'
     | '/api/public/lives/$liveId/cover/png'
     | '/api/public/lives/$liveId/cover/svg'
@@ -1950,14 +2623,18 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   AdminRoute: typeof AdminRouteWithChildren
   AplicacaoRoute: typeof AplicacaoRoute
+  AtendimentoLoginRoute: typeof AtendimentoLoginRoute
   AtivarRoute: typeof AtivarRoute
   AuthRoute: typeof AuthRoute
+  CandidaturaCloserRoute: typeof CandidaturaCloserRoute
   ComercialLoginRoute: typeof ComercialLoginRoute
   PagamentoRoute: typeof PagamentoRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
+  ProgramasRoute: typeof ProgramasRoute
   QuizRoute: typeof QuizRoute
   ReembolsosRoute: typeof ReembolsosRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  SuporteRoute: typeof SuporteRoute
   TermosRoute: typeof TermosRoute
   Trial14Route: typeof Trial14Route
   VipRoute: typeof VipRoute
@@ -1970,12 +2647,21 @@ export interface RootRouteChildren {
   EgressCompositeRoute: typeof EgressCompositeRoute
   PagarCodeRoute: typeof PagarCodeRoute
   PagarRetornoRoute: typeof PagarRetornoRoute
+  ProgramasProgramaRoute: typeof ProgramasProgramaRoute
   UpsellTrial14Route: typeof UpsellTrial14Route
+  WorkshopConfirmadoRoute: typeof WorkshopConfirmadoRoute
   CheckoutIndexRoute: typeof CheckoutIndexRoute
+  WorkshopIndexRoute: typeof WorkshopIndexRoute
   ApiKnowledgeSearchRoute: typeof ApiKnowledgeSearchRoute
+  ApiPublicOfficeVersionRoute: typeof ApiPublicOfficeVersionRoute
+  ApiPublicStudioThumbRoute: typeof ApiPublicStudioThumbRoute
   ApiRealtimeSessionRoute: typeof ApiRealtimeSessionRoute
+  ApiVoiceEnviarReplayRoute: typeof ApiVoiceEnviarReplayRoute
+  ApiVoiceReenviarAcessoRoute: typeof ApiVoiceReenviarAcessoRoute
   ApiPublicCloudflareStreamWebhookRoute: typeof ApiPublicCloudflareStreamWebhookRoute
   ApiPublicCronCallRemindersRoute: typeof ApiPublicCronCallRemindersRoute
+  ApiPublicGTagRoute: typeof ApiPublicGTagRoute
+  ApiPublicHooksAiSpendCheckRoute: typeof ApiPublicHooksAiSpendCheckRoute
   ApiPublicHooksAutoTranscribeRoute: typeof ApiPublicHooksAutoTranscribeRoute
   ApiPublicHooksBillingTickRoute: typeof ApiPublicHooksBillingTickRoute
   ApiPublicHooksCourseReleasedRoute: typeof ApiPublicHooksCourseReleasedRoute
@@ -1984,27 +2670,39 @@ export interface RootRouteChildren {
   ApiPublicHooksInactivityNudgeRoute: typeof ApiPublicHooksInactivityNudgeRoute
   ApiPublicHooksLegacyTeaserRoute: typeof ApiPublicHooksLegacyTeaserRoute
   ApiPublicHooksLegacyWinbackRoute: typeof ApiPublicHooksLegacyWinbackRoute
+  ApiPublicHooksLiveRemindersTickRoute: typeof ApiPublicHooksLiveRemindersTickRoute
   ApiPublicHooksLiveTestEmailRoute: typeof ApiPublicHooksLiveTestEmailRoute
   ApiPublicHooksLivesAnnounceCatchupRoute: typeof ApiPublicHooksLivesAnnounceCatchupRoute
   ApiPublicHooksLivesEgressGuardRoute: typeof ApiPublicHooksLivesEgressGuardRoute
   ApiPublicHooksLivesRecordingCheckRoute: typeof ApiPublicHooksLivesRecordingCheckRoute
   ApiPublicHooksMmpaySubscriptionsRoute: typeof ApiPublicHooksMmpaySubscriptionsRoute
   ApiPublicHooksModerationSweepRoute: typeof ApiPublicHooksModerationSweepRoute
+  ApiPublicHooksNovawebinarPresencasRoute: typeof ApiPublicHooksNovawebinarPresencasRoute
   ApiPublicHooksNovidadesEmailRoute: typeof ApiPublicHooksNovidadesEmailRoute
   ApiPublicHooksPushNotificationsRoute: typeof ApiPublicHooksPushNotificationsRoute
   ApiPublicHooksRecordingSelftestRoute: typeof ApiPublicHooksRecordingSelftestRoute
   ApiPublicHooksRecoveryChargeAllRoute: typeof ApiPublicHooksRecoveryChargeAllRoute
+  ApiPublicHooksReplayMergeRoute: typeof ApiPublicHooksReplayMergeRoute
   ApiPublicHooksRetentionTestEmailRoute: typeof ApiPublicHooksRetentionTestEmailRoute
+  ApiPublicHooksSaleNotifyTickRoute: typeof ApiPublicHooksSaleNotifyTickRoute
+  ApiPublicHooksSmsDispatchRoute: typeof ApiPublicHooksSmsDispatchRoute
+  ApiPublicHooksSmsManualRoute: typeof ApiPublicHooksSmsManualRoute
   ApiPublicHooksStreakGuardRoute: typeof ApiPublicHooksStreakGuardRoute
   ApiPublicHooksSupportBotSweepRoute: typeof ApiPublicHooksSupportBotSweepRoute
   ApiPublicHooksUpcomingCoursesRoute: typeof ApiPublicHooksUpcomingCoursesRoute
   ApiPublicHooksWaitlistBroadcastRoute: typeof ApiPublicHooksWaitlistBroadcastRoute
   ApiPublicHooksWeeklySummaryRoute: typeof ApiPublicHooksWeeklySummaryRoute
+  ApiPublicHooksWhatsappDispatchRoute: typeof ApiPublicHooksWhatsappDispatchRoute
   ApiPublicHooksWinbackIntelligenceRoute: typeof ApiPublicHooksWinbackIntelligenceRoute
+  ApiPublicHooksWorkshopLiveEmailsRoute: typeof ApiPublicHooksWorkshopLiveEmailsRoute
+  ApiPublicHooksWorkshopSeqTickRoute: typeof ApiPublicHooksWorkshopSeqTickRoute
+  ApiPublicHooksWorkshopTestEmailsRoute: typeof ApiPublicHooksWorkshopTestEmailsRoute
   ApiPublicPartnersClickRoute: typeof ApiPublicPartnersClickRoute
   ApiPublicPaymentsGatewayWebhookRoute: typeof ApiPublicPaymentsGatewayWebhookRoute
+  ApiPublicPaymentsStripeWebhookRoute: typeof ApiPublicPaymentsStripeWebhookRoute
   ApiPublicPaymentsVivaWebhookRoute: typeof ApiPublicPaymentsVivaWebhookRoute
   ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
+  ApiPublicWhatsappWebhookRoute: typeof ApiPublicWhatsappWebhookRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
@@ -2049,6 +2747,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AplicacaoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/atendimento-login': {
+      id: '/atendimento-login'
+      path: '/atendimento-login'
+      fullPath: '/atendimento-login'
+      preLoaderRoute: typeof AtendimentoLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/ativar': {
       id: '/ativar'
       path: '/ativar'
@@ -2061,6 +2766,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/candidatura-closer': {
+      id: '/candidatura-closer'
+      path: '/candidatura-closer'
+      fullPath: '/candidatura-closer'
+      preLoaderRoute: typeof CandidaturaCloserRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/comercial-login': {
@@ -2084,6 +2796,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrivacidadeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/programas': {
+      id: '/programas'
+      path: '/programas'
+      fullPath: '/programas'
+      preLoaderRoute: typeof ProgramasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/quiz': {
       id: '/quiz'
       path: '/quiz'
@@ -2103,6 +2822,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/suporte': {
+      id: '/suporte'
+      path: '/suporte'
+      fullPath: '/suporte'
+      preLoaderRoute: typeof SuporteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/termos': {
@@ -2245,11 +2971,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSubscricaoRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_authenticated/atendimento': {
+      id: '/_authenticated/atendimento'
+      path: '/atendimento'
+      fullPath: '/atendimento'
+      preLoaderRoute: typeof AuthenticatedAtendimentoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/comercial': {
       id: '/_authenticated/comercial'
       path: '/comercial'
       fullPath: '/comercial'
       preLoaderRoute: typeof AuthenticatedComercialRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/webinar': {
+      id: '/_authenticated/webinar'
+      path: '/webinar'
+      fullPath: '/webinar'
+      preLoaderRoute: typeof AuthenticatedWebinarRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/admin/': {
@@ -2483,11 +3223,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PagarRetornoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/programas_/$programa': {
+      id: '/programas_/$programa'
+      path: '/programas/$programa'
+      fullPath: '/programas/$programa'
+      preLoaderRoute: typeof ProgramasProgramaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/upsell/trial14': {
       id: '/upsell/trial14'
       path: '/upsell/trial14'
       fullPath: '/upsell/trial14'
       preLoaderRoute: typeof UpsellTrial14RouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/workshop/': {
+      id: '/workshop/'
+      path: '/workshop'
+      fullPath: '/workshop/'
+      preLoaderRoute: typeof WorkshopIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/workshop/confirmado': {
+      id: '/workshop/confirmado'
+      path: '/workshop/confirmado'
+      fullPath: '/workshop/confirmado'
+      preLoaderRoute: typeof WorkshopConfirmadoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/academia/': {
@@ -2595,6 +3356,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedComercialIndexRouteImport
       parentRoute: typeof AuthenticatedComercialRoute
     }
+    '/_authenticated/comercial/agenda': {
+      id: '/_authenticated/comercial/agenda'
+      path: '/agenda'
+      fullPath: '/comercial/agenda'
+      preLoaderRoute: typeof AuthenticatedComercialAgendaRouteImport
+      parentRoute: typeof AuthenticatedComercialRoute
+    }
+    '/_authenticated/comercial/alunos': {
+      id: '/_authenticated/comercial/alunos'
+      path: '/alunos'
+      fullPath: '/comercial/alunos'
+      preLoaderRoute: typeof AuthenticatedComercialAlunosRouteImport
+      parentRoute: typeof AuthenticatedComercialRoute
+    }
     '/_authenticated/comercial/ao-vivo': {
       id: '/_authenticated/comercial/ao-vivo'
       path: '/ao-vivo'
@@ -2609,11 +3384,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedComercialAplicacoesRouteImport
       parentRoute: typeof AuthenticatedComercialRoute
     }
+    '/_authenticated/comercial/candidaturas': {
+      id: '/_authenticated/comercial/candidaturas'
+      path: '/candidaturas'
+      fullPath: '/comercial/candidaturas'
+      preLoaderRoute: typeof AuthenticatedComercialCandidaturasRouteImport
+      parentRoute: typeof AuthenticatedComercialRoute
+    }
+    '/_authenticated/comercial/configuracoes': {
+      id: '/_authenticated/comercial/configuracoes'
+      path: '/configuracoes'
+      fullPath: '/comercial/configuracoes'
+      preLoaderRoute: typeof AuthenticatedComercialConfiguracoesRouteImport
+      parentRoute: typeof AuthenticatedComercialRoute
+    }
+    '/_authenticated/comercial/desempenho': {
+      id: '/_authenticated/comercial/desempenho'
+      path: '/desempenho'
+      fullPath: '/comercial/desempenho'
+      preLoaderRoute: typeof AuthenticatedComercialDesempenhoRouteImport
+      parentRoute: typeof AuthenticatedComercialRoute
+    }
     '/_authenticated/comercial/equipa': {
       id: '/_authenticated/comercial/equipa'
       path: '/equipa'
       fullPath: '/comercial/equipa'
       preLoaderRoute: typeof AuthenticatedComercialEquipaRouteImport
+      parentRoute: typeof AuthenticatedComercialRoute
+    }
+    '/_authenticated/comercial/escritorio': {
+      id: '/_authenticated/comercial/escritorio'
+      path: '/escritorio'
+      fullPath: '/comercial/escritorio'
+      preLoaderRoute: typeof AuthenticatedComercialEscritorioRouteImport
+      parentRoute: typeof AuthenticatedComercialRoute
+    }
+    '/_authenticated/comercial/financeiro': {
+      id: '/_authenticated/comercial/financeiro'
+      path: '/financeiro'
+      fullPath: '/comercial/financeiro'
+      preLoaderRoute: typeof AuthenticatedComercialFinanceiroRouteImport
+      parentRoute: typeof AuthenticatedComercialRoute
+    }
+    '/_authenticated/comercial/materiais': {
+      id: '/_authenticated/comercial/materiais'
+      path: '/materiais'
+      fullPath: '/comercial/materiais'
+      preLoaderRoute: typeof AuthenticatedComercialMateriaisRouteImport
       parentRoute: typeof AuthenticatedComercialRoute
     }
     '/_authenticated/comercial/metas': {
@@ -2623,11 +3440,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedComercialMetasRouteImport
       parentRoute: typeof AuthenticatedComercialRoute
     }
+    '/_authenticated/comercial/meu-financeiro': {
+      id: '/_authenticated/comercial/meu-financeiro'
+      path: '/meu-financeiro'
+      fullPath: '/comercial/meu-financeiro'
+      preLoaderRoute: typeof AuthenticatedComercialMeuFinanceiroRouteImport
+      parentRoute: typeof AuthenticatedComercialRoute
+    }
     '/_authenticated/comercial/mmpay': {
       id: '/_authenticated/comercial/mmpay'
       path: '/mmpay'
       fullPath: '/comercial/mmpay'
       preLoaderRoute: typeof AuthenticatedComercialMmpayRouteImport
+      parentRoute: typeof AuthenticatedComercialRoute
+    }
+    '/_authenticated/comercial/recorrentes': {
+      id: '/_authenticated/comercial/recorrentes'
+      path: '/recorrentes'
+      fullPath: '/comercial/recorrentes'
+      preLoaderRoute: typeof AuthenticatedComercialRecorrentesRouteImport
+      parentRoute: typeof AuthenticatedComercialRoute
+    }
+    '/_authenticated/comercial/recuperacao': {
+      id: '/_authenticated/comercial/recuperacao'
+      path: '/recuperacao'
+      fullPath: '/comercial/recuperacao'
+      preLoaderRoute: typeof AuthenticatedComercialRecuperacaoRouteImport
       parentRoute: typeof AuthenticatedComercialRoute
     }
     '/_authenticated/comercial/servicos': {
@@ -2657,6 +3495,69 @@ declare module '@tanstack/react-router' {
       fullPath: '/comercial/vendas'
       preLoaderRoute: typeof AuthenticatedComercialVendasRouteImport
       parentRoute: typeof AuthenticatedComercialRoute
+    }
+    '/_authenticated/comercial/workshop': {
+      id: '/_authenticated/comercial/workshop'
+      path: '/workshop'
+      fullPath: '/comercial/workshop'
+      preLoaderRoute: typeof AuthenticatedComercialWorkshopRouteImport
+      parentRoute: typeof AuthenticatedComercialRoute
+    }
+    '/_authenticated/webinar/': {
+      id: '/_authenticated/webinar/'
+      path: '/'
+      fullPath: '/webinar/'
+      preLoaderRoute: typeof AuthenticatedWebinarIndexRouteImport
+      parentRoute: typeof AuthenticatedWebinarRoute
+    }
+    '/_authenticated/webinar/ao-vivo': {
+      id: '/_authenticated/webinar/ao-vivo'
+      path: '/ao-vivo'
+      fullPath: '/webinar/ao-vivo'
+      preLoaderRoute: typeof AuthenticatedWebinarAoVivoRouteImport
+      parentRoute: typeof AuthenticatedWebinarRoute
+    }
+    '/_authenticated/webinar/entregas': {
+      id: '/_authenticated/webinar/entregas'
+      path: '/entregas'
+      fullPath: '/webinar/entregas'
+      preLoaderRoute: typeof AuthenticatedWebinarEntregasRouteImport
+      parentRoute: typeof AuthenticatedWebinarRoute
+    }
+    '/_authenticated/webinar/mmpay': {
+      id: '/_authenticated/webinar/mmpay'
+      path: '/mmpay'
+      fullPath: '/webinar/mmpay'
+      preLoaderRoute: typeof AuthenticatedWebinarMmpayRouteImport
+      parentRoute: typeof AuthenticatedWebinarRoute
+    }
+    '/_authenticated/webinar/recuperacao': {
+      id: '/_authenticated/webinar/recuperacao'
+      path: '/recuperacao'
+      fullPath: '/webinar/recuperacao'
+      preLoaderRoute: typeof AuthenticatedWebinarRecuperacaoRouteImport
+      parentRoute: typeof AuthenticatedWebinarRoute
+    }
+    '/_authenticated/webinar/utilizadores': {
+      id: '/_authenticated/webinar/utilizadores'
+      path: '/utilizadores'
+      fullPath: '/webinar/utilizadores'
+      preLoaderRoute: typeof AuthenticatedWebinarUtilizadoresRouteImport
+      parentRoute: typeof AuthenticatedWebinarRoute
+    }
+    '/_authenticated/webinar/vendas': {
+      id: '/_authenticated/webinar/vendas'
+      path: '/vendas'
+      fullPath: '/webinar/vendas'
+      preLoaderRoute: typeof AuthenticatedWebinarVendasRouteImport
+      parentRoute: typeof AuthenticatedWebinarRoute
+    }
+    '/_authenticated/webinar/workshop': {
+      id: '/_authenticated/webinar/workshop'
+      path: '/workshop'
+      fullPath: '/webinar/workshop'
+      preLoaderRoute: typeof AuthenticatedWebinarWorkshopRouteImport
+      parentRoute: typeof AuthenticatedWebinarRoute
     }
     '/admin/financeiro/': {
       id: '/admin/financeiro/'
@@ -2742,11 +3643,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiKnowledgeSearchRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/office-version': {
+      id: '/api/public/office-version'
+      path: '/api/public/office-version'
+      fullPath: '/api/public/office-version'
+      preLoaderRoute: typeof ApiPublicOfficeVersionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/studio-thumb': {
+      id: '/api/public/studio-thumb'
+      path: '/api/public/studio-thumb'
+      fullPath: '/api/public/studio-thumb'
+      preLoaderRoute: typeof ApiPublicStudioThumbRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/realtime/session': {
       id: '/api/realtime/session'
       path: '/api/realtime/session'
       fullPath: '/api/realtime/session'
       preLoaderRoute: typeof ApiRealtimeSessionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/voice/enviar-replay': {
+      id: '/api/voice/enviar-replay'
+      path: '/api/voice/enviar-replay'
+      fullPath: '/api/voice/enviar-replay'
+      preLoaderRoute: typeof ApiVoiceEnviarReplayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/voice/reenviar-acesso': {
+      id: '/api/voice/reenviar-acesso'
+      path: '/api/voice/reenviar-acesso'
+      fullPath: '/api/voice/reenviar-acesso'
+      preLoaderRoute: typeof ApiVoiceReenviarAcessoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/academia/$courseId/': {
@@ -2784,6 +3713,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppFerramentasStudioIndexRouteImport
       parentRoute: typeof AppFerramentasStudioRoute
     }
+    '/_app/ferramentas/studio/anuncio': {
+      id: '/_app/ferramentas/studio/anuncio'
+      path: '/anuncio'
+      fullPath: '/ferramentas/studio/anuncio'
+      preLoaderRoute: typeof AppFerramentasStudioAnuncioRouteImport
+      parentRoute: typeof AppFerramentasStudioRoute
+    }
+    '/_app/ferramentas/studio/avatares': {
+      id: '/_app/ferramentas/studio/avatares'
+      path: '/avatares'
+      fullPath: '/ferramentas/studio/avatares'
+      preLoaderRoute: typeof AppFerramentasStudioAvataresRouteImport
+      parentRoute: typeof AppFerramentasStudioRoute
+    }
     '/_app/ferramentas/studio/criativos': {
       id: '/_app/ferramentas/studio/criativos'
       path: '/criativos'
@@ -2819,6 +3762,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppFerramentasStudioProdutosRouteImport
       parentRoute: typeof AppFerramentasStudioRoute
     }
+    '/_app/ferramentas/studio/trocar': {
+      id: '/_app/ferramentas/studio/trocar'
+      path: '/trocar'
+      fullPath: '/ferramentas/studio/trocar'
+      preLoaderRoute: typeof AppFerramentasStudioTrocarRouteImport
+      parentRoute: typeof AppFerramentasStudioRoute
+    }
     '/_app/ferramentas/studio/videos': {
       id: '/_app/ferramentas/studio/videos'
       path: '/videos'
@@ -2832,6 +3782,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/lives/$liveId/sala'
       preLoaderRoute: typeof AppLivesLiveIdSalaRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/_authenticated/webinar/disparos/': {
+      id: '/_authenticated/webinar/disparos/'
+      path: '/disparos'
+      fullPath: '/webinar/disparos/'
+      preLoaderRoute: typeof AuthenticatedWebinarDisparosIndexRouteImport
+      parentRoute: typeof AuthenticatedWebinarRoute
+    }
+    '/_authenticated/webinar/disparos/sms': {
+      id: '/_authenticated/webinar/disparos/sms'
+      path: '/disparos/sms'
+      fullPath: '/webinar/disparos/sms'
+      preLoaderRoute: typeof AuthenticatedWebinarDisparosSmsRouteImport
+      parentRoute: typeof AuthenticatedWebinarRoute
+    }
+    '/_authenticated/webinar/disparos/whatsapp': {
+      id: '/_authenticated/webinar/disparos/whatsapp'
+      path: '/disparos/whatsapp'
+      fullPath: '/webinar/disparos/whatsapp'
+      preLoaderRoute: typeof AuthenticatedWebinarDisparosWhatsappRouteImport
+      parentRoute: typeof AuthenticatedWebinarRoute
     }
     '/admin/financeiro/cliente/$userId': {
       id: '/admin/financeiro/cliente/$userId'
@@ -2866,6 +3837,20 @@ declare module '@tanstack/react-router' {
       path: '/api/public/cron/call-reminders'
       fullPath: '/api/public/cron/call-reminders'
       preLoaderRoute: typeof ApiPublicCronCallRemindersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/g/$tag': {
+      id: '/api/public/g/$tag'
+      path: '/api/public/g/$tag'
+      fullPath: '/api/public/g/$tag'
+      preLoaderRoute: typeof ApiPublicGTagRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/ai-spend-check': {
+      id: '/api/public/hooks/ai-spend-check'
+      path: '/api/public/hooks/ai-spend-check'
+      fullPath: '/api/public/hooks/ai-spend-check'
+      preLoaderRoute: typeof ApiPublicHooksAiSpendCheckRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/auto-transcribe': {
@@ -2924,6 +3909,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksLegacyWinbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/live-reminders-tick': {
+      id: '/api/public/hooks/live-reminders-tick'
+      path: '/api/public/hooks/live-reminders-tick'
+      fullPath: '/api/public/hooks/live-reminders-tick'
+      preLoaderRoute: typeof ApiPublicHooksLiveRemindersTickRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/live-test-email': {
       id: '/api/public/hooks/live-test-email'
       path: '/api/public/hooks/live-test-email'
@@ -2966,6 +3958,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksModerationSweepRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/novawebinar-presencas': {
+      id: '/api/public/hooks/novawebinar-presencas'
+      path: '/api/public/hooks/novawebinar-presencas'
+      fullPath: '/api/public/hooks/novawebinar-presencas'
+      preLoaderRoute: typeof ApiPublicHooksNovawebinarPresencasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/novidades-email': {
       id: '/api/public/hooks/novidades-email'
       path: '/api/public/hooks/novidades-email'
@@ -2994,11 +3993,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksRecoveryChargeAllRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/replay-merge': {
+      id: '/api/public/hooks/replay-merge'
+      path: '/api/public/hooks/replay-merge'
+      fullPath: '/api/public/hooks/replay-merge'
+      preLoaderRoute: typeof ApiPublicHooksReplayMergeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/retention-test-email': {
       id: '/api/public/hooks/retention-test-email'
       path: '/api/public/hooks/retention-test-email'
       fullPath: '/api/public/hooks/retention-test-email'
       preLoaderRoute: typeof ApiPublicHooksRetentionTestEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/sale-notify-tick': {
+      id: '/api/public/hooks/sale-notify-tick'
+      path: '/api/public/hooks/sale-notify-tick'
+      fullPath: '/api/public/hooks/sale-notify-tick'
+      preLoaderRoute: typeof ApiPublicHooksSaleNotifyTickRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/sms-dispatch': {
+      id: '/api/public/hooks/sms-dispatch'
+      path: '/api/public/hooks/sms-dispatch'
+      fullPath: '/api/public/hooks/sms-dispatch'
+      preLoaderRoute: typeof ApiPublicHooksSmsDispatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/sms-manual': {
+      id: '/api/public/hooks/sms-manual'
+      path: '/api/public/hooks/sms-manual'
+      fullPath: '/api/public/hooks/sms-manual'
+      preLoaderRoute: typeof ApiPublicHooksSmsManualRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/streak-guard': {
@@ -3036,11 +4063,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksWeeklySummaryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/whatsapp-dispatch': {
+      id: '/api/public/hooks/whatsapp-dispatch'
+      path: '/api/public/hooks/whatsapp-dispatch'
+      fullPath: '/api/public/hooks/whatsapp-dispatch'
+      preLoaderRoute: typeof ApiPublicHooksWhatsappDispatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/winback-intelligence': {
       id: '/api/public/hooks/winback-intelligence'
       path: '/api/public/hooks/winback-intelligence'
       fullPath: '/api/public/hooks/winback-intelligence'
       preLoaderRoute: typeof ApiPublicHooksWinbackIntelligenceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/workshop-live-emails': {
+      id: '/api/public/hooks/workshop-live-emails'
+      path: '/api/public/hooks/workshop-live-emails'
+      fullPath: '/api/public/hooks/workshop-live-emails'
+      preLoaderRoute: typeof ApiPublicHooksWorkshopLiveEmailsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/workshop-seq-tick': {
+      id: '/api/public/hooks/workshop-seq-tick'
+      path: '/api/public/hooks/workshop-seq-tick'
+      fullPath: '/api/public/hooks/workshop-seq-tick'
+      preLoaderRoute: typeof ApiPublicHooksWorkshopSeqTickRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/workshop-test-emails': {
+      id: '/api/public/hooks/workshop-test-emails'
+      path: '/api/public/hooks/workshop-test-emails'
+      fullPath: '/api/public/hooks/workshop-test-emails'
+      preLoaderRoute: typeof ApiPublicHooksWorkshopTestEmailsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/partners/click': {
@@ -3057,6 +4112,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPaymentsGatewayWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/payments/stripe-webhook': {
+      id: '/api/public/payments/stripe-webhook'
+      path: '/api/public/payments/stripe-webhook'
+      fullPath: '/api/public/payments/stripe-webhook'
+      preLoaderRoute: typeof ApiPublicPaymentsStripeWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/payments/viva-webhook': {
       id: '/api/public/payments/viva-webhook'
       path: '/api/public/payments/viva-webhook'
@@ -3069,6 +4131,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/payments/webhook'
       fullPath: '/api/public/payments/webhook'
       preLoaderRoute: typeof ApiPublicPaymentsWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/whatsapp/webhook': {
+      id: '/api/public/whatsapp/webhook'
+      path: '/api/public/whatsapp/webhook'
+      fullPath: '/api/public/whatsapp/webhook'
+      preLoaderRoute: typeof ApiPublicWhatsappWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/lovable/email/auth/preview': {
@@ -3117,32 +4186,64 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedComercialRouteChildren {
+  AuthenticatedComercialAgendaRoute: typeof AuthenticatedComercialAgendaRoute
+  AuthenticatedComercialAlunosRoute: typeof AuthenticatedComercialAlunosRoute
   AuthenticatedComercialAoVivoRoute: typeof AuthenticatedComercialAoVivoRoute
   AuthenticatedComercialAplicacoesRoute: typeof AuthenticatedComercialAplicacoesRoute
+  AuthenticatedComercialCandidaturasRoute: typeof AuthenticatedComercialCandidaturasRoute
+  AuthenticatedComercialConfiguracoesRoute: typeof AuthenticatedComercialConfiguracoesRoute
+  AuthenticatedComercialDesempenhoRoute: typeof AuthenticatedComercialDesempenhoRoute
   AuthenticatedComercialEquipaRoute: typeof AuthenticatedComercialEquipaRoute
+  AuthenticatedComercialEscritorioRoute: typeof AuthenticatedComercialEscritorioRoute
+  AuthenticatedComercialFinanceiroRoute: typeof AuthenticatedComercialFinanceiroRoute
+  AuthenticatedComercialMateriaisRoute: typeof AuthenticatedComercialMateriaisRoute
   AuthenticatedComercialMetasRoute: typeof AuthenticatedComercialMetasRoute
+  AuthenticatedComercialMeuFinanceiroRoute: typeof AuthenticatedComercialMeuFinanceiroRoute
   AuthenticatedComercialMmpayRoute: typeof AuthenticatedComercialMmpayRoute
+  AuthenticatedComercialRecorrentesRoute: typeof AuthenticatedComercialRecorrentesRoute
+  AuthenticatedComercialRecuperacaoRoute: typeof AuthenticatedComercialRecuperacaoRoute
   AuthenticatedComercialServicosRoute: typeof AuthenticatedComercialServicosRoute
   AuthenticatedComercialTransacoesRoute: typeof AuthenticatedComercialTransacoesRoute
   AuthenticatedComercialUtilizadoresRoute: typeof AuthenticatedComercialUtilizadoresRoute
   AuthenticatedComercialVendasRoute: typeof AuthenticatedComercialVendasRoute
+  AuthenticatedComercialWorkshopRoute: typeof AuthenticatedComercialWorkshopRoute
   AuthenticatedComercialIndexRoute: typeof AuthenticatedComercialIndexRoute
 }
 
 const AuthenticatedComercialRouteChildren: AuthenticatedComercialRouteChildren =
   {
+    AuthenticatedComercialAgendaRoute: AuthenticatedComercialAgendaRoute,
+    AuthenticatedComercialAlunosRoute: AuthenticatedComercialAlunosRoute,
     AuthenticatedComercialAoVivoRoute: AuthenticatedComercialAoVivoRoute,
     AuthenticatedComercialAplicacoesRoute:
       AuthenticatedComercialAplicacoesRoute,
+    AuthenticatedComercialCandidaturasRoute:
+      AuthenticatedComercialCandidaturasRoute,
+    AuthenticatedComercialConfiguracoesRoute:
+      AuthenticatedComercialConfiguracoesRoute,
+    AuthenticatedComercialDesempenhoRoute:
+      AuthenticatedComercialDesempenhoRoute,
     AuthenticatedComercialEquipaRoute: AuthenticatedComercialEquipaRoute,
+    AuthenticatedComercialEscritorioRoute:
+      AuthenticatedComercialEscritorioRoute,
+    AuthenticatedComercialFinanceiroRoute:
+      AuthenticatedComercialFinanceiroRoute,
+    AuthenticatedComercialMateriaisRoute: AuthenticatedComercialMateriaisRoute,
     AuthenticatedComercialMetasRoute: AuthenticatedComercialMetasRoute,
+    AuthenticatedComercialMeuFinanceiroRoute:
+      AuthenticatedComercialMeuFinanceiroRoute,
     AuthenticatedComercialMmpayRoute: AuthenticatedComercialMmpayRoute,
+    AuthenticatedComercialRecorrentesRoute:
+      AuthenticatedComercialRecorrentesRoute,
+    AuthenticatedComercialRecuperacaoRoute:
+      AuthenticatedComercialRecuperacaoRoute,
     AuthenticatedComercialServicosRoute: AuthenticatedComercialServicosRoute,
     AuthenticatedComercialTransacoesRoute:
       AuthenticatedComercialTransacoesRoute,
     AuthenticatedComercialUtilizadoresRoute:
       AuthenticatedComercialUtilizadoresRoute,
     AuthenticatedComercialVendasRoute: AuthenticatedComercialVendasRoute,
+    AuthenticatedComercialWorkshopRoute: AuthenticatedComercialWorkshopRoute,
     AuthenticatedComercialIndexRoute: AuthenticatedComercialIndexRoute,
   }
 
@@ -3151,12 +4252,49 @@ const AuthenticatedComercialRouteWithChildren =
     AuthenticatedComercialRouteChildren,
   )
 
+interface AuthenticatedWebinarRouteChildren {
+  AuthenticatedWebinarAoVivoRoute: typeof AuthenticatedWebinarAoVivoRoute
+  AuthenticatedWebinarEntregasRoute: typeof AuthenticatedWebinarEntregasRoute
+  AuthenticatedWebinarMmpayRoute: typeof AuthenticatedWebinarMmpayRoute
+  AuthenticatedWebinarRecuperacaoRoute: typeof AuthenticatedWebinarRecuperacaoRoute
+  AuthenticatedWebinarUtilizadoresRoute: typeof AuthenticatedWebinarUtilizadoresRoute
+  AuthenticatedWebinarVendasRoute: typeof AuthenticatedWebinarVendasRoute
+  AuthenticatedWebinarWorkshopRoute: typeof AuthenticatedWebinarWorkshopRoute
+  AuthenticatedWebinarIndexRoute: typeof AuthenticatedWebinarIndexRoute
+  AuthenticatedWebinarDisparosSmsRoute: typeof AuthenticatedWebinarDisparosSmsRoute
+  AuthenticatedWebinarDisparosWhatsappRoute: typeof AuthenticatedWebinarDisparosWhatsappRoute
+  AuthenticatedWebinarDisparosIndexRoute: typeof AuthenticatedWebinarDisparosIndexRoute
+}
+
+const AuthenticatedWebinarRouteChildren: AuthenticatedWebinarRouteChildren = {
+  AuthenticatedWebinarAoVivoRoute: AuthenticatedWebinarAoVivoRoute,
+  AuthenticatedWebinarEntregasRoute: AuthenticatedWebinarEntregasRoute,
+  AuthenticatedWebinarMmpayRoute: AuthenticatedWebinarMmpayRoute,
+  AuthenticatedWebinarRecuperacaoRoute: AuthenticatedWebinarRecuperacaoRoute,
+  AuthenticatedWebinarUtilizadoresRoute: AuthenticatedWebinarUtilizadoresRoute,
+  AuthenticatedWebinarVendasRoute: AuthenticatedWebinarVendasRoute,
+  AuthenticatedWebinarWorkshopRoute: AuthenticatedWebinarWorkshopRoute,
+  AuthenticatedWebinarIndexRoute: AuthenticatedWebinarIndexRoute,
+  AuthenticatedWebinarDisparosSmsRoute: AuthenticatedWebinarDisparosSmsRoute,
+  AuthenticatedWebinarDisparosWhatsappRoute:
+    AuthenticatedWebinarDisparosWhatsappRoute,
+  AuthenticatedWebinarDisparosIndexRoute:
+    AuthenticatedWebinarDisparosIndexRoute,
+}
+
+const AuthenticatedWebinarRouteWithChildren =
+  AuthenticatedWebinarRoute._addFileChildren(AuthenticatedWebinarRouteChildren)
+
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAtendimentoRoute: typeof AuthenticatedAtendimentoRoute
   AuthenticatedComercialRoute: typeof AuthenticatedComercialRouteWithChildren
+  AuthenticatedWebinarRoute: typeof AuthenticatedWebinarRouteWithChildren
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAtendimentoRoute: AuthenticatedAtendimentoRoute,
   AuthenticatedComercialRoute: AuthenticatedComercialRouteWithChildren,
+  AuthenticatedWebinarRoute: AuthenticatedWebinarRouteWithChildren,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -3194,21 +4332,27 @@ const AppAcademiaRouteWithChildren = AppAcademiaRoute._addFileChildren(
 )
 
 interface AppFerramentasStudioRouteChildren {
+  AppFerramentasStudioAnuncioRoute: typeof AppFerramentasStudioAnuncioRoute
+  AppFerramentasStudioAvataresRoute: typeof AppFerramentasStudioAvataresRoute
   AppFerramentasStudioCriativosRoute: typeof AppFerramentasStudioCriativosRoute
   AppFerramentasStudioImagensRoute: typeof AppFerramentasStudioImagensRoute
   AppFerramentasStudioLogotiposRoute: typeof AppFerramentasStudioLogotiposRoute
   AppFerramentasStudioMarcaRoute: typeof AppFerramentasStudioMarcaRoute
   AppFerramentasStudioProdutosRoute: typeof AppFerramentasStudioProdutosRoute
+  AppFerramentasStudioTrocarRoute: typeof AppFerramentasStudioTrocarRoute
   AppFerramentasStudioVideosRoute: typeof AppFerramentasStudioVideosRoute
   AppFerramentasStudioIndexRoute: typeof AppFerramentasStudioIndexRoute
 }
 
 const AppFerramentasStudioRouteChildren: AppFerramentasStudioRouteChildren = {
+  AppFerramentasStudioAnuncioRoute: AppFerramentasStudioAnuncioRoute,
+  AppFerramentasStudioAvataresRoute: AppFerramentasStudioAvataresRoute,
   AppFerramentasStudioCriativosRoute: AppFerramentasStudioCriativosRoute,
   AppFerramentasStudioImagensRoute: AppFerramentasStudioImagensRoute,
   AppFerramentasStudioLogotiposRoute: AppFerramentasStudioLogotiposRoute,
   AppFerramentasStudioMarcaRoute: AppFerramentasStudioMarcaRoute,
   AppFerramentasStudioProdutosRoute: AppFerramentasStudioProdutosRoute,
+  AppFerramentasStudioTrocarRoute: AppFerramentasStudioTrocarRoute,
   AppFerramentasStudioVideosRoute: AppFerramentasStudioVideosRoute,
   AppFerramentasStudioIndexRoute: AppFerramentasStudioIndexRoute,
 }
@@ -3424,14 +4568,18 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   AdminRoute: AdminRouteWithChildren,
   AplicacaoRoute: AplicacaoRoute,
+  AtendimentoLoginRoute: AtendimentoLoginRoute,
   AtivarRoute: AtivarRoute,
   AuthRoute: AuthRoute,
+  CandidaturaCloserRoute: CandidaturaCloserRoute,
   ComercialLoginRoute: ComercialLoginRoute,
   PagamentoRoute: PagamentoRoute,
   PrivacidadeRoute: PrivacidadeRoute,
+  ProgramasRoute: ProgramasRoute,
   QuizRoute: QuizRoute,
   ReembolsosRoute: ReembolsosRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  SuporteRoute: SuporteRoute,
   TermosRoute: TermosRoute,
   Trial14Route: Trial14Route,
   VipRoute: VipRoute,
@@ -3444,12 +4592,21 @@ const rootRouteChildren: RootRouteChildren = {
   EgressCompositeRoute: EgressCompositeRoute,
   PagarCodeRoute: PagarCodeRoute,
   PagarRetornoRoute: PagarRetornoRoute,
+  ProgramasProgramaRoute: ProgramasProgramaRoute,
   UpsellTrial14Route: UpsellTrial14Route,
+  WorkshopConfirmadoRoute: WorkshopConfirmadoRoute,
   CheckoutIndexRoute: CheckoutIndexRoute,
+  WorkshopIndexRoute: WorkshopIndexRoute,
   ApiKnowledgeSearchRoute: ApiKnowledgeSearchRoute,
+  ApiPublicOfficeVersionRoute: ApiPublicOfficeVersionRoute,
+  ApiPublicStudioThumbRoute: ApiPublicStudioThumbRoute,
   ApiRealtimeSessionRoute: ApiRealtimeSessionRoute,
+  ApiVoiceEnviarReplayRoute: ApiVoiceEnviarReplayRoute,
+  ApiVoiceReenviarAcessoRoute: ApiVoiceReenviarAcessoRoute,
   ApiPublicCloudflareStreamWebhookRoute: ApiPublicCloudflareStreamWebhookRoute,
   ApiPublicCronCallRemindersRoute: ApiPublicCronCallRemindersRoute,
+  ApiPublicGTagRoute: ApiPublicGTagRoute,
+  ApiPublicHooksAiSpendCheckRoute: ApiPublicHooksAiSpendCheckRoute,
   ApiPublicHooksAutoTranscribeRoute: ApiPublicHooksAutoTranscribeRoute,
   ApiPublicHooksBillingTickRoute: ApiPublicHooksBillingTickRoute,
   ApiPublicHooksCourseReleasedRoute: ApiPublicHooksCourseReleasedRoute,
@@ -3458,6 +4615,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksInactivityNudgeRoute: ApiPublicHooksInactivityNudgeRoute,
   ApiPublicHooksLegacyTeaserRoute: ApiPublicHooksLegacyTeaserRoute,
   ApiPublicHooksLegacyWinbackRoute: ApiPublicHooksLegacyWinbackRoute,
+  ApiPublicHooksLiveRemindersTickRoute: ApiPublicHooksLiveRemindersTickRoute,
   ApiPublicHooksLiveTestEmailRoute: ApiPublicHooksLiveTestEmailRoute,
   ApiPublicHooksLivesAnnounceCatchupRoute:
     ApiPublicHooksLivesAnnounceCatchupRoute,
@@ -3466,22 +4624,34 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicHooksLivesRecordingCheckRoute,
   ApiPublicHooksMmpaySubscriptionsRoute: ApiPublicHooksMmpaySubscriptionsRoute,
   ApiPublicHooksModerationSweepRoute: ApiPublicHooksModerationSweepRoute,
+  ApiPublicHooksNovawebinarPresencasRoute:
+    ApiPublicHooksNovawebinarPresencasRoute,
   ApiPublicHooksNovidadesEmailRoute: ApiPublicHooksNovidadesEmailRoute,
   ApiPublicHooksPushNotificationsRoute: ApiPublicHooksPushNotificationsRoute,
   ApiPublicHooksRecordingSelftestRoute: ApiPublicHooksRecordingSelftestRoute,
   ApiPublicHooksRecoveryChargeAllRoute: ApiPublicHooksRecoveryChargeAllRoute,
+  ApiPublicHooksReplayMergeRoute: ApiPublicHooksReplayMergeRoute,
   ApiPublicHooksRetentionTestEmailRoute: ApiPublicHooksRetentionTestEmailRoute,
+  ApiPublicHooksSaleNotifyTickRoute: ApiPublicHooksSaleNotifyTickRoute,
+  ApiPublicHooksSmsDispatchRoute: ApiPublicHooksSmsDispatchRoute,
+  ApiPublicHooksSmsManualRoute: ApiPublicHooksSmsManualRoute,
   ApiPublicHooksStreakGuardRoute: ApiPublicHooksStreakGuardRoute,
   ApiPublicHooksSupportBotSweepRoute: ApiPublicHooksSupportBotSweepRoute,
   ApiPublicHooksUpcomingCoursesRoute: ApiPublicHooksUpcomingCoursesRoute,
   ApiPublicHooksWaitlistBroadcastRoute: ApiPublicHooksWaitlistBroadcastRoute,
   ApiPublicHooksWeeklySummaryRoute: ApiPublicHooksWeeklySummaryRoute,
+  ApiPublicHooksWhatsappDispatchRoute: ApiPublicHooksWhatsappDispatchRoute,
   ApiPublicHooksWinbackIntelligenceRoute:
     ApiPublicHooksWinbackIntelligenceRoute,
+  ApiPublicHooksWorkshopLiveEmailsRoute: ApiPublicHooksWorkshopLiveEmailsRoute,
+  ApiPublicHooksWorkshopSeqTickRoute: ApiPublicHooksWorkshopSeqTickRoute,
+  ApiPublicHooksWorkshopTestEmailsRoute: ApiPublicHooksWorkshopTestEmailsRoute,
   ApiPublicPartnersClickRoute: ApiPublicPartnersClickRoute,
   ApiPublicPaymentsGatewayWebhookRoute: ApiPublicPaymentsGatewayWebhookRoute,
+  ApiPublicPaymentsStripeWebhookRoute: ApiPublicPaymentsStripeWebhookRoute,
   ApiPublicPaymentsVivaWebhookRoute: ApiPublicPaymentsVivaWebhookRoute,
   ApiPublicPaymentsWebhookRoute: ApiPublicPaymentsWebhookRoute,
+  ApiPublicWhatsappWebhookRoute: ApiPublicWhatsappWebhookRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,

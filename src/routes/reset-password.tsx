@@ -1,8 +1,10 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AlertCircle, ArrowRight, Lock } from "lucide-react";
+import { PasswordInput } from "@/components/ui/password-input";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { AuthShell, authButtonClass, authFieldClass } from "@/components/landing/auth-shell";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
@@ -60,7 +62,10 @@ function ResetPasswordPage() {
       const { error: err } = await supabase.auth.updateUser({ password });
       if (err) throw err;
       toast.success("Palavra-passe atualizada.");
-      navigate({ to: "/dashboard" });
+      // Convites da equipa trazem ?next=/atendimento ou /comercial.
+      const next = new URLSearchParams(window.location.search).get("next");
+      if (next === "/atendimento" || next === "/comercial") window.location.assign(next);
+      else navigate({ to: "/dashboard" });
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Não foi possível atualizar.";
@@ -72,50 +77,42 @@ function ResetPasswordPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-6 py-16 text-foreground">
-      <div className="w-full max-w-md">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Definir nova palavra-passe
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {ready
-            ? "Escolhe a tua nova palavra-passe de acesso ao MM Club."
-            : "A validar o link de recuperação…"}
-        </p>
-
-        <form onSubmit={onSubmit} className="mt-8 space-y-4">
+    <AuthShell
+      eyebrow="Recuperar acesso"
+      title="Define uma nova"
+      accent="palavra-passe."
+      subtitle={
+        ready
+          ? "Escolhe a tua nova palavra-passe de acesso ao MM Club."
+          : "A validar o link de recuperação…"
+      }
+    >
+        <form onSubmit={onSubmit} className="mt-8 space-y-5">
           <label className="block">
-            <span className="mb-1.5 block text-xs uppercase tracking-wider text-muted-foreground">
-              Nova palavra-passe
-            </span>
-            <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-3">
-              <Lock className="h-4 w-4 text-muted-foreground" />
-              <input
-                type="password"
+            <span className="text-sm font-medium text-foreground">Nova palavra-passe</span>
+            <div className="group relative mt-2">
+              <Lock className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground transition group-focus-within:text-primary" />
+              <PasswordInput
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="new-password"
                 minLength={6}
                 required
-                className="w-full bg-transparent text-sm outline-none"
+                className={authFieldClass}
               />
             </div>
           </label>
-
           <label className="block">
-            <span className="mb-1.5 block text-xs uppercase tracking-wider text-muted-foreground">
-              Confirmar
-            </span>
-            <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-3">
-              <Lock className="h-4 w-4 text-muted-foreground" />
-              <input
-                type="password"
+            <span className="text-sm font-medium text-foreground">Confirmar palavra-passe</span>
+            <div className="group relative mt-2">
+              <Lock className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground transition group-focus-within:text-primary" />
+              <PasswordInput
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
                 autoComplete="new-password"
                 minLength={6}
                 required
-                className="w-full bg-transparent text-sm outline-none"
+                className={authFieldClass}
               />
             </div>
           </label>
@@ -123,23 +120,18 @@ function ResetPasswordPage() {
           {error && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+              className="flex items-start gap-2 rounded-[6px] border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
             >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
           )}
 
-          <button
-            type="submit"
-            disabled={loading || !ready}
-            className="group flex w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground transition hover:bg-gold-soft disabled:opacity-50"
-          >
+          <button type="submit" disabled={loading || !ready} className={authButtonClass}>
             {loading ? "A guardar…" : "Guardar palavra-passe"}
             <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
           </button>
         </form>
-      </div>
-    </main>
+    </AuthShell>
   );
 }

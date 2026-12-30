@@ -1,4 +1,7 @@
 import "./lib/error-capture";
+import { installOutboundShim } from "./lib/outbound-shim.server";
+
+installOutboundShim();
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
@@ -61,6 +64,7 @@ function withFreshnessHeaders(request: Request, response: Response): Response {
   const isFreshRuntimeAsset =
     url.pathname === "/sw.js" ||
     url.pathname === "/manifest.webmanifest" ||
+    url.pathname === "/comercial.webmanifest" ||
     url.pathname.endsWith(".js") ||
     url.pathname.endsWith(".css");
 

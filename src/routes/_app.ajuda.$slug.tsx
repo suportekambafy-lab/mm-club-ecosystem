@@ -69,7 +69,7 @@ function ArtigoAjuda() {
       <section className="rounded-3xl border border-[color:var(--hairline)] bg-surface-1 p-6">
         <h2 className="font-display text-xl text-foreground">Como funciona</h2>
         <ul className="mt-4 space-y-3">
-          {article.steps.map((s) => (
+          {article.steps.map((s: string) => (
             <li key={s} className="flex gap-3 text-sm text-muted-foreground">
               <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
                 <Check className="h-3 w-3" />

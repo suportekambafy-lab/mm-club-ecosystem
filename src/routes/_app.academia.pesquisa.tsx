@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { PageHero } from "@/components/mm/page-hero";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, PlayCircle, Search } from "lucide-react";
@@ -98,17 +99,11 @@ function TranscriptSearchPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-8 py-6">
-      <header className="space-y-3">
-        <p className="font-display text-[10px] uppercase tracking-[0.32em] text-primary">
-          Academia
-        </p>
-        <h1 className="font-display text-3xl leading-tight text-foreground md:text-4xl">
-          Pesquisar dentro das aulas
-        </h1>
-        <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
-          Escreve o tema que procuras. Levamos-te ao minuto exato onde é explicado.
-        </p>
-      </header>
+      <PageHero
+        eyebrow="Academia"
+        title="Pesquisar dentro das aulas"
+        description="Escreve o tema que procuras. Levamos-te ao minuto exato onde é explicado."
+      />
 
       <form
         onSubmit={(e) => {

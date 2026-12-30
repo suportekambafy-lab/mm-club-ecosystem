@@ -13,7 +13,9 @@ import {
   type ThumbStyle,
 } from "@/lib/thumbnail-config";
 import { CreditsPill } from "@/components/mm/studio/studio-shell";
+import { ToolShowcase } from "@/components/mm/studio/tool-showcase";
 import { cn } from "@/lib/utils";
+import { Thumb } from "@/components/mm/studio/media-thumb";
 
 export const Route = createFileRoute("/_app/ferramentas/thumbnails")({
   head: () => ({
@@ -82,7 +84,7 @@ function ThumbnailBuilder() {
         <ArrowLeft className="h-3.5 w-3.5" /> Ferramentas
       </Link>
 
-      <header className="relative overflow-hidden rounded-3xl border border-[color:var(--hairline)] bg-surface-1/60 p-6 backdrop-blur-xl md:p-8">
+      <header className="relative overflow-hidden rounded-[28px] ring-1 ring-border bg-surface-1/60 p-6 backdrop-blur-xl md:p-8">
         <div
           className="pointer-events-none absolute inset-0 opacity-70"
           style={{
@@ -106,8 +108,10 @@ function ThumbnailBuilder() {
         </div>
       </header>
 
+      <ToolShowcase tool="thumbnail" />
+
       <div className="grid gap-6 lg:grid-cols-[minmax(0,380px)_1fr]">
-        <section className="space-y-5 rounded-3xl border border-[color:var(--hairline)] bg-surface-1 p-6">
+        <section className="space-y-5 rounded-[28px] ring-1 ring-border bg-surface-1 p-6">
           <Field label="Link do vídeo (YouTube)" hint="Opcional se descreveres o tema">
             <div className="relative">
               <Youtube className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -155,7 +159,7 @@ function ThumbnailBuilder() {
                     "rounded-xl border px-3 py-2.5 text-left transition",
                     style === s.id
                       ? "border-primary/60 bg-primary/10"
-                      : "border-border bg-background/40 hover:border-[color:var(--hairline)]",
+                      : "border-border bg-background/40 hover:border-primary/40",
                   )}
                 >
                   <span className="block text-xs font-semibold text-foreground">{s.label}</span>
@@ -213,15 +217,15 @@ function ThumbnailBuilder() {
                 ? Array.from({ length: 2 }).map((_, i) => (
                     <div
                       key={i}
-                      className="aspect-video animate-pulse rounded-2xl border border-[color:var(--hairline)] bg-surface-2"
+                      className="aspect-video animate-pulse rounded-[20px] ring-1 ring-border bg-surface-2"
                     />
                   ))
                 : results.map((r) => (
                     <figure
                       key={r.id}
-                      className="group relative overflow-hidden rounded-2xl border border-[color:var(--hairline)] bg-black"
+                      className="group relative overflow-hidden rounded-[20px] ring-1 ring-border bg-black"
                     >
-                      <img src={r.url} alt="Thumbnail gerada" loading="lazy" className="aspect-video w-full object-cover" />
+                      <Thumb src={r.url} alt="Thumbnail gerada" className="aspect-video" />
                       <a
                         href={r.url}
                         download

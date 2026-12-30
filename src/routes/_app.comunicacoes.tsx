@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { PageHero } from "@/components/mm/page-hero";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Mail, MailWarning } from "lucide-react";
@@ -50,14 +51,12 @@ function MyComms() {
   const rows = (data ?? []).filter((r) => r.status !== "skipped");
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-8">
-      <header>
-        <h1 className="font-display text-2xl font-semibold">As minhas comunicações</h1>
-        <p className="text-sm text-muted-foreground">
-          Todos os emails que te enviámos. Se algum não chegou à tua caixa de entrada,
-          consegues ver aqui o que foi enviado e quando.
-        </p>
-      </header>
+    <div className="mx-auto w-full max-w-3xl space-y-6">
+      <PageHero
+        eyebrow="Conta"
+        title="As minhas comunicações"
+        description="Todos os emails que te enviámos. Se algum não chegou à tua caixa de entrada, consegues ver aqui o que foi enviado e quando."
+      />
 
       {isLoading ? (
         <div className="flex items-center gap-2 py-10 text-sm text-muted-foreground">

@@ -13,6 +13,8 @@ export type EmailKind =
   | "new_lesson"
   | "weekly_summary"
   | "live_announcement"
+  | "live_reminder_tomorrow"
+  | "live_reminder_today"
   | "live_rescheduled"
   | "live_started"
   | "replay_ready"
@@ -32,20 +34,35 @@ export type EmailKind =
   | "partner_approved"
   | "partner_rejected"
   | "winback"
-  | "payment_method_update";
+  | "payment_method_update"
+  | "support_contact"
+  | "closer_application"
+  | "ai_alert"
+  | "voice_replay";
 
 type SendOpts = {
   to: string;
   subject: string;
   html: string;
+  /** Texto alternativo (versão sem HTML). */
+  text?: string;
   userId?: string | null;
   kind: EmailKind;
   ref?: string | null; // idempotency key
   replyTo?: string;
   /** Anexos Resend; usa content_id para imagens inline (cid:...). */
   attachments?: { filename: string; content: string; content_type?: string; content_id?: string }[];
-
+  /**
+   * Deliver even while the site runs with SAFE_MODE=1 (migration safety switch).
+   * Only for emails the admin sends on purpose, e.g. announcing a live they just scheduled.
+   */
+  deliverInSafeMode?: boolean;
 };
+
+/** A fake id the SAFE_MODE shim returns instead of sending: the email never left. */
+export function isSafeModeFakeId(id: string | null | undefined): boolean {
+  return typeof id === "string" && id.startsWith("safe-mode-");
+}
 
 export async function sendEmail(opts: SendOpts): Promise<{
   sent: boolean;
@@ -53,7 +70,7 @@ export async function sendEmail(opts: SendOpts): Promise<{
   id?: string | null;
   error?: string;
 }> {
-  const { to, subject, html, userId, kind, ref, replyTo, attachments } = opts;
+  const { to, subject, html, text, userId, kind, ref, replyTo, attachments, deliverInSafeMode } = opts;
 
   if (isCardUpdateEmailDisabled(kind)) return { sent: false, skipped: true };
 
@@ -66,6 +83,9 @@ export async function sendEmail(opts: SendOpts): Promise<{
       .eq("kind", kind)
       .eq("ref", ref)
       .eq("status", "sent")
+      // Emails held back by SAFE_MODE never reached anyone: they don't count as sent.
+      .or("provider_id.is.null,provider_id.not.like.safe-mode-*")
+      .limit(1)
       .maybeSingle();
     if (existing) {
       return { sent: false, skipped: true };
@@ -85,6 +105,7 @@ export async function sendEmail(opts: SendOpts): Promise<{
     subject,
     html,
   };
+  if (text) payload.text = text;
   if (replyTo) payload.reply_to = replyTo;
   if (attachments?.length) payload.attachments = attachments;
 
@@ -94,6 +115,7 @@ export async function sendEmail(opts: SendOpts): Promise<{
       "Content-Type": "application/json",
       Authorization: `Bearer ${lovableKey}`,
       "X-Connection-Api-Key": resendKey,
+      ...(deliverInSafeMode ? { "x-mm-access-email": "1" } : {}),
     },
     body: JSON.stringify(payload),
   });
@@ -116,6 +138,9 @@ export async function sendEmail(opts: SendOpts): Promise<{
   try {
     providerId = JSON.parse(body)?.id ?? null;
   } catch {}
+
+  // SAFE_MODE swallowed it: don't log it as sent, so it can still go out later.
+  if (isSafeModeFakeId(providerId)) return { sent: false, skipped: true };
 
   await supabaseAdmin.from("email_log").insert({
     user_id: userId ?? null,
@@ -352,6 +377,55 @@ export const emailTemplates = {
                : "o direto começou. Entra agora para não perderes."
          }</p>
          ${opts.locked ? lockedCta("Regularizar pagamento e assistir →") : `<p style="margin:0 0 8px;">${btn(cta, `${APP_URL}/lives/${opts.liveId}`)}</p>`}`,
+      ),
+    };
+  },
+
+  // Lembrete de uma live agendada: "Amanhã temos live" ou "Hoje temos live".
+  liveReminder(opts: {
+    when: "tomorrow" | "today";
+    name: string;
+    title: string;
+    description?: string | null;
+    startsAt: string;
+    coverUrl?: string | null;
+    liveId: string;
+    locked?: boolean;
+  }) {
+    const safe = escapeHtml(opts.name);
+    const title = escapeHtml(opts.title);
+    const desc = opts.description ? escapeHtml(opts.description) : "";
+    const d = new Date(opts.startsAt);
+    const hour = new Intl.DateTimeFormat("pt-PT", { timeStyle: "short", timeZone: "Europe/Lisbon" }).format(d);
+    const dateFmt = new Intl.DateTimeFormat("pt-PT", {
+      dateStyle: "full",
+      timeStyle: "short",
+      timeZone: "Europe/Lisbon",
+    }).format(d);
+    const cover = liveCoverEmailUrl(opts.liveId, opts.coverUrl);
+    const heroImg = cover
+      ? `<div style="margin:0 -40px 24px;"><img src="${cover}" alt="${title}" width="600" style="display:block;width:100%;max-width:600px;height:auto;border:0;outline:none;text-decoration:none;"></div>`
+      : "";
+    const tomorrow = opts.when === "tomorrow";
+    const kicker = tomorrow ? "Amanhã temos live" : "Hoje temos live";
+    const subject = `${kicker} às ${hour}: ${opts.title}`;
+    const line = opts.locked
+      ? "esta live é dos membros com plano activo. Regulariza o pagamento e entras com todos."
+      : tomorrow
+        ? `amanhã às ${escapeHtml(hour)} (Lisboa) estamos ao vivo. Guarda já na agenda e aparece a horas.`
+        : `hoje às ${escapeHtml(hour)} (Lisboa) estamos ao vivo. Reserva este tempo e entra a horas para não perderes nada.`;
+    return {
+      subject,
+      html: layout(
+        `${kicker}: ${opts.title} — ${dateFmt}`,
+        `${heroImg}
+         ${opts.locked ? lockedNotice("entrares na live") : ""}
+         <div style="font-size:12px;color:#c9a961;letter-spacing:0.2em;text-transform:uppercase;margin-bottom:8px;">MM Club · ${escapeHtml(kicker)}</div>
+         <h1 style="font-size:26px;color:#ffffff;margin:0 0 12px;font-weight:600;line-height:1.25;">${title}</h1>
+         <p style="font-size:14px;line-height:1.6;color:#c9a961;margin:0 0 16px;font-weight:500;">${escapeHtml(dateFmt)} (Lisboa)</p>
+         ${desc ? `<p style="font-size:15px;line-height:1.7;color:#d4d4d4;margin:0 0 20px;">${desc}</p>` : ""}
+         <p style="font-size:15px;line-height:1.65;color:#a3a3a3;margin:0 0 28px;">Olá ${safe}, ${line}</p>
+         ${opts.locked ? lockedCta("Regularizar pagamento e assistir →") : `<p style="margin:0 0 8px;">${btn("Ver a live →", `${APP_URL}/lives/${opts.liveId}`)}</p>`}`,
       ),
     };
   },

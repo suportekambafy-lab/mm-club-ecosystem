@@ -1,11 +1,18 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { classificar } from "./config";
+import { classificar, estadoFinal } from "./config";
 import { leadSchema } from "./validation";
 import { contactOutcomeStatusPatch, leadUpdateSchema } from "./sale-rules";
 import { canScheduleCall } from "./lead-presentation";
 import { normEmail, normPhone } from "./duplicate-rules";
+import { findPaidSaleForLead } from "./lead-paid-sale";
+import { CALL_CHECK_DELAY_MS, CALL_CHECK_WINDOW_MS, needsCallCheck } from "./call-rules";
+
+async function notifyNewLead(leadId: string) {
+  const { notifyStaffNewLead } = await import("@/lib/commercial/staff-push.server");
+  await notifyStaffNewLead(leadId);
+}
 
 async function admin() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
@@ -20,8 +27,10 @@ export const saveLead = createServerFn({ method: "POST" })
     const row: Record<string, unknown> = { ...fields, updated_at: new Date().toISOString() };
     if (final) {
       row.classificacao = classificar(fields as Record<string, string | undefined>);
-      row.status = "novo";
+      // Perfil C não entra no Pipeline (pedido do victor, 23/12/2026): fica guardado fora dele e a pessoa vai para o /workshop.
+      row.status = estadoFinal(row.classificacao as "A" | "B" | "C");
     }
+    const toPipeline = row.status === "novo";
     if (final) {
       // Não duplicar: se já existe aplicação completa com o mesmo email/telemóvel, atualiza essa.
       const email = normEmail(fields.email as string | null);
@@ -45,14 +54,27 @@ export const saveLead = createServerFn({ method: "POST" })
     if (id) {
       const { data: ex } = await db.from("leads").select("id, status").eq("id", id).maybeSingle();
       if (ex) {
-        if (!final && ex.status !== "incompleto") delete row.status;
+        if (ex.status !== "incompleto" && !toPipeline) delete row.status;
+        if (final && ex.status === "incompleto") {
+          // Passagem de incompleto para novo feita de forma atómica: só um pedido avisa a equipa.
+          const { data: became, error } = await db.from("leads").update(row as never).eq("id", id).eq("status", "incompleto").select("id");
+          if (error) throw new Error("Não foi possível guardar.");
+          if (became?.length) { if (toPipeline) await notifyNewLead(id); }
+          else {
+            if (!toPipeline) delete row.status;
+            const { error: e2 } = await db.from("leads").update(row as never).eq("id", id);
+            if (e2) throw new Error("Não foi possível guardar.");
+          }
+          return { id, classificacao: (row.classificacao as string) ?? null };
+        }
         const { error } = await db.from("leads").update(row as never).eq("id", id);
         if (error) throw new Error("Não foi possível guardar.");
         return { id, classificacao: (row.classificacao as string) ?? null };
       }
     }
-    const { data: ins, error } = await db.from("leads").insert({ ...row, status: final ? "novo" : "incompleto" } as never).select("id").single();
+    const { data: ins, error } = await db.from("leads").insert({ ...row, status: toPipeline ? "novo" : "incompleto" } as never).select("id").single();
     if (error) throw new Error("Não foi possível guardar.");
+    if (toPipeline) await notifyNewLead(ins.id as string);
     return { id: ins.id as string, classificacao: (row.classificacao as string) ?? null };
   });
 
@@ -74,7 +96,7 @@ export const listApplicationNotifications = createServerFn({ method: "GET" })
     const { data: roleRows } = await context.supabase.from("user_roles").select("role").eq("user_id", context.userId);
     if (!canScheduleCall((roleRows ?? []).map((r: { role: string }) => r.role))) return [];
     const { data, error } = await context.supabase.from("leads")
-      .select("id, nome, classificacao").not("classificacao", "is", null)
+      .select("id, nome, classificacao").not("classificacao", "is", null).neq("status", "incompleto")
       .order("updated_at", { ascending: false }).limit(2000);
     if (error) throw new Error("Não foi possível consultar as aplicações.");
     return data ?? [];
@@ -93,13 +115,79 @@ export const listLeads = createServerFn({ method: "GET" })
       db.from("user_roles").select("user_id, role").in("role", ["admin", "sdr", "closer"]),
     ]);
     const myRoles = (roleRows ?? []).filter(r => r.user_id === context.userId).map(r => r.role as string);
-    const closerOnly = !canScheduleCall(myRoles);
-    const visibleLeads = closerOnly ? (leads ?? []).filter(l => l.responsavel_id === context.userId) : (leads ?? []);
+    const { hasFullAccessClaims } = await import("@/lib/commercial/super-admin");
+    const { visibleLeadsFor } = await import("@/lib/commercial/lead-visibility");
+    const superAdmin = hasFullAccessClaims((context as { claims?: unknown }).claims);
+    // Super admin vê tudo; SDR vê os leads livres e os seus; closer (e outros admins) só os seus.
+    // Valores e comissões de vendas de outros colegas nunca saem do servidor.
+    const { leads: visibleLeads, closerOnly } = visibleLeadsFor(leads ?? [], { userId: context.userId, roles: myRoles, superAdmin });
     const visibleIds = new Set(visibleLeads.map(l => l.id));
     const closerIds = [...new Set((roleRows ?? []).filter(r => r.role === "closer").map(r => r.user_id))];
     const { data: closerProfiles } = closerIds.length ? await db.from("profiles").select("id, display_name").in("id", closerIds) : { data: [] };
     const closers = (closerProfiles ?? []).map(p => ({ id: p.id, name: p.display_name ?? "Closer" })).sort((a, b) => a.name.localeCompare(b.name));
-    return { leads: visibleLeads, agendamentos: (ag ?? []).filter(a => !closerOnly || visibleIds.has(a.lead_id)), settings: cfg, me: context.userId, myRoles, closers };
+    // Links MMpay enviados a partir de cada lead (o mais recente): alimenta a etapa "Proposta enviada" e o valor do negócio.
+    const { data: refRows } = await db.from("mmpay_lead_refs").select("lead_id, created_at, mmpay_links(title, custom_amount_cents, total_amount_cents)").gte("created_at", since).order("created_at", { ascending: false }).limit(3000);
+    const proposals: Record<string, { amountCents: number | null; title: string; createdAt: string }> = {};
+    for (const r of (refRows ?? []) as any[]) {
+      if (!visibleIds.has(r.lead_id) || proposals[r.lead_id]) continue;
+      proposals[r.lead_id] = { amountCents: r.mmpay_links?.total_amount_cents ?? r.mmpay_links?.custom_amount_cents ?? null, title: r.mmpay_links?.title ?? "Link MMpay", createdAt: r.created_at };
+    }
+    // Pagamentos MMpay de leads ainda abertos (pelo email), feitos depois de o lead entrar.
+    // Só os do Comercial (link de closer ou marcados em "Ver vendas") põem o lead na coluna "Sinal";
+    // uma compra direta (lives, link genérico) aparece apenas como nota no cartão.
+    const openLeads = visibleLeads.filter(l => l.status !== "fechou" && l.status !== "perdido" && l.status !== "incompleto" && l.email);
+    const payments: Record<string, { amountCents: number; paidAt: string; commercial: boolean }> = {};
+    if (openLeads.length) {
+      const { data: paidRows } = await db.from("mmpay_payments").select("id, email, amount_cents, paid_at, sale_channel").eq("status", "paid").gte("paid_at", since).order("paid_at", { ascending: false }).limit(3000);
+      const usedByLead = new Set((leads ?? []).map(l => (l as { sale_payment_id?: string | null }).sale_payment_id).filter(Boolean));
+      const byEmail = new Map<string, { amountCents: number; paidAt: string; commercial: boolean }[]>();
+      for (const p of (paidRows ?? []) as { id: string; email: string | null; amount_cents: number; paid_at: string; sale_channel: string | null }[]) {
+        const e = normEmail(p.email);
+        if (!e || usedByLead.has(p.id)) continue;
+        const list = byEmail.get(e) ?? [];
+        list.push({ amountCents: p.amount_cents, paidAt: p.paid_at, commercial: p.sale_channel === "closer" });
+        byEmail.set(e, list);
+      }
+      for (const l of openLeads) {
+        const after = (byEmail.get(normEmail(l.email)) ?? []).filter(p => p.paidAt >= String(l.created_at));
+        const hit = after.find(p => p.commercial) ?? after[0];
+        if (hit) payments[l.id] = hit;
+      }
+    }
+    return { leads: visibleLeads, agendamentos: (ag ?? []).filter(a => !closerOnly || visibleIds.has(a.lead_id)), settings: cfg, me: context.userId, myRoles, closers, proposals, payments };
+  });
+
+/**
+ * "+ Novo lead": lead criado à mão pela equipa (indicação, contacto direto), como no CRM de referência.
+ * Entra em "Novo lead" sem dono; criado por um closer fica logo com ele, porque o closer só vê os seus.
+ */
+export const createManualLead = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({
+    nome: z.string().trim().min(2).max(120),
+    whatsapp: z.string().trim().min(6).max(30).regex(/^[+\d][\d\s().-]+$/, "Telefone inválido."),
+    email: z.string().trim().toLowerCase().email().max(200).nullable(),
+    instagram: z.string().trim().max(80).nullable(),
+    origin: z.enum(["instagram", "whatsapp", "indicacao", "telefone", "evento", "outro"]).optional(),
+    note: z.string().trim().max(2000).nullable().optional(),
+  }).strict().parse(i))
+  .handler(async ({ context, data }) => {
+    await assertCommercial(context);
+    const db = await admin();
+    const { hasFullAccessClaims } = await import("@/lib/commercial/super-admin");
+    const { data: roleRows } = await db.from("user_roles").select("role").eq("user_id", context.userId);
+    const roles = ((roleRows ?? []) as { role: string }[]).map(r => String(r.role));
+    const keep = !hasFullAccessClaims((context as { claims?: unknown }).claims) && !roles.includes("sdr");
+    const row: Record<string, unknown> = { nome: data.nome, whatsapp: data.whatsapp, email: data.email, instagram: data.instagram, status: "novo", utm_source: "manual", utm_medium: data.origin ?? null };
+    if (keep) {
+      const { data: p } = await db.from("profiles").select("display_name").eq("id", context.userId).maybeSingle();
+      row.status = "em_contato"; row.responsavel_id = context.userId; row.responsavel = p?.display_name ?? "Equipa";
+    }
+    const { data: created, error } = await db.from("leads").insert(row as never).select("id").single();
+    if (error || !created) throw new Error("Não foi possível criar o lead.");
+    if (data.note) await db.from("lead_notes").insert({ lead_id: created.id, body: data.note, author_id: context.userId } as never).then(() => null, () => null);
+    await db.from("admin_action_log").insert({ actor_id: context.userId, action: "commercial.create_lead", entity_type: "lead", entity_id: created.id, after: { source: "manual", origin: data.origin ?? null } } as never).then(() => null, () => null);
+    return { id: created.id as string };
   });
 
 export const updateLead = createServerFn({ method: "POST" })
@@ -108,9 +196,10 @@ export const updateLead = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     await assertCommercial(context);
     const db = await admin();
-    const { data: lead } = await db.from("leads").select("responsavel_id, status, sale_closed_by, sale_closed_at, call_scheduled_by").eq("id", data.id).maybeSingle();
+    const { data: lead } = await db.from("leads").select("responsavel_id, status, sale_closed_by, sale_closed_at, call_scheduled_by, call_booked_at, call_outcome, sale_payment_id, sale_amount_cents").eq("id", data.id).maybeSingle();
     if (!lead) throw new Error("Lead não encontrado.");
-    const effectiveStatus = data.status ?? contactOutcomeStatusPatch(lead.status, data.contactOutcome);
+    // Quem assume um lead novo passa-o logo para "Em contacto" (pedido do victor, 11/12).
+    const effectiveStatus = data.status ?? contactOutcomeStatusPatch(lead.status, data.contactOutcome) ?? (data.assumir && lead.status === "novo" ? "em_contato" : undefined);
     const reschedulingOwnCall = data.status === "call_marcada" && lead.status === "call_marcada" && lead.call_scheduled_by === context.userId;
     if (lead.responsavel_id && lead.responsavel_id !== context.userId && !reschedulingOwnCall)
       throw new Error("Este lead já foi assumido por outra pessoa.");
@@ -138,8 +227,22 @@ export const updateLead = createServerFn({ method: "POST" })
       patch.responsavel_id = data.closerId;
       patch.responsavel = closerProfileName;
     } else if (effectiveStatus) patch.call_scheduled_at = null;
+    if (data.status === "perdido") patch.lost_reason = data.lostReason ?? null;
+    else if (effectiveStatus) patch.lost_reason = null;
+    if (data.status === "fechou" && lead.call_booked_at && !lead.call_outcome) {
+      patch.call_outcome = "realizada";
+      patch.call_outcome_at = new Date().toISOString();
+      patch.call_outcome_by = context.userId;
+    }
+    let paidSale: Awaited<ReturnType<typeof findPaidSaleForLead>> = null;
+    if (data.status === "fechou" && !lead.sale_payment_id) {
+      const { data: contact } = await db.from("leads").select("id, email, whatsapp").eq("id", data.id).maybeSingle();
+      paidSale = contact ? await findPaidSaleForLead(db, contact) : null;
+    }
     if (data.status === "fechou") {
-      patch.sale_amount_cents = data.saleAmountCents;
+      // Venda já paga (MMpay): usa o valor pago e liga o lead ao pagamento, para não contar duas vezes.
+      patch.sale_amount_cents = paidSale ? paidSale.amountCents : lead.sale_payment_id ? lead.sale_amount_cents : data.saleAmountCents;
+      if (paidSale) patch.sale_payment_id = paidSale.id;
       patch.sale_closed_by = lead.status === "fechou" && lead.sale_closed_by ? lead.sale_closed_by : context.userId;
       patch.sale_closed_at = lead.status === "fechou" && lead.sale_closed_at ? lead.sale_closed_at : new Date().toISOString();
     }
@@ -153,6 +256,14 @@ export const updateLead = createServerFn({ method: "POST" })
     const { data: updated, error } = await q.select("*").maybeSingle();
     if (error) throw new Error("Não foi possível atualizar.");
     if (!updated) throw new Error("O lead não foi atualizado. Volta a abrir a aplicação.");
+    if (data.contactOutcome) {
+      // Cada contacto registado fica no histórico, para contar ligações por pessoa e por dia. Falhar aqui não trava o lead.
+      await db.from("admin_action_log").insert({ actor_id: context.userId, action: "commercial.contact", entity_type: "lead", entity_id: data.id, after: { outcome: data.contactOutcome } } as never).then(() => null, () => null);
+    }
+    if (paidSale) {
+      // O pagamento passa a apontar para este lead (e para quem fechou, se ainda não tinha vendedor).
+      await db.from("mmpay_payments").update((paidSale.sellerId ? { lead_id: data.id } : { lead_id: data.id, seller_id: context.userId, sale_channel: "closer" }) as never).eq("id", paidSale.id);
+    }
     let closerName: string | null = null;
     if (data.status === "fechou") {
       const { data: p } = await db.from("profiles").select("display_name").eq("id", context.userId).maybeSingle();
@@ -177,6 +288,24 @@ export const listMyCalls = createServerFn({ method: "GET" })
       .order("call_scheduled_at", { ascending: true }).limit(100);
     if (error) throw new Error("Não foi possível consultar as calls.");
     return { me: context.userId, calls: (data ?? []).flatMap(call => call.call_scheduled_at ? [{ ...call, call_scheduled_at: call.call_scheduled_at }] : []) };
+  });
+
+/** Calls do próprio closer que já passaram há 2 horas e ainda não têm resposta "fez a call?". */
+export const listPendingCallChecks = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertCommercial(context);
+    const now = Date.now();
+    const { data, error } = await context.supabase.from("leads")
+      .select("id, nome, whatsapp, status, call_scheduled_at, call_outcome")
+      .eq("responsavel_id", context.userId)
+      .is("call_outcome", null)
+      .not("call_scheduled_at", "is", null)
+      .lte("call_scheduled_at", new Date(now - CALL_CHECK_DELAY_MS).toISOString())
+      .gte("call_scheduled_at", new Date(now - CALL_CHECK_WINDOW_MS).toISOString())
+      .order("call_scheduled_at", { ascending: true }).limit(20);
+    if (error) throw new Error("Não foi possível consultar as calls.");
+    return { me: context.userId, calls: (data ?? []).filter(l => needsCallCheck(l, now)).map(l => ({ id: l.id, nome: l.nome, whatsapp: l.whatsapp, call_scheduled_at: l.call_scheduled_at as string })) };
   });
 
 export const saveSettings = createServerFn({ method: "POST" })
@@ -218,4 +347,39 @@ export const addLeadNote = createServerFn({ method: "POST" })
     const { error } = await context.supabase.from("lead_notes").insert({ lead_id: data.leadId, body: data.body, author_id: context.userId });
     if (error) throw new Error("Não foi possível guardar a nota.");
     return { ok: true };
+  });
+
+
+/** O closer (ou admin) regista o resultado da call: realizada, cliente faltou ou remarcada. */
+export const setCallOutcome = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid(), outcome: z.enum(["realizada", "faltou", "remarcada"]) }).parse(i))
+  .handler(async ({ context, data }) => {
+    await assertCommercial(context);
+    const db = await admin();
+    const { data: lead } = await db.from("leads").select("id, responsavel_id, call_booked_at").eq("id", data.id).maybeSingle();
+    if (!lead) throw new Error("Lead não encontrado.");
+    if (!lead.call_booked_at) throw new Error("Este lead ainda não teve call marcada.");
+    if (lead.responsavel_id && lead.responsavel_id !== context.userId) {
+      const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+      if (!isAdmin) throw new Error("Só o closer da call pode registar o resultado.");
+    }
+    const { data: updated, error } = await db.from("leads").update({ call_outcome: data.outcome, call_outcome_at: new Date().toISOString(), call_outcome_by: context.userId, updated_at: new Date().toISOString() }).eq("id", data.id).select("*").maybeSingle();
+    if (error || !updated) throw new Error("Não foi possível registar o resultado.");
+    return { ok: true, lead: updated };
+  });
+
+/** Antes de fechar: há uma venda MMpay já paga por este lead? Se sim, o ecrã mostra o valor e não pergunta. */
+export const leadPaidSale = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .handler(async ({ context, data }) => {
+    await assertCommercial(context);
+    const db = await admin();
+    const { data: lead } = await db.from("leads").select("id, email, whatsapp, responsavel_id, sale_payment_id, sale_amount_cents").eq("id", data.id).maybeSingle();
+    if (!lead) throw new Error("Lead não encontrado.");
+    if (lead.responsavel_id && lead.responsavel_id !== context.userId) return { sale: null };
+    if (lead.sale_payment_id) return { sale: { id: lead.sale_payment_id as string, amountCents: (lead.sale_amount_cents as number) ?? 0, paidAt: null, title: null, linked: true } };
+    const sale = await findPaidSaleForLead(db, lead);
+    return { sale: sale ? { id: sale.id, amountCents: sale.amountCents, paidAt: sale.paidAt, title: sale.title, linked: false } : null };
   });

@@ -8,7 +8,7 @@ import { Camera, CreditCard, Loader2, LogOut, Mail, Pencil, Save, Sparkles, Trop
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { cachedAvatarUrl, resolveAvatarUrl } from "@/lib/avatar-cache";
-import { SectionHeading } from "@/components/mm/section-heading";
+import { PageHero } from "@/components/mm/page-hero";
 import { courses as allCourses } from "@/data/courses";
 import { useUserProgress, applyProgress } from "@/hooks/use-user-progress";
 import { courseCoverBackground } from "@/lib/course-cover";
@@ -314,8 +314,9 @@ function ProfilePage() {
 
   return (
     <div className="space-y-10">
-      <SectionHeading
-        title="A tua conta MM Club."
+      <PageHero
+        eyebrow="Perfil"
+        title={<>A tua conta <em>MM Club.</em></>}
         description="Gere os teus dados, a tua foto e acompanha o teu progresso."
       />
 
@@ -333,7 +334,7 @@ function ProfilePage() {
       {/* Identity card */}
       <section className="overflow-hidden rounded-2xl bg-surface-1 ring-1 ring-border">
         <div
-          className="group relative h-36 sm:h-44 bg-gradient-to-br from-primary/40 via-primary/10 to-transparent"
+          className="group relative h-36 sm:h-44 mm-stage"
           style={
             coverUrl
               ? { backgroundImage: `url(${coverUrl})`, backgroundSize: "cover", backgroundPosition: "center" }

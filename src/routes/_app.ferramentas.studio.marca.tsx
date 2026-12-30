@@ -100,7 +100,7 @@ function BrandDnaPage() {
         </p>
       </div>
 
-      <div className="grid gap-6 rounded-3xl border border-[color:var(--hairline)] bg-surface-1 p-6 md:grid-cols-2">
+      <div className="grid gap-6 rounded-[28px] ring-1 ring-border bg-surface-1 p-6 md:grid-cols-2">
         <Field label="Nome da marca"><input className={inputCls} value={form.brand_name} onChange={set("brand_name")} /></Field>
         <Field label="Website"><input className={inputCls} value={form.website} onChange={set("website")} placeholder="https://…" /></Field>
         <Field label="Segmento"><input className={inputCls} value={form.segment} onChange={set("segment")} placeholder="Ex.: Beleza premium" /></Field>

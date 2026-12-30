@@ -1,3 +1,4 @@
+import { invalidateClubGate } from "@/hooks/use-club-products";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -128,6 +129,8 @@ export function useLessonProgress(courseId: string, lessonId: string) {
               .select(SELECT)
               .maybeSingle();
             if (error) throw error;
+            // Pode ter sido a última aula do E-commerce: volta a ver os clubes.
+            if (data?.completed && explicitCompleted) invalidateClubGate();
             if (data && mountedRef.current) {
               setRow((prev) =>
                 // A resposta de uma gravação de posição nunca "desmarca" a aula.

@@ -339,7 +339,7 @@ function ProductLabDashboard() {
 
 function Stat({ n, label, accent }: { n: number; label: string; accent?: boolean }) {
   return (
-    <div className="rounded-2xl border border-[color:var(--hairline)] bg-background/50 p-4">
+    <div className="rounded-[20px] ring-1 ring-border bg-background/50 p-4">
       <p className={cn("font-display text-3xl leading-none", accent ? "text-primary" : "text-foreground")}>{n}</p>
       <p className="mt-1.5 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">{label}</p>
     </div>
@@ -352,7 +352,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
       onClick={onClick}
       className={cn(
         "rounded-full border px-3 py-1.5 transition",
-        active ? "border-primary bg-primary/15 text-primary" : "border-[color:var(--hairline)] text-muted-foreground hover:text-foreground",
+        active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface-1 text-muted-foreground hover:text-foreground",
       )}
     >
       {children}

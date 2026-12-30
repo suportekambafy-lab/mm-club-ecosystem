@@ -179,7 +179,7 @@ export function ProductDialog({
             </Field>
           </div>
 
-          <div className="rounded-2xl border border-[color:var(--hairline)] bg-background/50 px-4 py-3 text-sm">
+          <div className="rounded-[20px] ring-1 ring-border bg-background/50 px-4 py-3 text-sm">
             <span className="text-muted-foreground">Margem estimada: </span>
             <span className={cn("font-medium", margin && margin.value > 0 ? "text-primary" : "text-foreground")}>
               {margin ? `${margin.value.toFixed(2)} € · ${margin.pct}%` : "—"}

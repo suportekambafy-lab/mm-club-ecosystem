@@ -38,7 +38,7 @@ export function MmpaySales({ data }: { data: FinanceOverview }) {
 }
 
 /** Label legível do método usado na venda (cartão, MB WAY, Klarna). */
-const METHOD_LABELS: Record<string, string> = { card: 'Cartão', mb_way: 'MB WAY', klarna: 'Klarna' };
+const METHOD_LABELS: Record<string, string> = { card: 'Cartão', mb_way: 'MB WAY', klarna: 'Klarna', stripe: 'Stripe' };
 function methodLabel(method: string | null | undefined) {
   if (!method) return '—';
   return METHOD_LABELS[method] ?? method;

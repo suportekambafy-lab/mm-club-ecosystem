@@ -9,14 +9,35 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { ComingSoon } from "../components/mm/coming-soon";
 import { Toaster } from "../components/ui/sonner";
 import { installZoomLock } from "../lib/zoom-lock";
-import { META_PIXEL_ID, META_PIXEL_SCRIPT, trackMetaPageView } from "../lib/meta/pixel";
+import { META_ALL_PIXEL_IDS, META_PIXEL_SCRIPT, trackMetaPageView } from "../lib/meta/pixel";
+import { pushAppForPath, type PushApp } from "../lib/push-apps";
+
+// Chat de ajuda nas páginas públicas (carregado só depois da página abrir).
+const PublicSupportWidget = lazy(() =>
+  import("../components/mm/support-widget").then((m) => ({
+    default: () => <m.SupportWidget variant="public" />,
+  })),
+);
+
+/** Páginas públicas com o botão "Olá, como posso ajudar?" (a área dos alunos tem o seu). */
+function showPublicSupport(pathname: string): boolean {
+  const p = pathname.replace(/\/+$/, "") || "/";
+  return (
+    p === "/" ||
+    p === "/programas" ||
+    p.startsWith("/programas/") ||
+    p === "/termos" ||
+    p === "/privacidade" ||
+    p === "/reembolsos"
+  );
+}
 
 // Lançamento público concluído — sem hosts em modo "em breve".
 const COMING_SOON_HOSTS = new Set<string>([]);
@@ -89,8 +110,22 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   );
 }
 
+/**
+ * Staff pages install as their own apps: "MM Comercial" (/comercial) and "MM Atendimento"
+ * (/atendimento), each with its own manifest, service worker scope and notifications.
+ */
+const APP_HEAD: Record<PushApp, { title: string; manifest: string; icon: string }> = {
+  member: { title: "MM Club", manifest: "/manifest.webmanifest", icon: "/icon-192.png" },
+  comercial: { title: "MM Comercial", manifest: "/comercial.webmanifest", icon: "/icon-192.png" },
+  atendimento: { title: "MM Atendimento", manifest: "/atendimento.webmanifest", icon: "/icon-atendimento-192.png" },
+};
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: () => ({
+  head: (ctx) => {
+    const leaf = (ctx.matches ?? [])[(ctx.matches ?? []).length - 1];
+    const app = APP_HEAD[pushAppForPath(leaf?.pathname)];
+    const appTitle = app.title;
+    return {
     meta: [
       { charSet: "utf-8" },
       {
@@ -101,8 +136,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
-      { name: "apple-mobile-web-app-title", content: "MM Club" },
-      { name: "application-name", content: "MM Club" },
+      { name: "apple-mobile-web-app-title", content: appTitle },
+      { name: "application-name", content: appTitle },
       { name: "google", content: "notranslate" },
       { title: "MM Club — Ecossistema privado da Marca Milionária" },
       {
@@ -128,8 +163,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     links: [
       { rel: "stylesheet", href: appCss },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
-      { rel: "apple-touch-icon", href: "/icon-192.png" },
-      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "apple-touch-icon", href: app.icon },
+      { rel: "manifest", href: app.manifest },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
@@ -137,7 +172,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@500;600;700;800&family=Inter:wght@400;450;500;600;700&display=swap",
       },
     ],
-  }),
+    };
+  },
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
@@ -147,7 +183,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 const THEME_INIT_SCRIPT = `
 try {
   var s = localStorage.getItem('mm.theme');
-  var t = s === 'light' || s === 'dark' ? s : 'dark';
+  var h = new Date().getHours();
+  var t = s === 'light' || s === 'dark' ? s : (h >= 7 && h < 20 ? 'light' : 'dark');
   document.documentElement.classList.add(t);
   document.documentElement.style.colorScheme = t;
 } catch(e) {}
@@ -155,10 +192,21 @@ try {
 
 const PWA_RUNTIME_SCRIPT = `
 try {
+  // Comercial / Atendimento: keep Android's install prompt for their "Instalar app" button.
+  window.addEventListener('beforeinstallprompt', function (e) {
+    if (location.pathname.indexOf('/comercial') !== 0 && location.pathname.indexOf('/atendimento') !== 0) return;
+    e.preventDefault();
+    window.__mmInstallPrompt = e;
+    window.dispatchEvent(new Event('mm-install-ready'));
+  });
+} catch(e) {}
+try {
   if ('serviceWorker' in navigator) {
     var h = location.hostname;
     var blocked = window.top !== window.self
       || location.search.indexOf('sw=off') > -1
+      /* A página da gravação (/egress) nunca pode recarregar a meio: sem service worker. */
+      || location.pathname.indexOf('/egress') === 0
       || h === 'localhost' || h === '127.0.0.1'
       || h.indexOf('id-preview--') === 0 || h.indexOf('preview--') === 0
       || h === 'lovableproject.com' || h.indexOf('.lovableproject.com') > -1
@@ -174,8 +222,11 @@ try {
       var applyWaiting = function (registration) {
         if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
       };
+      // Each app has its own worker scope, so its push notifications stay separate.
+      var p = location.pathname;
+      var swScope = p.indexOf('/comercial') === 0 ? '/comercial' : p.indexOf('/atendimento') === 0 ? '/atendimento' : '/';
       var updateWorker = function () {
-        navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('/sw.js', { scope: swScope, updateViaCache: 'none' }).then(function (registration) {
           registration.update && registration.update();
           applyWaiting(registration);
           registration.addEventListener('updatefound', function () {
@@ -216,13 +267,16 @@ function RootShell({ children }: { children: ReactNode }) {
       </head>
       <body translate="no" className="notranslate" suppressHydrationWarning>
         <noscript>
-          <img
-            height="1"
-            width="1"
-            style={{ display: "none" }}
-            alt=""
-            src={`https://www.facebook.com/tr?id=${META_PIXEL_ID}&ev=PageView&noscript=1`}
-          />
+          {META_ALL_PIXEL_IDS.map((id) => (
+            <img
+              key={id}
+              height="1"
+              width="1"
+              style={{ display: "none" }}
+              alt=""
+              src={`https://www.facebook.com/tr?id=${id}&ev=PageView&noscript=1`}
+            />
+          ))}
         </noscript>
         {children}
         <Scripts />
@@ -246,6 +300,8 @@ function RootComponent() {
   }, []);
 
   useEffect(() => installZoomLock(), []);
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
 
   // Convite MM Partners (?ref=CODIGO) — guardado até o membro criar conta.
   useEffect(() => {
@@ -263,6 +319,11 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {showComingSoon ? <ComingSoon /> : <Outlet />}
+      {hydrated && !showComingSoon && showPublicSupport(pathname) && (
+        <Suspense fallback={null}>
+          <PublicSupportWidget />
+        </Suspense>
+      )}
       <Toaster position="top-center" richColors />
     </QueryClientProvider>
   );

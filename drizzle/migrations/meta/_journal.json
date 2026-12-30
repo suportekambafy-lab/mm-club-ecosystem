@@ -274,6 +274,55 @@
       "when": 1795786864785,
       "tag": "0038_service_request_call_scheduling",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1795870000000,
+      "tag": "0039_commercial_sale_attribution",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1795871000000,
+      "tag": "0040_commercial_commissions",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1795872000000,
+      "tag": "0041_support_live_portal",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1795872001000,
+      "tag": "0042_call_outcome_lost_reason",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1795872002000,
+      "tag": "0043_checkout_recovery",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1795990000000,
+      "tag": "0044_mmpay_buyer_city",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796140000000,
+      "tag": "0045_support_payment_links",
+      "breakpoints": true
     }
   ]
 }

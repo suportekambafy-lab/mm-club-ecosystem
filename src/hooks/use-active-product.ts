@@ -10,10 +10,11 @@ function load() {
   if (loaded || typeof window === "undefined") return;
   loaded = true;
   const v = window.localStorage.getItem(KEY);
-  if (CLUB_PRODUCTS.some((p) => p.id === v)) current = v as ClubProductId;
+  if (CLUB_PRODUCTS.some((p) => p.id === v && !p.soon)) current = v as ClubProductId;
 }
 
 export function setActiveProduct(id: ClubProductId) {
+  if (CLUB_PRODUCTS.find((p) => p.id === id)?.soon) return;
   current = id;
   try { window.localStorage.setItem(KEY, id); } catch { /* ignore */ }
   listeners.forEach((l) => l());

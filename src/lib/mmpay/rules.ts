@@ -3,6 +3,8 @@
  * Módulo puro: seguro para importar no cliente e no servidor.
  */
 import { z } from "zod";
+import { KLARNA_CLIENT_OUTCOMES } from "./klarna-failure";
+import { MAX_BUMP_DESCRIPTION_LENGTH, MAX_BUMP_TITLE_LENGTH } from "./order-bump";
 
 /** Mínimo de 1 € por venda. */
 export const MIN_CUSTOM_AMOUNT_CENTS = 100;
@@ -71,8 +73,19 @@ export function effectiveMethods(methods: readonly string[] | null | undefined, 
   return list.length ? list : ["card"];
 }
 
+const orderBumpSchema = z
+  .object({
+    title: z.string().max(MAX_BUMP_TITLE_LENGTH),
+    description: z.string().max(MAX_BUMP_DESCRIPTION_LENGTH).nullable(),
+    amountCents: z.number().int(),
+    lifetime: z.boolean(),
+  })
+  .strict();
+
 export const createMmpayLinkSchema = z
   .object({
+    /** Extra opcional no checkout; null desliga-o, ausente deixa-o como está. */
+    orderBump: orderBumpSchema.nullable().optional(),
     paymentMethods: z.array(z.enum(MMPAY_METHODS)).min(1, "Escolhe pelo menos um método.").max(3).optional(),
     billing: billingSchema.optional(),
     title: z.string().max(120),
@@ -92,6 +105,9 @@ const phoneSchema = z
   .trim()
   .regex(/^\+?[0-9\s().-]{7,20}$/, "Indica um número de telefone válido.");
 
+/** Referência de lead (?ref=) acrescentada a um link MMpay pelo closer. */
+export const leadRefSchema = z.string().regex(/^[A-Za-z0-9]{10}$/);
+
 export const startMmpayCheckoutSchema = z
   .object({
     code: codeSchema,
@@ -100,6 +116,9 @@ export const startMmpayCheckoutSchema = z
     phone: phoneSchema,
     origin: z.string().url(),
     method: z.enum(["card", "mb_way"]).default("card"),
+    ref: leadRefSchema.optional(),
+    /** O cliente juntou o extra (order bump). O preço vem sempre do link, nunca do navegador. */
+    bump: z.boolean().optional(),
   })
   .strict();
 
@@ -109,6 +128,9 @@ export const startKlarnaPaymentSchema = z
     email: z.string().email().max(200),
     name: nameSchema,
     phone: phoneSchema,
+    ref: leadRefSchema.optional(),
+    /** O cliente juntou o extra (order bump). O preço vem sempre do link, nunca do navegador. */
+    bump: z.boolean().optional(),
   })
   .strict();
 
@@ -117,6 +139,15 @@ export const confirmKlarnaOrderSchema = z
     code: codeSchema,
     sessionRef: z.string().regex(/^kps_[A-Za-z0-9-]+$/).max(200),
     authorizationToken: z.string().min(10).max(200),
+  })
+  .strict();
+
+export const reportKlarnaOutcomeSchema = z
+  .object({
+    code: codeSchema,
+    sessionRef: z.string().regex(/^kps_[A-Za-z0-9-]+$/).max(200),
+    outcome: z.enum(KLARNA_CLIENT_OUTCOMES),
+    fields: z.array(z.string().regex(/^[A-Za-z0-9_.\[\]-]{1,80}$/)).max(10).optional(),
   })
   .strict();
 

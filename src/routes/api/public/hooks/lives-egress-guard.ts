@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 /**
- * Guarda de gravações (cron, cada 5 min).
+ * Guarda de gravações (Vercel Cron, cada minuto; GET ou POST).
  *
  * Corrige a falha que gerou um "replay" de 11 horas: se o `stopEgress` do fim
  * da live falhar, o egress continua a empurrar RTMP para o Cloudflare durante
@@ -19,7 +19,14 @@ const MAX_HOURS = 6;
 export const Route = createFileRoute("/api/public/hooks/lives-egress-guard")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      GET: async ({ request }) => run(request),
+      POST: async ({ request }) => run(request),
+    },
+  },
+});
+
+async function run(request: Request): Promise<Response> {
+      {
         const { verifyCronRequest } = await import("@/lib/cron-auth.server");
         const denied = verifyCronRequest(request);
         if (denied) return denied;
@@ -74,11 +81,30 @@ export const Route = createFileRoute("/api/public/hooks/lives-egress-guard")({
             }
           }
 
-          // Lives no ar sem gravação ativa → reiniciar (alterna RTMPS/RTMP).
+          // Teste automático de gravação (lives de teste "[SOAK]").
+          try {
+            const soak = await import("@/lib/recording-soak.server");
+            await soak.finalizeSoaks();
+            await soak.maybeAutoStartSoak();
+          } catch (err) {
+            console.warn("[soak] erro", err);
+          }
+
+          // Lives no ar sem gravação ativa → reiniciar.
           const { data: onAir } = await supabaseAdmin
             .from("lives")
-            .select("id,mode,started_at,recording_stopped_at")
+            .select("id,mode,started_at,recording_stopped_at,is_test,description")
             .eq("status", "live");
+
+          for (const row of onAir ?? []) {
+            if (!row.is_test || !row.description?.startsWith("[SOAK]")) continue;
+            try {
+              const { tickSoak } = await import("@/lib/recording-soak.server");
+              await tickSoak(row);
+            } catch (err) {
+              console.warn("[soak] tick falhou", err);
+            }
+          }
 
           for (const row of onAir ?? []) {
             // O anfitrião parou a gravação de propósito → não voltar a ligar.
@@ -88,6 +114,40 @@ export const Route = createFileRoute("/api/public/hooks/lives-egress-guard")({
               return p?.liveId === row.id;
             });
             if (hasActive) continue;
+            // Diagnóstico: porque é que a gravação anterior parou (fica nos logs).
+            try {
+              const { getLiveRecordingStatus } = await import("@/lib/live-egress.server");
+              const history = await getLiveRecordingStatus(row.id);
+              const last = history
+                .filter((e) => e.endedAt)
+                .sort((a, b) => Number(b.endedAt) - Number(a.endedAt))[0];
+              let storage: unknown = null;
+              try {
+                const { getStorageUsage } = await import("@/lib/cloudflare-stream.server");
+                storage = await getStorageUsage();
+              } catch {
+                /* sem leitura do armazenamento */
+              }
+              console.warn("[lives-egress-guard] gravação parada, a religar", {
+                liveId: row.id,
+                lastEgress: last
+                  ? {
+                      egressId: last.egressId,
+                      status: last.status,
+                      error: last.error,
+                      details: last.details,
+                      kind: last.kind,
+                      streams: last.streams,
+                      startedAt: last.startedAt ? new Date(Number(last.startedAt) / 1e6).toISOString() : null,
+                      endedAt: last.endedAt ? new Date(Number(last.endedAt) / 1e6).toISOString() : null,
+                    }
+                  : null,
+                egressCount: history.length,
+                storage,
+              });
+            } catch (err) {
+              console.warn("[lives-egress-guard] diagnóstico falhou", err);
+            }
             const { ensureLiveRecording } = await import("@/lib/live-recording.server");
             const res = await ensureLiveRecording(row.id);
             actions.push({ liveId: row.id, restartedRecording: res.ok, reason: res.reason });
@@ -125,7 +185,5 @@ export const Route = createFileRoute("/api/public/hooks/lives-egress-guard")({
             headers: { "Content-Type": "application/json" },
           });
         }
-      },
-    },
-  },
-});
+      }
+}

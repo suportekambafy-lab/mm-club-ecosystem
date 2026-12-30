@@ -81,18 +81,18 @@
   --radius: 1.25rem;
   --shadow-soft: 0 1px 2px color-mix(in oklab, var(--foreground) 4%, transparent), 0 12px 32px -16px color-mix(in oklab, var(--foreground) 18%, transparent);
 
-  /* LIGHT THEME (default) — marfim quente, dourado profundo */
-  --background: oklch(0.98 0.005 80);
-  --foreground: oklch(0.17 0.005 60);
+  /* LIGHT THEME (default) — branco puro, cinzentos neutros, dourado profundo */
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.16 0 0);
 
-  --surface-1: oklch(0.96 0.006 80);
-  --surface-2: oklch(0.93 0.008 80);
-  --surface-3: oklch(0.89 0.01 80);
+  --surface-1: oklch(1 0 0);
+  --surface-2: oklch(0.965 0 0);
+  --surface-3: oklch(0.93 0 0);
 
-  --card: oklch(0.97 0.006 80);
-  --card-foreground: oklch(0.17 0.005 60);
-  --popover: oklch(0.98 0.005 80);
-  --popover-foreground: oklch(0.17 0.005 60);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.16 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.16 0 0);
 
   --gold: oklch(0.72 0.14 74);
   --gold-soft: oklch(0.82 0.13 82);
@@ -101,26 +101,26 @@
   --violet: oklch(0.55 0.22 285);
   --violet-soft: oklch(0.65 0.2 285);
   --violet-deep: oklch(0.42 0.2 285);
-  --violet-foreground: oklch(0.98 0.005 80);
+  --violet-foreground: oklch(1 0 0);
 
-  --primary: oklch(0.68 0.14 70);
-  --primary-foreground: oklch(0.98 0.005 80);
+  --primary: oklch(0.62 0.14 68);
+  --primary-foreground: oklch(1 0 0);
 
   --secondary: oklch(0.55 0.22 285);
-  --secondary-foreground: oklch(0.98 0.005 80);
+  --secondary-foreground: oklch(1 0 0);
 
-  --muted: oklch(0.92 0.008 80);
-  --muted-foreground: oklch(0.45 0.012 60);
+  --muted: oklch(0.955 0 0);
+  --muted-foreground: oklch(0.42 0 0);
 
   --accent: oklch(0.55 0.22 285);
-  --accent-foreground: oklch(0.98 0.005 80);
+  --accent-foreground: oklch(1 0 0);
 
   --destructive: oklch(0.55 0.2 25);
-  --destructive-foreground: oklch(0.98 0.005 80);
+  --destructive-foreground: oklch(1 0 0);
 
-  --border: oklch(0 0 0 / 8%);
-  --hairline: oklch(0.58 0.14 68 / 30%);
-  --input: oklch(0 0 0 / 10%);
+  --border: oklch(0 0 0 / 10%);
+  --hairline: oklch(0 0 0 / 10%);
+  --input: oklch(0 0 0 / 14%);
   --ring: oklch(0.68 0.14 70 / 55%);
 
   --chart-1: oklch(0.68 0.14 70);
@@ -129,13 +129,13 @@
   --chart-4: oklch(0.82 0.13 82);
   --chart-5: oklch(0.65 0.2 285);
 
-  --sidebar: oklch(0.99 0.005 80);
-  --sidebar-foreground: oklch(0.2 0.005 60);
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.2 0 0);
   --sidebar-primary: oklch(0.68 0.14 70);
-  --sidebar-primary-foreground: oklch(0.98 0.005 80);
-  --sidebar-accent: oklch(0.94 0.008 80);
-  --sidebar-accent-foreground: oklch(0.17 0.005 60);
-  --sidebar-border: oklch(0 0 0 / 6%);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.955 0 0);
+  --sidebar-accent-foreground: oklch(0.16 0 0);
+  --sidebar-border: oklch(0 0 0 / 9%);
   --sidebar-ring: oklch(0.68 0.14 70 / 55%);
 }
 
@@ -572,20 +572,20 @@ html[data-live-immersive="1"] [data-mobile-tabbar] { display: none !important; }
 }
 .commercial-shell {
   color-scheme: light;
-  --commercial-accent: oklch(0.45 0.09 165);
-  --commercial-success: oklch(0.55 0.11 165);
-  --commercial-nav-background: oklch(0.19 0.012 165);
-  --commercial-nav-foreground: oklch(0.96 0.005 165);
-  --commercial-nav-muted: oklch(0.73 0.012 165);
-  --commercial-nav-active: oklch(0.3 0.025 165);
-  --admin-bg: oklch(0.985 0.002 165);
+  --commercial-accent: oklch(0.5 0.19 262);
+  --commercial-success: oklch(0.62 0.16 250);
+  --commercial-nav-background: oklch(0.2 0.04 262);
+  --commercial-nav-foreground: oklch(0.96 0.005 262);
+  --commercial-nav-muted: oklch(0.76 0.03 262);
+  --commercial-nav-active: oklch(0.31 0.07 262);
+  --admin-bg: oklch(0.985 0.002 262);
   --admin-panel: oklch(1 0 0);
-  --admin-panel-2: oklch(0.95 0.004 165);
-  --admin-hover: oklch(0.935 0.008 165);
-  --admin-border: oklch(0.89 0.006 165);
-  --admin-fg: oklch(0.25 0.012 165);
-  --admin-muted: oklch(0.51 0.012 165);
-  --admin-faint: oklch(0.59 0.008 165);
+  --admin-panel-2: oklch(0.95 0.004 262);
+  --admin-hover: oklch(0.935 0.008 262);
+  --admin-border: oklch(0.89 0.006 262);
+  --admin-fg: oklch(0.25 0.012 262);
+  --admin-muted: oklch(0.51 0.012 262);
+  --admin-faint: oklch(0.59 0.008 262);
   --admin-accent: var(--commercial-accent);
   --primary: var(--commercial-accent);
   --primary-foreground: oklch(1 0 0);
@@ -593,12 +593,12 @@ html[data-live-immersive="1"] [data-mobile-tabbar] { display: none !important; }
   letter-spacing: 0;
 }
 .commercial-shell h1, .commercial-shell h2, .commercial-shell h3, .commercial-shell .font-display { letter-spacing: 0; }
-.commercial-sidebar { width: 244px; position: fixed; inset: 0 auto 0 0; padding: 24px 16px; background: var(--commercial-nav-background); color: var(--commercial-nav-foreground); display: flex; flex-direction: column; z-index: 20; transition: width 220ms ease; }
+.commercial-sidebar { width: 244px; position: fixed; inset: 0 auto 0 0; padding: 24px 16px; background: var(--commercial-nav-background); color: var(--commercial-nav-foreground); display: flex; flex-direction: column; z-index: 20; transition: width 220ms ease; overflow-y: auto; }
 .commercial-sidebar .text-muted-foreground { color: var(--commercial-nav-muted); }
 .commercial-sidebar-bottom { margin-top: auto; border-top: 1px solid var(--commercial-nav-active); padding-top: 20px; }
 .commercial-workspace { margin-left: 244px; transition: margin-left 220ms ease; }
 .commercial-topbar { background: var(--card); }
-.commercial-nav-item { height: 46px; gap: 14px; color: var(--commercial-nav-muted); border: 1px solid transparent; border-radius: 14px; }
+.commercial-nav-item { height: 40px; gap: 12px; font-size: 13.5px; color: var(--commercial-nav-muted); border: 1px solid transparent; border-radius: 14px; }
 .commercial-sidebar a:hover { color: var(--commercial-nav-foreground); background: var(--commercial-nav-active); }
 .commercial-nav-item[data-active] { color: var(--commercial-nav-foreground); background: var(--commercial-nav-active); border-color: transparent; }
 .commercial-page-heading { font-size: 32px; line-height: 1.2; font-weight: 600; }
@@ -613,6 +613,9 @@ html[data-live-immersive="1"] [data-mobile-tabbar] { display: none !important; }
 .team-photo-full::before { content: ""; position: absolute; inset: -30px; background-image: linear-gradient(rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.62)), var(--photo); background-size: cover; background-position: center 25%; filter: blur(26px) saturate(1.05); }
 .team-photo-full img { position: relative; width: auto; height: auto; max-width: 100%; max-height: 100%; border-radius: 18px; box-shadow: 0 10px 26px -14px rgb(15 23 42 / 0.35); }
 .commercial-stat { border-left: 2px solid var(--border); padding-left: 20px; }
+.crm-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; }
+.live-space { color-scheme: dark; background-color: #051727; background-image: radial-gradient(1px 1px at 8% 12%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 22% 64%, #e8dcc4 50%, transparent 51%), radial-gradient(1.5px 1.5px at 35% 30%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 48% 88%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 63% 9%, #e8dcc4 50%, transparent 51%), radial-gradient(1.5px 1.5px at 74% 52%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 86% 81%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 93% 22%, #e8dcc4 50%, transparent 51%), radial-gradient(1px 1px at 15% 90%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 56% 44%, #e8dcc4 50%, transparent 51%), radial-gradient(1px 1px at 4% 46%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 41% 6%, #fff 50%, transparent 51%), radial-gradient(ellipse at 55% 45%, #0f3150 0%, #051727 65%); background-size: 420px 420px, 420px 420px, 420px 420px, 420px 420px, 420px 420px, 420px 420px, 420px 420px, 420px 420px, 420px 420px, 420px 420px, 420px 420px, 420px 420px, 100% 100%; }
+.crm-nav-group { font-size: 11px; letter-spacing: 0.06em; color: var(--commercial-nav-muted); padding: 14px 12px 6px; }
 .commercial-stat:first-child { border-left-color: var(--commercial-accent); }
 .commercial-shell table { background: var(--card); }
 .commercial-shell thead { background: var(--muted); }
@@ -626,14 +629,22 @@ html[data-live-immersive="1"] [data-mobile-tabbar] { display: none !important; }
 .commercial-lead { transition: background 180ms ease; }
 .commercial-lead:hover { background: var(--accent); }
 @keyframes commercial-reveal { from { opacity: 0; } to { opacity: 1; } }
-.commercial-enter { animation: commercial-reveal 250ms ease both; }
-.commercial-stagger > * { animation: commercial-reveal 300ms ease both; }
+.commercial-enter { animation: commercial-reveal 120ms ease-out both; }
+.commercial-stagger > * { animation: commercial-reveal 140ms ease-out both; }
 @media (max-width: 767px) {
-  .commercial-sidebar, .commercial-collapsed .commercial-sidebar { position: static; width: 100%; padding: 12px 16px; border-right: 0; border-bottom: 1px solid var(--border); }
+  .commercial-sidebar, .commercial-collapsed .commercial-sidebar { position: static; width: 100%; padding: calc(12px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) 12px calc(16px + env(safe-area-inset-left, 0px)); border-right: 0; border-bottom: 1px solid var(--border); overflow: visible; }
+  /* Installed app (iPhone): the status bar is see-through, so keep a solid strip behind the clock and notch. */
+  .commercial-shell::before { content: ""; position: fixed; inset: 0 0 auto 0; height: env(safe-area-inset-top, 0px); background: var(--commercial-nav-background); z-index: 60; pointer-events: none; }
+  .commercial-workspace main { padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px)); }
+  .commercial-topbar { padding-left: calc(1.25rem + env(safe-area-inset-left, 0px)); padding-right: calc(1.25rem + env(safe-area-inset-right, 0px)); }
   .commercial-sidebar > p, .commercial-sidebar-bottom { display: none; }
-  .commercial-nav { margin-top: 14px !important; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
-  .commercial-nav-item { height: 64px; gap: 6px; padding-inline: 2px; font-size: 11px; flex-direction: column; justify-content: center; }
-  .commercial-nav-item .commercial-nav-label { white-space: normal; text-align: center; line-height: 1.2; }
+  .commercial-sidebar > a { padding: 4px 0; }
+  .commercial-sidebar > a img { width: 30px; height: 30px; }
+  .commercial-nav { margin: 10px -16px 0 !important; padding: 0 16px 2px; scroll-padding-inline: 16px; display: flex; flex-direction: row; gap: 6px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%); }
+  .commercial-nav::-webkit-scrollbar { display: none; }
+  .commercial-nav-item { width: auto !important; flex: 0 0 auto; height: 36px; gap: 6px; padding-inline: 12px; font-size: 13px; border-radius: 999px; background: oklch(1 0 0 / 6%); scroll-snap-align: start; }
+  .commercial-nav-item .commercial-nav-label { white-space: nowrap; }
+  .commercial-collapsed .commercial-nav-item { padding-inline: 12px; justify-content: flex-start; }
   .commercial-collapsed .commercial-nav-label { display: block; }
   .commercial-workspace, .commercial-collapsed .commercial-workspace { margin-left: 0; }
   .commercial-team-layout { grid-template-columns: minmax(0, 1fr); gap: 28px; }
@@ -661,11 +672,11 @@ html[data-live-immersive="1"] [data-mobile-tabbar] { display: none !important; }
   color: var(--commercial-nav-foreground);
   border: 1px solid oklch(1 0 0 / 10%);
   border-radius: 24px;
-  box-shadow: 0 24px 64px oklch(0.08 0.02 165 / 0.5);
+  box-shadow: 0 24px 64px oklch(0.08 0.02 262 / 0.5);
 }
 .sale-dialog-dark .text-muted-foreground { color: var(--commercial-nav-muted); }
 .sale-dialog-dark input {
-  background: oklch(0.27 0.02 165);
+  background: oklch(0.3 0.055 245);
   border-color: oklch(1 0 0 / 14%);
   color: var(--commercial-nav-foreground);
 }
@@ -714,4 +725,478 @@ html[data-live-immersive="1"] [data-mobile-tabbar] { display: none !important; }
   border-radius: 1.75rem;
   box-shadow: var(--shadow-soft);
   border: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
+}
+
+/* Cartões de números do comercial: o valor encolhe com a largura do cartão e nunca sai dele. */
+.crm-numbox { container-type: inline-size; min-width: 0; }
+.crm-num { font-size: clamp(1.1rem, 14cqi, 1.75rem); line-height: 1.15; white-space: nowrap; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.crm-num-lg { font-size: clamp(1.25rem, 13cqi, 1.9rem); line-height: 1.15; white-space: nowrap; font-variant-numeric: tabular-nums; letter-spacing: -0.015em; }
+.crm-grid-wrap { container-type: inline-size; }
+.crm-grid-stats { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (min-width: 46rem) { .crm-grid-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+
+/* Portal de atendimento: mesma base do Comercial, ocupa o ecrã inteiro e tem modo escuro. */
+.support-shell { height: 100dvh; overflow: hidden; }
+.support-workspace { height: 100dvh; display: flex; flex-direction: column; min-width: 0; }
+.commercial-shell.support-dark {
+  color-scheme: dark;
+  --commercial-accent: oklch(0.57 0.17 262);
+  --commercial-nav-background: oklch(0.15 0.03 262);
+  --commercial-nav-active: oklch(0.27 0.06 262);
+  --admin-bg: oklch(0.17 0.02 262);
+  --admin-panel: oklch(0.205 0.024 262);
+  --admin-panel-2: oklch(0.245 0.028 262);
+  --admin-hover: oklch(0.28 0.032 262);
+  --admin-border: oklch(1 0 0 / 10%);
+  --admin-fg: oklch(0.95 0.005 262);
+  --admin-muted: oklch(0.74 0.02 262);
+  --admin-faint: oklch(0.64 0.02 262);
+  --input: oklch(1 0 0 / 14%);
+}
+.support-dark .commercial-sidebar { border-right: 1px solid oklch(1 0 0 / 6%); }
+.sp-tag { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
+.sp-wait { background: oklch(0.96 0.04 75); color: oklch(0.48 0.12 55); }
+.sp-ok { background: oklch(0.95 0.04 155); color: oklch(0.45 0.11 155); }
+.sp-neutral { background: var(--muted); color: var(--muted-foreground); font-weight: 500; }
+.support-dark .sp-wait { background: oklch(0.32 0.06 65 / 0.6); color: oklch(0.85 0.12 75); }
+.support-dark .sp-ok { background: oklch(0.32 0.06 155 / 0.6); color: oklch(0.85 0.12 155); }
+.sp-online-dot { position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 999px; border: 2px solid var(--commercial-nav-background); }
+.sp-bubble-ai { border: 1px dashed color-mix(in oklab, var(--primary) 45%, var(--border)); background: var(--card); }
+.sp-thread[data-active] { background: color-mix(in oklab, var(--primary) 9%, var(--card)); box-shadow: inset 3px 0 0 var(--primary); }
+@media (max-width: 767px) {
+  .support-shell { display: flex; flex-direction: column; }
+  .support-workspace { height: auto; flex: 1; min-height: 0; }
+  .support-shell[data-chat-open] .commercial-sidebar { display: none; }
+  /* App instalada (iPhone): com a conversa aberta o topo fica por baixo do relógio; a caixa de escrever fica acima da barra de casa. */
+  .support-shell[data-chat-open] .commercial-topbar { height: calc(4rem + env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px); }
+  .support-workspace { padding-bottom: env(safe-area-inset-bottom, 0px); }
+}
+.sp-ok-text { color: oklch(0.48 0.12 155); }
+.support-dark .sp-ok-text { color: oklch(0.82 0.13 155); }
+
+/* ---------------------------------------------------------------
+ * Área do aluno — design 2026-11 (cartazes numerados, anéis, palco)
+ * --------------------------------------------------------------- */
+
+/* Número de capítulo em contorno dourado (módulos 01, 02, …). */
+.mm-numeral {
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+  color: transparent;
+  -webkit-text-stroke: 1.25px oklch(0.84 0.12 82 / 0.85);
+  text-shadow: 0 10px 40px oklch(0 0 0 / 0.45);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Cartão "palco": luz dourada quente vinda do canto, sobre preto. */
+.mm-stage {
+  background:
+    radial-gradient(90% 120% at 88% 0%, oklch(0.42 0.08 70 / 0.55) 0%, transparent 55%),
+    radial-gradient(60% 80% at 0% 100%, oklch(0.3 0.05 70 / 0.35) 0%, transparent 60%),
+    oklch(0.15 0.006 60);
+}
+:root:not(.dark) .mm-stage {
+  background:
+    radial-gradient(90% 120% at 88% 0%, oklch(0.42 0.08 70 / 0.6) 0%, transparent 55%),
+    oklch(0.17 0.008 60);
+}
+
+/* ---------------------------------------------------------------
+ * Tema claro: fundo branco puro, sem brilhos dourados por trás,
+ * números e contornos legíveis sobre branco.
+ * --------------------------------------------------------------- */
+:root:not(.dark) body {
+  background-image: none;
+}
+:root:not(.dark) .mm-numeral {
+  -webkit-text-stroke: 1.25px oklch(0.6 0.14 68 / 0.9);
+  text-shadow: none;
+}
+:root:not(.dark) .hero-theme .mm-numeral {
+  -webkit-text-stroke: 1.25px oklch(0.84 0.12 82 / 0.85);
+  text-shadow: 0 10px 40px oklch(0 0 0 / 0.45);
+}
+
+/* ---------------------------------------------------------------
+ * Nova identidade (08/12) na área dos alunos: azul-marinho, branco
+ * e dourado, igual à página dos programas. Ativa só enquanto a área
+ * dos alunos está aberta (classe brand-navy no <html>, posta em _app).
+ * Comercial, Atendimento e Admin não são tocados.
+ * --------------------------------------------------------------- */
+html.brand-navy {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.24 0.05 245);
+  --surface-1: oklch(1 0 0);
+  --surface-2: oklch(0.965 0.006 245);
+  --surface-3: oklch(0.93 0.01 245);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.24 0.05 245);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.24 0.05 245);
+  --gold: oklch(0.68 0.08 72);
+  --gold-soft: oklch(0.74 0.08 74);
+  --gold-deep: oklch(0.58 0.08 70);
+  --primary: oklch(0.6 0.085 70);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.24 0.05 245);
+  --secondary-foreground: oklch(1 0 0);
+  --accent: oklch(0.24 0.05 245);
+  --accent-foreground: oklch(1 0 0);
+  --violet: oklch(0.24 0.05 245);
+  --violet-soft: oklch(0.35 0.06 245);
+  --violet-deep: oklch(0.2 0.045 245);
+  --muted: oklch(0.965 0.006 245);
+  --muted-foreground: oklch(0.47 0.03 245);
+  --border: oklch(0.24 0.05 245 / 11%);
+  --hairline: oklch(0.68 0.08 72 / 35%);
+  --input: oklch(0.24 0.05 245 / 16%);
+  --ring: oklch(0.68 0.08 72 / 60%);
+  --chart-1: oklch(0.68 0.08 72);
+  --chart-2: oklch(0.24 0.05 245);
+  --chart-3: oklch(0.5 0.06 245);
+  --chart-4: oklch(0.8 0.07 78);
+  --chart-5: oklch(0.7 0.04 245);
+  --sidebar: oklch(0.24 0.05 245);
+  --sidebar-foreground: oklch(0.98 0.003 80);
+  --sidebar-primary: oklch(0.74 0.08 74);
+  --sidebar-primary-foreground: oklch(0.24 0.05 245);
+  --sidebar-accent: oklch(0.3 0.055 245);
+  --sidebar-accent-foreground: oklch(0.98 0.003 80);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.74 0.08 74 / 60%);
+  --hero-shade: oklch(0.19 0.045 245);
+}
+
+html.brand-navy.dark:not([data-dark="preto"]) {
+  --background: oklch(0.2 0.045 245);
+  --foreground: oklch(0.97 0.004 80);
+  --surface-1: oklch(0.24 0.05 245);
+  --surface-2: oklch(0.28 0.052 245);
+  --surface-3: oklch(0.32 0.055 245);
+  --card: oklch(0.24 0.05 245);
+  --card-foreground: oklch(0.97 0.004 80);
+  --popover: oklch(0.25 0.05 245);
+  --popover-foreground: oklch(0.97 0.004 80);
+  --gold: oklch(0.74 0.08 74);
+  --gold-soft: oklch(0.8 0.07 78);
+  --gold-deep: oklch(0.66 0.08 72);
+  --primary: oklch(0.74 0.08 74);
+  --primary-foreground: oklch(0.2 0.045 245);
+  --secondary: oklch(0.74 0.08 74);
+  --secondary-foreground: oklch(0.2 0.045 245);
+  --accent: oklch(0.74 0.08 74);
+  --accent-foreground: oklch(0.2 0.045 245);
+  --violet: oklch(0.74 0.08 74);
+  --violet-soft: oklch(0.8 0.07 78);
+  --violet-deep: oklch(0.66 0.08 72);
+  --muted: oklch(0.27 0.05 245);
+  --muted-foreground: oklch(0.78 0.02 245);
+  --border: oklch(1 0 0 / 10%);
+  --hairline: oklch(0.74 0.08 74 / 30%);
+  --input: oklch(1 0 0 / 12%);
+  --ring: oklch(0.74 0.08 74 / 60%);
+  --sidebar: oklch(0.24 0.05 245);
+  --sidebar-accent: oklch(0.3 0.055 245);
+  --sidebar-border: oklch(1 0 0 / 8%);
+}
+
+/* Modo claro: menu lateral, topo e barra do telemóvel em branco, texto
+ * azul-marinho e destaques dourados. Modo escuro: tudo em azul-marinho. */
+html.brand-navy:not(.dark):not([data-menu="azul"]) {
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.24 0.05 245);
+  --sidebar-primary: oklch(0.6 0.085 70);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.965 0.006 245);
+  --sidebar-accent-foreground: oklch(0.24 0.05 245);
+  --sidebar-border: oklch(0.24 0.05 245 / 9%);
+}
+html.brand-navy.dark:not([data-dark="preto"]) [data-brand-nav],
+html.brand-navy:not(.dark)[data-menu="azul"] [data-brand-nav],
+html.brand-navy:not(.dark) .hero-theme,
+html.brand-navy.dark:not([data-dark="preto"]) .hero-theme {
+  --background: oklch(0.24 0.05 245);
+  --foreground: oklch(0.98 0.003 80);
+  --card: oklch(0.29 0.055 245);
+  --surface-1: oklch(0.29 0.055 245);
+  --surface-2: oklch(0.33 0.055 245);
+  --muted-foreground: oklch(0.82 0.02 245);
+  --border: oklch(1 0 0 / 13%);
+  --hairline: oklch(0.74 0.08 74 / 35%);
+  --primary: oklch(0.74 0.08 74);
+  --primary-foreground: oklch(0.24 0.05 245);
+  --sidebar-accent: oklch(0.3 0.055 245);
+  --hero-shade: oklch(0.19 0.045 245);
+  color: var(--foreground);
+}
+@media (max-width: 1023px) {
+  html.brand-navy.dark:not([data-dark="preto"]) [data-app-topbar],
+  html.brand-navy:not(.dark)[data-menu="azul"] [data-app-topbar] {
+    --background: oklch(0.24 0.05 245);
+    --foreground: oklch(0.98 0.003 80);
+    --surface-1: oklch(0.29 0.055 245);
+    --surface-2: oklch(0.33 0.055 245);
+    --muted-foreground: oklch(0.82 0.02 245);
+    --primary: oklch(0.74 0.08 74);
+    --border: oklch(1 0 0 / 13%);
+    background-color: var(--background) !important;
+    color: var(--foreground);
+  }
+  html.brand-navy:not(.dark):not([data-menu="azul"]) [data-app-topbar] {
+    background-color: var(--background) !important;
+    box-shadow: 0 1px 0 var(--color-border);
+  }
+}
+
+/* Sem brilhos dourados/violeta por trás; fundo limpo. */
+html.brand-navy body { background-image: none; }
+html.brand-navy [data-app-glow] { display: none; }
+
+/* Cartões "palco" (topo das páginas): azul-marinho com luz dourada suave. */
+html.brand-navy .mm-stage,
+html.brand-navy:not(.dark) .mm-stage {
+  background:
+    radial-gradient(90% 120% at 88% 0%, oklch(0.68 0.08 72 / 0.22) 0%, transparent 55%),
+    radial-gradient(60% 80% at 0% 100%, oklch(0.32 0.06 245 / 0.6) 0%, transparent 60%),
+    oklch(0.24 0.05 245);
+}
+html.brand-navy.dark .mm-stage {
+  box-shadow: inset 0 0 0 1px oklch(0.74 0.08 74 / 0.18);
+}
+html.brand-navy .mm-numeral,
+html.brand-navy:not(.dark) .hero-theme .mm-numeral {
+  -webkit-text-stroke: 1.25px oklch(0.74 0.08 74 / 0.9);
+  text-shadow: none;
+}
+html.brand-navy:not(.dark) .mm-numeral {
+  -webkit-text-stroke: 1.25px oklch(0.6 0.085 70 / 0.9);
+}
+
+/* Títulos: uma parte em itálico dourado, como no site. */
+html.brand-navy h1 em,
+html.brand-navy h2 em,
+html.brand-navy .mm-accent {
+  font-family: "Instrument Serif", Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--primary);
+}
+
+html.brand-navy ::selection { background: oklch(0.68 0.08 72 / 0.3); }
+html.brand-navy :focus-visible {
+  box-shadow: 0 0 0 2px var(--color-background), 0 0 0 4px oklch(0.68 0.08 72 / 0.6);
+}
+
+/* ---- Versões para escolher (link de teste) ----
+ * Modo escuro "meia-noite": azul quase preto, barras no mesmo tom. */
+html.brand-navy.dark[data-dark="meia-noite"] {
+  --background: oklch(0.15 0.03 245);
+  --surface-1: oklch(0.19 0.035 245);
+  --surface-2: oklch(0.23 0.04 245);
+  --surface-3: oklch(0.27 0.045 245);
+  --card: oklch(0.19 0.035 245);
+  --popover: oklch(0.2 0.035 245);
+  --muted: oklch(0.22 0.04 245);
+  --sidebar: oklch(0.15 0.03 245);
+  --sidebar-accent: oklch(0.21 0.04 245);
+}
+html.brand-navy.dark[data-dark="meia-noite"] [data-brand-nav],
+html.brand-navy.dark[data-dark="meia-noite"] [data-app-topbar] {
+  --background: oklch(0.15 0.03 245) !important;
+  --surface-1: oklch(0.2 0.035 245);
+  --surface-2: oklch(0.24 0.04 245);
+  --sidebar-accent: oklch(0.21 0.04 245);
+}
+html.brand-navy.dark[data-dark="meia-noite"] .mm-stage {
+  background:
+    radial-gradient(90% 120% at 88% 0%, oklch(0.68 0.08 72 / 0.2) 0%, transparent 55%),
+    oklch(0.2 0.04 245);
+}
+/* Modo escuro "preto": o preto e dourado de antes. */
+html.brand-navy.dark[data-dark="preto"] .mm-stage {
+  background:
+    radial-gradient(90% 120% at 88% 0%, oklch(0.42 0.08 70 / 0.55) 0%, transparent 55%),
+    radial-gradient(60% 80% at 0% 100%, oklch(0.3 0.05 70 / 0.35) 0%, transparent 60%),
+    oklch(0.15 0.006 60);
+  box-shadow: none;
+}
+html.brand-navy.dark[data-dark="preto"] .mm-numeral {
+  -webkit-text-stroke: 1.25px oklch(0.84 0.12 82 / 0.85);
+}
+
+html.brand-navy.dark[data-dark="preto"] {
+  color-scheme: dark;
+
+  /* DARK THEME — preto profundo, dourado luminoso */
+  --background: oklch(0.13 0.003 60);
+  --foreground: oklch(0.97 0.005 80);
+
+  --surface-1: oklch(0.16 0.004 60);
+  --surface-2: oklch(0.19 0.005 60);
+  --surface-3: oklch(0.23 0.006 60);
+
+  --card: oklch(0.16 0.004 60);
+  --card-foreground: oklch(0.97 0.005 80);
+  --popover: oklch(0.17 0.004 60);
+  --popover-foreground: oklch(0.97 0.005 80);
+
+  --gold: oklch(0.82 0.13 82);
+  --gold-soft: oklch(0.88 0.08 84);
+  --gold-deep: oklch(0.68 0.14 70);
+
+  --violet: oklch(0.62 0.22 285);
+  --violet-soft: oklch(0.72 0.18 285);
+  --violet-deep: oklch(0.5 0.2 285);
+  --violet-foreground: oklch(0.98 0.005 80);
+
+  --primary: oklch(0.82 0.13 82);
+  --primary-foreground: oklch(0.15 0.003 60);
+
+  --secondary: oklch(0.62 0.22 285);
+  --secondary-foreground: oklch(0.98 0.005 80);
+
+  --muted: oklch(0.22 0.005 60);
+  --muted-foreground: oklch(0.68 0.01 80);
+
+  --accent: oklch(0.62 0.22 285);
+  --accent-foreground: oklch(0.98 0.005 80);
+
+  --destructive: oklch(0.65 0.2 25);
+  --destructive-foreground: oklch(0.98 0.005 80);
+
+  --border: oklch(1 0 0 / 8%);
+  --hairline: oklch(0.82 0.13 82 / 25%);
+  --input: oklch(1 0 0 / 10%);
+  --ring: oklch(0.82 0.13 82 / 60%);
+
+  --sidebar: oklch(0.11 0.003 60);
+  --sidebar-foreground: oklch(0.9 0.005 80);
+  --sidebar-primary: oklch(0.82 0.13 82);
+  --sidebar-primary-foreground: oklch(0.15 0.003 60);
+  --sidebar-accent: oklch(0.19 0.005 60);
+  --sidebar-accent-foreground: oklch(0.97 0.005 80);
+  --sidebar-border: oklch(1 0 0 / 6%);
+  --sidebar-ring: oklch(0.82 0.13 82 / 60%);
+}
+
+/* ---------------------------------------------------------------
+ * Nova identidade (09/12) no Comercial e no Atendimento: as mesmas
+ * cores da área dos alunos. Claro = menu azul-marinho, fundo branco,
+ * destaques dourados. Escuro (Atendimento) = tudo azul-marinho.
+ * Só muda as cores; o funcionamento é o mesmo.
+ * --------------------------------------------------------------- */
+.commercial-shell {
+  --commercial-accent: oklch(0.6 0.085 70);
+  --commercial-success: oklch(0.74 0.08 74);
+  --commercial-nav-background: oklch(0.24 0.05 245);
+  --commercial-nav-foreground: oklch(0.98 0.003 80);
+  --commercial-nav-muted: oklch(0.82 0.02 245);
+  --commercial-nav-active: oklch(0.3 0.055 245);
+  --commercial-nav-gold: oklch(0.74 0.08 74);
+  --admin-bg: oklch(1 0 0);
+  --admin-panel: oklch(1 0 0);
+  --admin-panel-2: oklch(0.965 0.006 245);
+  --admin-hover: oklch(0.93 0.01 245);
+  --admin-border: oklch(0.24 0.05 245 / 11%);
+  --admin-fg: oklch(0.24 0.05 245);
+  --admin-muted: oklch(0.47 0.03 245);
+  --admin-faint: oklch(0.58 0.025 245);
+  --admin-grid: oklch(0.24 0.05 245 / 8%);
+  --input: oklch(0.24 0.05 245 / 16%);
+  --ring: oklch(0.68 0.08 72 / 60%);
+  --chart-1: oklch(0.68 0.08 72);
+  --chart-2: oklch(0.24 0.05 245);
+  --chart-3: oklch(0.5 0.06 245);
+  --chart-4: oklch(0.8 0.07 78);
+  --chart-5: oklch(0.7 0.04 245);
+}
+.commercial-shell.support-dark {
+  --commercial-accent: oklch(0.74 0.08 74);
+  --commercial-success: oklch(0.8 0.07 78);
+  --commercial-nav-background: oklch(0.24 0.05 245);
+  --commercial-nav-active: oklch(0.3 0.055 245);
+  --admin-bg: oklch(0.2 0.045 245);
+  --admin-panel: oklch(0.24 0.05 245);
+  --admin-panel-2: oklch(0.28 0.052 245);
+  --admin-hover: oklch(0.32 0.055 245);
+  --admin-border: oklch(1 0 0 / 10%);
+  --admin-fg: oklch(0.97 0.004 80);
+  --admin-muted: oklch(0.78 0.02 245);
+  --admin-faint: oklch(0.68 0.02 245);
+  --admin-grid: oklch(1 0 0 / 8%);
+  --input: oklch(1 0 0 / 12%);
+  --primary-foreground: oklch(0.2 0.045 245);
+}
+/* Botões dourados: texto branco no claro, azul-marinho no escuro. */
+.commercial-shell .bg-primary { color: var(--primary-foreground); }
+.commercial-shell ::selection { background: oklch(0.68 0.08 72 / 0.3); }
+/* Menu: item ativo com ícone e traço dourados, como na área dos alunos. */
+.commercial-nav-item[data-active] { position: relative; }
+.commercial-nav-item[data-active] svg { color: var(--commercial-nav-gold, oklch(0.74 0.08 74)); }
+@media (min-width: 768px) {
+  .commercial-nav-item[data-active]::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 999px; background: var(--commercial-nav-gold, oklch(0.74 0.08 74)); }
+}
+.support-dark .commercial-sidebar { border-right-color: oklch(1 0 0 / 8%); }
+.commercial-sidebar .crm-nav-group { color: oklch(0.74 0.08 74 / 0.85); }
+/* Topo das páginas de entrada da equipa: azul-marinho com o logótipo dourado. */
+.commercial-login-head {
+  --foreground: oklch(0.98 0.003 80);
+  --muted-foreground: oklch(0.82 0.02 245);
+  --border: oklch(1 0 0 / 10%);
+  --accent: oklch(0.3 0.055 245);
+  --accent-foreground: oklch(0.98 0.003 80);
+  background: oklch(0.24 0.05 245);
+  color: var(--foreground);
+}
+
+/* ---- Banners com vida do Início (home-scenes.tsx) ---- */
+@keyframes hs-float { 50% { translate: 0 -10px; } }
+@keyframes hs-spin { to { rotate: 360deg; } }
+@keyframes hs-ping { 70%, 100% { transform: scale(1.9); opacity: 0; } }
+@keyframes hs-eq { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+@keyframes hs-drift { 50% { translate: -4% 3%; } }
+@keyframes hs-tilt { 0%, 100% { transform: rotate(3deg); } 50% { transform: rotate(1deg) translateY(-8px); } }
+@keyframes hs-bubble { from { opacity: 0; transform: translateY(16px) scale(0.92); } }
+@keyframes hs-dot { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-5px); } }
+@keyframes hs-up { to { transform: translateY(-50%); } }
+@keyframes hs-down { from { transform: translateY(-50%); } to { transform: none; } }
+@keyframes hs-text { from { opacity: 0; transform: translateX(-22px); } }
+@keyframes hs-progress { from { transform: scaleX(0); } }
+.hs-rays {
+  background: repeating-conic-gradient(rgb(255 255 255 / 0.28) 0 7deg, transparent 7deg 20deg);
+  mask-image: radial-gradient(closest-side, black 15%, transparent 95%);
+}
+.hs-tilt { transform: rotate(3deg); }
+/* A foto funde-se no dourado: para baixo no telemóvel, para a esquerda no computador. */
+.hs-photo { mask-image: linear-gradient(to bottom, black 62%, transparent); }
+@media (min-width: 640px) {
+  .hs-photo { mask-image: linear-gradient(to right, transparent, black 38%); }
+}
+@keyframes hs-zoom { 50% { transform: scale(1.06); } }
+@media (prefers-reduced-motion: no-preference) {
+  .hs-rays { animation: hs-spin 90s linear infinite; }
+  .hs-float { animation: hs-float 5s ease-in-out infinite; }
+  .hs-float-late { animation: hs-float 6s ease-in-out -2.5s infinite; }
+  .hs-float-slow { animation: hs-float 9s ease-in-out infinite; }
+  .hs-zoom { animation: hs-zoom 18s ease-in-out infinite; }
+  .hs-ping { animation: hs-ping 2s cubic-bezier(0.2, 0.6, 0.3, 1) infinite; }
+  .hs-eq { animation: hs-eq 1.3s ease-in-out infinite; }
+  .hs-drift { animation: hs-drift 16s ease-in-out infinite; }
+  .hs-tilt { animation: hs-tilt 7s ease-in-out infinite; }
+  .hs-bubble { animation: hs-bubble 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+  .hs-dot { animation: hs-dot 1.2s ease-in-out infinite; }
+  .hs-up { animation: hs-up 38s linear infinite; }
+  .hs-down { animation: hs-down 38s linear infinite; }
+  .hs-text > * { animation: hs-text 0.6s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+  .hs-text > :nth-child(2) { animation-delay: 0.08s; }
+  .hs-text > :nth-child(3) { animation-delay: 0.16s; }
+  .hs-text > :nth-child(4) { animation-delay: 0.24s; }
+  /* Slides fora do ecrã não gastam bateria; ao entrar, o texto volta a animar. */
+  [data-slide="off"] :is([class*="hs-"], .hs-text > *) { animation: none; }
+  [data-paused="true"] [class*="hs-"] { animation-play-state: paused; }
 }

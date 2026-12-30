@@ -70,7 +70,7 @@ export function ProductBoardCard({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-2xl border border-[color:var(--hairline)] bg-surface-1 transition",
+        "overflow-hidden rounded-[20px] ring-1 ring-border bg-surface-1 transition",
         dragging
           ? "rotate-[1.5deg] border-primary/50 shadow-[0_24px_60px_-24px_oklch(0.82_0.13_82/0.55)]"
           : "hover:border-primary/40",
@@ -89,7 +89,7 @@ export function ProductBoardCard({
           params={{ productId: p.id }}
           className="flex min-w-0 flex-1 gap-3"
         >
-          <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-[color:var(--hairline)] bg-background">
+          <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl ring-1 ring-border bg-background">
             {p.image_url ? (
               <img loading="lazy" decoding="async" src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
             ) : (
@@ -141,7 +141,7 @@ export function ProductBoardCard({
       </div>
 
       {(onMove || onAnalyse) && (
-        <div className="flex items-center justify-between gap-2 border-t border-[color:var(--hairline)] px-3 py-2">
+        <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2">
           {onAnalyse ? (
             <button
               onClick={onAnalyse}

@@ -1,10 +1,12 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { SHORTS_ENABLED } from "@/lib/features";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { Fragment, useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useMutation, useQuery, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Heart, Volume2, VolumeX, Plus, X, Upload, Trash2, Eye, Play, MessageCircle, ArrowUp, CornerDownRight, MoreHorizontal, Share2, Link2, Flag } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { assertUploadAllowed } from "@/lib/security/uploads";
 import { cachedAvatarUrl, resolveAvatarUrl } from "@/lib/avatar-cache";
+import { withCurrentMedia } from "@/lib/legacy-media";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { VerifiedBadge } from "@/components/mm/verified-badge";
 import { cn } from "@/lib/utils";
@@ -20,6 +22,10 @@ const SHORTS_PAGE_SIZE = 6;
 
 export const Route = createFileRoute("/_app/shorts")({
   ssr: false,
+  // Escondido por agora: links antigos (emails, avisos) vão para o Início.
+  beforeLoad: () => {
+    if (!SHORTS_ENABLED) throw redirect({ to: "/dashboard", replace: true });
+  },
   validateSearch: (search: Record<string, unknown>) => ({
     v: typeof search.v === "string" ? search.v : undefined,
     c: search.c === "1" || search.c === 1 ? "1" : undefined,
@@ -147,7 +153,7 @@ function ShortsPage() {
         .order("created_at", { ascending: false })
         .range(from, from + SHORTS_PAGE_SIZE - 1);
       if (error) throw error;
-      const rows = (shorts ?? []) as ShortRow[];
+      const rows = (await withCurrentMedia(shorts ?? [])) as ShortRow[];
       if (rows.length === 0) return [];
       const authorIds = Array.from(new Set(rows.map((r) => r.author_id)));
       const { data: profiles } = await supabase
@@ -240,7 +246,7 @@ function ShortsPage() {
   });
 
   return (
-    <div className="fixed inset-0 z-30 h-[100dvh] max-h-[100dvh] overflow-hidden bg-black">
+    <div className="fixed inset-0 z-30 h-[100dvh] max-h-[100dvh] overflow-hidden bg-black transition-[left] duration-200 ease-out lg:left-[var(--mm-sidebar-w,0px)]">
       {/* Feed */}
       {shortsQuery.isLoading ? (
         <div className="flex h-[100dvh] items-center justify-center">
@@ -292,7 +298,7 @@ function ShortsPage() {
       {/* Floating create button */}
       <button
         onClick={() => setUploaderOpen(true)}
-        className="fixed left-4 top-[calc(env(safe-area-inset-top)+1rem)] z-40 inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-white/90 ring-1 ring-white/20 backdrop-blur-md transition hover:bg-black/60 hover:text-white lg:left-[calc(16rem+1rem)] lg:top-4"
+        className="fixed left-4 top-[calc(env(safe-area-inset-top)+1rem)] z-40 inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-white/90 ring-1 ring-white/20 backdrop-blur-md transition hover:bg-black/60 hover:text-white lg:left-[calc(var(--mm-sidebar-w,0px)+1rem)] lg:top-4"
         aria-label="Publicar MM Short"
       >
         <Plus className="h-5 w-5" strokeWidth={2} />
@@ -300,7 +306,7 @@ function ShortsPage() {
 
       {/* Progress bar at top while uploading */}
       {upload && (
-        <div className="pointer-events-none fixed inset-x-0 top-0 z-50 px-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] lg:pl-[calc(16rem+0.75rem)] lg:pt-3">
+        <div className="pointer-events-none fixed inset-x-0 top-0 z-50 px-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] lg:pl-[calc(var(--mm-sidebar-w,0px)+0.75rem)] lg:pt-3">
           <div className="pointer-events-auto mx-auto flex max-w-md items-center gap-3 rounded-full border border-white/10 bg-black/60 px-4 py-2 text-white shadow-lg backdrop-blur-md">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/20">
               <Upload className="h-4 w-4 text-primary" />
@@ -455,7 +461,7 @@ function ShortsFeed({
 
 
   return (
-    <div className="fixed inset-0 flex flex-col bg-black">
+    <div className="fixed inset-0 flex flex-col bg-black transition-[left] duration-200 ease-out lg:left-[var(--mm-sidebar-w,0px)]">
       <div
         ref={containerRef}
         className={cn(
@@ -1107,9 +1113,7 @@ function CommentsDrawer({
       setText("");
       setReplyTo(null);
       qc.invalidateQueries({ queryKey: ["mm-short-comments", short.id] });
-      qc.setQueryData<ShortWithAuthor[]>(["mm-shorts", currentUserId ?? "anon"], (old) =>
-        (old ?? []).map((s) => (s.id === short.id ? { ...s, comments_count: s.comments_count + 1 } : s)),
-      );
+      bumpShortCommentsCount(qc, currentUserId, short.id, 1);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Falha ao enviar");
     } finally {
@@ -1127,11 +1131,7 @@ function CommentsDrawer({
       qc.setQueryData(["mm-short-comments", short.id], prev);
       toast.error("Não foi possível eliminar.");
     } else {
-      qc.setQueryData<ShortWithAuthor[]>(["mm-shorts", currentUserId ?? "anon"], (old) =>
-        (old ?? []).map((s) =>
-          s.id === short.id ? { ...s, comments_count: Math.max(0, s.comments_count - 1) } : s,
-        ),
-      );
+      bumpShortCommentsCount(qc, currentUserId, short.id, -1);
     }
   };
 
@@ -1285,4 +1285,22 @@ function CommentsDrawer({
       </form>
     </div>
   );
+}
+
+// The shorts list is an infinite query ({ pages, pageParams }), so update every page.
+function bumpShortCommentsCount(
+  qc: ReturnType<typeof useQueryClient>,
+  userId: string | null | undefined,
+  shortId: string,
+  delta: number,
+) {
+  type Pages = { pages: ShortWithAuthor[][]; pageParams: unknown[] };
+  const bump = (s: ShortWithAuthor) =>
+    s.id === shortId ? { ...s, comments_count: Math.max(0, (s.comments_count ?? 0) + delta) } : s;
+  qc.setQueryData<Pages | ShortWithAuthor[]>(["mm-shorts", userId ?? "anon"], (old) => {
+    if (!old) return old;
+    if (Array.isArray(old)) return old.map(bump);
+    if (Array.isArray(old.pages)) return { ...old, pages: old.pages.map((page) => page.map(bump)) };
+    return old;
+  });
 }

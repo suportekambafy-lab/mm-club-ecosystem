@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { PageHero } from "@/components/mm/page-hero";
 import { useMemo, useState } from "react";
 import { ArrowUpRight, Copy, Check, Search, BadgePercent } from "lucide-react";
 import { mmLinkCategories, mmLinkLogo, mmLinks, type MMLinkCategory } from "@/data/mm-links";
@@ -52,18 +53,11 @@ function LinksPage() {
 
   return (
     <div className="space-y-8">
-      <section className="space-y-3">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-primary">
-          Ferramentas › Links úteis
-        </p>
-        <h1 className="font-display text-4xl leading-[1] text-foreground md:text-5xl">
-          A stack oficial do MM Club.
-        </h1>
-        <p className="max-w-2xl text-sm text-muted-foreground md:text-base">
-          Todos os links das ferramentas que usamos nas aulas — sem perder tempo a procurar. Alguns
-          são links de parceria e dão benefícios extra a quem entra por aqui.
-        </p>
-      </section>
+      <PageHero
+        eyebrow="Ferramentas · Links úteis"
+        title={<>A stack oficial <em>do MM Club.</em></>}
+        description="Todos os links das ferramentas que usamos nas aulas, sem perder tempo a procurar. Alguns são links de parceria e dão benefícios extra a quem entra por aqui."
+      />
 
       <section className="space-y-3">
         <label className="relative block">
@@ -89,7 +83,7 @@ function LinksPage() {
       </section>
 
       {grouped.length === 0 && (
-        <div className="rounded-2xl border border-dashed border-border bg-surface-1 p-10 text-center">
+        <div className="rounded-[20px] border border-dashed border-border bg-surface-1/60 p-10 text-center">
           <p className="text-sm text-muted-foreground">Nenhuma ferramenta encontrada.</p>
         </div>
       )}
@@ -130,7 +124,7 @@ function LinkCard({ link }: { link: (typeof mmLinks)[number] }) {
       href={link.url}
       target="_blank"
       rel="noreferrer noopener"
-      className="group relative flex gap-3 overflow-hidden rounded-2xl border border-border bg-surface-1 p-4 transition hover:border-primary/50"
+      className="group relative flex gap-3 overflow-hidden rounded-[20px] bg-surface-1 ring-1 ring-border p-4 transition hover:ring-primary/50"
     >
       <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-background ring-1 ring-border/60">
         <img

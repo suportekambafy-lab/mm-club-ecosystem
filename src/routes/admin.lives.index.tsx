@@ -11,12 +11,16 @@ import {
   adminSendLiveStartEmails,
   adminUpdateLive,
   adminRegenerateLiveCover,
+  adminAnnounceLive,
   adminPreviewLiveCover,
 } from "@/lib/lives.functions";
 
 import { adminGetGuestLink } from "@/lib/live-guest.functions";
 import { uploadMedia } from "@/lib/media-upload";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { resolveLiveCoverUrl } from "@/lib/live-cover-url";
+import { LIVE_NOTICE_LABEL, liveNoticeBlockedReason, type LiveNotice } from "@/lib/live-notice-window";
 
 const GUEST_LINK_ORIGIN = "https://mmclub.pt";
 
@@ -98,6 +102,8 @@ function AdminLives() {
   const [uploadingSpeaker, setUploadingSpeaker] = useState(false);
   const [guestPhotoUrl, setGuestPhotoUrl] = useState("");
   const [uploadingGuestPhoto, setUploadingGuestPhoto] = useState(false);
+  // Quase todas as lives são do Victor: por defeito a capa usa as fotos dele.
+  const [hostIsMe, setHostIsMe] = useState(true);
   const [previewCover, setPreviewCover] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -176,6 +182,7 @@ function AdminLives() {
           starts_at: schedule && startsAt ? new Date(startsAt).toISOString() : undefined,
           speaker_image_url: speakerUrl || undefined,
           guest_image_url: guestPhotoUrl || undefined,
+          use_host_photos: hostIsMe,
         },
       });
       setPreviewCover(r.cover_url);
@@ -208,6 +215,7 @@ function AdminLives() {
         cover_url: coverUrl || undefined,
         speaker_image_url: speakerUrl || undefined,
         guest_image_url: guestPhotoUrl || undefined,
+        use_host_photos: hostIsMe,
       };
       const res = await create({ data: payload });
       setIngest({ id: res.id, url: res.rtmps.url, key: res.rtmps.streamKey });
@@ -220,6 +228,7 @@ function AdminLives() {
       setCoverUrl("");
       setSpeakerUrl("");
       setGuestPhotoUrl("");
+      setHostIsMe(true);
       setPreviewCover(null);
       if (fileRef.current) fileRef.current.value = "";
       if (speakerFileRef.current) speakerFileRef.current.value = "";
@@ -567,6 +576,19 @@ function AdminLives() {
           </div>
         </div>
 
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3">
+          <input
+            type="checkbox"
+            checked={hostIsMe}
+            onChange={(e) => setHostIsMe(e.target.checked)}
+            className="mt-0.5 h-4 w-4 accent-primary"
+          />
+          <span className="text-xs text-muted-foreground">
+            <span className="block text-sm text-foreground">A live é do Victor</span>
+            A capa usa uma das fotos do Victor com o fundo MM Club. Desliga se for outra pessoa a apresentar.
+          </span>
+        </label>
+
         <div className="flex flex-col gap-1.5">
           <label className="text-xs uppercase tracking-widest text-muted-foreground">
             Foto do palestrante (opcional)
@@ -584,7 +606,9 @@ function AdminLives() {
                 <p className="truncate">Foto do palestrante carregada. A IA vai criar a capa com esta pessoa.</p>
               ) : (
                 <p>
-                  Envia uma foto do palestrante (retrato nítido) e a IA cria a capa MM Club com ele/ela em destaque.
+                  {hostIsMe
+                    ? "Não precisas de enviar nada. Se enviares uma foto, a capa usa essa em vez das fotos do Victor."
+                    : "Envia uma foto do palestrante (retrato nítido) e a IA cria a capa MM Club com ele/ela em destaque."}
                 </p>
               )}
             </div>
@@ -813,6 +837,7 @@ function AdminLives() {
               renderActions={(r) => (
                 <>
                   <EditLiveButton row={r} onSaved={refresh} />
+                  {(r.status === "scheduled" || r.status === "live") && <AnnounceLiveButton row={r} />}
                   <Link
                     to="/admin/lives/$liveId/studio"
                     params={{ liveId: r.id }}
@@ -953,10 +978,91 @@ function LivesSection({
   );
 }
 
+function AnnounceLiveButton({ row }: { row: LiveRow }) {
+  const announce = useServerFn(adminAnnounceLive);
+  const [busy, setBusy] = useState<"test" | "all" | null>(null);
+  const notices: LiveNotice[] =
+    row.status === "live" ? ["live"] : ["scheduled", "tomorrow", "today"];
+  const blocked = (n: LiveNotice) => liveNoticeBlockedReason(n, row.starts_at, new Date(), row.status);
+  const firstOpen = notices.slice().reverse().find((n) => !blocked(n)) ?? notices[0];
+  const [notice, setNotice] = useState<LiveNotice>(firstOpen);
+  const why = blocked(notice);
+
+  async function run(test: boolean) {
+    const label = LIVE_NOTICE_LABEL[notice];
+    if (
+      !test &&
+      !window.confirm(
+        `Enviar o aviso "${label}" da live "${row.title}" a todos os alunos?\nCada pessoa só recebe este aviso uma vez: quem já o recebeu não volta a receber.`,
+      )
+    ) {
+      return;
+    }
+    setBusy(test ? "test" : "all");
+    try {
+      const r = (await announce({ data: { id: row.id, test, notice } })) as {
+        sent: number;
+        skipped: number;
+        failed: number;
+        heldBySafeMode: number;
+        to: string | null;
+      };
+      if (test) toast.success(`Email de teste ("${label}") enviado para ${r.to}.`);
+      else if (r.failed > 0) toast.error(`"${label}": enviado a ${r.sent} aluno(s). Falhou para ${r.failed}.`);
+      else toast.success(`"${label}": enviado a ${r.sent} aluno(s). ${r.skipped} já o tinham recebido.`);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <>
+      <select
+        value={notice}
+        onChange={(e) => setNotice(e.target.value as LiveNotice)}
+        disabled={busy !== null}
+        className="rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs outline-none focus:border-primary/50"
+        title="Tipo de aviso por email"
+      >
+        {notices.map((n) => (
+          <option key={n} value={n}>
+            Aviso: {LIVE_NOTICE_LABEL[n]}
+            {blocked(n) ? " (indisponível hoje)" : ""}
+          </option>
+        ))}
+      </select>
+      <button
+        type="button"
+        onClick={() => run(true)}
+        disabled={busy !== null}
+        className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-xs hover:border-primary/40 disabled:opacity-60"
+        title="Envia este aviso só para ti, para veres como fica"
+      >
+        {busy === "test" ? <Loader2 className="h-3 w-3 animate-spin" /> : <Mail className="h-3 w-3" />}
+        Testar email
+      </button>
+      <button
+        type="button"
+        onClick={() => run(false)}
+        disabled={busy !== null || Boolean(why)}
+        className="inline-flex items-center gap-1 rounded-full border border-primary/40 px-3 py-1.5 text-xs hover:bg-primary/10 disabled:opacity-50"
+        title={why ?? "Envia este aviso a todos os alunos (cada pessoa recebe-o só uma vez)"}
+      >
+        {busy === "all" ? <Loader2 className="h-3 w-3 animate-spin" /> : <Mail className="h-3 w-3" />}
+        Enviar aviso aos alunos
+      </button>
+    </>
+  );
+}
+
 function EditLiveButton({ row, onSaved }: { row: LiveRow; onSaved: () => void }) {
   const update = useServerFn(adminUpdateLive);
   const regenCover = useServerFn(adminRegenerateLiveCover);
+  const previewCoverFn = useServerFn(adminPreviewLiveCover);
   const [open, setOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [title, setTitle] = useState(row.title);
@@ -987,6 +1093,7 @@ function EditLiveButton({ row, onSaved }: { row: LiveRow; onSaved: () => void })
     setNotify(true);
     setAskCover(false);
     setSpeakerUrl("");
+    setAiOpen(false);
   }
 
   async function handleSave(regenerateCover: boolean) {
@@ -1016,7 +1123,7 @@ function EditLiveButton({ row, onSaved }: { row: LiveRow; onSaved: () => void })
         toast.loading("A gerar nova capa com o novo título…", { id: `cover-${row.id}` });
         try {
           const cov = (await regenCover({
-            data: { id: row.id, speaker_image_url: speakerUrl || undefined },
+            data: { id: row.id, speaker_image_url: speakerUrl || undefined, use_host_photos: !speakerUrl },
           })) as { cover_url?: string };
           if (cov?.cover_url) setCoverUrl(cov.cover_url);
           toast.success("Capa atualizada.", { id: `cover-${row.id}` });
@@ -1147,11 +1254,32 @@ function EditLiveButton({ row, onSaved }: { row: LiveRow; onSaved: () => void })
                 <img
                   loading="lazy"
                   decoding="async"
-                  src={coverUrl}
+                  src={resolveLiveCoverUrl(coverUrl) ?? coverUrl}
                   alt="Capa da live"
                   className="h-32 w-full rounded-lg object-cover"
                 />
               ) : null}
+              {aiOpen ? (
+                <AiCoverPanel
+                  title={title}
+                  startsAt={startsAt}
+                  generate={previewCoverFn}
+                  onUse={(url) => {
+                    setCoverUrl(url);
+                    setAiOpen(false);
+                    toast.success("Capa nova escolhida. Carrega em Guardar para a gravar.");
+                  }}
+                  onClose={() => setAiOpen(false)}
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAiOpen(true)}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-primary/50 bg-primary/5 px-3 py-2.5 text-xs font-medium text-primary hover:bg-primary/10"
+                >
+                  <Sparkles className="h-3.5 w-3.5" /> Gerar nova capa com IA (com as fotos do Victor)
+                </button>
+              )}
               {timeChanged && row.status === "scheduled" ? (
                 <label className="flex items-start gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs">
                   <input
@@ -1270,6 +1398,190 @@ function EditLiveButton({ row, onSaved }: { row: LiveRow; onSaved: () => void })
       )}
 
     </>
+  );
+}
+
+// Painel para gerar uma capa nova com IA a partir de uma foto (perfil ou carregada).
+// Só gera uma pré-visualização: a capa da live só muda quando o admin carrega em Guardar.
+function AiCoverPanel({
+  title,
+  startsAt,
+  generate,
+  onUse,
+  onClose,
+}: {
+  title: string;
+  startsAt: string;
+  generate: (args: {
+    data: {
+      title: string;
+      starts_at?: string;
+      speaker_image_url?: string;
+      guest_image_url?: string;
+      use_host_photos?: boolean;
+    };
+  }) => Promise<{ cover_url: string }>;
+  onUse: (url: string) => void;
+  onClose: () => void;
+}) {
+  const [speakerUrl, setSpeakerUrl] = useState("");
+  const [guestUrl, setGuestUrl] = useState("");
+  const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
+  const [uploading, setUploading] = useState<"speaker" | "guest" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const { data: auth } = await supabase.auth.getUser();
+      const uid = auth.user?.id;
+      if (!uid) return;
+      const { data } = await supabase.from("profiles").select("avatar_url").eq("id", uid).maybeSingle();
+      const url = (data as { avatar_url?: string | null } | null)?.avatar_url ?? null;
+      if (alive && url && /^https?:\/\//.test(url)) {
+        setProfilePhoto(url);
+      }
+    })().catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  async function upload(kind: "speaker" | "guest", file: File) {
+    setErr(null);
+    setUploading(kind);
+    try {
+      const { url } = await uploadMedia("course-media", file, "lives-speakers");
+      if (kind === "speaker") setSpeakerUrl(url);
+      else setGuestUrl(url);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setUploading(null);
+    }
+  }
+
+  async function run() {
+    setErr(null);
+    if (title.trim().length < 3) {
+      setErr("O título tem de ter pelo menos 3 letras.");
+      return;
+    }
+    setBusy(true);
+    setPreview(null);
+    try {
+      const r = await generate({
+        data: {
+          title: title.trim(),
+          starts_at: startsAt ? new Date(startsAt).toISOString() : undefined,
+          speaker_image_url: speakerUrl || undefined,
+          use_host_photos: !speakerUrl,
+          guest_image_url: guestUrl || undefined,
+        },
+      });
+      setPreview(r.cover_url);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const photoSlot = (kind: "speaker" | "guest") => {
+    const url = kind === "speaker" ? speakerUrl : guestUrl;
+    return (
+      <div className="flex items-center gap-3">
+        <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-1">
+          {url ? (
+            <img src={url} alt="" className="h-full w-full object-cover" />
+          ) : (
+            <Sparkles className="h-4 w-4 text-primary" />
+          )}
+        </div>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <label className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border bg-surface-1 px-3 py-1.5 text-xs hover:border-primary/40">
+            {uploading === kind ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />}
+            {url ? "Trocar foto" : "Carregar foto"}
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void upload(kind, f);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          {kind === "speaker" && profilePhoto && url !== profilePhoto ? (
+            <button
+              type="button"
+              onClick={() => setSpeakerUrl(profilePhoto)}
+              className="text-[11px] text-primary underline"
+            >
+              Usar a minha foto de perfil
+            </button>
+          ) : null}
+          {url ? (
+            <button
+              type="button"
+              onClick={() => (kind === "speaker" ? setSpeakerUrl("") : setGuestUrl(""))}
+              className="text-[11px] text-muted-foreground underline"
+            >
+              Remover
+            </button>
+          ) : null}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-3 rounded-xl border border-primary/40 bg-primary/5 p-3">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="text-sm font-medium">Nova capa com IA</p>
+          <p className="text-[11px] text-muted-foreground">
+            Sem foto carregada, a capa usa uma das fotos do Victor. Se a live for de outra pessoa, carrega a foto dela.
+          </p>
+        </div>
+        <button type="button" onClick={onClose} className="text-[11px] text-muted-foreground underline">
+          Fechar
+        </button>
+      </div>
+      <div>
+        <p className="mb-1 text-[11px] uppercase tracking-widest text-muted-foreground">Foto do palestrante</p>
+        {photoSlot("speaker")}
+      </div>
+      <div>
+        <p className="mb-1 text-[11px] uppercase tracking-widest text-muted-foreground">Foto do convidado (opcional)</p>
+        {photoSlot("guest")}
+      </div>
+      <button
+        type="button"
+        onClick={() => void run()}
+        disabled={busy || uploading !== null}
+        className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-medium text-primary-foreground disabled:opacity-60"
+      >
+        {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
+        {busy ? "A gerar a capa… (pode levar 1 minuto)" : preview ? "Gerar outra versão" : "Gerar capa"}
+      </button>
+      {err ? <p className="text-xs text-destructive">{err}</p> : null}
+      {preview ? (
+        <div className="space-y-2">
+          <img src={preview} alt="Nova capa" className="w-full rounded-lg border border-border object-cover" />
+          <button
+            type="button"
+            onClick={() => onUse(preview)}
+            className="inline-flex w-full items-center justify-center rounded-full border border-primary/60 bg-surface-1 px-4 py-2 text-xs font-medium text-primary hover:bg-primary/10"
+          >
+            Usar esta capa
+          </button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

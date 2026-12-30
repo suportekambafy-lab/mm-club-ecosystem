@@ -118,7 +118,40 @@ export const getLive = createServerFn({ method: "GET" })
             return at - bt;
           });
 
-        if (ready.length > 0) {
+        // Replay único carregado à parte (por exemplo as partes juntas num só
+        // vídeo): se recording_video_uid aponta para um vídeo que não é uma
+        // das gravações do live input, esse vídeo substitui as partes.
+        const attachedUid = live.recording_video_uid;
+        const attachedIsSeparate =
+          !!attachedUid && !videos.some((v) => v.uid === attachedUid);
+        if (attachedIsSeparate && attachedUid) {
+          try {
+            const { getVideoDetails } = await import("@/lib/cloudflare-stream.server");
+            const details = await getVideoDetails(attachedUid);
+            if (details?.readyToStream) {
+              let token: string | null = null;
+              try {
+                token = await signPlaybackToken(attachedUid, { ttlSeconds: 7200 });
+              } catch (e) {
+                console.error("[lives] signPlaybackToken failed", attachedUid, e);
+              }
+              replaySegments = [
+                {
+                  uid: attachedUid,
+                  token,
+                  duration: typeof details.duration === "number" ? details.duration : null,
+                },
+              ];
+              actualDurationSeconds =
+                typeof details.duration === "number" ? Math.round(details.duration) : null;
+              pendingRecording = false;
+            }
+          } catch (e) {
+            console.error("[lives] attached replay lookup failed", attachedUid, e);
+          }
+        }
+
+        if (replaySegments.length === 0 && ready.length > 0) {
           replaySegments = await Promise.all(
             ready.map(async (v) => {
               let token: string | null = null;
@@ -419,6 +452,8 @@ export const adminCreateLive = createServerFn({ method: "POST" })
           .url()
           .optional()
           .or(z.literal("").transform(() => undefined)),
+        // A live é do Victor: capa com as fotos dele.
+        use_host_photos: z.boolean().optional(),
         // Test sessions stay hidden from members and never trigger emails/notifications.
         is_test: z.boolean().optional(),
       })
@@ -459,7 +494,6 @@ export const adminCreateLive = createServerFn({ method: "POST" })
     const isTest = data.is_test ?? false;
 
     // Auto-generate a premium MM Club cover when the admin didn't upload one.
-    let finalCoverUrl: string | null = data.cover_url ?? null;
     if (!data.cover_url) {
       let autoCover = `/api/public/lives/${row.id}/cover/svg`;
       if (!isTest) {
@@ -472,6 +506,7 @@ export const adminCreateLive = createServerFn({ method: "POST" })
             supabaseAdmin,
             speakerImageUrl: data.speaker_image_url,
             guestImageUrl: data.guest_image_url,
+            useHostPhotos: data.use_host_photos,
           });
         } catch (e) {
           console.error("[lives] AI cover generation failed, using fallback", e);
@@ -481,7 +516,6 @@ export const adminCreateLive = createServerFn({ method: "POST" })
         .from("lives")
         .update({ cover_url: autoCover })
         .eq("id", row.id);
-      finalCoverUrl = autoCover;
     }
 
     // Test sessions never announce to members.
@@ -489,49 +523,11 @@ export const adminCreateLive = createServerFn({ method: "POST" })
       return { id: row.id, rtmps: input.rtmps, webRTC: input.webRTC ?? null };
     }
 
-    // Fire email announcements to all confirmed users (idempotent via email_log).
+    // Email the members (idempotent via email_log). The admin scheduled it on purpose,
+    // so it goes out even while the site runs with SAFE_MODE=1.
     try {
-
-      const { sendEmail, emailTemplates } = await import("@/lib/email.server");
-      const isScheduled = new Date(startsAt).getTime() > Date.now() + 5 * 60 * 1000;
-      const { lapsedUserIds } = await import("@/lib/billing/lapsed-recipients.server");
-      const lapsed = await lapsedUserIds();
-      let page = 1;
-      // Bounded loop to avoid runaway execution.
-      for (let i = 0; i < 20; i++) {
-        const { data: list, error: listErr } = await supabaseAdmin.auth.admin.listUsers({
-          page,
-          perPage: 100,
-        });
-        if (listErr || !list?.users?.length) break;
-        for (const u of list.users) {
-          if (!u.email || !u.email_confirmed_at) continue;
-          const name =
-            ((u.user_metadata as { display_name?: string } | null)?.display_name) ??
-            u.email.split("@")[0] ??
-            "amigo";
-          const tpl = emailTemplates.liveAnnouncement({
-            name,
-            title: data.title,
-            description: data.description ?? null,
-            startsAt,
-            coverUrl: finalCoverUrl,
-            liveId: row.id,
-            isScheduled,
-            locked: lapsed.has(u.id),
-          });
-          await sendEmail({
-            to: u.email,
-            subject: tpl.subject,
-            html: tpl.html,
-            userId: u.id,
-            kind: "live_announcement",
-            ref: row.id,
-          }).catch(() => console.error("[lives] announce email failed"));
-        }
-        if (list.users.length < 100) break;
-        page += 1;
-      }
+      const { sendLiveAnnouncement } = await import("@/lib/live-announce.server");
+      await sendLiveAnnouncement({ liveId: row.id, deliverInSafeMode: true });
     } catch (e) {
       console.error("[lives] announce dispatch failed", e);
     }
@@ -543,6 +539,38 @@ export const adminCreateLive = createServerFn({ method: "POST" })
     };
   });
 
+
+// "Enviar aviso aos alunos": announce a live by email now (members who already got it
+// are skipped). `test: true` sends only to the admin's own email.
+export const adminAnnounceLive = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        test: z.boolean(),
+        notice: z.enum(["scheduled", "tomorrow", "today", "live"]).optional(),
+      })
+      .parse(i),
+  )
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    let onlyEmail: string | undefined;
+    if (data.test) {
+      const { data: me } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+      onlyEmail = me?.user?.email ?? undefined;
+      if (!onlyEmail) throw new Error("A tua conta não tem email.");
+    }
+    const { sendLiveAnnouncement } = await import("@/lib/live-announce.server");
+    const r = await sendLiveAnnouncement({
+      liveId: data.id,
+      deliverInSafeMode: true,
+      onlyEmail,
+      notice: data.notice ?? "scheduled",
+    });
+    return { ...r, to: onlyEmail ?? null };
+  });
 
 export const adminDeleteLive = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -661,13 +689,18 @@ export const adminCreateReplayUpload = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     if (!live) throw new Error("Live não encontrada.");
 
-    const { createDirectUpload } = await import("@/lib/cloudflare-stream.server");
+    const { createDirectUpload, createTusDirectUpload } = await import("@/lib/cloudflare-stream.server");
+    // Files over 200 MB need Cloudflare's resumable (tus) upload.
+    if (data.sizeBytes && data.sizeBytes > 190 * 1024 * 1024) {
+      const upload = await createTusDirectUpload(data.sizeBytes, `Replay — ${live.title}`);
+      return { ...upload, tus: true };
+    }
     const upload = await createDirectUpload({
       name: `Replay — ${live.title}`,
       liveId: live.id,
       source: "mm-browser-recorder",
     });
-    return upload;
+    return { ...upload, tus: false };
   });
 
 export const adminAttachReplayRecording = createServerFn({ method: "POST" })
@@ -716,7 +749,12 @@ export const adminUpdateLive = createServerFn({ method: "POST" })
         starts_at: z.string().min(4),
         duration_minutes: z.number().int().min(5).max(600),
         visibility: z.enum(["public", "club", "premium"]),
-        cover_url: z.string().url().nullable().optional(),
+        // URL completo ou a capa automática interna (/api/public/lives/<id>/cover/svg).
+        cover_url: z
+          .string()
+          .refine((v) => /^https?:\/\//.test(v) || /^\/api\/public\/lives\//.test(v), "URL da capa inválido")
+          .nullable()
+          .optional(),
         notify_reschedule: z.boolean().optional(),
       })
       .parse(i),
@@ -776,6 +814,8 @@ export const adminRegenerateLiveCover = createServerFn({ method: "POST" })
           .url()
           .optional()
           .or(z.literal("").transform(() => undefined)),
+        // A live é do Victor: capa com as fotos dele.
+        use_host_photos: z.boolean().optional(),
       })
       .parse(i),
   )
@@ -798,6 +838,7 @@ export const adminRegenerateLiveCover = createServerFn({ method: "POST" })
       supabaseAdmin,
       speakerImageUrl: data.speaker_image_url,
       guestImageUrl: data.guest_image_url,
+      useHostPhotos: data.use_host_photos,
     });
     await supabaseAdmin.from("lives").update({ cover_url: url }).eq("id", data.id);
     return { ok: true as const, cover_url: url };
@@ -821,6 +862,8 @@ export const adminPreviewLiveCover = createServerFn({ method: "POST" })
           .url()
           .optional()
           .or(z.literal("").transform(() => undefined)),
+        // A live é do Victor: capa com as fotos dele.
+        use_host_photos: z.boolean().optional(),
       })
       .parse(i),
   )
@@ -835,6 +878,7 @@ export const adminPreviewLiveCover = createServerFn({ method: "POST" })
       supabaseAdmin,
       speakerImageUrl: data.speaker_image_url,
       guestImageUrl: data.guest_image_url,
+      useHostPhotos: data.use_host_photos,
       pathPrefix: "lives-covers/previews",
     });
     return { ok: true as const, cover_url: url };

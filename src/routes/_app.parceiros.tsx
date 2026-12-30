@@ -174,7 +174,7 @@ function PartnersPage() {
   if (!data?.joined) {
     return (
       <div className="px-4 py-6 md:py-10">
-        <section className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl border border-border bg-[#0b0a09]">
+        <section className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl border border-border bg-[#072135]">
           <div className="grid items-stretch lg:grid-cols-[1.05fr_0.95fr]">
             <div className="relative z-10 p-6 sm:p-10 lg:p-14">
               <span className="inline-flex items-center rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-gold">
@@ -271,7 +271,7 @@ function PartnersPage() {
                 height={1600}
                 className="absolute inset-0 h-full w-full object-cover object-top"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#0b0a09] via-[#0b0a09]/25 to-transparent lg:bg-gradient-to-r lg:from-[#0b0a09] lg:via-[#0b0a09]/35 lg:to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#072135] via-[#072135]/25 to-transparent lg:bg-gradient-to-r lg:from-[#072135] lg:via-[#072135]/35 lg:to-transparent" />
             </div>
           </div>
         </section>
@@ -331,7 +331,7 @@ function PartnersPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 md:py-10">
-      <header className="relative overflow-hidden rounded-3xl border border-border bg-[#0b0a09] p-6 md:p-10">
+      <header className="relative overflow-hidden rounded-3xl border border-border bg-[#072135] p-6 md:p-10">
         <img
           src={partnersHero}
           alt=""
@@ -340,7 +340,7 @@ function PartnersPage() {
           height={1600}
           className="pointer-events-none absolute inset-y-0 right-0 hidden h-full w-[42%] object-cover object-top opacity-70 md:block"
         />
-        <div className="absolute inset-0 hidden bg-gradient-to-r from-[#0b0a09] via-[#0b0a09]/85 to-transparent md:block" />
+        <div className="absolute inset-0 hidden bg-gradient-to-r from-[#072135] via-[#072135]/85 to-transparent md:block" />
         <div className="relative z-10 max-w-xl">
           <span className="inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-gold">
             <Handshake className="h-3.5 w-3.5" /> MM Partners
@@ -608,7 +608,7 @@ function ReferralSimulator() {
 
   return (
     <TooltipProvider delayDuration={100}>
-    <section className="mx-auto mt-6 max-w-6xl overflow-hidden rounded-3xl border border-border bg-[#0b0a09] p-6 md:p-10">
+    <section className="mx-auto mt-6 max-w-6xl overflow-hidden rounded-3xl border border-border bg-[#072135] p-6 md:p-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-gold">

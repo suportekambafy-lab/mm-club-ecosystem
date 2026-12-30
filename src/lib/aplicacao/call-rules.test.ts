@@ -23,3 +23,19 @@ describe("scheduled calls", () => {
     expect(callReminderStage(at, Date.parse("2026-12-01T10:06:00Z"))).toBeNull();
   });
 });
+import { needsCallCheck } from "./call-rules";
+describe("after-call check", () => {
+  const at = "2026-12-10T10:00:00Z";
+  const lead = (o: Partial<Parameters<typeof needsCallCheck>[0]> = {}) => ({ call_scheduled_at: at, call_outcome: null, status: "call_marcada", ...o });
+  it("asks only two hours after the call", () => {
+    expect(needsCallCheck(lead(), Date.parse("2026-12-10T11:59:00Z"))).toBe(false);
+    expect(needsCallCheck(lead(), Date.parse("2026-12-10T12:00:00Z"))).toBe(true);
+  });
+  it("never asks again once answered, or for closed sales", () => {
+    expect(needsCallCheck(lead({ call_outcome: "faltou" }), Date.parse("2026-12-10T13:00:00Z"))).toBe(false);
+    expect(needsCallCheck(lead({ status: "fechou" }), Date.parse("2026-12-10T13:00:00Z"))).toBe(false);
+  });
+  it("stops asking after a week", () => {
+    expect(needsCallCheck(lead(), Date.parse("2026-12-18T10:00:00Z"))).toBe(false);
+  });
+});

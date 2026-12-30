@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { classificar, validarTelefone, lisbonToUtc } from "./config";
+import { classificar, estadoFinal, validarTelefone, lisbonToUtc, workshopUrlFor } from "./config";
 
 const quente = {
   pais: "Portugal", idade: "25 a 34", ocupacao: "Trabalho por conta de outrem",
@@ -20,6 +20,18 @@ describe("classificação de leads", () => {
   it("estudante sem condições e resposta evasiva é C", () =>
     expect(classificar({ ...quente, ocupacao: "Sou estudante", idade: "18 a 24", experiencia: "Nunca vendi nada online",
       investimento: "Não tenho condições agora", verba_anuncios: "Até 300 €", o_que_travou: "Nada" })).toBe("C"));
+});
+
+describe("perfil C vai para o workshop", () => {
+  it("só A e B entram no Pipeline", () => {
+    expect(estadoFinal("A")).toBe("novo");
+    expect(estadoFinal("B")).toBe("novo");
+    expect(estadoFinal("C")).toBe("incompleto");
+  });
+  it("mantém as UTMs do anúncio e marca a origem quando não há", () => {
+    expect(workshopUrlFor({ utm_source: "ig", utm_campaign: "x y" })).toBe("/workshop?utm_source=ig&utm_campaign=x+y");
+    expect(workshopUrlFor({})).toBe("/workshop?utm_source=aplicacao&utm_medium=perfil_c");
+  });
 });
 
 describe("telefone", () => {

@@ -50,11 +50,29 @@ export async function createLiveInput(meta: { title: string }): Promise<CfLiveIn
     method: "POST",
     body: JSON.stringify({
       meta: { name: meta.title },
-      // timeoutSeconds: finalize the recording quickly after the RTMP push
-      // disconnects, so a reconnect starts a new file instead of stretching
-      // one recording over hours of dead air.
-      recording: { mode: "automatic", requireSignedURLs: true, timeoutSeconds: 30 },
+      recording: RECORDING_SETTINGS,
     }),
+  });
+}
+
+/**
+ * Quanto tempo a Cloudflare espera depois de a ligação cair antes de fechar a
+ * gravação. Com 30 s, cada falha de rede de mais de 30 s criava uma parte nova
+ * (a live de 04/12 ficou em 15 partes). Com 5 min, uma ligação que volta a
+ * tempo continua no mesmo ficheiro. Só o fim real da live fecha a gravação.
+ */
+export const RECORDING_TIMEOUT_SECONDS = 300;
+const RECORDING_SETTINGS = {
+  mode: "automatic",
+  requireSignedURLs: true,
+  timeoutSeconds: RECORDING_TIMEOUT_SECONDS,
+} as const;
+
+/** Aplica as definições de gravação atuais a um live input já criado. */
+export async function applyLiveInputRecordingSettings(uid: string): Promise<void> {
+  await cfFetch(`/stream/live_inputs/${uid}`, {
+    method: "PUT",
+    body: JSON.stringify({ recording: RECORDING_SETTINGS }),
   });
 }
 
@@ -71,6 +89,10 @@ export async function disableLiveInputRecording(uid: string): Promise<void> {
 
 export async function deleteLiveInput(uid: string): Promise<void> {
   await cfFetch(`/stream/live_inputs/${uid}`, { method: "DELETE" });
+}
+
+export async function deleteVideo(uid: string): Promise<void> {
+  await cfFetch(`/stream/${uid}`, { method: "DELETE" });
 }
 
 export async function listVideosForLiveInput(uid: string): Promise<Array<{ uid: string; readyToStream: boolean; duration?: number; created?: string; status?: { state?: string } }>> {
@@ -98,18 +120,68 @@ export async function createDirectUpload(meta: Record<string, string>): Promise<
   });
 }
 
+function tusMeta(meta: Record<string, string | null>): string {
+  return Object.entries(meta)
+    .map(([k, v]) => (v === null ? k : `${k} ${Buffer.from(v, "utf8").toString("base64")}`))
+    .join(",");
+}
+
+/**
+ * Resumable (tus) direct creator upload. The basic direct upload above is
+ * capped at 200 MB by Cloudflare; tus accepts files of any size (we cap at
+ * 5 GB). The browser PATCHes the file in chunks straight to `uploadURL`.
+ */
+export async function createTusDirectUpload(sizeBytes: number, name: string): Promise<CfDirectUpload> {
+  const accountId = requireEnv("CLOUDFLARE_ACCOUNT_ID");
+  const token = requireEnv("CLOUDFLARE_STREAM_API_TOKEN");
+  const res = await fetch(`${API_BASE}/accounts/${accountId}/stream?direct_user=true`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Tus-Resumable": "1.0.0",
+      "Upload-Length": String(sizeBytes),
+      "Upload-Metadata": tusMeta({
+        name: name.slice(0, 200),
+        maxDurationSeconds: "21600",
+        requiresignedurls: null,
+      }),
+    },
+  });
+  const uploadURL = res.headers.get("Location");
+  const uid = res.headers.get("stream-media-id");
+  if (res.status !== 201 || !uploadURL || !uid) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`Cloudflare Stream API error: HTTP ${res.status} ${text.slice(0, 200)}`);
+  }
+  return { uid, uploadURL };
+}
+
 /**
  * Sign a JWT to allow playback of a Cloudflare Stream video / live playback ID.
  * Requires a Stream Signing Key (PEM private key + key ID).
  */
-export async function signPlaybackToken(videoUid: string, opts: { ttlSeconds?: number } = {}): Promise<string> {
-  const kid = requireEnv("CLOUDFLARE_STREAM_SIGNING_KEY_ID");
-  const key = await importStreamSigningKey(requireEnv("CLOUDFLARE_STREAM_SIGNING_KEY_PEM"));
-
+export async function signPlaybackToken(
+  videoUid: string,
+  opts: { ttlSeconds?: number; downloadable?: boolean } = {},
+): Promise<string> {
+  const extra = opts.downloadable ? { downloadable: true } : {};
   const now = Math.floor(Date.now() / 1000);
   const exp = now + (opts.ttlSeconds ?? 7200);
 
-  return await new SignJWT({ sub: videoUid, kid, exp, nbf: now })
+  // Without a signing key, ask Cloudflare to mint the token with the API token.
+  // One extra API call per playback, but no private key has to be stored.
+  if (!process.env.CLOUDFLARE_STREAM_SIGNING_KEY_ID || !process.env.CLOUDFLARE_STREAM_SIGNING_KEY_PEM) {
+    const result = await cfFetch<{ token: string }>(`/stream/${encodeURIComponent(videoUid)}/token`, {
+      method: "POST",
+      body: JSON.stringify({ exp, nbf: now, ...extra }),
+    });
+    return result.token;
+  }
+
+  const kid = requireEnv("CLOUDFLARE_STREAM_SIGNING_KEY_ID");
+  const key = await importStreamSigningKey(requireEnv("CLOUDFLARE_STREAM_SIGNING_KEY_PEM"));
+
+  return await new SignJWT({ sub: videoUid, kid, exp, nbf: now, ...extra })
     .setProtectedHeader({ alg: "RS256", kid })
     .setIssuedAt(now)
     .setNotBefore(now)
@@ -191,4 +263,13 @@ export async function getStorageUsage(): Promise<{
   const usedMinutes = Number(r.totalStorageMinutes ?? 0);
   const limitMinutes = Number(r.totalStorageMinutesLimit ?? 0);
   return { usedMinutes, limitMinutes, full: limitMinutes > 0 && usedMinutes >= limitMinutes };
+}
+
+/** Pede à Cloudflare a versão MP4 de um vídeo (para descarregar). */
+export async function enableVideoDownload(uid: string): Promise<{ url?: string; status?: string; percentComplete?: number }> {
+  const r = await cfFetch<{ default?: { url?: string; status?: string; percentComplete?: number } }>(
+    `/stream/${uid}/downloads`,
+    { method: "POST" },
+  );
+  return r?.default ?? {};
 }

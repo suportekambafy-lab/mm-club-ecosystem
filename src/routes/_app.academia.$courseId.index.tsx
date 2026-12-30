@@ -3,7 +3,7 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ArrowLeft, Check, ChevronDown, Clock, Lock, Play } from "lucide-react";
 import { coursesById, formatCourseRelease } from "@/data/courses";
 import { useCourseAccess } from "@/hooks/use-course-release";
-import "@/data/admin-store";
+import { ensureCourseLoaded } from "@/data/admin-store";
 import { useAdminOverridesVersion } from "@/hooks/use-admin-overrides";
 import { expertsById } from "@/data/experts";
 import { ExpertAvatar } from "@/components/mm/expert-avatar";
@@ -30,8 +30,8 @@ export const Route = createFileRoute("/_app/academia/$courseId/")({
     const quiz = typeof search.quiz === "string" && search.quiz ? search.quiz : undefined;
     return quiz ? { quiz } : {};
   },
-  loader: ({ params }) => {
-    if (!coursesById[params.courseId]) throw notFound();
+  loader: async ({ params }) => {
+    if (!coursesById[params.courseId] && !(await ensureCourseLoaded(params.courseId))) throw notFound();
     return { courseId: params.courseId };
   },
   head: () => ({ meta: [{ title: "Curso — MM Club" }] }),
@@ -348,6 +348,7 @@ function ModuleAccordion({
                 course={course}
                 index={li}
                 locked={locked}
+                completed={Boolean(completedLessons?.has(l.id) || l.completed)}
               />
             ))}
           </ul>
@@ -376,11 +377,13 @@ function CourseLessonRow({
   course,
   index,
   locked,
+  completed,
 }: {
   lesson: Lesson;
   course: Course;
   index: number;
   locked?: boolean;
+  completed: boolean;
 }) {
   const syncThumb = lessonThumb(lesson, course);
   const { thumb: oembedThumb } = useBunnyThumb(syncThumb ? null : lesson.videoUrl);
@@ -401,7 +404,7 @@ function CourseLessonRow({
             <Play className="h-4 w-4 fill-white text-white" />
           )}
         </span>
-        {lesson.completed && (
+        {completed && (
           <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
             <Check className="h-2.5 w-2.5" />
           </span>

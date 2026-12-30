@@ -23,13 +23,35 @@ export async function ensureCustomer(input: {
   userId: string;
   email?: string | null;
   name?: string | null;
+  /** Gateway do checkout. A Viva não tem clientes: nunca chamamos outro gateway. */
+  gateway?: "viva";
 }): Promise<{ id: string; gatewayCustomerId: string | null }> {
-  const gw = getGateway();
   const { data: existing } = await supabaseAdmin
     .from("billing_customers")
     .select("id, gateway, gateway_customer_id")
     .eq("user_id", input.userId)
     .maybeSingle();
+
+  // Viva.com (créditos, compras avulsas): só precisamos da linha local do
+  // cliente. Não criamos nada na Paddle nem mexemos no gateway já guardado.
+  if (input.gateway === "viva") {
+    if (existing) return { id: existing.id, gatewayCustomerId: null };
+    const { data, error } = await supabaseAdmin
+      .from("billing_customers")
+      .insert({
+        user_id: input.userId,
+        email: input.email ?? null,
+        name: input.name ?? null,
+        gateway: "viva",
+        gateway_customer_id: null,
+      })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    return { id: data.id, gatewayCustomerId: null };
+  }
+
+  const gw = getGateway();
 
   // A customer id from another gateway (e.g. old Mollie cst_…) is useless here.
   if (existing?.gateway_customer_id && (existing.gateway ?? gw.name) === gw.name) {
@@ -155,6 +177,7 @@ export async function startCheckout(input: StartCheckoutInput): Promise<{
   const customer = await ensureCustomer({
     userId: input.userId,
     email: input.email,
+    ...(input.gateway === "viva" ? { gateway: "viva" as const } : {}),
   });
 
   const recurring = price.interval !== "one_time" && price.interval !== "lifetime";

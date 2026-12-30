@@ -17,6 +17,48 @@ async function assertStaff(context: any) {
   if (!isAdmin && !isMod) throw new Error("Forbidden");
 }
 
+/**
+ * Depois de repor um post da comunidade, envia o aviso "X publicou na
+ * comunidade" aos membros (um só por membro; ver community-post-announce).
+ * Uma falha no envio nunca impede a reversão.
+ */
+async function announceIfCommunityPost(action: {
+  kind: string | null;
+  target_id: string | null;
+}): Promise<{ sent: number; skipped: number; failed: number; reason?: string } | null> {
+  if (action.kind !== "community_post" || !action.target_id) return null;
+  try {
+    const { sendRestoredPostAnnouncement } = await import("./community-post-announce.server");
+    return await sendRestoredPostAnnouncement(action.target_id);
+  } catch (err) {
+    console.error("[moderation] restored post announce failed", err);
+    return { sent: 0, skipped: 0, failed: 0, reason: "error" };
+  }
+}
+
+const AnnounceInput = z.object({ actionId: z.string().uuid() });
+
+/**
+ * Avisa os membros de um post já reposto (para reversões feitas antes de o
+ * aviso ser automático). Nunca envia duas vezes ao mesmo membro.
+ */
+export const announceRestoredPost = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => AnnounceInput.parse(input))
+  .handler(async ({ data, context }) => {
+    await assertStaff(context);
+    const { data: action, error } = await context.supabase
+      .from("moderation_actions")
+      .select("id, kind, target_id, reverted_at")
+      .eq("id", data.actionId)
+      .maybeSingle();
+    if (error || !action) throw new Error("Ação não encontrada.");
+    if (action.kind !== "community_post") throw new Error("Só posts da comunidade são anunciados.");
+    if (!action.reverted_at) throw new Error("Reverte primeiro a decisão.");
+    const { sendRestoredPostAnnouncement } = await import("./community-post-announce.server");
+    return await sendRestoredPostAnnouncement(action.target_id as string);
+  });
+
 /* ---------------- Membro: recurso ---------------- */
 
 export type MyAppeal = {
@@ -231,7 +273,7 @@ export const revertModerationAction = createServerFn({ method: "POST" })
 
     const { data: action, error } = await context.supabase
       .from("moderation_actions")
-      .select("id, author_id, sanction_id")
+      .select("id, kind, target_id, author_id, sanction_id")
       .eq("id", data.actionId)
       .maybeSingle();
     if (error || !action) throw new Error("Ação não encontrada.");
@@ -256,6 +298,9 @@ export const revertModerationAction = createServerFn({ method: "POST" })
     const { restoreModeratedContent } = await import("./moderation.server");
     const restore = await restoreModeratedContent(data.actionId);
 
+    // Post reposto volta ao ar como um post novo: os membros são avisados.
+    const announced = await announceIfCommunityPost(action);
+
     if (action.author_id) {
       await (await import("@/integrations/supabase/client.server")).supabaseAdmin.from("notifications").insert({
         user_id: action.author_id,
@@ -264,7 +309,12 @@ export const revertModerationAction = createServerFn({ method: "POST" })
       });
     }
 
-    return { ok: true, restored: restore.restored, restoreReason: restore.reason ?? null };
+    return {
+      ok: true,
+      restored: restore.restored,
+      restoreReason: restore.reason ?? null,
+      announced,
+    };
   });
 
 
@@ -312,12 +362,14 @@ export const decideAppeal = createServerFn({ method: "POST" })
           review_note: data.note || "Recurso aceite.",
         })
         .eq("sanction_id", appeal.sanction_id)
-        .select("id");
+        .select("id, kind, target_id");
 
-      // Recurso aceite repõe o conteúdo removido no ar.
+      // Recurso aceite repõe o conteúdo removido no ar (e avisa os membros
+      // quando é um post da comunidade).
       const { restoreModeratedContent } = await import("./moderation.server");
       for (const row of reverted ?? []) {
         await restoreModeratedContent(row.id as string);
+        await announceIfCommunityPost(row as { kind: string; target_id: string });
       }
     }
 

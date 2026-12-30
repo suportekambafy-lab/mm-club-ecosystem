@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ start: vi.fn(), status: vi.fn(), usage: vi.fn(), provision: vi.fn() }));
 vi.mock("./livekit.server", () => ({ livekitRoomName: () => "test-room" }));
-vi.mock("./live-egress.server", () => ({ startLiveRecording: mocks.start, getRecordingStatus: mocks.status, countRoomEgressFailures: vi.fn().mockResolvedValue(0) }));
+vi.mock("./live-egress.server", () => ({ startLiveRecording: mocks.start, getLiveRecordingStatus: mocks.status, countRoomEgressFailures: vi.fn().mockResolvedValue(0) }));
 vi.mock("./cloudflare-stream.server", () => ({ getStorageUsage: mocks.usage, createLiveInput: mocks.provision }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: () => {
   const q: Record<string, any> = {};

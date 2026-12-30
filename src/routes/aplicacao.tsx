@@ -1,17 +1,19 @@
 import { useEffect, useState } from "react";
+import { useNavyChrome } from "@/components/landing/mobile-tab-bar";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Check, Loader2 } from "lucide-react";
-import { MMIcon } from "@/components/mm/logo";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Loader2, X } from "lucide-react";
+import { VideoTestimonialsGrid } from "@/components/landing/video-testimonials";
+import { MMIcon, MMLogo } from "@/components/mm/logo";
+import { Accent, NAVY } from "@/components/landing/programs-landing";
 import { cn } from "@/lib/utils";
+import mmWatermark from "@/assets/mm-watermark.png";
 import {
-  APLICACAO_LINKS, OPCOES, PAISES_TEL, classificar, validarTelefone,
+  APLICACAO_LINKS, OPCOES, PAISES_TEL_TODOS, classificar, validarTelefone, workshopUrlFor,
 } from "@/lib/aplicacao/config";
-import { trackMeta } from "@/lib/meta/pixel";
+import { META_ALL_PIXEL_IDS, trackMeta } from "@/lib/meta/pixel";
 import { saveLead } from "@/lib/aplicacao/aplicacao.functions";
 import { firstMissingApplicationField } from "@/lib/aplicacao/validation";
-import depoVendas from "@/assets/depoimento-vendas.jpg.asset.json";
-import depoShopify from "@/assets/depoimento-shopify.jpg.asset.json";
 
 export const Route = createFileRoute("/aplicacao")({
   head: () => ({
@@ -56,6 +58,7 @@ function track(ev: "Lead" | "ViewContent", a: Record<string, any> = {}) {
 }
 
 function AplicacaoPage() {
+  useNavyChrome();
   const save = useServerFn(saveLead);
   const [hydrated, setHydrated] = useState(false);
   const [step, setStep] = useState(-1); // -1 início, 0..12 perguntas, 13 final
@@ -95,7 +98,8 @@ function AplicacaoPage() {
       const sc = document.createElement("script");
       sc.async = true; sc.src = "https://connect.facebook.net/en_US/fbevents.js";
       document.head.appendChild(sc);
-      f("init", id); f("track", "PageView");
+      for (const pid of META_ALL_PIXEL_IDS) f("init", pid);
+      f("track", "PageView");
     }
     setHydrated(true);
   }, []);
@@ -132,6 +136,8 @@ function AplicacaoPage() {
       try {
         const c = (await persist(next, true)) ?? classificar(next);
         setCls(c); track("Lead", next as Record<string, any>); setStep(QUESTIONS.length);
+        // Perfil C: segue logo para o workshop. A pausa curta deixa sair o evento da Meta.
+        if (c === "C") setTimeout(() => window.location.assign(workshopUrlFor(utm)), 1200);
       } catch { setErr("Não foi possível enviar. Tenta novamente."); }
       finally { setBusy(false); }
       return;
@@ -150,33 +156,56 @@ function AplicacaoPage() {
     if (q.kind === "phone") {
       const e = validarTelefone(phoneCountry, v);
       if (e) return setErr(e);
-      const p = PAISES_TEL.find((x) => x.code === phoneCountry);
+      const p = PAISES_TEL_TODOS.find((x) => x.code === phoneCountry);
       if (!p) return setErr("Escolhe o país.");
-      return advance({ ...ans, whatsapp: `+${p.dial}${v.replace(/\D/g, "")}`, whatsapp_local: v });
+      const digits = phoneCountry === "IT" ? v.replace(/\D/g, "") : v.replace(/\D/g, "").replace(/^0+/, "");
+      return advance({ ...ans, whatsapp: `+${p.dial}${digits}`, whatsapp_local: v });
     }
     advance({ ...ans, [q.key]: q.kind === "insta" ? v.replace(/^@/, "") : v });
   }
 
   function restart() { localStorage.removeItem(STORE); setAns({}); setLeadId(null); setCls(null); setStep(-1); }
 
-  if (!hydrated) return <div className="min-h-screen bg-background" />;
+  const shellStyle = {
+    ...NAVY,
+    "--primary": "oklch(0.68 0.08 72)",
+    "--primary-foreground": "oklch(0.24 0.05 245)",
+    "--gold-soft": "oklch(0.74 0.08 74)",
+  } as React.CSSProperties;
+  const pct = q ? (answeredRequired / REQUIRED.length) * 100 : step >= QUESTIONS.length ? 100 : 0;
+
+  if (!hydrated) return <div className="min-h-screen" style={{ background: "oklch(0.24 0.05 245)" }} />;
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <div className="mx-auto flex min-h-screen max-w-xl flex-col px-5 py-8">
+    <div
+      style={shellStyle}
+      className="relative min-h-screen bg-background text-foreground [background-image:radial-gradient(90%_60%_at_85%_10%,oklch(0.32_0.06_245/0.9),transparent_60%),radial-gradient(70%_50%_at_0%_100%,oklch(0.3_0.06_245/0.7),transparent_60%)]"
+    >
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap" />
+      {/* Barra dourada de progresso no topo */}
+      <div className="fixed inset-x-0 top-0 z-10 h-1 bg-white/10">
+        <div className="h-full bg-primary transition-all duration-500" style={{ width: `${Math.max(pct, 2)}%` }} />
+      </div>
+      {/* Símbolo do MM Club em grande, como marca de água */}
+      <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div className="absolute -bottom-[22vh] -right-[55vw] h-[140vw] w-[140vw] sm:-right-[560px] sm:-top-[180px] sm:bottom-auto sm:h-[1500px] sm:w-[1500px]">
+          <img src={mmWatermark} alt="" className="absolute inset-0 h-full w-full opacity-[0.16]" />
+        </div>
+      </div>
+      <div className="relative mx-auto flex min-h-screen max-w-2xl flex-col px-5 pb-10 pt-8 sm:px-8">
+        <header className="flex items-center justify-between gap-4 border-b border-border pb-5">
+          <MMLogo size={30} gold />
+          <span className="text-right text-sm font-semibold sm:text-base">Aplicação MM Club</span>
+        </header>
         {q && (
-          <div className="mb-8 space-y-3">
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <button type="button" onClick={() => { setErr(null); setStep(step - 1); }} className="inline-flex min-h-11 items-center gap-1 transition hover:text-foreground">
-                <ArrowLeft className="h-3.5 w-3.5" /> Voltar
-              </button>
-              <span>{`Pergunta ${progressIndex + 1} de ${REQUIRED.length}`}</span>
-            </div>
-            <div className="h-1 overflow-hidden rounded-full bg-surface-2">
-              <div className="h-full rounded-full bg-primary transition-all duration-500" style={{ width: `${(answeredRequired / REQUIRED.length) * 100}%` }} />
-            </div>
+          <div className="mt-6 flex items-center justify-between text-xs text-muted-foreground">
+            <button type="button" onClick={() => { setErr(null); setStep(step - 1); }} className="inline-flex min-h-11 items-center gap-1 transition hover:text-foreground">
+              <ArrowLeft className="h-3.5 w-3.5" /> Voltar
+            </button>
+            <span>{`${progressIndex + 1} de ${REQUIRED.length}`}</span>
           </div>
         )}
+        <div className={q ? "mt-6" : "mt-12"} />
 
         <div key={step} className="flex flex-1 flex-col animate-[aplFade_.35s_ease-out] motion-reduce:animate-none">
           {step === -1 && <Intro onStart={() => { track("ViewContent"); setStep(0); }} />}
@@ -197,7 +226,7 @@ function AplicacaoPage() {
             <Final title="Recebemos a tua aplicação." text="Alguém da nossa equipa vai falar contigo no WhatsApp nas próximas horas para perceber melhor o teu momento." cta="Seguir o MM Club no Instagram" />
           )}
           {step === QUESTIONS.length && cls === "C" && (
-            <Final title="Obrigado pela tua aplicação." video cta="Conhecer o MM Club no Instagram" />
+            <FinalC href={workshopUrlFor(utm)} />
           )}
         </div>
         {step === QUESTIONS.length && (
@@ -210,32 +239,96 @@ function AplicacaoPage() {
 }
 
 function Intro({ onStart }: { onStart: () => void }) {
-  return (
-    <div className="flex flex-1 flex-col items-center justify-center text-center">
-      <MMIcon size={64} />
-      <h1 className="mt-8 font-display text-4xl leading-tight md:text-5xl">
-        Aplicação <span className="text-primary">MM Club</span>
-      </h1>
-      <p className="mt-4 max-w-md text-base leading-relaxed text-muted-foreground">
-        Responde a 13 perguntas rápidas. Leva 2 minutos. A nossa equipa fala contigo no WhatsApp.
-      </p>
-      <button type="button" onClick={onStart} className="mt-10 w-full max-w-sm rounded-full bg-primary px-6 py-4 text-base font-semibold text-primary-foreground transition hover:bg-gold-soft">
-        Começar aplicação
-      </button>
-      <p className="mt-4 text-xs text-muted-foreground">As vagas de acompanhamento são limitadas por mês.</p>
-      <SocialProof />
-    </div>
+  const cta = (
+    <button
+      type="button"
+      onClick={onStart}
+      className="inline-flex w-full items-center justify-center gap-2 rounded-[6px] bg-primary px-6 py-4 text-[15px] font-semibold text-primary-foreground shadow-[0_12px_30px_-12px] shadow-primary/60 transition hover:bg-gold-soft sm:w-fit"
+    >
+      Começar a minha aplicação <ArrowRight className="h-4 w-4" />
+    </button>
   );
-}
-
-function SocialProof() {
   return (
-    <div className="mt-10 grid w-full max-w-md gap-3">
-      <p className="text-xs uppercase tracking-widest text-muted-foreground">Resultados de alunos MM Club</p>
-      <div className="grid grid-cols-2 gap-3">
-        <img src={depoVendas.url} alt="Resultado de vendas de um aluno MM Club" loading="lazy" className="aspect-[4/5] w-full rounded-[14px] object-cover ring-1 ring-border" />
-        <img src={depoShopify.url} alt="Painel Shopify de um aluno MM Club" loading="lazy" className="aspect-[4/5] w-full rounded-[14px] object-cover ring-1 ring-border" />
-      </div>
+    <div className="flex flex-1 flex-col">
+      <p className="border-l-2 border-primary pl-3 font-display text-2xl">Olá,</p>
+      <h1 className="mt-6 font-display text-[32px] leading-[1.08] tracking-tight sm:text-[44px]">
+        O MM Club não é para toda a gente. <Accent>Vê se é para ti.</Accent>
+      </h1>
+      <p className="mt-4 max-w-lg text-base leading-relaxed text-muted-foreground">
+        Responde a 13 perguntas rápidas (cerca de 2 minutos). Analisamos cada aplicação e, se fizer sentido, a nossa
+        equipa fala contigo no WhatsApp para te indicar o programa certo.
+      </p>
+      <div className="mt-7">{cta}</div>
+      <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+        <Check className="h-3.5 w-3.5 text-primary" /> Candidatar-te é grátis e não te compromete a nada.
+      </p>
+
+      {/* Depoimentos */}
+      <section className="mt-12">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-primary">Depoimentos</p>
+        <h2 className="mt-2 font-display text-2xl leading-tight sm:text-3xl">
+          Ouve quem <Accent>já está dentro.</Accent>
+        </h2>
+        <div className="mt-5">
+          <VideoTestimonialsGrid />
+        </div>
+        <p className="mt-3 text-xs text-muted-foreground">Os resultados dependem do trabalho de cada um.</p>
+      </section>
+
+      {/* Para quem é */}
+      <section className="mt-12 grid gap-4 sm:grid-cols-2">
+        <div className="rounded-2xl border border-primary/30 bg-primary/[0.06] p-5">
+          <p className="font-display text-lg">É para ti se…</p>
+          <ul className="mt-3 space-y-2.5 text-sm leading-snug text-foreground/90">
+            {[
+              "Queres construir um negócio online a sério, com a tua marca.",
+              "Consegues dedicar pelo menos 1 hora por dia a aplicar o que aprendes.",
+              "Estás disposto a investir no teu negócio: formação e anúncios.",
+              "Queres acompanhamento e uma comunidade, não fazer tudo sozinho.",
+            ].map((t) => (
+              <li key={t} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{t}</li>
+            ))}
+          </ul>
+        </div>
+        <div className="rounded-2xl border border-border bg-background/40 p-5">
+          <p className="font-display text-lg">Não é para ti se…</p>
+          <ul className="mt-3 space-y-2.5 text-sm leading-snug text-muted-foreground">
+            {[
+              "Procuras dinheiro rápido sem trabalho.",
+              "Não tens tempo nem vontade de pôr em prática.",
+              "Não podes investir nada no teu negócio neste momento.",
+              "Tens menos de 18 anos.",
+            ].map((t) => (
+              <li key={t} className="flex gap-2"><X className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/70" />{t}</li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* Como funciona */}
+      <section className="mt-12">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-primary">Como funciona</p>
+        <ol className="mt-4 grid gap-3 sm:grid-cols-3">
+          {[
+            ["Respondes", "13 perguntas sobre o teu momento e os teus objetivos."],
+            ["Analisamos", "A equipa lê a tua aplicação e vê qual programa faz sentido."],
+            ["Falamos contigo", "No WhatsApp, para tirar dúvidas e explicar as condições."],
+          ].map(([t, d], i) => (
+            <li key={t} className="rounded-2xl border border-border bg-background/40 p-4">
+              <span className="font-display text-2xl text-primary">0{i + 1}</span>
+              <p className="mt-2 font-semibold">{t}</p>
+              <p className="mt-1 text-sm leading-snug text-muted-foreground">{d}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <div className="mt-10">{cta}</div>
+      <p className="mt-6 text-xs text-muted-foreground">
+        Ao continuar aceitas os nossos{" "}
+        <a href="/termos" className="underline underline-offset-2 hover:text-foreground">Termos do Contrato</a> e a{" "}
+        <a href="/privacidade" className="underline underline-offset-2 hover:text-foreground">Política de Privacidade</a>.
+      </p>
     </div>
   );
 }
@@ -243,14 +336,14 @@ function SocialProof() {
 function Choice({ title, options, value, onPick, disabled }: { title: string; options: readonly string[]; value?: string; onPick: (v: string) => void; disabled?: boolean }) {
   return (
     <div>
-      <h2 className="font-display text-2xl leading-snug md:text-3xl">{title}</h2>
-      <div className="mt-8 space-y-3">
+      <h2 className="border-l-2 border-primary pl-4 font-display text-2xl leading-snug md:text-3xl">{title}</h2>
+      <div className="mt-8 space-y-2.5">
         {options.map((o) => {
           const sel = value === o;
           return (
             <button key={o} type="button" disabled={disabled} onClick={() => onPick(o)}
-              className={cn("flex min-h-14 w-full items-center justify-between gap-3 rounded-[14px] bg-surface-1 px-5 py-4 text-left text-sm transition md:text-base",
-                sel ? "ring-2 ring-primary" : "ring-1 ring-border hover:ring-primary")}>
+              className={cn("flex min-h-14 w-full items-center justify-between gap-3 rounded-[6px] border px-5 py-4 text-left text-sm transition md:text-base",
+                sel ? "border-primary bg-primary/15" : "border-white/30 bg-white/[0.03] hover:border-primary hover:bg-white/[0.06]")}>
               <span>{o}</span>
               {sel && <Check className="h-4 w-4 shrink-0 text-primary" />}
             </button>
@@ -266,18 +359,25 @@ function TextQ({ q, initial, onSubmit, busy, country, setCountry }: {
   busy: boolean; country: string; setCountry: (c: string) => void;
 }) {
   const [v, setV] = useState(initial);
-  const field = "w-full rounded-[14px] bg-surface-1 px-5 py-4 text-base text-foreground ring-1 ring-border outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-primary";
+  const field = "w-full rounded-[6px] border border-white/40 bg-white/[0.03] px-4 py-3.5 text-base text-foreground outline-none placeholder:text-muted-foreground/70 focus:border-primary focus:ring-1 focus:ring-primary";
   return (
     <form onSubmit={(e) => { e.preventDefault(); onSubmit(v); }}>
-      <h2 className="font-display text-2xl leading-snug md:text-3xl">{q.title}</h2>
+      <h2 className="border-l-2 border-primary pl-4 font-display text-2xl leading-snug md:text-3xl">{q.title}</h2>
       <div className="mt-8">
         {q.kind === "long" ? (
           <textarea autoFocus rows={5} maxLength={2000} value={v} onChange={(e) => setV(e.target.value)} placeholder={q.placeholder} className={field} />
         ) : q.kind === "phone" ? (
           <div className="flex gap-2">
-            <select aria-label="País" value={country} onChange={(e) => setCountry(e.target.value)} className="rounded-[14px] bg-surface-1 px-3 text-base ring-1 ring-border outline-none focus:ring-2 focus:ring-primary">
-              {PAISES_TEL.map((p) => <option key={p.code} value={p.code}>{p.flag} +{p.dial}</option>)}
-            </select>
+            <label className="relative flex shrink-0 items-center gap-1.5 rounded-[6px] border border-white/40 bg-white/[0.03] px-3 text-base text-foreground focus-within:border-primary">
+              <span aria-hidden>{PAISES_TEL_TODOS.find((p) => p.code === country)?.flag}</span>
+              <span aria-hidden className="tabular-nums">+{PAISES_TEL_TODOS.find((p) => p.code === country)?.dial}</span>
+              <ChevronDown aria-hidden className="h-3.5 w-3.5 text-muted-foreground" />
+              <select aria-label="País do teu WhatsApp" value={country} onChange={(e) => setCountry(e.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0 [&>option]:text-black">
+                {PAISES_TEL_TODOS.map((p) => (
+                  <option key={p.code} value={p.code}>{p.flag} {p.name} (+{p.dial})</option>
+                ))}
+              </select>
+            </label>
             <input autoFocus inputMode="tel" autoComplete="tel-national" value={v} onChange={(e) => setV(e.target.value)} placeholder="912 345 678" className={field} />
           </div>
         ) : q.kind === "insta" ? (
@@ -289,26 +389,38 @@ function TextQ({ q, initial, onSubmit, busy, country, setCountry }: {
           <input autoFocus type={q.kind === "email" ? "email" : "text"} autoComplete={q.kind === "email" ? "email" : "name"} maxLength={120} value={v} onChange={(e) => setV(e.target.value)} className={field} />
         )}
       </div>
-      <button type="submit" disabled={busy} className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-4 text-base font-semibold text-primary-foreground transition hover:bg-gold-soft disabled:opacity-60">
-        {busy && <Loader2 className="h-4 w-4 animate-spin" />} Continuar
+      <button type="submit" disabled={busy || !v.trim()} className="mt-8 inline-flex items-center justify-center gap-2 rounded-[6px] bg-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground transition hover:bg-gold-soft disabled:opacity-40">
+        {busy && <Loader2 className="h-4 w-4 animate-spin" />} Confirmar <ArrowRight className="h-4 w-4" />
       </button>
     </form>
   );
 }
 
-function Final({ title, text, video, cta }: { title: string; text?: string; video?: boolean; cta: string }) {
+function Final({ title, text, cta }: { title: string; text?: string; cta: string }) {
   return (
     <div className="flex flex-1 flex-col justify-center text-center">
-      <MMIcon size={48} className="mx-auto" />
+      <MMIcon size={48} gold className="mx-auto" />
       <h1 className="mt-6 font-display text-3xl leading-tight md:text-4xl">{title}</h1>
       {text && <p className="mt-4 text-base leading-relaxed text-muted-foreground">{text}</p>}
-      {video && (
-        <div className="mt-8 aspect-video overflow-hidden rounded-[14px] ring-1 ring-border">
-          <iframe className="h-full w-full" src={`https://www.youtube.com/embed/${APLICACAO_LINKS.youtubeVideoId}`} title="MM Club" allow="accelerometer; encrypted-media; picture-in-picture" allowFullScreen />
-        </div>
-      )}
       <a href={APLICACAO_LINKS.instagram} target="_blank" rel="noreferrer" className="mx-auto mt-8 inline-flex min-h-12 items-center rounded-full px-6 text-sm font-medium ring-1 ring-border transition hover:ring-primary">
         {cta}
+      </a>
+    </div>
+  );
+}
+
+function FinalC({ href }: { href: string }) {
+  return (
+    <div className="flex flex-1 flex-col justify-center text-center">
+      <MMIcon size={48} gold className="mx-auto" />
+      <h1 className="mt-6 font-display text-3xl leading-tight md:text-4xl">
+        O teu próximo passo é o <Accent>workshop gratuito.</Accent>
+      </h1>
+      <p className="mt-4 text-base leading-relaxed text-muted-foreground">
+        Recebemos as tuas respostas. Para começares, reserva a tua vaga no workshop online do Victor Muabi. Estamos a levar-te para lá.
+      </p>
+      <a href={href} className="mx-auto mt-8 inline-flex min-h-12 items-center gap-2 rounded-[6px] bg-primary px-6 text-sm font-semibold text-primary-foreground transition hover:bg-gold-soft">
+        Ir para o workshop <ArrowRight className="h-4 w-4" />
       </a>
     </div>
   );
@@ -319,13 +431,13 @@ function FinalA({ nome, whatsapp, socio }: { nome?: string; whatsapp?: string; s
     <div className="flex flex-1 flex-col justify-center text-center">
       <Check className="mx-auto h-10 w-10 text-primary" />
       <h1 className="mt-6 font-display text-3xl leading-tight md:text-4xl">
-        Tens perfil para o <span className="text-primary">MM Club</span>.
+        Tens perfil para o <Accent>MM Club.</Accent>
       </h1>
       <p className="mt-4 text-base leading-relaxed text-muted-foreground">
         Recebemos a tua aplicação{nome ? `, ${nome.split(" ")[0]}` : ""}. A nossa equipa entra em contacto contigo no WhatsApp nas próximas horas para agendar a tua conversa.
       </p>
       {whatsapp && (
-        <div className="mt-6 rounded-[14px] bg-surface-1 p-5 text-left text-sm ring-1 ring-border">
+        <div className="mt-6 rounded-[6px] border border-white/30 bg-white/[0.03] p-5 text-left text-sm">
           <p><span className="text-muted-foreground">WhatsApp:</span> {whatsapp}</p>
         </div>
       )}

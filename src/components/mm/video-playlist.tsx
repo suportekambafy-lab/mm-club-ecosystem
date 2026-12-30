@@ -44,6 +44,29 @@ export function VideoPlaylist({
   if (!urls.length) return null;
 
   const single = urls.length === 1;
+
+  // Um só vídeo: leitor nativo com tamanho próprio (as caixas absolutas ficavam com 0 de altura
+  // quando o sítio onde o leitor é usado não lhe dava altura).
+  if (single) {
+    return (
+      <video
+        key={urls[0]}
+        src={urls[0]}
+        poster={poster}
+        controls
+        autoPlay={autoPlay}
+        loop={loop}
+        muted
+        playsInline={playsInline}
+        preload="metadata"
+        className={"block bg-black object-contain " + (className ?? "")}
+      />
+    );
+  }
+
+  // Vários segmentos: os vídeos são absolutos, por isso a caixa precisa de altura.
+  // Sem altura ou proporção dada, usa 9:16.
+  const hasBox = /(^|\s)(h-|aspect-|min-h-)/.test(className ?? "");
   const CROSSFADE_MS = 450;
 
   const activeVideo = () => (front === "a" ? aRef.current : bRef.current);
@@ -106,7 +129,7 @@ export function VideoPlaylist({
   }
 
   return (
-    <div className={"group relative overflow-hidden bg-black " + (className ?? "")}>
+    <div className={"group relative overflow-hidden bg-black " + (hasBox ? "" : "aspect-[9/16] ") + (className ?? "")}>
       <video
         ref={aRef}
         src={front === "a" ? urls[idx] : undefined}
