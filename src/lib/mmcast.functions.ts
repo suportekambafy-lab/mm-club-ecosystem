@@ -205,25 +205,51 @@ async function fanOutMmcastNotifications(episodeId: string): Promise<number> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const now = new Date().toISOString();
 
-  const { data: grants, error } = await supabaseAdmin
-    .from("entitlement_grants")
-    .select("user_id")
-    .eq("feature_key", "academy.access")
-    .is("revoked_at", null)
-    .or(`expires_at.is.null,expires_at.gt.${now}`);
-  if (error) throw new Error(error.message);
+  // O Supabase devolve no máximo 1000 linhas por pedido: ler sempre em páginas.
+  const PAGE = 1000;
+  const granted = new Set<string>();
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabaseAdmin
+      .from("entitlement_grants")
+      .select("id, user_id")
+      .eq("feature_key", "academy.access")
+      .is("revoked_at", null)
+      .or(`expires_at.is.null,expires_at.gt.${now}`)
+      .order("id")
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error(error.message);
+    for (const g of data ?? []) granted.add(g.user_id as string);
+    if ((data ?? []).length < PAGE) break;
+  }
 
-  const userIds = Array.from(
-    new Set((grants ?? []).map((g) => g.user_id as string)),
-  );
+  // Há acessos de contas já apagadas. Uma só fazia falhar o aviso de todos.
+  const accounts = new Set<string>();
+  for (let page = 1; ; page++) {
+    const { data, error } = await supabaseAdmin.auth.admin.listUsers({
+      page,
+      perPage: PAGE,
+    });
+    if (error) throw new Error(error.message);
+    for (const u of data.users) accounts.add(u.id);
+    if (data.users.length === 0) break;
+  }
+
+  const userIds = [...granted].filter((id) => accounts.has(id));
   if (userIds.length === 0) return 0;
 
-  const { data: existing } = await supabaseAdmin
-    .from("notifications")
-    .select("user_id")
-    .eq("kind", "mmcast")
-    .eq("mmcast_episode_id", episodeId);
-  const already = new Set((existing ?? []).map((r) => r.user_id as string));
+  const already = new Set<string>();
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabaseAdmin
+      .from("notifications")
+      .select("id, user_id")
+      .eq("kind", "mmcast")
+      .eq("mmcast_episode_id", episodeId)
+      .order("id")
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error(error.message);
+    for (const r of data ?? []) already.add(r.user_id as string);
+    if ((data ?? []).length < PAGE) break;
+  }
 
   const pending = userIds.filter((id) => !already.has(id));
   for (let i = 0; i < pending.length; i += 500) {
