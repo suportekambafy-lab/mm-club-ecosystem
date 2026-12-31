@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Pencil, Plus, Trash2, FileDown } from "lucide-react";
+import { Check, Mail, Pencil, Plus, Trash2, FileDown } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -51,11 +51,13 @@ import {
   type FinanceMonth,
 } from "./ui";
 import {
+  EmailDialog,
   PayoutBox,
   PayoutDialog,
   ReceiptDialog,
   ReceiptInput,
   ReceiptLink,
+  sendEmailTo,
   sendReceipt,
 } from "./payout";
 import { useFinanceAction } from "./use-finance-action";
@@ -123,6 +125,9 @@ export function TeamTab({
   const [receipt, setReceipt] = useState<File | null>(null);
   const [receiptFor, setReceiptFor] = useState<Row | null>(null);
   const [payoutFor, setPayoutFor] = useState<Row | null>(null);
+  const [emailTo, setEmailTo] = useState<Row[] | null>(null);
+  // Pagos antes de haver email, ou em que ele falhou.
+  const withoutEmail = d.rows.filter((r) => r.paidAt && r.id !== EDA_ID && !d.emails[r.id]);
   const month = monthLabel(d.monthKey);
   const paid = d.rows.filter((r) => r.paidAt).length;
   const leftCents = d.rows.reduce((t, r) => t + (r.paidAt ? 0 : r.totalCents), 0);
@@ -161,9 +166,14 @@ export function TeamTab({
       undo ? "Pagamento anulado." : `${confirm.name} ficou como pago.`,
     );
     // Se só o comprovativo falhar, o pagamento fica marcado e junta-se depois, na linha da pessoa.
-    if (done && !undo && receipt)
-      await run(() => sendReceipt(receipt, data), "Comprovativo guardado.");
+    const stored =
+      done && !undo && receipt
+        ? await run(() => sendReceipt(receipt, data), "Comprovativo guardado.")
+        : done;
     closeConfirm();
+    // O email só segue depois do comprovativo. Se este falhar, segue quando for junto na linha da pessoa.
+    if (stored && !undo && confirm.id !== EDA_ID)
+      await run(() => sendEmailTo(confirm, d.monthKey), `Email enviado a ${confirm.name}.`);
   }
   function closeConfirm() {
     setConfirm(null);
@@ -186,11 +196,18 @@ export function TeamTab({
               {withScale && " Escala = prémio do gestor sobre o caixa do time."}
             </p>
           </div>
-          {d.teamReady && (
-            <Button className="shrink-0" onClick={() => setBonusFor("")}>
-              <Plus /> Adicionar bónus
-            </Button>
-          )}
+          <div className="flex shrink-0 flex-wrap gap-2">
+            {withoutEmail.length > 0 && (
+              <Button variant="outline" disabled={busy} onClick={() => setEmailTo(withoutEmail)}>
+                <Mail /> Enviar email aos já pagos ({withoutEmail.length})
+              </Button>
+            )}
+            {d.teamReady && (
+              <Button onClick={() => setBonusFor("")}>
+                <Plus /> Adicionar bónus
+              </Button>
+            )}
+          </div>
         </div>
         <div className="relative overflow-x-auto">
           <table className="w-full min-w-[860px] text-sm">
@@ -377,6 +394,22 @@ export function TeamTab({
                         </button>
                       </div>
                     )}
+                    {r.paidAt && r.id !== EDA_ID && (
+                      <div className="mt-1.5 flex justify-end">
+                        <button
+                          type="button"
+                          className={PILL}
+                          disabled={busy}
+                          title={d.emails[r.id] ? "Enviar outra vez" : undefined}
+                          onClick={() => setEmailTo([r])}
+                        >
+                          <Mail className="h-3 w-3" />
+                          {d.emails[r.id]
+                            ? `Email enviado a ${dayOf(d.emails[r.id].sentAt)}${d.emails[r.id].current ? "" : ", sem este comprovativo"}`
+                            : "Enviar email"}
+                        </button>
+                      </div>
+                    )}
                     {d.payoutsReady && !r.paidAt && r.id !== EDA_ID && (
                       <p className="mt-1 text-xs text-muted-foreground">
                         {d.payouts[r.id]
@@ -538,6 +571,7 @@ export function TeamTab({
           onClose={() => setPayoutFor(null)}
         />
       )}
+      {emailTo && <EmailDialog d={d} people={emailTo} onClose={() => setEmailTo(null)} />}
       {receiptFor && (
         <ReceiptDialog
           person={receiptFor}
@@ -564,7 +598,7 @@ export function TeamTab({
           }
           description={
             confirm.paidAt
-              ? "Volta a ficar por pagar, com as contas e a cotação de hoje."
+              ? `Volta a ficar por pagar, com as contas e a cotação de hoje.${d.emails[confirm.id] ? ` O email que ${confirm.name} já recebeu não se apaga.` : ""}`
               : `${cash(confirm.totalCents)} de ${month.toLocaleLowerCase("pt")}. Fica gravado com a cotação de hoje. Isto só regista: não faz nenhuma transferência.`
           }
         >
@@ -581,6 +615,16 @@ export function TeamTab({
                 )
               )}
               <ReceiptInput file={receipt} onChange={setReceipt} />
+              {confirm.id !== EDA_ID && (
+                <p className="flex gap-2 text-[13px] leading-5 text-muted-foreground">
+                  <Mail className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>
+                    {confirm.name} recebe logo um email com o total,{" "}
+                    {receipt ? "o comprovativo" : "o comprovativo (se o escolheres aqui)"} e o PDF
+                    das vendas.
+                  </span>
+                </p>
+              )}
             </>
           )}
         </FormDialog>

@@ -54,7 +54,9 @@ export const financeMonth = createServerFn({ method: "GET" })
   .handler(async ({ context, data }) => {
     await partnerDb(context as Ctx);
     const { buildMonth } = await import("./finance.server");
-    return buildMonth(data.monthKey);
+    const { paymentEmailsOf } = await import("./payment-email.server");
+    const month = await buildMonth(data.monthKey);
+    return { ...month, emails: await paymentEmailsOf(month) };
   });
 
 /** A venda por trás de cada comissão (produto, tipo, método e pagamentos), para o PDF individual. */

@@ -12,7 +12,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { financeMonth, financeSaleDetails, financeYear } from "@/lib/commercial/finance.functions";
-import { daysBetween, lastDayOfMonth, shiftMonth } from "@/lib/commercial/finance-rules";
+import {
+  daysBetween,
+  lastDayOfMonth,
+  monthCosts,
+  shiftMonth,
+} from "@/lib/commercial/finance-rules";
 import { cn } from "@/lib/utils";
 import {
   CARD,
@@ -30,7 +35,7 @@ import {
   type FinanceMonth,
 } from "./ui";
 import { TeamTab, rateText } from "./team-tab";
-import { CostsTab, monthCosts } from "./costs-tab";
+import { CostsTab } from "./costs-tab";
 import { YearTab } from "./year-tab";
 
 type Tab = "resumo" | "comissoes" | "custos" | "anual";
@@ -73,7 +78,7 @@ export function FinancePage({ isFounder }: { isFounder: boolean }) {
       if (!fresh) return;
       const entries = fresh.rows.find((r) => r.id === personId)?.entries ?? [];
       const [{ downloadFinancePdf }, sales] = await Promise.all([
-        import("./finance-pdf"),
+        import("@/lib/commercial/finance-pdf"),
         entries.length ? financeSaleDetails({ data: { keys: entries.map((e) => e.key) } }) : {},
       ]);
       await downloadFinancePdf(fresh, personId, sales);

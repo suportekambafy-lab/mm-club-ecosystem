@@ -2,13 +2,18 @@
  * PDF dos pagamentos do mês (pedido do Victor, 22/12/2026).
  * Sem `personId`: resumo, equipa, comissões venda a venda e custos fixos.
  * Com `personId`: só o que é dessa pessoa, para lhe poder ser enviado (nada da empresa nem dos colegas),
- * com cada venda em detalhe (`sales`, por chave da comissão): valor, tipo, método e pagamentos.
+ * com a conta explicada (percentagem e porquê) e cada venda em detalhe (`sales`, por chave da comissão).
+ * Corre no navegador (botão PDF) e no servidor (anexo do email de pagamento).
  */
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
-import { lastDayOfMonth } from "@/lib/commercial/finance-rules";
-import { kindLabel, saleStatusLabel, type SaleDetail } from "@/lib/commercial/sale-detail-rules";
-import { monthCosts } from "./costs-tab";
-import { addTo, cash, cashByCurrency, dayLabel, dayOf, monthLabel, type FinanceMonth } from "./ui";
+import { addTo, cash, cashByCurrency, dayLabel, dayOf, monthLabel } from "./finance-format";
+import type { financeMonth } from "./finance.functions";
+import { MM_ICON_PNG } from "./finance-pdf-logo";
+import { lastDayOfMonth, monthCosts } from "./finance-rules";
+import { kindLabel, saleStatusLabel, type SaleDetail } from "./sale-detail-rules";
+
+type FinanceMonth = Awaited<ReturnType<typeof financeMonth>>;
+type Entry = FinanceMonth["rows"][number]["entries"][number];
 
 const W = 595.28,
   H = 841.89,
@@ -24,6 +29,14 @@ type Cell = { text: string; sub?: string };
 const cell = (text: string, sub?: string): Cell => ({ text, sub });
 const percent = (bp: number) =>
   `${(bp / 100).toLocaleString("pt-PT", { maximumFractionDigits: 2 })}%`;
+
+const fullDay = (iso: string) =>
+  new Date(iso).toLocaleDateString("pt-PT", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "Europe/Lisbon",
+  });
 
 type Sales = Record<string, SaleDetail>;
 /** Do mês, só o que o PDF usa: o Financeiro de cada pessoa não traz o resto. */
@@ -137,12 +150,33 @@ export async function financePdf(
     y -= 10;
   };
 
+  /** Texto corrido, partido em linhas à largura da página. */
+  const paragraph = (t: string, o: { bullet?: boolean } = {}) => {
+    const size = 9.5,
+      x = M + (o.bullet ? 12 : 0);
+    const lines: string[] = [];
+    for (const word of clean(t).split(" ")) {
+      const joined = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
+      if (lines.length && regular.widthOfTextAtSize(joined, size) <= W - M - x)
+        lines[lines.length - 1] = joined;
+      else lines.push(word);
+    }
+    need(lines.length * 14);
+    lines.forEach((l, i) => {
+      y -= 14;
+      if (o.bullet && !i) page.drawCircle({ x: M + 4, y: y + 3.2, size: 1.8, color: GOLD });
+      text(l, x, y, { size });
+    });
+  };
+
   /* ---------- topo ---------- */
   page.drawRectangle({ x: 0, y: H - 86, width: W, height: 86, color: NAVY });
   page.drawRectangle({ x: 0, y: H - 89, width: W, height: 3, color: GOLD });
   const white = rgb(1, 1, 1);
-  text("MM Club · Comercial", M, H - 34, { size: 9, color: GOLD, font: bold });
-  text(fit(title, bold, 18, 350), M, H - 58, {
+  page.drawImage(await doc.embedPng(MM_ICON_PNG), { x: M, y: H - 70, width: 52, height: 52 });
+  const T = M + 66;
+  text("MM Club · Comercial", T, H - 32, { size: 9, color: GOLD, font: bold });
+  text(fit(title, bold, 18, 290), T, H - 54, {
     size: 18,
     font: bold,
     color: white,
@@ -152,13 +186,13 @@ export async function financePdf(
     timeStyle: "short",
     timeZone: "Europe/Lisbon",
   });
-  text(`Emitido a ${made}`, M, H - 34, { size: 8, color: white, right: W - M });
-  text(`Dia de pagamento: ${dayLabel(lastDayOfMonth(d.monthKey))}`, M, H - 58, {
+  text(`Emitido a ${made}`, M, H - 32, { size: 8, color: white, right: W - M });
+  text(`Dia de pagamento: ${dayLabel(lastDayOfMonth(d.monthKey))}`, M, H - 54, {
     size: 9,
     color: white,
     right: W - M,
   });
-  if (person) text(`${month} · ${person.role}`, M, H - 74, { size: 9, color: white });
+  if (person) text(`${month} · ${person.role}`, T, H - 70, { size: 9, color: white });
   y = H - 100;
 
   /* ---------- totais ---------- */
@@ -170,25 +204,157 @@ export async function financePdf(
     for (const [c, v] of Object.entries(r.commissions)) addTo(commissions, c, v);
   }
   const count = (n: number) => (n ? `${n} ${n === 1 ? "pagamento" : "pagamentos"}` : undefined);
-  if (person) {
-    heading("Resumo");
+  const personSummary = (p: FinanceMonth["rows"][number]) => {
+    /* O valor em destaque. */
+    y -= 14;
+    page.drawRectangle({ x: M, y: y - 64, width: W - 2 * M, height: 64, color: SOFT });
+    page.drawRectangle({ x: M, y: y - 64, width: 3, height: 64, color: GOLD });
+    text(p.paidAt ? "Total pago" : "Total a pagar", M + 16, y - 20, { size: 9, color: GREY });
+    text(cash(p.totalCents), M + 16, y - 48, { size: 25, font: bold });
+    text(p.paidAt ? `Pago a ${fullDay(p.paidAt)}` : "Por pagar", 0, y - 20, {
+      size: 9,
+      font: bold,
+      right: W - M - 16,
+    });
+    text(`Referente a ${month.toLocaleLowerCase("pt")}`, 0, y - 48, {
+      size: 9,
+      color: GREY,
+      right: W - M - 16,
+    });
+    y -= 72;
+    paragraph(
+      `Olá, ${p.name.split(" ")[0]}. Este documento explica o teu pagamento de ${month.toLocaleLowerCase("pt")}: de onde vem cada valor${p.entries.length ? ", que percentagem se aplicou e que vendas contaram" : ""}.`,
+    );
+    y -= 10;
+
+    /* De que partes é feito o total, sempre em euros. */
+    const inReais = (cents: number) =>
+      `${cash(cents, "BRL")} a 1 € = R$ ${p.rate.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
+    heading("Como chegámos a este valor", 110);
     table(
       [
-        { title: "Descrição", width: 375 },
-        { title: "Valor", width: 140.28, right: true },
+        { title: "Parcela", width: 130 },
+        { title: "De onde vem", width: 275 },
+        { title: "Valor", width: 110.28, right: true },
       ],
       [
-        [cell("Fixo"), cell(cashByCurrency(fixed))],
-        [cell("Comissões", count(person.commissionCount)), cell(cashByCurrency(commissions))],
-        ...(person.scaleCents ? [[cell("Escala do gestor"), cell(cash(person.scaleCents))]] : []),
-        ...(person.bonusCents ? [[cell("Bónus e ajustes"), cell(cash(person.bonusCents))]] : []),
-        ...(person.changedCents
-          ? [[cell("Mudança nas contas depois do pagamento"), cell(cash(person.changedCents))]]
+        ...(p.fixed
+          ? [
+              [
+                cell("Fixo"),
+                cell(
+                  "Valor fixo do mês",
+                  p.fixed.currency === "BRL" ? inReais(p.fixed.cents) : undefined,
+                ),
+                cell(cash(p.fixedEurCents)),
+              ],
+            ]
           : []),
-        [cell("Estado"), cell(person.paidAt ? `Pago a ${dayOf(person.paidAt)}` : "Por pagar")],
+        ...(p.commissionCount
+          ? [
+              [
+                cell("Comissões"),
+                cell(
+                  `A tua percentagem sobre ${count(p.commissionCount)} de clientes`,
+                  p.commissions.BRL ? inReais(p.commissions.BRL) : undefined,
+                ),
+                cell(cash(p.commissionsEurCents)),
+              ],
+            ]
+          : []),
+        ...(p.scaleCents
+          ? [
+              [
+                cell("Escala"),
+                cell("Prémio do gestor sobre o caixa da equipa"),
+                cell(cash(p.scaleCents)),
+              ],
+            ]
+          : []),
+        ...(p.bonusCents
+          ? [
+              [
+                cell("Bónus e ajustes"),
+                cell("O motivo de cada um está no fim deste documento"),
+                cell(cash(p.bonusCents)),
+              ],
+            ]
+          : []),
       ],
-      [cell("Total a pagar"), cell(cash(person.totalCents))],
+      [cell(p.paidAt ? "Total pago" : "Total a pagar"), cell(""), cell(cash(p.totalCents))],
     );
+    if (p.changedCents)
+      paragraph(
+        `Nota: depois de este pagamento ficar marcado, as contas do mês mudaram ${p.changedCents > 0 ? "+" : ""}${cash(p.changedCents)}. As tabelas abaixo mostram as vendas como estão hoje, por isso podem não somar exatamente o valor pago.`,
+      );
+    if (!p.entries.length) return;
+
+    /* A percentagem e o porquê. */
+    const isWeekend = (e: Entry) => e.detail.includes("fim de semana");
+    const byRate = new Map<string, Entry[]>();
+    for (const e of p.entries) {
+      const k = [e.role, e.percentBp, isWeekend(e), e.currency].join("|");
+      byRate.set(k, [...(byRate.get(k) ?? []), e]);
+    }
+    const why = {
+      closer: "Vendas em que foste closer",
+      sdr: "Vendas em que foste SDR",
+      total: "Tudo o que os clientes pagaram no Comercial",
+    };
+    const sumOf = (list: Entry[], pick: (e: Entry) => number) =>
+      list.reduce((t, e) => t + pick(e), 0);
+    heading("A tua percentagem", 110);
+    table(
+      [
+        { title: "Porquê", width: 225 },
+        { title: "Os clientes pagaram", width: 105, right: true },
+        { title: "Percentagem", width: 80, right: true },
+        { title: "Ganhaste", width: 105.28, right: true },
+      ],
+      [...byRate.values()]
+        .sort((a, b) => sumOf(b, (e) => e.cents) - sumOf(a, (e) => e.cents))
+        .map((list) => [
+          cell(
+            why[list[0].role],
+            `${count(list.length)}${isWeekend(list[0]) ? " · venda ao fim de semana" : ""}`,
+          ),
+          cell(cash(sumOf(list, (e) => e.baseCents))),
+          cell(list[0].percentBp === null ? "Valor fixo" : percent(list[0].percentBp)),
+          cell(
+            cash(
+              sumOf(list, (e) => e.cents),
+              list[0].currency,
+            ),
+          ),
+        ]),
+      [
+        cell("Total"),
+        cell(cash(sumOf(p.entries, (e) => e.baseCents))),
+        cell(""),
+        cell(cashByCurrency(p.entries.reduce((t, e) => addTo(t, e.currency, e.cents), {}))),
+      ],
+    );
+    y += 6;
+    if (p.entries.some((e) => e.percentBp !== null))
+      paragraph(
+        "A conta é sempre a mesma: valor que o cliente pagou × a tua percentagem = a tua comissão. Faz-se venda a venda, arredondada ao cêntimo.",
+        { bullet: true },
+      );
+    if (p.entries.some((e) => e.percentBp === null))
+      paragraph("Onde diz “Valor fixo”, ganhas uma quantia certa por venda.", { bullet: true });
+    if (p.entries.some(isWeekend))
+      paragraph("Nas vendas de fim de semana, a tua percentagem é mais alta.", {
+        bullet: true,
+      });
+    if (p.entries.some((e) => (sales[e.key]?.cycle ?? 1) > 1))
+      paragraph(
+        "Nas vendas a prestações, ganhas em cada prestação, no mês em que o cliente a paga. Conta a percentagem do dia em que a venda foi feita.",
+        { bullet: true },
+      );
+    y -= 14;
+  };
+  if (person) {
+    personSummary(person);
   } else {
     const sum = (pick: (r: FinanceMonth["rows"][number]) => number) =>
       d.rows.reduce((t, r) => t + pick(r), 0);
@@ -203,7 +369,10 @@ export async function financePdf(
         { title: "Valor", width: 140.28, right: true },
       ],
       [
-        [cell("Bruto do mês (vendas e parcelas de meses anteriores)"), cell(cash(d.inflow.grossCents))],
+        [
+          cell("Bruto do mês (vendas e parcelas de meses anteriores)"),
+          cell(cash(d.inflow.grossCents)),
+        ],
         [cell("Líquido do mês (sem parcelas)"), cell(cash(d.inflow.netCents))],
         [cell("Parcelas pagas (Recorrentes)"), cell(cash(d.inflow.recurringCents))],
         [
@@ -250,7 +419,7 @@ export async function financePdf(
       ],
     );
   }
-  if (fixed.BRL || commissions.BRL) {
+  if (!person && (fixed.BRL || commissions.BRL)) {
     need(14);
     text(
       `Valores em reais convertidos a 1 € = ${cash(Math.round(d.rate.rates.BRL * 100), "BRL")}; os já pagos usam a cotação do dia do pagamento.`,
@@ -262,7 +431,6 @@ export async function financePdf(
   }
 
   /* ---------- cada venda em detalhe (só no PDF de uma pessoa) ---------- */
-  type Entry = FinanceMonth["rows"][number]["entries"][number];
   const wrap = (parts: string[], size: number, max: number) => {
     const lines: string[] = [];
     for (const part of parts.map(clean)) {
@@ -311,9 +479,13 @@ export async function financePdf(
         ? `venda de ${monthLabel(e.sourceMonth).toLocaleLowerCase("pt")}`
         : "",
     ].filter(Boolean);
+    const inEuros =
+      e.currency === "EUR" || e.percentBp === null
+        ? ""
+        : `${cash(Math.round((e.baseCents * e.percentBp) / 10000))} = `;
     const sum = `${which}: ${cash(e.baseCents)}${
-      e.percentBp === null ? "" : ` × ${percent(e.percentBp)}`
-    } = ${cash(e.cents, e.currency)}${notes.length ? ` (${notes.join(", ")})` : ""}`;
+      e.percentBp === null ? ", valor fixo por venda" : ` × ${percent(e.percentBp)}`
+    } = ${inEuros}${cash(e.cents, e.currency)}${notes.length ? ` (${notes.join(", ")})` : ""}`;
     const h = 104 + Math.max(0, history.length - 1) * 11;
     need(h + 8);
     const top = y;
@@ -342,8 +514,8 @@ export async function financePdf(
     (history.length ? history : ["–"]).forEach((l, i) =>
       text(l, x + 75, top - 83 - i * 11, { size: 8.5 }),
     );
-    text("Comissão", x, top - h + 8, { size: 8.5, color: GREY });
-    text(fit(sum, regular, 8.5, inner - 75), x + 75, top - h + 8, { size: 8.5 });
+    text("A tua comissão", x, top - h + 8, { size: 8.5, color: GREY });
+    text(fit(sum, bold, 8.5, inner - 75), x + 75, top - h + 8, { size: 8.5, font: bold });
     y = top - h - 8;
   };
   if (person?.entries.length) {
@@ -469,20 +641,27 @@ export async function financePdf(
   return doc.save();
 }
 
-export async function downloadFinancePdf(d: PdfMonth, personId?: string, sales?: Sales) {
-  const bytes = await financePdf(d, personId, sales);
-  const who = (d.rows.find((r) => r.id === personId)?.name ?? "")
+/** "pagamento-luna-barboza-2026-12.pdf" */
+export function financePdfName(monthKey: string, person?: string): string {
+  if (person === undefined) return `pagamentos-${monthKey}.pdf`;
+  const who = person
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
+  return `pagamento-${who || "pessoa"}-${monthKey}.pdf`;
+}
+
+export async function downloadFinancePdf(d: PdfMonth, personId?: string, sales?: Sales) {
+  const bytes = await financePdf(d, personId, sales);
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/pdf" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = personId
-    ? `pagamento-${who || "pessoa"}-${d.monthKey}.pdf`
-    : `pagamentos-${d.monthKey}.pdf`;
+  a.download = financePdfName(
+    d.monthKey,
+    personId && (d.rows.find((r) => r.id === personId)?.name ?? ""),
+  );
   document.body.appendChild(a);
   a.click();
   a.remove();

@@ -38,7 +38,8 @@ export type EmailKind =
   | "support_contact"
   | "closer_application"
   | "ai_alert"
-  | "voice_replay";
+  | "voice_replay"
+  | "team_payment";
 
 type SendOpts = {
   to: string;

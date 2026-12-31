@@ -5,13 +5,11 @@ import { Button } from "@/components/ui/button";
 import { deleteCost, endCost, saveCost } from "@/lib/commercial/finance.functions";
 import {
   COST_CATEGORIES,
-  costActiveIn,
-  costMonthlyEur,
   daysBetween,
   lastDayOfMonth,
+  monthCosts,
   nextBilling,
   type FixedCost,
-  type Rates,
 } from "@/lib/commercial/finance-rules";
 import { parseEuros } from "@/lib/commercial/register-sale-rules";
 import { cn } from "@/lib/utils";
@@ -31,25 +29,6 @@ import {
   type FinanceMonth,
 } from "./ui";
 import { useFinanceAction } from "./use-finance-action";
-
-/** Sem cotação (BCE em baixo) um custo em dólares não se converte: fica de fora da soma e diz-se. */
-const inEur = (c: FixedCost, rates: Rates): number | null => {
-  try {
-    return costMonthlyEur(c, rates);
-  } catch {
-    return null;
-  }
-};
-export function monthCosts(d: Pick<FinanceMonth, "costs" | "monthKey" | "rate">) {
-  const active = d.costs
-    .filter((c) => costActiveIn(c, d.monthKey))
-    .map((c) => ({ ...c, eur: inEur(c, d.rate.rates) }));
-  return {
-    active,
-    total: active.reduce((t, c) => t + (c.eur ?? 0), 0),
-    missing: active.filter((c) => c.eur === null).length,
-  };
-}
 
 const ICON =
   "grid h-9 w-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground";

@@ -156,3 +156,22 @@ export const finishReceipt = createServerFn({ method: "POST" })
     await log(db, context.userId, "receipt", data.userId, row);
     return { ok: true };
   });
+
+/**
+ * Email à pessoa com o total pago, o comprovativo e o PDF das contas (Victor, 31/12/2026).
+ * O ecrã chama isto depois de marcar como pago (já com o comprovativo guardado), ou quando o sócio carrega em enviar.
+ */
+export const emailPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => receiptOf.extend({ again: z.boolean().optional() }).parse(d))
+  .handler(async ({ context, data }) => {
+    const db = await partnerDb(context as Ctx);
+    const { sendPaymentEmail } = await import("./payment-email.server");
+    const result = await sendPaymentEmail({ ...data, again: data.again ?? false });
+    if (result.sent)
+      await log(db, context.userId, "payment_email", data.userId, {
+        month_key: data.monthKey,
+        with_receipt: result.withReceipt,
+      });
+    return result;
+  });

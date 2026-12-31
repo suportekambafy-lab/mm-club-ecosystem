@@ -221,3 +221,22 @@ export function parseEcb(xml: string): { rates: Rates; date: string } | null {
     USD = rate("USD");
   return date && BRL > 0 && USD > 0 ? { rates: { BRL, USD }, date } : null;
 }
+
+/** Sem cotação (BCE em baixo) um custo em dólares não se converte: fica de fora da soma e diz-se. */
+const inEur = (c: FixedCost, rates: Rates): number | null => {
+  try {
+    return costMonthlyEur(c, rates);
+  } catch {
+    return null;
+  }
+};
+export function monthCosts(d: { costs: FixedCost[]; monthKey: string; rate: { rates: Rates } }) {
+  const active = d.costs
+    .filter((c) => costActiveIn(c, d.monthKey))
+    .map((c) => ({ ...c, eur: inEur(c, d.rate.rates) }));
+  return {
+    active,
+    total: active.reduce((t, c) => t + (c.eur ?? 0), 0),
+    missing: active.filter((c) => c.eur === null).length,
+  };
+}

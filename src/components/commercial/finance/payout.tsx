@@ -2,7 +2,9 @@ import { useState } from "react";
 import { Copy, ExternalLink, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { EDA_ID } from "@/lib/commercial/commission-terms";
 import {
+  emailPayment,
   finishReceipt,
   saveMyPayout,
   savePayoutFor,
@@ -18,7 +20,7 @@ import {
   type Payout,
   type PayoutMethod,
 } from "@/lib/commercial/payout-rules";
-import { FIELD, Field, FormDialog, dayLabel } from "./ui";
+import { FIELD, Field, FormDialog, cash, dayLabel, monthLabel, type FinanceMonth } from "./ui";
 import { useFinanceAction } from "./use-finance-action";
 
 /** Os dados para receber de uma pessoa, cada um com botão de copiar. */
@@ -195,6 +197,88 @@ export async function sendReceipt(file: File, of: { monthKey: string; userId: st
   await finishReceipt({ data: { ...of, path, name: file.name.slice(-200) } });
 }
 
+/** Envia o email do pagamento. Uma mensagem de erro que diz sempre que o pagamento não se perdeu. */
+export async function sendEmailTo(
+  person: { id: string; name: string },
+  monthKey: string,
+  again = false,
+) {
+  try {
+    await emailPayment({ data: { monthKey, userId: person.id, again } });
+  } catch (e) {
+    const why = e instanceof Error ? e.message : "";
+    throw new Error(
+      `O pagamento está marcado, mas o email a ${person.name} não foi enviado. ${why} Tenta outra vez em “Enviar email”.`,
+    );
+  }
+}
+
+/** Mostra a quem vai o email, de que mês, quanto e com quê, antes de o enviar. */
+export function EmailDialog({
+  d,
+  people,
+  onClose,
+}: {
+  d: FinanceMonth;
+  people: FinanceMonth["rows"];
+  onClose: () => void;
+}) {
+  const { busy, run } = useFinanceAction();
+  const month = monthLabel(d.monthKey).toLocaleLowerCase("pt");
+  const one = people.length === 1;
+  async function send() {
+    const done = await run(
+      async () => {
+        const failed: string[] = [];
+        for (const p of people)
+          try {
+            await sendEmailTo(p, d.monthKey, Boolean(d.emails[p.id]));
+          } catch (e) {
+            if (one) throw e;
+            failed.push(p.name);
+          }
+        if (failed.length)
+          throw new Error(
+            `Não foi enviado a: ${failed.join(", ")}.${failed.length < people.length ? " Os outros emails seguiram." : ""} Tenta outra vez.`,
+          );
+      },
+      one ? `Email enviado a ${people[0].name}.` : `${people.length} emails enviados.`,
+    );
+    if (done || !one) onClose();
+  }
+  return (
+    <FormDialog
+      title={one ? `Enviar email a ${people[0].name}?` : `Enviar email a ${people.length} pessoas?`}
+      description={`Pagamento de ${month}. Cada pessoa recebe só o que é seu: o total pago, o comprovativo e o PDF com as vendas e as percentagens.`}
+      submit={one ? "Enviar email" : `Enviar ${people.length} emails`}
+      working="A enviar…"
+      busy={busy}
+      onClose={onClose}
+      onSubmit={send}
+    >
+      <ul className="divide-y divide-border rounded-xl border border-border text-sm">
+        {people.map((p) => (
+          <li key={p.id} className="flex items-center justify-between gap-3 px-3.5 py-3">
+            <div className="min-w-0">
+              <p className="truncate font-medium">{p.name}</p>
+              <p className="text-xs text-muted-foreground">
+                {d.receipts[p.id] ? "Com comprovativo" : "Sem comprovativo: segue só o PDF"}
+              </p>
+              {p.changedCents !== 0 && (
+                <p className="text-xs text-destructive">
+                  As contas mudaram {p.changedCents > 0 ? "+" : ""}
+                  {cash(p.changedCents)} depois do pagamento. O PDF explica isso.
+                </p>
+              )}
+            </div>
+            <span className="shrink-0 font-semibold tabular-nums">{cash(p.totalCents)}</span>
+          </li>
+        ))}
+      </ul>
+    </FormDialog>
+  );
+}
+
 export function ReceiptInput({
   file,
   onChange,
@@ -244,13 +328,20 @@ export function ReceiptDialog({
     if (!file) return void toast.error("Escolhe o ficheiro.");
     if (
       await run(() => sendReceipt(file, { monthKey, userId: person.id }), "Comprovativo guardado.")
-    )
+    ) {
       onClose();
+      if (person.id !== EDA_ID)
+        await run(() => sendEmailTo(person, monthKey), `Email enviado a ${person.name}.`);
+    }
   }
   return (
     <FormDialog
       title={replacing ? "Trocar comprovativo" : "Adicionar comprovativo"}
-      description={`${person.name} vai poder abri-lo no seu Financeiro.`}
+      description={
+        person.id === EDA_ID
+          ? "Fica guardado neste pagamento."
+          : `${person.name} recebe-o por email, com o PDF das contas, e pode abri-lo no seu Financeiro.`
+      }
       busy={busy}
       onClose={onClose}
       onSubmit={save}

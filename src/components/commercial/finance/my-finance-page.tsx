@@ -46,7 +46,7 @@ export function MyFinancePage() {
     try {
       const fresh = (await q.refetch({ throwOnError: true })).data;
       if (!fresh?.row) return;
-      const { downloadFinancePdf } = await import("./finance-pdf");
+      const { downloadFinancePdf } = await import("@/lib/commercial/finance-pdf");
       await downloadFinancePdf(
         {
           monthKey: fresh.monthKey,

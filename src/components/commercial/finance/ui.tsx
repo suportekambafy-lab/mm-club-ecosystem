@@ -15,46 +15,16 @@ import { cn } from "@/lib/utils";
 export type FinanceMonth = Awaited<ReturnType<typeof financeMonth>>;
 export type FinanceYear = Awaited<ReturnType<typeof financeYear>>;
 
-/** Dinheiro como nas capturas: "2 755,89 €" e "R$ 7.350" (os reais certos vão sem cêntimos). */
-export function cash(cents: number, currency = "EUR", whole = false): string {
-  const digits = whole || (currency === "BRL" && cents % 100 === 0) ? 0 : 2;
-  const locale = currency === "BRL" ? "pt-BR" : "pt-PT";
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency,
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-    useGrouping: "always",
-  } as unknown as Intl.NumberFormatOptions).format(cents / 100);
-}
-/** Vários valores, um por moeda: "R$ 7.350 + 1 544,74 €". */
-export const cashByCurrency = (totals: Record<string, number>) =>
-  Object.entries(totals)
-    .filter(([, v]) => v !== 0)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([c, v]) => cash(v, c))
-    .join(" + ") || cash(0);
-export const addTo = (totals: Record<string, number>, currency: string, cents: number) => {
-  totals[currency] = (totals[currency] ?? 0) + cents;
-  return totals;
-};
-
-const at = (monthKey: string) => new Date(`${monthKey}-15T12:00:00Z`);
-export const monthOnly = (monthKey: string, style: "long" | "short" = "long") => {
-  const t = at(monthKey)
-    .toLocaleDateString("pt-PT", { month: style, timeZone: "UTC" })
-    .replace(".", "");
-  return t[0].toUpperCase() + t.slice(1);
-};
-export const monthLabel = (monthKey: string) => `${monthOnly(monthKey)} ${monthKey.slice(0, 4)}`;
-export const dayLabel = (day: string) => day.slice(0, 10).split("-").reverse().join("/");
-export const dayOf = (iso: string) =>
-  new Date(iso).toLocaleDateString("pt-PT", {
-    day: "2-digit",
-    month: "2-digit",
-    timeZone: "Europe/Lisbon",
-  });
-export const todayKey = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Lisbon" });
+export {
+  addTo,
+  cash,
+  cashByCurrency,
+  dayLabel,
+  dayOf,
+  monthLabel,
+  monthOnly,
+  todayKey,
+} from "@/lib/commercial/finance-format";
 
 export const CARD = "rounded-2xl border border-border bg-card";
 export const LABEL = "text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground";
@@ -194,6 +164,7 @@ export function FormDialog({
   title,
   description,
   submit = "Guardar",
+  working = "A guardar…",
   busy,
   onClose,
   onSubmit,
@@ -202,6 +173,7 @@ export function FormDialog({
   title: string;
   description?: string;
   submit?: string;
+  working?: string;
   busy: boolean;
   onClose: () => void;
   onSubmit: () => void;
@@ -229,7 +201,7 @@ export function FormDialog({
               Cancelar
             </Button>
             <Button type="submit" disabled={busy}>
-              {busy ? "A guardar…" : submit}
+              {busy ? working : submit}
             </Button>
           </DialogFooter>
         </form>
