@@ -79,6 +79,7 @@ import { Route as CartaoTokenRouteImport } from './routes/cartao.$token'
 import { Route as CertificadoCodeRouteImport } from './routes/certificado.$code'
 import { Route as CheckoutIndexRouteImport } from './routes/checkout.index'
 import { Route as CheckoutReturnRouteImport } from './routes/checkout.return'
+import { Route as ContratoTokenRouteImport } from './routes/contrato.$token'
 import { Route as ConvidadoLiveIdRouteImport } from './routes/convidado.$liveId'
 import { Route as EgressCompositeRouteImport } from './routes/egress.composite'
 import { Route as PagarCodeRouteImport } from './routes/pagar.$code'
@@ -568,6 +569,11 @@ const CheckoutIndexRoute = CheckoutIndexRouteImport.update({
 const CheckoutReturnRoute = CheckoutReturnRouteImport.update({
   id: '/checkout/return',
   path: '/checkout/return',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContratoTokenRoute = ContratoTokenRouteImport.update({
+  id: '/contrato/$token',
+  path: '/contrato/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConvidadoLiveIdRoute = ConvidadoLiveIdRouteImport.update({
@@ -1442,6 +1448,7 @@ export interface FileRoutesByFullPath {
   '/cartao/$token': typeof CartaoTokenRoute
   '/certificado/$code': typeof CertificadoCodeRoute
   '/checkout/return': typeof CheckoutReturnRoute
+  '/contrato/$token': typeof ContratoTokenRoute
   '/convidado/$liveId': typeof ConvidadoLiveIdRoute
   '/egress/composite': typeof EgressCompositeRoute
   '/pagar/$code': typeof PagarCodeRoute
@@ -1645,6 +1652,7 @@ export interface FileRoutesByTo {
   '/cartao/$token': typeof CartaoTokenRoute
   '/certificado/$code': typeof CertificadoCodeRoute
   '/checkout/return': typeof CheckoutReturnRoute
+  '/contrato/$token': typeof ContratoTokenRoute
   '/convidado/$liveId': typeof ConvidadoLiveIdRoute
   '/egress/composite': typeof EgressCompositeRoute
   '/pagar/$code': typeof PagarCodeRoute
@@ -1857,6 +1865,7 @@ export interface FileRoutesById {
   '/cartao/$token': typeof CartaoTokenRoute
   '/certificado/$code': typeof CertificadoCodeRoute
   '/checkout/return': typeof CheckoutReturnRoute
+  '/contrato/$token': typeof ContratoTokenRoute
   '/convidado/$liveId': typeof ConvidadoLiveIdRoute
   '/egress/composite': typeof EgressCompositeRoute
   '/pagar/$code': typeof PagarCodeRoute
@@ -2070,6 +2079,7 @@ export interface FileRouteTypes {
     | '/cartao/$token'
     | '/certificado/$code'
     | '/checkout/return'
+    | '/contrato/$token'
     | '/convidado/$liveId'
     | '/egress/composite'
     | '/pagar/$code'
@@ -2273,6 +2283,7 @@ export interface FileRouteTypes {
     | '/cartao/$token'
     | '/certificado/$code'
     | '/checkout/return'
+    | '/contrato/$token'
     | '/convidado/$liveId'
     | '/egress/composite'
     | '/pagar/$code'
@@ -2484,6 +2495,7 @@ export interface FileRouteTypes {
     | '/cartao/$token'
     | '/certificado/$code'
     | '/checkout/return'
+    | '/contrato/$token'
     | '/convidado/$liveId'
     | '/egress/composite'
     | '/pagar/$code'
@@ -2656,6 +2668,7 @@ export interface RootRouteChildren {
   CartaoTokenRoute: typeof CartaoTokenRoute
   CertificadoCodeRoute: typeof CertificadoCodeRoute
   CheckoutReturnRoute: typeof CheckoutReturnRoute
+  ContratoTokenRoute: typeof ContratoTokenRoute
   ConvidadoLiveIdRoute: typeof ConvidadoLiveIdRoute
   EgressCompositeRoute: typeof EgressCompositeRoute
   PagarCodeRoute: typeof PagarCodeRoute
@@ -3213,6 +3226,13 @@ declare module '@tanstack/react-router' {
       path: '/checkout/return'
       fullPath: '/checkout/return'
       preLoaderRoute: typeof CheckoutReturnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contrato/$token': {
+      id: '/contrato/$token'
+      path: '/contrato/$token'
+      fullPath: '/contrato/$token'
+      preLoaderRoute: typeof ContratoTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/convidado/$liveId': {
@@ -4609,6 +4629,7 @@ const rootRouteChildren: RootRouteChildren = {
   CartaoTokenRoute: CartaoTokenRoute,
   CertificadoCodeRoute: CertificadoCodeRoute,
   CheckoutReturnRoute: CheckoutReturnRoute,
+  ContratoTokenRoute: ContratoTokenRoute,
   ConvidadoLiveIdRoute: ConvidadoLiveIdRoute,
   EgressCompositeRoute: EgressCompositeRoute,
   PagarCodeRoute: PagarCodeRoute,

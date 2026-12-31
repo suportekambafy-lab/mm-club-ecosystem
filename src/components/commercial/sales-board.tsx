@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { StaffAvatar } from "@/components/commercial/staff-avatar";
+import { SaleContract } from "@/components/commercial/sale-contract";
 import { RemoveDepositAccessButton } from "@/components/commercial/remove-deposit-access-button";
 import { ResendAccessButton } from "@/components/commercial/resend-access-button";
 import { PhoneCell } from "@/components/commercial/phone-cell";
@@ -433,6 +434,7 @@ function SaleDetail({ sale, staff, onClose, readOnly = false, canOpenLead = !rea
               <Button size="sm" disabled={busy} onClick={makeDirect}>{busy ? "A guardar…" : "Sim, é venda direta"}</Button></>
             : <button type="button" onClick={() => setConfirming(true)} className="inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground">Não foi do Comercial: passar para venda direta</button>}
         </div>}
+        {(sale.kind === "mmpay" || sale.kind === "lead") && <SaleContract key={saleKey} sale={{ ...sale, kind: sale.kind }} />}
         {editable && <section className="space-y-4 rounded-2xl border border-border p-4 sm:p-5">
           <h3 className="text-[15px] font-semibold">Editar venda</h3>
           <div className="grid grid-cols-2 gap-3">

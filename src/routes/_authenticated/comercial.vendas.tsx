@@ -9,6 +9,7 @@ import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
 import { Button } from "@/components/ui/button";
 import { SalesSkeleton } from "@/components/ui/page-skeleton";
 import { RegisterSaleButton, SalesBoard, SalesSignals, type SaleRegistrant } from "@/components/commercial/sales-board";
+import { ContractsList } from "@/components/commercial/sale-contract";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/comercial/vendas")({
@@ -26,10 +27,10 @@ export const Route = createFileRoute("/_authenticated/comercial/vendas")({
   pendingComponent: SalesSkeleton,
 });
 
-type Tab = "geral" | "registo" | "sinais" | "minhas";
+type Tab = "geral" | "registo" | "sinais" | "contratos" | "minhas";
 // As três primeiras abas são as do CRM de referência; As minhas vendas é do MM Club.
 // As Transações têm página própria no menu, logo abaixo de Vendas (pedido do Victor, 15/12/2026).
-const TABS: [Tab, string][] = [["geral", "Visão geral"], ["registo", "Registo de vendas"], ["sinais", "Sinais"], ["minhas", "As minhas vendas"]];
+const TABS: [Tab, string][] = [["geral", "Visão geral"], ["registo", "Registo de vendas"], ["sinais", "Sinais"], ["contratos", "Contratos"], ["minhas", "As minhas vendas"]];
 
 const chip = (on: boolean) => cn("whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors", on ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground");
 
@@ -47,7 +48,7 @@ function Sales() {
 
 function SupportSales({ withOwn, canOpenLead, me }: { withOwn: boolean; canOpenLead: boolean; me: SaleRegistrant }) {
   const [tab, setTab] = useState<Tab>("geral");
-  const tabs = TABS.filter(([k]) => k === "geral" || k === "registo" || k === "sinais" || (withOwn && k === "minhas"));
+  const tabs = TABS.filter(([k]) => k === "geral" || k === "registo" || k === "sinais" || k === "contratos" || (withOwn && k === "minhas"));
   return <div className="commercial-enter space-y-5">
     <section className="flex flex-wrap items-start justify-between gap-3">
       <div><h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Vendas</h1><p className="mt-1 text-sm text-muted-foreground">As vendas do Comercial. Carrega numa venda para corrigir o closer ou o SDR.</p></div>
@@ -58,6 +59,7 @@ function SupportSales({ withOwn, canOpenLead, me }: { withOwn: boolean; canOpenL
     </div>
     {(tab === "geral" || tab === "registo") && <SalesBoard tab={tab} readOnly canOpenLead={canOpenLead} />}
     {tab === "sinais" && <SalesSignals readOnly canOpenLead={canOpenLead} />}
+    {tab === "contratos" && <ContractsList />}
     {tab === "minhas" && <Suspense fallback={<p className="py-10 text-center text-sm text-muted-foreground">A carregar…</p>}><MySales embedded /></Suspense>}
   </div>;
 }
@@ -78,6 +80,7 @@ function AdminSales({ me }: { me: SaleRegistrant }) {
     </div>
     {(tab === "geral" || tab === "registo") && <SalesBoard tab={tab} />}
     {tab === "sinais" && <SalesSignals />}
+    {tab === "contratos" && <ContractsList />}
     {tab === "minhas" && <Suspense fallback={loading}><MySales embedded /></Suspense>}
   </div>;
 }
