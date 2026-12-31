@@ -1,0 +1,96 @@
+/* Saudação de Ano Novo: azul-marinho e dourado do MM Club. */
+.ny {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+  background: radial-gradient(120% 90% at 50% 45%, #0c3150 0%, #072135 48%, #03121f 100%);
+  color: #fff;
+  text-align: center;
+  cursor: pointer;
+  animation: ny-fade 0.5s ease-out both;
+}
+.ny-leaving {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s ease-in;
+  animation: none;
+}
+.ny-sky { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ny-content { position: relative; display: flex; flex-direction: column; align-items: center; }
+.ny-mark { height: clamp(40px, 7vh, 60px); width: auto; animation: ny-rise 0.7s 0.1s ease-out both; }
+.ny .ny-title {
+  margin: 28px 0 0;
+  font-family: "Instrument Serif", Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: clamp(2.5rem, 10vw, 5rem);
+  line-height: 1.05;
+  letter-spacing: 0;
+  color: #fff;
+  animation: ny-rise 0.7s 0.25s ease-out both;
+}
+.ny-year {
+  display: flex;
+  margin: 4px 0 0;
+  font-family: "Syne", "Plus Jakarta Sans", sans-serif;
+  font-weight: 800;
+  font-size: clamp(6rem, 29vw, 15rem);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  animation: ny-rise 0.7s 0.4s ease-out both;
+}
+.ny-year > span:first-child,
+.ny-old,
+.ny-new {
+  background: linear-gradient(180deg, #fff3d6 8%, #dcb878 52%, #a87f48 95%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+/* O 6 sobe e sai; o 7 entra por baixo, a tempo do fogo grande. */
+.ny-digit { display: grid; overflow: hidden; padding-right: 0.04em; }
+.ny-old, .ny-new { grid-area: 1 / 1; }
+.ny-old { animation: ny-out 0.7s 1.7s cubic-bezier(0.7, 0, 0.2, 1) both; }
+.ny-new { animation: ny-in 0.7s 1.7s cubic-bezier(0.7, 0, 0.2, 1) both; }
+.ny-text {
+  margin: 14px 0 0;
+  font-size: clamp(1rem, 4vw, 1.25rem);
+  color: rgb(255 255 255 / 0.86);
+  animation: ny-rise 0.7s 2.3s ease-out both;
+}
+.ny-button {
+  margin-top: 32px;
+  min-height: 48px;
+  padding: 0 30px;
+  border: 0;
+  border-radius: 999px;
+  background: #d4af6e;
+  color: #072135;
+  font-weight: 700;
+  font-size: 1rem;
+  cursor: pointer;
+  animation: ny-rise 0.7s 2.5s ease-out both;
+}
+.ny-button:hover { background: #e4c78f; }
+.ny .ny-button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; box-shadow: none; }
+
+@media (max-height: 480px) {
+  .ny-mark { display: none; }
+  .ny .ny-title { margin-top: 0; font-size: 2.25rem; }
+  .ny-year { font-size: 6rem; }
+  .ny-text { margin-top: 4px; }
+  .ny-button { margin-top: 14px; }
+}
+@keyframes ny-fade { from { opacity: 0; } }
+@keyframes ny-rise { from { opacity: 0; transform: translateY(18px); } }
+@keyframes ny-out { to { transform: translateY(-105%); } }
+@keyframes ny-in { from { transform: translateY(105%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ny, .ny * { animation: none !important; }
+  .ny-old { visibility: hidden; }
+}
