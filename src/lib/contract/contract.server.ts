@@ -5,6 +5,7 @@ import { SAMPLE_TOKEN, contractCode, type ContractTerms, type Signature } from "
 import { contractDoc, type ContractDoc } from "./contract-text";
 import type { SignedContract } from "./contract-pdf.server";
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- a tabela ainda não está nos tipos gerados
 const db = supabaseAdmin as any;
 const TABLE = "member_contracts";
 
