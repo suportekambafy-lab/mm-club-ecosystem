@@ -7,7 +7,7 @@ import { MmpaySubscriptions } from "@/components/mmpay/subscriptions-panel";
 import { firstThenSplit, installmentAmounts, intervalLabel, isValidSchedule, splitInstallments, type BillingInterval } from "@/lib/mmpay/subscription-rules";
 import type { MmpayMethod } from "@/lib/mmpay/rules";
 import { MAX_BUMP_DESCRIPTION_LENGTH, MAX_BUMP_TITLE_LENGTH, validateOrderBump, type OrderBump } from "@/lib/mmpay/order-bump";
-import { LINK_KINDS, LINK_KIND_LABEL, validateLinkKind, type LinkKind } from "@/lib/mmpay/link-kind";
+import { LINK_KIND_LABEL, linkInArea, validateLinkKind, type LinkArea, type LinkKind } from "@/lib/mmpay/link-kind";
 import { createMmpayLink, deleteMmpayLink, listMmpayLinks, setMmpayLinkActive, updateMmpayLink, uploadMmpayCover } from "@/lib/mmpay.functions";
 import { COVER_MIME_TYPES, MAX_COVER_BYTES, MAX_DESCRIPTION_LENGTH } from "@/lib/mmpay/rules";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -30,14 +30,15 @@ function toBase64(file: File): Promise<string> {
   });
 }
 
-/** Página MMpay (links de pagamento), usada no /comercial e no /webinar. */
-const KIND_HINT: Record<LinkKind, string> = {
-  comercial: "Para a equipa enviar a um cliente do Comercial.",
-  webinar: "Para as vendas do webinar e do workshop.",
-  sinal: "Só reserva o lugar: nunca dá acesso ao MM Club, seja qual for o valor. O acesso vem quando o cliente paga o resto por um link normal.",
-};
+type Purpose = "pagamento" | "sinal";
+const PURPOSE_LABEL: Record<Purpose, string> = { pagamento: "Pagamento", sinal: "Sinal" };
+const purposeHint = (area: LinkArea): Record<Purpose, string> => ({
+  pagamento: `Uma venda normal. O link fica só no ${LINK_KIND_LABEL[area]}.`,
+  sinal: "Só reserva o lugar: nunca dá acesso ao MM Club, seja qual for o valor. O acesso vem quando o cliente paga o resto por um link de pagamento. Aparece no Comercial e no Webinar.",
+});
 
-export function MmpayAdminPage() {
+/** Página MMpay (links de pagamento), usada no /comercial e no /webinar: cada um mostra os seus links e os sinais. */
+export function MmpayAdminPage({ area }: { area: LinkArea }) {
   const { isAdmin, userId } = useRouteContext({ strict: false }) as { isAdmin?: boolean; userId?: string };
   const canManage = (link: { createdBy: string | null }) => Boolean(isAdmin) || link.createdBy === userId;
   const qc = useQueryClient();
@@ -51,8 +52,9 @@ export function MmpayAdminPage() {
   const [bumpEur, setBumpEur] = useState("");
   const [bumpDescription, setBumpDescription] = useState("");
   const [bumpLifetime, setBumpLifetime] = useState(false);
-  const [kind, setKind] = useState<LinkKind | null>(null);
-  const [kindFilter, setKindFilter] = useState<"all" | LinkKind>("all");
+  const [purpose, setPurpose] = useState<Purpose | null>(null);
+  const kind: LinkKind | null = purpose === "pagamento" ? area : purpose;
+  const [purposeFilter, setPurposeFilter] = useState<"all" | Purpose>("all");
   const [uploading, setUploading] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -78,7 +80,7 @@ export function MmpayAdminPage() {
 
   const resetForm = () => {
     setEditingId(null);
-    setKind(null);
+    setPurpose(null);
     loadBump(null);
     setTitle("");
     setAmountEur("");
@@ -96,6 +98,7 @@ export function MmpayAdminPage() {
   };
 
   const linksQuery = useQuery({ queryKey: ["mmpay-links"], queryFn: () => listMmpayLinks() });
+  const areaLinks = (linksQuery.data ?? []).filter((l) => linkInArea(l.kind, area));
   const amountCents = Math.round(Number(amountEur.replace(",", ".")) * 100);
   const countNum = Number(intervalCount);
   const cyclesNum = Number(cycles);
@@ -154,13 +157,13 @@ export function MmpayAdminPage() {
 
   const createMutation = useMutation({
     mutationFn: async () => {
-      if (!kind) throw new Error("Escolhe o tipo do link: Comercial, Webinar ou Sinal.");
+      if (!kind) throw new Error("Escolhe se o link é Pagamento ou Sinal.");
       return createMmpayLink({
         data: { title: title.trim(), description: description.trim() || null, amountCents, coverUrl, billing, paymentMethods: billingType === "subscription" ? ["card"] : methods, orderBump, kind },
       });
     },
     onSuccess: (link) => {
-      setKindFilter("all");
+      setPurposeFilter("all");
       toast.success(`Link criado: /pagar/${link.code}`);
       setTab(link.billing.type === "subscription" ? "subscription" : "one_time");
       resetForm();
@@ -253,7 +256,7 @@ export function MmpayAdminPage() {
   const edit = (link: LinkLike & { id: string }) => {
     setEditingId(link.id);
     loadBilling(link.billing as never);
-    setKind(link.kind ?? null);
+    setPurpose(link.kind === "sinal" ? "sinal" : "pagamento");
     loadBump(link.orderBump);
     setTitle(link.title);
     setDescription(link.description ?? "");
@@ -267,7 +270,7 @@ export function MmpayAdminPage() {
   const duplicate = (link: LinkLike) => {
     setEditingId(null);
     loadBilling(link.billing as never);
-    setKind(link.kind ?? null);
+    setPurpose(link.kind === "sinal" ? "sinal" : "pagamento");
     loadBump(link.orderBump);
     setTitle(`${link.title} (cópia)`);
     setDescription(link.description ?? "");
@@ -279,7 +282,7 @@ export function MmpayAdminPage() {
     toast.info("Link duplicado — muda o preço e cria.");
   };
 
-  const canSubmit = title.trim().length > 0 && amountCents >= 100 && !uploading && !bumpError && !kindError && (kind !== null || editingId !== null) && (billingType === "one_time" || (subscriptionValid && scheduleOk));
+  const canSubmit = title.trim().length > 0 && amountCents >= 100 && !uploading && !bumpError && !kindError && purpose !== null && (billingType === "one_time" || (subscriptionValid && scheduleOk));
 
   // Normaliza para comparar produtos independentemente de acentos ou maiúsculas.
   const normalizeTitle = (s: string) =>
@@ -288,10 +291,10 @@ export function MmpayAdminPage() {
     productFilter === "all" ||
     (productFilter === "adesao" && normalizeTitle(title).includes("adesao")) ||
     (productFilter === "mentoria" && normalizeTitle(title).includes("mentoria"));
-  const visibleLinks = (linksQuery.data ?? [])
+  const visibleLinks = areaLinks
     .filter((l) => (l.billing.type === "subscription") === (tab === "subscription"))
     .filter((l) => tab === "one_time" ? matchesProduct(l.title) : true)
-    .filter((l) => kindFilter === "all" || l.kind === kindFilter);
+    .filter((l) => purposeFilter === "all" || (l.kind === "sinal") === (purposeFilter === "sinal"));
 
   return (
     <div className="commercial-enter space-y-9">
@@ -356,18 +359,18 @@ export function MmpayAdminPage() {
 
           <div className="grid gap-4 md:grid-cols-[1fr_180px]">
             <div className="md:col-span-2">
-              <span className={labelCls}>Este link é para quê?</span>
-              <div className="mt-2 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Tipo de link">
-                {LINK_KINDS.map((k) => (
-                  <button key={k} type="button" role="radio" aria-checked={kind === k}
-                    onClick={() => { setKind(k); if (k === "sinal") { setBillingType("one_time"); setBumpLifetime(false); } }}
-                    className={cn("rounded-xl border px-3 py-3 text-sm font-medium", kind === k ? "border-primary bg-primary/10 text-foreground" : "border-border bg-background text-muted-foreground")}>
-                    {LINK_KIND_LABEL[k]}
+              <span className={labelCls}>Este link é um pagamento ou um sinal?</span>
+              <div className="mt-2 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Pagamento ou sinal">
+                {(["pagamento", "sinal"] as const).map((k) => (
+                  <button key={k} type="button" role="radio" aria-checked={purpose === k}
+                    onClick={() => { setPurpose(k); if (k === "sinal") { setBillingType("one_time"); setBumpLifetime(false); } }}
+                    className={cn("rounded-xl border px-3 py-3 text-sm font-medium", purpose === k ? "border-primary bg-primary/10 text-foreground" : "border-border bg-background text-muted-foreground")}>
+                    {PURPOSE_LABEL[k]}
                   </button>
                 ))}
               </div>
               <p className="mt-2 text-xs text-muted-foreground">
-                {kind ? KIND_HINT[kind] : editingId ? "Este link ainda não tem tipo. Escolhe um para o encontrares mais depressa." : "Escolhe um para poderes criar o link."}
+                {purpose ? purposeHint(area)[purpose] : "Escolhe um para poderes criar o link."}
               </p>
               {kindError ? <p role="alert" className="mt-1 text-xs text-destructive">{kindError}</p> : null}
             </div>
@@ -566,7 +569,7 @@ export function MmpayAdminPage() {
           <h2 className="text-xl font-semibold">Links criados</h2>
           <div role="tablist" aria-label="Tipo de link" className="flex rounded-full border border-border bg-surface-1 p-1">
             {([["one_time", "Vendas avulsas"], ["subscription", "Assinaturas"]] as const).map(([v, l]) => {
-              const count = (linksQuery.data ?? []).filter((x) => (x.billing.type === "subscription") === (v === "subscription")).length;
+              const count = areaLinks.filter((x) => (x.billing.type === "subscription") === (v === "subscription")).length;
               return (
                 <button
                   key={v}
@@ -588,7 +591,7 @@ export function MmpayAdminPage() {
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Produto</span>
               {([["all", "Todos"], ["adesao", "Adesão ao MM Club"], ["mentoria", "Mentoria individual"]] as const).map(([v, l]) => {
-                const count = (linksQuery.data ?? [])
+                const count = areaLinks
                   .filter((x) => x.billing.type !== "subscription")
                   .filter((x) =>
                     v === "all" ||
@@ -616,10 +619,10 @@ export function MmpayAdminPage() {
           ) : null}
           <div className="flex w-full flex-wrap items-center gap-2">
             <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Tipo</span>
-            {(["all", ...LINK_KINDS] as const).map((v) => (
-              <button key={v} type="button" aria-pressed={kindFilter === v} onClick={() => setKindFilter(v)}
-                className={cn("rounded-full px-3 py-1.5 text-xs font-medium ring-1 transition-colors", kindFilter === v ? "bg-primary/10 text-primary ring-primary/40" : "text-muted-foreground ring-border hover:text-foreground")}>
-                {v === "all" ? "Todos" : LINK_KIND_LABEL[v]}
+            {(["all", "pagamento", "sinal"] as const).map((v) => (
+              <button key={v} type="button" aria-pressed={purposeFilter === v} onClick={() => setPurposeFilter(v)}
+                className={cn("rounded-full px-3 py-1.5 text-xs font-medium ring-1 transition-colors", purposeFilter === v ? "bg-primary/10 text-primary ring-primary/40" : "text-muted-foreground ring-border hover:text-foreground")}>
+                {v === "all" ? "Todos" : PURPOSE_LABEL[v]}
               </button>
             ))}
           </div>
@@ -635,11 +638,11 @@ export function MmpayAdminPage() {
           <div className="border-y border-border py-16 text-center">
             <Link2 className="mx-auto mb-4 h-8 w-8 text-muted-foreground" />
             <p className="font-medium">
-              {kindFilter !== "all"
-                ? `Nenhum link do tipo ${LINK_KIND_LABEL[kindFilter]} aqui.`
+              {purposeFilter !== "all"
+                ? `Nenhum link de ${PURPOSE_LABEL[purposeFilter].toLowerCase()} aqui.`
                 : tab === "subscription"
                 ? "Ainda não criaste nenhuma assinatura."
-                : productFilter === "all" || !(linksQuery.data ?? []).some((x) => x.billing.type !== "subscription")
+                : productFilter === "all" || !areaLinks.some((x) => x.billing.type !== "subscription")
                   ? "Ainda não criaste nenhuma venda avulsa."
                   : "Nenhuma venda avulsa deste produto."}
             </p>
@@ -665,9 +668,9 @@ export function MmpayAdminPage() {
                     >
                       {link.billing.type === "subscription" ? "Assinatura" : "Avulso"}
                     </span>
-                    {link.kind ? (
-                      <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ring-1", link.kind === "sinal" ? "bg-destructive/10 text-destructive ring-destructive/30" : "bg-muted text-foreground ring-border")}>
-                        {link.kind === "sinal" ? "Sinal · sem acesso" : LINK_KIND_LABEL[link.kind]}
+                    {link.kind === "sinal" ? (
+                      <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-destructive ring-1 ring-destructive/30">
+                        Sinal · sem acesso
                       </span>
                     ) : null}
                     {canManage(link) && <span

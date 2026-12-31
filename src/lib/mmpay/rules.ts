@@ -88,7 +88,7 @@ export const createMmpayLinkSchema = z
     /** Extra opcional no checkout; null desliga-o, ausente deixa-o como está. */
     orderBump: orderBumpSchema.nullable().optional(),
     /** Obrigatório ao criar: comercial, webinar ou sinal. */
-    kind: z.enum(LINK_KINDS, { message: "Escolhe o tipo do link: Comercial, Webinar ou Sinal." }),
+    kind: z.enum(LINK_KINDS, { message: "Escolhe se o link é Pagamento ou Sinal." }),
     paymentMethods: z.array(z.enum(MMPAY_METHODS)).min(1, "Escolhe pelo menos um método.").max(3).optional(),
     billing: billingSchema.optional(),
     title: z.string().max(120),

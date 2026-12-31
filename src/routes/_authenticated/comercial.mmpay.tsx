@@ -17,5 +17,5 @@ export const Route = createFileRoute("/_authenticated/comercial/mmpay")({
       { name: "robots", content: "noindex,nofollow" },
     ],
   }),
-  component: MmpayAdminPage,
+  component: () => <MmpayAdminPage area="comercial" />,
 });

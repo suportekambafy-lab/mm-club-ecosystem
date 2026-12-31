@@ -124,7 +124,8 @@ export const listLeadPaymentProducts = createServerFn({ method: "GET" })
     const { data: allowed, error } = await context.supabase.rpc("has_commercial_access", { _user_id: context.userId });
     if (error || !allowed) throw new Error("Sem permissão.");
     const { listMmpayLinks } = await import("@/lib/billing/mmpay.server");
+    const { linkInArea } = await import("@/lib/mmpay/link-kind");
     return (await listMmpayLinks())
-      .filter((l) => l.active)
+      .filter((l) => l.active && linkInArea(l.kind, "comercial"))
       .map((l) => ({ id: l.id, title: l.title, active: true, amountCents: l.amountCents, totalCents: l.totalCents }));
   });
