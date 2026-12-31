@@ -214,8 +214,16 @@ describe("email de pagamento", () => {
       fixed: null,
       fixedEurCents: 0,
       bonusCents: 0,
-      totalCents: 13500,
-      entries: paidRow().entries.map((e) => ({ ...e, role: "total", percentBp: 2000 })),
+      totalCents: 30857,
+      commissions: { EUR: 30857 },
+      commissionsEurCents: 30857,
+      entries: paidRow().entries.map((e) => ({
+        ...e,
+        role: "total",
+        detail: "Mentoria",
+        percentBp: 2000,
+        cents: Math.round(e.baseCents * 0.2),
+      })),
     };
     const eda = () => sendPaymentEmail({ monthKey: "2026-12", userId: EDA_ID, again: false });
     expect((await eda()).sent).toBe(true);

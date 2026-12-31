@@ -348,7 +348,7 @@ export async function financePdf(
       });
     if (p.entries.some((e) => (sales[e.key]?.cycle ?? 1) > 1))
       paragraph(
-        "Nas vendas a prestações, ganhas em cada prestação, no mês em que o cliente a paga. Conta a percentagem do dia em que a venda foi feita.",
+        `Nas vendas a prestações, ganhas em cada prestação, no mês em que o cliente a paga.${p.entries.some((e) => e.role !== "total") ? " Conta a percentagem do dia em que a venda foi feita." : ""}`,
         { bullet: true },
       );
     y -= 14;
