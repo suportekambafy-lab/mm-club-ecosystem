@@ -14,7 +14,6 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { ComingSoon } from "../components/mm/coming-soon";
-import { NewYearGate } from "../components/seasonal/new-year-gate";
 import { Toaster } from "../components/ui/sonner";
 import { installZoomLock } from "../lib/zoom-lock";
 import { META_ALL_PIXEL_IDS, META_PIXEL_SCRIPT, trackMetaPageView } from "../lib/meta/pixel";
@@ -325,7 +324,6 @@ function RootComponent() {
           <PublicSupportWidget />
         </Suspense>
       )}
-      {!showComingSoon && <NewYearGate pathname={pathname} />}
       <Toaster position="top-center" richColors />
     </QueryClientProvider>
   );

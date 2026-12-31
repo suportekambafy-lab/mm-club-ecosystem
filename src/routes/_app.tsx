@@ -65,6 +65,7 @@ import { pingLastSeen } from "@/lib/last-seen";
 import { dropLocalSession, ensureLiveSession } from "@/lib/session-health";
 import { reportSessionDiagnostic } from "@/lib/security.functions";
 import { thumbSrc } from "@/components/mm/studio/media-thumb";
+import { NewYearGate } from "@/components/seasonal/new-year-gate";
 
 
 
@@ -830,6 +831,8 @@ function AppLayout() {
         !/^\/lives\/[^/]+/.test(pathname) &&
         pathname !== "/shorts" &&
         !pathname.startsWith("/jade") && <SupportWidget userName={displayName} />}
+
+      {authUser && hasAccess && <NewYearGate pathname={pathname} />}
 
       {/* Mobile Bottom Tab Bar */}
       <MobileTabBar

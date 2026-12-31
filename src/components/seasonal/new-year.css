@@ -41,7 +41,7 @@
   font-size: clamp(6rem, 29vw, 15rem);
   line-height: 1.05;
   letter-spacing: -0.03em;
-  animation: ny-rise 0.7s 0.4s ease-out both;
+  animation: ny-rise 0.7s 0.4s ease-out both, ny-hop 0.9s 2.6s ease-in-out 4;
 }
 .ny-year > span:first-child,
 .ny-old,
@@ -84,6 +84,12 @@
   .ny-year { font-size: 6rem; }
   .ny-text { margin-top: 4px; }
   .ny-button { margin-top: 14px; }
+}
+@keyframes ny-hop {
+  0%, 60%, 100% { transform: translateY(0); }
+  25% { transform: translateY(-16px); }
+  45% { transform: translateY(0); }
+  52% { transform: translateY(-5px); }
 }
 @keyframes ny-fade { from { opacity: 0; } }
 @keyframes ny-rise { from { opacity: 0; transform: translateY(18px); } }

@@ -7,6 +7,18 @@ const LEAVE_MS = 450;
 const COLORS = ["#E9CF9A", "#D4AF6E", "#B9915B", "#FFF6E0", "#8FB4D9"];
 
 type Rocket = { x: number; y: number; vy: number; top: number; big: boolean };
+/** Confetis que saltam de baixo, como pipocas. */
+type Popcorn = {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  angle: number;
+  spin: number;
+  color: string;
+  bounced: boolean;
+};
 type Spark = {
   x: number;
   y: number;
@@ -37,6 +49,25 @@ function runFireworks(canvas: HTMLCanvasElement, onElapsed: () => void): () => v
 
   const rockets: Rocket[] = [];
   let sparks: Spark[] = [];
+  let popcorn: Popcorn[] = [];
+  let nextPop = 1700;
+  const pop = () => {
+    const from = Math.random() * w;
+    const n = 7 + Math.floor(Math.random() * 5);
+    for (let i = 0; i < n; i++) {
+      popcorn.push({
+        x: from + (Math.random() - 0.5) * 40,
+        y: h,
+        vx: (Math.random() - 0.5) * 260,
+        vy: -Math.sqrt(h * 900) * (0.55 + Math.random() * 0.5),
+        size: 6 + Math.random() * 7,
+        angle: Math.random() * 6,
+        spin: (Math.random() - 0.5) * 12,
+        color: COLORS[Math.floor(Math.random() * COLORS.length)],
+        bounced: false,
+      });
+    }
+  };
   const launch = (x: number, top: number, big = false) =>
     rockets.push({ x: x * w, y: h, vy: -h * 0.95, top: top * h, big });
 
@@ -86,6 +117,11 @@ function runFireworks(canvas: HTMLCanvasElement, onElapsed: () => void): () => v
       next = elapsed + 420 + Math.random() * 420;
     }
 
+    if (elapsed > nextPop && elapsed < AUTO_CLOSE_MS - 1200) {
+      pop();
+      nextPop = elapsed + 170;
+    }
+
     if (ctx) {
       ctx.clearRect(0, 0, w, h);
       ctx.globalCompositeOperation = "lighter";
@@ -129,6 +165,27 @@ function runFireworks(canvas: HTMLCanvasElement, onElapsed: () => void): () => v
       }
       ctx.globalAlpha = 1;
       sparks = sparks.filter((s) => s.life > 0);
+
+      ctx.globalCompositeOperation = "source-over";
+      for (const c of popcorn) {
+        c.vy += 900 * dt;
+        c.x += c.vx * dt;
+        c.y += c.vy * dt;
+        c.angle += c.spin * dt;
+        if (c.y > h && c.vy > 0 && !c.bounced) {
+          // Um salto mais pequeno ao tocar no fundo.
+          c.bounced = true;
+          c.y = h;
+          c.vy *= -0.45;
+        }
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(c.angle);
+        ctx.fillStyle = c.color;
+        ctx.fillRect(-c.size / 2, -c.size / 3, c.size, c.size * 0.66);
+        ctx.restore();
+      }
+      popcorn = popcorn.filter((c) => c.y < h + 20);
     }
 
     if (!done && elapsed >= AUTO_CLOSE_MS) {
@@ -212,9 +269,9 @@ export default function NewYearGreeting({ onClose }: { onClose: () => void }) {
             <span className="ny-new">7</span>
           </span>
         </p>
-        <p className="ny-text">Que este seja o ano da tua marca.</p>
+        <p className="ny-text">Boas vendas e muito sucesso na tua loja!</p>
         <button ref={buttonRef} type="button" className="ny-button" onClick={leave}>
-          Entrar em 2027
+          Bora para 2027
         </button>
       </div>
     </div>
