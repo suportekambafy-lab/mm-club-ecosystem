@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import { KLARNA_CLIENT_OUTCOMES } from "./klarna-failure";
+import { LINK_KINDS } from "./link-kind";
 import { MAX_BUMP_DESCRIPTION_LENGTH, MAX_BUMP_TITLE_LENGTH } from "./order-bump";
 
 /** Mínimo de 1 € por venda. */
@@ -86,6 +87,8 @@ export const createMmpayLinkSchema = z
   .object({
     /** Extra opcional no checkout; null desliga-o, ausente deixa-o como está. */
     orderBump: orderBumpSchema.nullable().optional(),
+    /** Obrigatório ao criar: comercial, webinar ou sinal. */
+    kind: z.enum(LINK_KINDS, { message: "Escolhe o tipo do link: Comercial, Webinar ou Sinal." }),
     paymentMethods: z.array(z.enum(MMPAY_METHODS)).min(1, "Escolhe pelo menos um método.").max(3).optional(),
     billing: billingSchema.optional(),
     title: z.string().max(120),
@@ -95,7 +98,8 @@ export const createMmpayLinkSchema = z
   })
   .strict();
 
-export const updateMmpayLinkSchema = createMmpayLinkSchema.extend({ id: z.string().uuid() });
+/** Links antigos podem continuar sem tipo ao editar; ausente deixa-o como está. */
+export const updateMmpayLinkSchema = createMmpayLinkSchema.extend({ id: z.string().uuid(), kind: z.enum(LINK_KINDS).nullable().optional() });
 
 const codeSchema = z.string().min(CODE_LENGTH).max(CODE_LENGTH).regex(/^[a-z2-9]+$/);
 

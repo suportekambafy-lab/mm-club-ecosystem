@@ -74,7 +74,7 @@ export const resendSaleAccess = createServerFn({ method: "POST" })
       if (p?.status === "paid") {
         email = p.email; name = p.name;
         const { paymentGivesClubAccess } = await import("@/lib/billing/mmpay.server");
-        if (!(await paymentGivesClubAccess(p)) && !(await hasClubAccess(db, p.email))) throw new Error("Esta venda é um sinal (abaixo de 197 €): não dá acesso ao MM Club.");
+        if (!(await paymentGivesClubAccess(p)) && !(await hasClubAccess(db, p.email))) throw new Error("Esta venda é um sinal: não dá acesso ao MM Club.");
       }
     } else if (data.kind === "lead") {
       const { data: l } = await db.from("leads").select("email, nome, status").eq("id", data.id).maybeSingle();

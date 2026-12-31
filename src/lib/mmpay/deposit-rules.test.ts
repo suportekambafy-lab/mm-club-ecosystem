@@ -11,6 +11,12 @@ describe("sinal não dá acesso", () => {
     expect(saleGivesAccess(19_700, once)).toBe(true);
     expect(saleGivesAccess(49_700, null)).toBe(true);
   });
+  it("um link de sinal nunca dá acesso, mesmo acima de 197 €", () => {
+    expect(saleGivesAccess(5_000, { ...once, kind: "sinal" })).toBe(false);
+    expect(saleGivesAccess(49_700, { ...once, kind: "sinal" })).toBe(false);
+    expect(saleGivesAccess(49_700, { ...once, kind: "comercial" })).toBe(true);
+    expect(saleGivesAccess(49_700, { ...once, kind: "webinar" })).toBe(true);
+  });
   it("prestações contam pelo total da venda", () => {
     expect(saleGivesAccess(9_900, { ...once, billingType: "subscription", totalCents: 29_700 })).toBe(true);
     expect(saleGivesAccess(2_500, { ...once, billingType: "subscription", totalCents: 5_000 })).toBe(false);

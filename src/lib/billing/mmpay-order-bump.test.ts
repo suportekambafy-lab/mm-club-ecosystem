@@ -59,4 +59,12 @@ describe("acesso de uma venda com order bump", () => {
     state.payment = { bump_amount_cents: 4900 };
     expect(await paymentGivesClubAccess(pay(19900))).toBe(false);
   });
+  it("um link do tipo Sinal nunca dá acesso, seja qual for o valor", async () => {
+    state.link = { ...state.link, link_kind: "sinal" };
+    state.payment = {};
+    expect(await paymentGivesClubAccess(pay(5000))).toBe(false);
+    expect(await paymentGivesClubAccess(pay(49700))).toBe(false);
+    state.link = { ...state.link, link_kind: "comercial" };
+    expect(await paymentGivesClubAccess(pay(49700))).toBe(true);
+  });
 });

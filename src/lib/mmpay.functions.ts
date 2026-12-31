@@ -85,6 +85,7 @@ export const createMmpayLink = createServerFn({ method: "POST" })
       billing: data.billing,
       paymentMethods: data.paymentMethods,
       orderBump: data.orderBump,
+      kind: data.kind,
     });
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin.from("admin_action_log").insert({
@@ -92,7 +93,7 @@ export const createMmpayLink = createServerFn({ method: "POST" })
       action: "mmpay.create_link",
       entity_type: "mmpay_link",
       entity_id: link.id,
-      after: { code: link.code, title: link.title, amountCents: link.amountCents, orderBump: link.orderBump },
+      after: { code: link.code, title: link.title, amountCents: link.amountCents, orderBump: link.orderBump, kind: link.kind },
     });
     return link;
   });
@@ -110,7 +111,7 @@ export const updateMmpayLink = createServerFn({ method: "POST" })
       action: "mmpay.update_link",
       entity_type: "mmpay_link",
       entity_id: link.id,
-      after: { code: link.code, title: link.title, amountCents: link.amountCents, orderBump: link.orderBump },
+      after: { code: link.code, title: link.title, amountCents: link.amountCents, orderBump: link.orderBump, kind: link.kind },
     });
     return link;
   });

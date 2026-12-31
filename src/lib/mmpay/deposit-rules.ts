@@ -20,10 +20,14 @@ export type AccessLink = {
   unlocksFeature: string | null;
   /** Código do link (mmclub.pt/pagar/<código>). */
   code?: string | null;
+  /** Tipo escolhido ao criar o link (link-kind.ts). */
+  kind?: string | null;
 } | null;
 
 /** O que o próprio pagamento decide, sem olhar para outros: extras, prestações e valor. */
 export function saleGivesAccess(amountCents: number, link: AccessLink): boolean {
+  // Um link de sinal nunca dá acesso, seja qual for o valor (victor, 31/12/2026).
+  if (link?.kind === "sinal") return false;
   if (amountCents >= MIN_ACCESS_SALE_CENTS) return true;
   if (link?.unlocksFeature) return true;
   if (link?.code && FULL_ACCESS_LINK_CODES.includes(link.code)) return true;
