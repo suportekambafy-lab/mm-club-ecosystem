@@ -52,39 +52,59 @@ export const myFinance = createServerFn({ method: "GET" })
     return buildMyMonth(context.userId, data.monthKey);
   });
 
+const payoutInput = z.object({
+  method: z.enum(PAYOUT_METHODS),
+  holder: z.string().trim().min(2, "Falta o nome do titular.").max(120),
+  account: z.string().max(200),
+  bank: optional(120),
+  note: optional(300),
+});
+async function storePayout(
+  db: any,
+  actor: string,
+  userId: string,
+  data: z.infer<typeof payoutInput>,
+) {
+  const clean = cleanAccount(data.method, data.account);
+  if ("error" in clean) throw new Error(clean.error);
+  const { error } = await db.from("commercial_payout_details").upsert({
+    user_id: userId,
+    method: data.method,
+    holder: data.holder,
+    account: clean.account,
+    bank: data.bank || null,
+    note: data.note || null,
+    updated_at: new Date().toISOString(),
+  });
+  await fail(error, "Não foi possível guardar os dados.");
+  // O registo diz quem mudou e o final da conta, nunca os dados completos.
+  await log(db, actor, "payout_changed", userId, {
+    method: data.method,
+    ending: clean.account.replace(/\s/g, "").slice(-4),
+  });
+  return { ok: true };
+}
+
 export const saveMyPayout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
-    z
-      .object({
-        method: z.enum(PAYOUT_METHODS),
-        holder: z.string().trim().min(2, "Falta o nome do titular.").max(120),
-        account: z.string().max(200),
-        bank: optional(120),
-        note: optional(300),
-      })
-      .parse(d),
-  )
+  .inputValidator((d: unknown) => payoutInput.parse(d))
   .handler(async ({ context, data }) => {
     const db = await memberDb(context as Ctx);
-    const clean = cleanAccount(data.method, data.account);
-    if ("error" in clean) throw new Error(clean.error);
-    const { error } = await db.from("commercial_payout_details").upsert({
-      user_id: context.userId,
-      method: data.method,
-      holder: data.holder,
-      account: clean.account,
-      bank: data.bank || null,
-      note: data.note || null,
-      updated_at: new Date().toISOString(),
-    });
-    await fail(error, "Não foi possível guardar os teus dados.");
-    // O registo diz que mudou e o final da conta, nunca os dados completos.
-    await log(db, context.userId, "payout_changed", context.userId, {
-      method: data.method,
-      ending: clean.account.replace(/\s/g, "").slice(-4),
-    });
-    return { ok: true };
+    return storePayout(db, context.userId, context.userId, data);
+  });
+
+/** Os sócios preenchem os dados de outra pessoa da equipa (Victor, 31/12/2026). */
+export const savePayoutFor = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => payoutInput.extend({ userId: z.string().uuid() }).parse(d))
+  .handler(async ({ context, data: { userId, ...data } }) => {
+    const db = await partnerDb(context as Ctx);
+    const { loadPeople } = await import("./finance.server");
+    // Quem já saiu também conta: pode ter o último mês por pagar.
+    const person = (await loadPeople([userId])).find((p) => p.id === userId);
+    if (!person || person.founder || person.manager)
+      throw new Error("Esta pessoa não recebe por aqui.");
+    return storePayout(db, context.userId, userId, data);
   });
 
 const receiptOf = z.object({ monthKey, userId: z.string().uuid() });

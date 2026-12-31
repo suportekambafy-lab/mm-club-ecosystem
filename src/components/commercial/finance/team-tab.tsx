@@ -50,7 +50,14 @@ import {
   monthLabel,
   type FinanceMonth,
 } from "./ui";
-import { PayoutBox, ReceiptDialog, ReceiptInput, ReceiptLink, sendReceipt } from "./payout";
+import {
+  PayoutBox,
+  PayoutDialog,
+  ReceiptDialog,
+  ReceiptInput,
+  ReceiptLink,
+  sendReceipt,
+} from "./payout";
 import { useFinanceAction } from "./use-finance-action";
 
 type Row = FinanceMonth["rows"][number];
@@ -115,6 +122,7 @@ export function TeamTab({
   const [confirm, setConfirm] = useState<Row | null>(null);
   const [receipt, setReceipt] = useState<File | null>(null);
   const [receiptFor, setReceiptFor] = useState<Row | null>(null);
+  const [payoutFor, setPayoutFor] = useState<Row | null>(null);
   const month = monthLabel(d.monthKey);
   const paid = d.rows.filter((r) => r.paidAt).length;
   const sums = d.rows.reduce(
@@ -222,6 +230,21 @@ export function TeamTab({
                         >
                           <FileDown className="h-3 w-3" /> PDF
                         </button>
+                        {d.payoutsReady && d.team.some((p) => p.id === r.id) && r.id !== EDA_ID && (
+                          <button
+                            type="button"
+                            className={cn(PILL, "ml-1.5 mt-1")}
+                            aria-label={`Dados bancários de ${r.name}`}
+                            onClick={() => setPayoutFor(r)}
+                          >
+                            {d.payouts[r.id] ? (
+                              <Pencil className="h-3 w-3" />
+                            ) : (
+                              <Plus className="h-3 w-3" />
+                            )}{" "}
+                            Dados bancários
+                          </button>
+                        )}
                       </div>
                     </div>
                   </td>
@@ -502,6 +525,13 @@ export function TeamTab({
           </DialogContent>
         </Dialog>
       )}
+      {payoutFor && (
+        <PayoutDialog
+          person={payoutFor}
+          payout={d.payouts[payoutFor.id] ?? null}
+          onClose={() => setPayoutFor(null)}
+        />
+      )}
       {receiptFor && (
         <ReceiptDialog
           person={receiptFor}
@@ -539,8 +569,8 @@ export function TeamTab({
               ) : (
                 confirm.id !== EDA_ID && (
                   <p className="rounded-xl bg-muted px-3.5 py-3 text-sm">
-                    {confirm.name} ainda não disse como quer receber. Preenche-se em Financeiro, no
-                    menu do Comercial dessa pessoa.
+                    Ainda não há dados bancários de {confirm.name}. Preenche-os no botão “Dados
+                    bancários”, junto ao nome.
                   </p>
                 )
               )}

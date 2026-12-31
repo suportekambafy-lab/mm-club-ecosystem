@@ -2,7 +2,12 @@ import { useState } from "react";
 import { Copy, ExternalLink, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { finishReceipt, saveMyPayout, startReceipt } from "@/lib/commercial/payout.functions";
+import {
+  finishReceipt,
+  saveMyPayout,
+  savePayoutFor,
+  startReceipt,
+} from "@/lib/commercial/payout.functions";
 import {
   PAYOUT_INFO,
   PAYOUT_METHODS,
@@ -75,11 +80,19 @@ export function PayoutBox({ payout, amount }: { payout: Payout; amount?: string 
   );
 }
 
-/** A própria pessoa diz como quer receber. */
-export function PayoutDialog({ payout, onClose }: { payout: Payout | null; onClose: () => void }) {
+/** A própria pessoa diz como quer receber; com `person`, é um sócio a preencher por ela. */
+export function PayoutDialog({
+  payout,
+  person,
+  onClose,
+}: {
+  payout: Payout | null;
+  person?: { id: string; name: string };
+  onClose: () => void;
+}) {
   const { busy, run } = useFinanceAction();
   const [method, setMethod] = useState<PayoutMethod>(payout?.method ?? "iban");
-  const [holder, setHolder] = useState(payout?.holder ?? "");
+  const [holder, setHolder] = useState(payout?.holder ?? person?.name ?? "");
   const [account, setAccount] = useState(payout?.account ?? "");
   const [bank, setBank] = useState(payout?.bank ?? "");
   const [note, setNote] = useState(payout?.note ?? "");
@@ -89,12 +102,22 @@ export function PayoutDialog({ payout, onClose }: { payout: Payout | null; onClo
     const clean = cleanAccount(method, account);
     if ("error" in clean) return void toast.error(clean.error);
     const data = { method, holder, account, bank: method === "iban" ? bank : "", note };
-    if (await run(() => saveMyPayout({ data }), "Os teus dados ficaram guardados.")) onClose();
+    const saved = person
+      ? await run(
+          () => savePayoutFor({ data: { ...data, userId: person.id } }),
+          `Dados de ${person.name} guardados.`,
+        )
+      : await run(() => saveMyPayout({ data }), "Os teus dados ficaram guardados.");
+    if (saved) onClose();
   }
   return (
     <FormDialog
-      title="Como queres receber"
-      description="Só tu e os sócios veem estes dados."
+      title={person ? `Dados bancários de ${person.name}` : "Como queres receber"}
+      description={
+        person
+          ? `Só os sócios e ${person.name} veem estes dados.`
+          : "Só tu e os sócios veem estes dados."
+      }
       busy={busy}
       onClose={onClose}
       onSubmit={save}
@@ -119,7 +142,7 @@ export function PayoutDialog({ payout, onClose }: { payout: Payout | null; onClo
       <Field label="Nome do titular">
         <input
           className={FIELD}
-          autoComplete="name"
+          autoComplete={person ? "off" : "name"}
           maxLength={120}
           value={holder}
           onChange={(e) => setHolder(e.target.value)}
