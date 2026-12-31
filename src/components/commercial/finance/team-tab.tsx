@@ -125,6 +125,7 @@ export function TeamTab({
   const [payoutFor, setPayoutFor] = useState<Row | null>(null);
   const month = monthLabel(d.monthKey);
   const paid = d.rows.filter((r) => r.paidAt).length;
+  const leftCents = d.rows.reduce((t, r) => t + (r.paidAt ? 0 : r.totalCents), 0);
   const sums = d.rows.reduce(
     (t, r) => {
       if (r.fixed) addTo(t.fixed, r.fixed.currency, r.fixed.cents);
@@ -423,7 +424,12 @@ export function TeamTab({
                   <td
                     className={cn(TD, "text-right text-[13px] font-normal text-muted-foreground")}
                   >
-                    {paid} de {d.rows.length} pagos
+                    <p>
+                      {paid} de {d.rows.length} pagos
+                    </p>
+                    <p className="whitespace-nowrap font-semibold tabular-nums text-foreground">
+                      Falta pagar {cash(leftCents)}
+                    </p>
                   </td>
                 </tr>
               </tfoot>

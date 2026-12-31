@@ -153,6 +153,8 @@ function Summary({ d }: { d: FinanceMonth }) {
   const total = d.rows.reduce((t, r) => t + r.totalCents, 0);
   const paidRows = d.rows.filter((r) => r.paidAt);
   const paid = paidRows.reduce((t, r) => t + r.totalCents, 0);
+  // Quem não tem nada a receber não conta como estando por pagar.
+  const unpaid = d.rows.filter((r) => !r.paidAt && r.totalCents).length;
   const fixed: Record<string, number> = {},
     commissions: Record<string, number> = {};
   for (const r of d.rows) {
@@ -214,7 +216,7 @@ function Summary({ d }: { d: FinanceMonth }) {
         <div
           className={cn(
             CARD,
-            "grid divide-y divide-border lg:grid-cols-3 lg:divide-x lg:divide-y-0",
+            "grid divide-y divide-border lg:grid-cols-4 lg:divide-x lg:divide-y-0",
           )}
         >
           <div className={cell}>
@@ -253,6 +255,15 @@ function Summary({ d }: { d: FinanceMonth }) {
             </div>
             <p className="mt-1.5 text-[13px] text-muted-foreground">
               {paidRows.length} de {d.rows.length} pagos
+            </p>
+          </div>
+          <div className={cell}>
+            <p className={LABEL}>Falta pagar</p>
+            <p className={cn("mt-2.5 text-2xl font-bold tabular-nums", total - paid > 0 && ORANGE)}>
+              {cash(total - paid)}
+            </p>
+            <p className="mt-1 text-[13px] text-muted-foreground">
+              {!unpaid ? "Está tudo pago" : unpaid === 1 ? "1 pessoa" : `${unpaid} pessoas`}
             </p>
           </div>
         </div>
