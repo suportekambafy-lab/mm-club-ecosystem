@@ -19,7 +19,7 @@ const GATEWAY_URL = "https://connector-gateway.lovable.dev/resend";
 const FROM = "MM Club <geral@mmclub.pt>";
 const BATCH = 100;
 
-type Recipient = { userId: string; email: string; name: string };
+export type Recipient = { userId: string; email: string; name: string };
 
 export type AnnounceResult = {
   sent: number;
@@ -28,7 +28,7 @@ export type AnnounceResult = {
   heldBySafeMode: number;
 };
 
-async function listConfirmedMembers(): Promise<Recipient[]> {
+export async function listConfirmedMembers(): Promise<Recipient[]> {
   const out: Recipient[] = [];
   for (let page = 1; page <= 50; page++) {
     const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 1000 });
@@ -48,7 +48,7 @@ async function listConfirmedMembers(): Promise<Recipient[]> {
 
 type LogRow = { user_id: string | null; recipient: string | null; provider_id: string | null; status: string };
 
-async function existingLog(kind: string, liveId: string): Promise<LogRow[]> {
+export async function existingLog(kind: string, liveId: string): Promise<LogRow[]> {
   const out: LogRow[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabaseAdmin
@@ -70,7 +70,7 @@ async function existingLog(kind: string, liveId: string): Promise<LogRow[]> {
  * email_log(user_id, kind, ref): só um pedido consegue criar a linha.
  * Linhas antigas que o SAFE_MODE reteve ("safe-mode-...") são reaproveitadas.
  */
-async function claim(r: Recipient, kind: string, liveId: string): Promise<boolean> {
+export async function claim(r: Recipient, kind: string, liveId: string): Promise<boolean> {
   const { data: reused, error: upErr } = await supabaseAdmin
     .from("email_log")
     .update({ status: "sending", provider_id: null, recipient: r.email, sent_at: new Date().toISOString() })
@@ -95,7 +95,7 @@ async function claim(r: Recipient, kind: string, liveId: string): Promise<boolea
   throw new Error(error.message);
 }
 
-async function release(userIds: string[], kind: string, liveId: string) {
+export async function release(userIds: string[], kind: string, liveId: string) {
   if (!userIds.length) return;
   const { error } = await supabaseAdmin
     .from("email_log")

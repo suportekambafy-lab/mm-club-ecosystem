@@ -201,26 +201,21 @@ export const adminSetMmcastStatus = createServerFn({ method: "POST" })
     return { ok: true, notified };
   });
 
+/** Envia o email do episódio aos alunos com acesso. Nunca repete para a mesma pessoa. */
+export const adminEmailMmcastEpisode = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ id: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context.supabase, context.userId);
+    const { sendMmcastEpisodeEmails } = await import("@/lib/mmcast-email.server");
+    return await sendMmcastEpisodeEmails(data.id);
+  });
+
 async function fanOutMmcastNotifications(episodeId: string): Promise<number> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const now = new Date().toISOString();
-
-  // O Supabase devolve no máximo 1000 linhas por pedido: ler sempre em páginas.
+  const { activeStudentIds } = await import("@/lib/mmcast-email.server");
   const PAGE = 1000;
-  const granted = new Set<string>();
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabaseAdmin
-      .from("entitlement_grants")
-      .select("id, user_id")
-      .eq("feature_key", "academy.access")
-      .is("revoked_at", null)
-      .or(`expires_at.is.null,expires_at.gt.${now}`)
-      .order("id")
-      .range(from, from + PAGE - 1);
-    if (error) throw new Error(error.message);
-    for (const g of data ?? []) granted.add(g.user_id as string);
-    if ((data ?? []).length < PAGE) break;
-  }
+  const granted = await activeStudentIds();
 
   // Há acessos de contas já apagadas. Uma só fazia falhar o aviso de todos.
   const accounts = new Set<string>();

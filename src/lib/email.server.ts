@@ -40,7 +40,8 @@ export type EmailKind =
   | "ai_alert"
   | "voice_replay"
   | "team_payment"
-  | "member_contract";
+  | "member_contract"
+  | "mmcast_episode";
 
 type SendOpts = {
   to: string;
@@ -432,6 +433,35 @@ export const emailTemplates = {
     };
   },
 
+  mmcastEpisode(opts: {
+    name: string;
+    episodeId: string;
+    episodeNumber: number;
+    title: string;
+    guestName?: string | null;
+    description?: string | null;
+    thumbnailUrl?: string | null;
+  }) {
+    const safe = escapeHtml(opts.name);
+    const title = escapeHtml(opts.title);
+    const url = `${APP_URL}/mmcast/${opts.episodeId}`;
+    const heroImg = opts.thumbnailUrl?.startsWith("https://")
+      ? `<div style="margin:0 -40px 24px;"><a href="${url}"><img src="${escapeHtml(opts.thumbnailUrl)}" alt="${title}" width="600" style="display:block;width:100%;max-width:600px;height:auto;border:0;outline:none;text-decoration:none;"></a></div>`
+      : "";
+    return {
+      subject: `Novo episódio do MMCast: ${opts.title}`,
+      html: layout(
+        `O episódio ${opts.episodeNumber} do MMCast já está no MM Club.`,
+        `${heroImg}
+         <div style="font-size:12px;color:#c9a961;letter-spacing:0.2em;text-transform:uppercase;margin-bottom:8px;">MMCast · Episódio ${opts.episodeNumber}</div>
+         <h1 style="font-size:26px;color:#ffffff;margin:0 0 12px;font-weight:600;line-height:1.25;">${title}</h1>
+         ${opts.guestName ? `<p style="font-size:14px;line-height:1.6;color:#c9a961;margin:0 0 16px;font-weight:500;">Com ${escapeHtml(opts.guestName)}</p>` : ""}
+         <p style="font-size:15px;line-height:1.65;color:#a3a3a3;margin:0 0 16px;">Olá ${safe}, há um novo episódio do MMCast para veres no MM Club.</p>
+         ${opts.description ? `<p style="font-size:15px;line-height:1.7;color:#d4d4d4;margin:0 0 28px;">${escapeHtml(opts.description)}</p>` : ""}
+         <p style="margin:0 0 8px;">${btn("Ver o episódio →", url)}</p>`,
+      ),
+    };
+  },
   liveRescheduled(opts: {
     name: string;
     title: string;

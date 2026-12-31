@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   Eye,
+  Mail,
   Mic,
   Pencil,
   Plus,
@@ -34,6 +35,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import {
   adminDeleteMmcastEpisode,
+  adminEmailMmcastEpisode,
   adminListMmcastEpisodes,
   adminSaveMmcastEpisode,
   adminSetMmcastStatus,
@@ -102,6 +104,7 @@ function AdminMmcastPage() {
 
   const [publishTarget, setPublishTarget] = useState<MmcastEpisode | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<MmcastEpisode | null>(null);
+  const [emailTarget, setEmailTarget] = useState<MmcastEpisode | null>(null);
   const [acting, setActing] = useState(false);
 
   const load = async () => {
@@ -196,6 +199,26 @@ function AdminMmcastPage() {
       await load();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível publicar.");
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const confirmEmail = async () => {
+    if (!emailTarget) return;
+    setActing(true);
+    try {
+      const r = await adminEmailMmcastEpisode({ data: { id: emailTarget.id } });
+      const problems = r.failed + r.heldBySafeMode;
+      const summary =
+        `Email enviado a ${r.sent} alunos.` +
+        (r.skipped > 0 ? ` ${r.skipped} já o tinham recebido.` : "") +
+        (problems > 0 ? ` ${problems} não saíram, tenta outra vez.` : "");
+      if (problems > 0) toast.error(summary, { duration: 15000 });
+      else toast.success(summary, { duration: 15000 });
+      setEmailTarget(null);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível enviar o email.");
     } finally {
       setActing(false);
     }
@@ -341,6 +364,16 @@ function AdminMmcastPage() {
                 >
                   <Pencil className="h-3.5 w-3.5" /> Editar
                 </button>
+                {ep.status === "published" && (
+                  <button
+                    type="button"
+                    disabled={acting}
+                    onClick={() => setEmailTarget(ep)}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 px-3 py-1.5 text-xs font-medium text-primary transition hover:bg-primary/10"
+                  >
+                    <Mail className="h-3.5 w-3.5" /> Enviar email
+                  </button>
+                )}
                 {ep.status === "published" ? (
                   <button
                     type="button"
@@ -522,6 +555,31 @@ function AdminMmcastPage() {
             <AlertDialogCancel disabled={acting}>Cancelar</AlertDialogCancel>
             <AlertDialogAction disabled={acting} onClick={() => void confirmPublish()}>
               {acting ? "A publicar…" : "Publicar e notificar"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Confirmação do email */}
+      <AlertDialog open={!!emailTarget} onOpenChange={(o) => !o && !acting && setEmailTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Enviar email aos alunos?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Todos os alunos com acesso ativo recebem um email com o link de
+              “{emailTarget?.title}”. Quem já o recebeu não volta a receber.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={acting}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={acting}
+              onClick={(e) => {
+                e.preventDefault();
+                void confirmEmail();
+              }}
+            >
+              {acting ? "A enviar…" : "Enviar email"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
