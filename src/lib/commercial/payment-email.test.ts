@@ -42,7 +42,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
       then: (ok: any) => ok({ data: state.log, error: null }),
       maybeSingle: async () => ({ data: state.receipt, error: null }),
     };
-    for (const m of ["select", "eq", "like", "order", "limit"]) q[m] = () => q;
+    for (const m of ["select", "eq", "is", "like", "order", "limit"]) q[m] = () => q;
     return name && q;
   };
   return {
@@ -64,7 +64,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
 });
 import { EDA_ID } from "./commission-terms";
 import { paymentEmail } from "./payment-email";
-import { paymentEmailsOf, sendPaymentEmail } from "./payment-email.server";
+import { EDA_EMAIL, paymentEmailsOf, sendPaymentEmail } from "./payment-email.server";
 
 const entry = (n: number, over: object = {}) => ({
   key: `mmpay-${n}`,
@@ -189,9 +189,6 @@ describe("email de pagamento", () => {
     state.row = paidRow();
     state.receiptOpens = false;
     await expect(send()).rejects.toThrow("comprovativo");
-    await expect(
-      sendPaymentEmail({ monthKey: "2026-12", userId: EDA_ID, again: false }),
-    ).rejects.toThrow("EDA");
     expect(state.mails).toHaveLength(0);
   });
   it("não repete o mesmo email, mas volta a enviar com um comprovativo novo ou a pedido", async () => {
@@ -207,6 +204,40 @@ describe("email de pagamento", () => {
     state.row.paidAt = "2026-12-31T18:00:00+00:00";
     expect((await send()).sent).toBe(true);
     expect(new Set(state.mails.map((m) => m.ref)).size).toBe(state.mails.length);
+  });
+  it("a EDA recebe no email dela, sem conta no registo, e não repete", async () => {
+    state.row = {
+      ...paidRow(),
+      id: EDA_ID,
+      name: "EDA",
+      role: "Empresa parceira",
+      fixed: null,
+      fixedEurCents: 0,
+      bonusCents: 0,
+      totalCents: 13500,
+      entries: paidRow().entries.map((e) => ({ ...e, role: "total", percentBp: 2000 })),
+    };
+    const eda = () => sendPaymentEmail({ monthKey: "2026-12", userId: EDA_ID, again: false });
+    expect((await eda()).sent).toBe(true);
+    const [mail] = state.mails;
+    expect(mail).toMatchObject({ to: EDA_EMAIL, userId: null });
+    expect(mail.html).toContain("Obrigado pela parceria.");
+    expect(mail.html).not.toContain("em Financeiro");
+    expect(mail.attachments).toHaveLength(2);
+    state.log = [{ user_id: null, recipient: EDA_EMAIL, ref: mail.ref, sent_at: PAID_AT }];
+    expect((await eda()).sent).toBe(false);
+    const month = {
+      monthKey: "2026-12",
+      rows: [{ id: EDA_ID, paidAt: PAID_AT }],
+      receipts: { [EDA_ID]: { uploadedAt: RECEIPT_AT } },
+    };
+    expect(await paymentEmailsOf(month)).toEqual({ [EDA_ID]: { sentAt: PAID_AT, current: true } });
+    if (process.env.PAYMENT_SAMPLE) {
+      writeFileSync(
+        `${process.env.PAYMENT_SAMPLE}-eda.pdf`,
+        Buffer.from(mail.attachments[1].content, "base64"),
+      );
+    }
   });
   it("se o envio falhar, diz", async () => {
     state.ok = false;

@@ -36,6 +36,8 @@ export function paymentEmail(
   row: PaymentEmailRow,
   monthKey: string,
   withReceipt: boolean,
+  /** Empresa parceira: não tem conta para ver o Financeiro. */
+  company = false,
 ): { subject: string; html: string; text: string } {
   const month = monthLabel(monthKey).toLocaleLowerCase("pt").replace(" ", " de ");
   const hello = `Olá, ${row.name.trim().split(/\s+/)[0]}.`;
@@ -63,8 +65,8 @@ export function paymentEmail(
   ];
   const total = cash(row.totalCents);
   const subject = `Pagamento de ${month}: ${total}`;
-  const closing =
-    "Se alguma coisa não bater certo, responde a este email. Também podes ver tudo no Comercial, em Financeiro.";
+  const thanks = company ? "Obrigado pela parceria." : "Obrigado pelo teu trabalho.";
+  const closing = `Se alguma coisa não bater certo, responde a este email.${company ? "" : " Também podes ver tudo no Comercial, em Financeiro."}`;
   const cell = "padding:11px 0;border-bottom:1px solid #e6e9ed;font-size:15px;";
   const html = `<!doctype html>
 <html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(subject)}</title></head>
@@ -79,7 +81,7 @@ export function paymentEmail(
 </tr></table></td></tr>
 <tr><td style="padding:32px;">
 <p style="margin:0 0 14px;font-size:16px;line-height:1.6;">${escapeHtml(hello)}</p>
-<p style="margin:0 0 24px;font-size:16px;line-height:1.6;">O teu pagamento de <strong>${month}</strong> foi feito a ${paidOn}. Obrigado pelo teu trabalho.</p>
+<p style="margin:0 0 24px;font-size:16px;line-height:1.6;">O teu pagamento de <strong>${month}</strong> foi feito a ${paidOn}. ${thanks}</p>
 <p style="margin:0;font-size:14px;color:#5d6873;">Total pago</p>
 <p style="margin:2px 0 20px;font-size:34px;line-height:1.2;font-weight:700;">${total}</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e6e9ed;margin:0 0 26px;">
@@ -92,7 +94,7 @@ ${shown.map(([name, cents]) => `<tr><td style="${cell}color:#5d6873;">${name}</t
 </table></td></tr></table></body></html>`;
   const text = [
     hello,
-    `O teu pagamento de ${month} foi feito a ${paidOn}. Obrigado pelo teu trabalho.`,
+    `O teu pagamento de ${month} foi feito a ${paidOn}. ${thanks}`,
     [`Total pago: ${total}`, ...shown.map(([name, cents]) => `${name}: ${cash(cents)}`)].join("\n"),
     `Em anexo:\n${attached.map((a) => `- ${a}`).join("\n")}`,
     `${closing}\n\nMM Club`,

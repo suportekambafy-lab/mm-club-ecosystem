@@ -127,7 +127,7 @@ export function TeamTab({
   const [payoutFor, setPayoutFor] = useState<Row | null>(null);
   const [emailTo, setEmailTo] = useState<Row[] | null>(null);
   // Pagos antes de haver email, ou em que ele falhou.
-  const withoutEmail = d.rows.filter((r) => r.paidAt && r.id !== EDA_ID && !d.emails[r.id]);
+  const withoutEmail = d.rows.filter((r) => r.paidAt && !d.emails[r.id]);
   const month = monthLabel(d.monthKey);
   const paid = d.rows.filter((r) => r.paidAt).length;
   const leftCents = d.rows.reduce((t, r) => t + (r.paidAt ? 0 : r.totalCents), 0);
@@ -172,7 +172,7 @@ export function TeamTab({
         : done;
     closeConfirm();
     // O email só segue depois do comprovativo. Se este falhar, segue quando for junto na linha da pessoa.
-    if (stored && !undo && confirm.id !== EDA_ID)
+    if (stored && !undo)
       await run(() => sendEmailTo(confirm, d.monthKey), `Email enviado a ${confirm.name}.`);
   }
   function closeConfirm() {
@@ -394,7 +394,7 @@ export function TeamTab({
                         </button>
                       </div>
                     )}
-                    {r.paidAt && r.id !== EDA_ID && (
+                    {r.paidAt && (
                       <div className="mt-1.5 flex justify-end">
                         <button
                           type="button"
@@ -615,16 +615,14 @@ export function TeamTab({
                 )
               )}
               <ReceiptInput file={receipt} onChange={setReceipt} />
-              {confirm.id !== EDA_ID && (
-                <p className="flex gap-2 text-[13px] leading-5 text-muted-foreground">
-                  <Mail className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>
-                    {confirm.name} recebe logo um email com o total,{" "}
-                    {receipt ? "o comprovativo" : "o comprovativo (se o escolheres aqui)"} e o PDF
-                    das vendas.
-                  </span>
-                </p>
-              )}
+              <p className="flex gap-2 text-[13px] leading-5 text-muted-foreground">
+                <Mail className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  {confirm.name} recebe logo um email com o total,{" "}
+                  {receipt ? "o comprovativo" : "o comprovativo (se o escolheres aqui)"} e o PDF das
+                  vendas.
+                </span>
+              </p>
             </>
           )}
         </FormDialog>

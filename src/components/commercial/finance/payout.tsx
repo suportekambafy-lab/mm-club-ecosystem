@@ -330,8 +330,7 @@ export function ReceiptDialog({
       await run(() => sendReceipt(file, { monthKey, userId: person.id }), "Comprovativo guardado.")
     ) {
       onClose();
-      if (person.id !== EDA_ID)
-        await run(() => sendEmailTo(person, monthKey), `Email enviado a ${person.name}.`);
+      await run(() => sendEmailTo(person, monthKey), `Email enviado a ${person.name}.`);
     }
   }
   return (
@@ -339,7 +338,7 @@ export function ReceiptDialog({
       title={replacing ? "Trocar comprovativo" : "Adicionar comprovativo"}
       description={
         person.id === EDA_ID
-          ? "Fica guardado neste pagamento."
+          ? "A EDA recebe-o por email, com o PDF das contas."
           : `${person.name} recebe-o por email, com o PDF das contas, e pode abri-lo no seu Financeiro.`
       }
       busy={busy}
