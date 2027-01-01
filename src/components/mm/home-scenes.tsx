@@ -437,9 +437,15 @@ export function SupportScene({ className, stacked }: SceneBase) {
 export function MmcastScene({
   episode,
   className,
+  premiere = false,
+  slide = false,
 }: {
   episode: MmcastEpisode;
   className?: string;
+  /** Episódio acabado de estrear: leva a etiqueta "Estreia". */
+  premiere?: boolean;
+  /** Nos slides da página MMCast: com a descrição e sem o "Ver todos". */
+  slide?: boolean;
 }) {
   const cover = episode.thumbnail_url;
   return (
@@ -464,7 +470,7 @@ export function MmcastScene({
         to="/mmcast/$episodeId"
         params={{ episodeId: episode.id }}
         aria-label={`Ver episódio: ${episode.title}`}
-        className="group block overflow-hidden rounded-[20px] shadow-[0_24px_60px_-20px_black]"
+        className="group relative block overflow-hidden rounded-[20px] shadow-[0_24px_60px_-20px_black]"
       >
         {cover ? (
           <img
@@ -476,16 +482,32 @@ export function MmcastScene({
         ) : (
           <div className="mm-stage aspect-video w-full" />
         )}
+        {premiere && (
+          <span className="absolute left-3 top-3 inline-flex items-center gap-2 rounded-full bg-[#dcb577] px-3.5 py-1.5 text-xs font-bold text-[#072135] shadow-lg">
+            <span aria-hidden className="relative flex h-2 w-2">
+              <span className="hs-ping absolute inset-0 rounded-full bg-[#072135]" />
+              <span className="relative h-2 w-2 rounded-full bg-[#072135]" />
+            </span>
+            Estreia
+          </span>
+        )}
       </Link>
-      <div className="flex min-w-0 flex-col">
+      <div className={cn("flex min-w-0 flex-col", slide && "hs-text")}>
         <p className="text-sm font-bold text-[#f0d9ae]">
-          MMCast, episódio {episode.episode_number}
+          {premiere
+            ? `Novo no MMCast, episódio ${episode.episode_number}`
+            : `MMCast, episódio ${episode.episode_number}`}
         </p>
         <h2 className="mt-3 line-clamp-5 font-display text-2xl leading-[1.12] tracking-[-0.03em]">
           {episode.title}
         </h2>
         {episode.guest_name && (
           <p className="mt-3 text-sm font-medium text-white/85">Com {episode.guest_name}</p>
+        )}
+        {slide && episode.short_description && (
+          <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-white/85">
+            {episode.short_description}
+          </p>
         )}
         <Link
           to="/mmcast/$episodeId"
@@ -494,12 +516,14 @@ export function MmcastScene({
         >
           <Play className="h-4 w-4 fill-current" /> Ver episódio
         </Link>
-        <Link
-          to="/mmcast"
-          className="tap-target mt-2 inline-flex w-fit items-center gap-1.5 py-2 text-sm font-semibold text-white/90 hover:underline"
-        >
-          Ver todos <ArrowRight className="h-4 w-4" />
-        </Link>
+        {!slide && (
+          <Link
+            to="/mmcast"
+            className="tap-target mt-2 inline-flex w-fit items-center gap-1.5 py-2 text-sm font-semibold text-white/90 hover:underline"
+          >
+            Ver todos <ArrowRight className="h-4 w-4" />
+          </Link>
+        )}
       </div>
     </section>
   );
