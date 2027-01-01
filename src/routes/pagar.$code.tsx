@@ -21,6 +21,7 @@ import { MMLogo } from "@/components/mm/logo";
 import { CardBrandsLogo, KlarnaLogo, MbWayLogo } from "@/components/mmpay/payment-logos";
 import { CountryPhoneInput } from "@/components/mmpay/country-phone-input";
 import { buildInternationalPhone, DEFAULT_COUNTRY, findCountry } from "@/lib/mmpay/countries";
+import { checkoutErrorMessage } from "@/lib/mmpay/rules";
 
 export const Route = createFileRoute("/pagar/$code")({
   validateSearch: z.object({ session_id: z.string().optional(), ref: z.string().regex(/^[A-Za-z0-9]{10}$/).optional().catch(undefined) }),
@@ -179,7 +180,7 @@ function MmpayPage() {
       });
       window.location.href = res.checkoutUrl;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Não foi possível abrir o pagamento. Tenta novamente.");
+      setError(checkoutErrorMessage(err, "Não foi possível abrir o pagamento. Tenta novamente."));
       setPending(false);
     }
   };
@@ -211,7 +212,7 @@ function MmpayPage() {
           if (done.paid) { setKlarnaPaymentId(done.paymentId ?? null); setKlarnaPaid(true); }
           else setError("Não foi possível concluir o pagamento. Fala com a equipa MM Club.");
         } catch (err) {
-          setError(err instanceof Error ? err.message : "Não foi possível concluir o pagamento.");
+          setError(checkoutErrorMessage(err, "Não foi possível concluir o pagamento."));
         }
         setPending(false);
       },

@@ -101,7 +101,8 @@ export const createMmpayLinkSchema = z
 /** Links antigos podem continuar sem tipo ao editar; ausente deixa-o como está. */
 export const updateMmpayLinkSchema = createMmpayLinkSchema.extend({ id: z.string().uuid(), kind: z.enum(LINK_KINDS).nullable().optional() });
 
-const codeSchema = z.string().min(CODE_LENGTH).max(CODE_LENGTH).regex(/^[a-z2-9]+$/);
+/** Aceita todos os algarismos: há links criados à mão com 0 e 1 (ex.: wk149mm7), que o gerador nunca usa. */
+const codeSchema = z.string().min(CODE_LENGTH).max(CODE_LENGTH).regex(/^[a-z0-9]+$/);
 
 const nameSchema = z.string().trim().min(2, "O nome é obrigatório.").max(120);
 const phoneSchema = z
@@ -167,3 +168,11 @@ export const uploadMmpayCoverSchema = z
   .strict();
 
 export const vivaOrderCodeSchema = z.string().regex(/^[0-9]{8,24}$/);
+
+/** Mensagem para o cliente: nunca mostra a lista técnica (JSON) que a validação devolve. */
+export function checkoutErrorMessage(err: unknown, fallback: string): string {
+  const message = err instanceof Error ? err.message.trim() : "";
+  if (!message) return fallback;
+  if (!/^[[{]/.test(message)) return message;
+  return fallback;
+}
