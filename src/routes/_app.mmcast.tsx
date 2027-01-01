@@ -1,16 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { PageHero } from "@/components/mm/page-hero";
+import { MmcastScene } from "@/components/mm/home-scenes";
+import { SceneCarousel, type CarouselSlide } from "@/components/mm/scene-carousel";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, Mic, Play, Search } from "lucide-react";
+import { Mic, Play, Search } from "lucide-react";
 import { format } from "date-fns";
 import { pt } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { InlineAlert } from "@/components/mm/inline-alert";
-import {
-  listMmcastEpisodes,
-  type MmcastEpisode,
-} from "@/lib/mmcast.functions";
+import { listMmcastEpisodes, type MmcastEpisode } from "@/lib/mmcast.functions";
 
 export const Route = createFileRoute("/_app/mmcast")({
   head: () => ({
@@ -24,8 +22,7 @@ export const Route = createFileRoute("/_app/mmcast")({
       { property: "og:title", content: "MMCast — MM Club" },
       {
         property: "og:description",
-        content:
-          "O podcast oficial da Marca Milionária, dentro do MM Club.",
+        content: "O podcast oficial da Marca Milionária, dentro do MM Club.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -35,6 +32,14 @@ export const Route = createFileRoute("/_app/mmcast")({
 });
 
 const PAGE_SIZE = 9;
+const MAX_SLIDES = 5;
+const PREMIERE_DAYS = 14;
+
+/** A etiqueta "Estreia" sai sozinha duas semanas depois da publicação. */
+function isPremiere(publishedAt: string | null): boolean {
+  if (!publishedAt) return false;
+  return Date.now() - new Date(publishedAt).getTime() < PREMIERE_DAYS * 86_400_000;
+}
 
 function episodeDate(ep: MmcastEpisode): string {
   const raw = ep.published_at ?? ep.created_at;
@@ -77,10 +82,7 @@ function MmcastPage() {
   }, [reloadKey]);
 
   const categories = useMemo(
-    () =>
-      Array.from(
-        new Set(episodes.map((e) => e.category).filter((c): c is string => !!c)),
-      ),
+    () => Array.from(new Set(episodes.map((e) => e.category).filter((c): c is string => !!c))),
     [episodes],
   );
 
@@ -90,9 +92,7 @@ function MmcastPage() {
     if (category) list = list.filter((e) => e.category === category);
     if (q) {
       list = list.filter(
-        (e) =>
-          e.title.toLowerCase().includes(q) ||
-          (e.guest_name ?? "").toLowerCase().includes(q),
+        (e) => e.title.toLowerCase().includes(q) || (e.guest_name ?? "").toLowerCase().includes(q),
       );
     }
     return [...list].sort((a, b) => {
@@ -102,23 +102,44 @@ function MmcastPage() {
     });
   }, [episodes, search, category, sort]);
 
-  const isDefaultView = !search.trim() && !category && sort === "newest";
-  const featured = isDefaultView ? filtered[0] : null;
-  const grid = featured ? filtered.slice(1) : filtered;
-  const visible = grid.slice(0, visibleCount);
+  // Slides do topo: o episódio mais recente primeiro, com a estreia em destaque.
+  const slides = useMemo<CarouselSlide[]>(
+    () =>
+      episodes.slice(0, MAX_SLIDES).map((ep, i) => ({
+        key: ep.id,
+        label: `Episódio ${ep.episode_number}`,
+        node: (
+          <MmcastScene
+            slide
+            episode={ep}
+            premiere={i === 0 && isPremiere(ep.published_at)}
+            className="h-full !pb-20 sm:min-h-[420px] md:!px-8"
+          />
+        ),
+      })),
+    [episodes],
+  );
+
+  const visible = filtered.slice(0, visibleCount);
 
   if (loading) return <MmcastSkeleton />;
 
   return (
     <div className="section-stack">
-      {/* Cabeçalho */}
-      <PageHero
-        eyebrow="O podcast da Marca Milionária"
-        icon={Mic}
-        title="MMCast"
-        description="Histórias reais, estratégias e conversas com pessoas que estão a construir resultados extraordinários."
-        stats={episodes.length > 0 ? [{ value: episodes.length, label: "Episódios" }] : undefined}
-      />
+      {/* Cabeçalho curto: o destaque são os slides */}
+      <header>
+        <h1 className="font-display text-3xl tracking-[-0.04em] text-foreground md:text-4xl">
+          MMCast
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground md:text-base">
+          O podcast da Marca Milionária, com histórias reais e estratégias de quem está a construir
+          resultados.
+        </p>
+      </header>
+
+      {slides.length > 0 && !error && (
+        <SceneCarousel label="Destaques do MMCast" slides={slides} firstSlideMs={12000} />
+      )}
 
       {error ? (
         <InlineAlert
@@ -136,67 +157,13 @@ function MmcastPage() {
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-surface-2 text-muted-foreground">
             <Mic className="h-5 w-5" />
           </div>
-          <p className="font-display text-lg text-foreground">
-            Ainda não há episódios publicados.
-          </p>
+          <p className="font-display text-lg text-foreground">Ainda não há episódios publicados.</p>
           <p className="max-w-sm text-sm text-muted-foreground">
-            O primeiro episódio do MMCast está a caminho — vais ser avisado
-            assim que estrear.
+            O primeiro episódio do MMCast está a caminho — vais ser avisado assim que estrear.
           </p>
         </div>
       ) : (
         <>
-          {/* Episódio em destaque */}
-          {featured && (
-            <Link
-              to="/mmcast/$episodeId"
-              params={{ episodeId: featured.id }}
-              className="group block overflow-hidden rounded-[28px] bg-surface-1 ring-1 ring-border transition hover:ring-primary/40"
-            >
-              <div className="grid md:grid-cols-2">
-                <div className="relative aspect-video self-center overflow-hidden">
-                  <img
-                    src={featured.thumbnail_url ?? undefined}
-                    alt={featured.title}
-                    className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
-                    loading="lazy"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
-                  <span className="absolute left-4 top-4 rounded-full bg-primary px-3 py-1 text-[11px] font-semibold text-primary-foreground">
-                    Episódio {featured.episode_number} · Estreia
-                  </span>
-                  <div className="absolute bottom-4 left-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition group-hover:scale-110">
-                    <Play className="ml-0.5 h-5 w-5" fill="currentColor" />
-                  </div>
-                </div>
-                <div className="flex flex-col justify-center gap-3 p-6 md:p-8">
-                  <p className="text-[10px] font-medium uppercase tracking-[0.24em] text-primary">
-                    Episódio mais recente
-                  </p>
-                  <h2 className="font-display text-xl leading-snug text-foreground md:text-2xl">
-                    {featured.title}
-                  </h2>
-                  {featured.guest_name && (
-                    <p className="text-sm font-medium text-foreground/80">
-                      Com {featured.guest_name}
-                    </p>
-                  )}
-                  {featured.short_description && (
-                    <p className="line-clamp-3 text-sm text-muted-foreground">
-                      {featured.short_description}
-                    </p>
-                  )}
-                  <p className="text-xs text-muted-foreground">
-                    {episodeDate(featured)}
-                  </p>
-                  <span className="mt-1 inline-flex w-fit items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition group-hover:gap-3">
-                    Assistir episódio <ArrowRight className="h-4 w-4" />
-                  </span>
-                </div>
-              </div>
-            </Link>
-          )}
-
           {/* Pesquisa, filtros e ordenação */}
           <div className="flex flex-col gap-3 md:flex-row md:items-center">
             <div className="relative flex-1">
@@ -285,9 +252,7 @@ function MmcastPage() {
                       {ep.title}
                     </h3>
                     {ep.guest_name && (
-                      <p className="text-xs font-medium text-foreground/70">
-                        Com {ep.guest_name}
-                      </p>
+                      <p className="text-xs font-medium text-foreground/70">Com {ep.guest_name}</p>
                     )}
                     {ep.short_description && (
                       <p className="line-clamp-2 text-xs text-muted-foreground">
@@ -303,7 +268,7 @@ function MmcastPage() {
             </div>
           )}
 
-          {grid.length > visibleCount && (
+          {filtered.length > visibleCount && (
             <div className="flex justify-center">
               <button
                 type="button"
@@ -324,11 +289,10 @@ function MmcastSkeleton() {
   return (
     <div className="section-stack">
       <div className="px-1">
-        <Skeleton className="h-3 w-48" />
-        <Skeleton className="mt-3 h-9 w-40" />
+        <Skeleton className="h-9 w-40" />
         <Skeleton className="mt-3 h-4 w-full max-w-xl" />
       </div>
-      <Skeleton className="h-[280px] w-full rounded-3xl md:h-[320px]" />
+      <Skeleton className="h-[520px] w-full rounded-[28px] sm:h-[420px]" />
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {Array.from({ length: 6 }).map((_, i) => (
           <div key={i} className="overflow-hidden rounded-3xl border border-border">
