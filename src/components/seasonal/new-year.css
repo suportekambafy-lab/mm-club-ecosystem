@@ -78,6 +78,28 @@
   cursor: pointer;
   animation: ny-rise 0.7s 2.5s ease-out both;
 }
+.ny-sound {
+  position: absolute;
+  z-index: 1;
+  top: max(16px, env(safe-area-inset-top));
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgb(212 175 110 / 0.55);
+  border-radius: 999px;
+  background: rgb(7 33 53 / 0.75);
+  color: #f3dfb4;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ny-sound-ask { padding: 0 16px; animation: ny-ask 1.2s ease-in-out infinite; }
+.ny .ny-sound:focus-visible { outline: 2px solid #fff; outline-offset: 3px; box-shadow: none; }
 .ny-button:hover { background: #e4c78f; }
 .ny .ny-button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; box-shadow: none; }
 
@@ -88,6 +110,7 @@
   .ny-text { margin-top: 4px; }
   .ny-button { margin-top: 14px; }
 }
+@keyframes ny-ask { 50% { transform: scale(1.06); } }
 @keyframes ny-hop {
   0%, 60%, 100% { transform: translateY(0); }
   25% { transform: translateY(-16px); }
