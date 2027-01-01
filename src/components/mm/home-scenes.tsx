@@ -119,6 +119,7 @@ export function WelcomeScene({
   nextLive: SceneLive | null;
 }) {
   const resumeAt = resumeSeconds && resumeSeconds > 0 ? Math.floor(resumeSeconds) : null;
+  const liveCover = resolveLiveCoverUrl(nextLive?.cover_url);
   const first = name?.trim().split(/\s+/)[0];
   const chip =
     "absolute rounded-2xl bg-white px-4 py-3 text-[#072135] shadow-[0_18px_40px_-14px_rgb(7_33_53/0.55)]";
@@ -141,12 +142,13 @@ export function WelcomeScene({
         </div>
       }
       art={
-        <div aria-hidden className="absolute inset-0">
+        <div className="absolute inset-0">
           {step && (
             <div
+              aria-hidden
               className={cn(
                 chip,
-                "hs-float bottom-8 right-3 w-[145px] sm:bottom-[24%] sm:right-[6%] sm:w-[190px]",
+                "hs-float bottom-3 right-3 w-[145px] sm:bottom-[4%] sm:right-[6%] sm:w-[190px]",
               )}
             >
               <p className="text-xs font-semibold opacity-75">
@@ -162,27 +164,41 @@ export function WelcomeScene({
             </div>
           )}
           {nextLive && (
-            <div
+            <Link
+              to="/lives/$liveId"
+              params={{ liveId: nextLive.id }}
               className={cn(
                 chip,
-                "hs-float-late right-3 top-8 flex items-center gap-2.5 sm:right-[6%] sm:top-[14%]",
+                "hs-float-late right-3 top-4 block w-[165px] transition-shadow hover:shadow-[0_22px_48px_-12px_rgb(7_33_53/0.75)] sm:right-[6%] sm:top-[8%] xl:w-[240px] xl:p-2.5",
               )}
             >
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="hs-ping absolute inset-0 rounded-full bg-[#d62f3a]" />
-                <span className="relative h-2.5 w-2.5 rounded-full bg-[#d62f3a]" />
-              </span>
-              <span>
-                <span className="block text-xs font-semibold opacity-75">Próxima live</span>
-                <span className="block text-sm font-bold first-letter:uppercase">
-                  {lisbon(nextLive.starts_at, {
-                    weekday: "short",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
+              {liveCover && (
+                <img
+                  src={liveCover}
+                  alt=""
+                  className="mb-2.5 hidden aspect-[2/1] w-full rounded-xl object-cover xl:block"
+                />
+              )}
+              <span className="flex items-center gap-2 text-xs font-semibold xl:px-1.5">
+                <span aria-hidden className="relative flex h-2.5 w-2.5 shrink-0">
+                  <span className="hs-ping absolute inset-0 rounded-full bg-[#d62f3a]" />
+                  <span className="relative h-2.5 w-2.5 rounded-full bg-[#d62f3a]" />
                 </span>
+                Próxima live
               </span>
-            </div>
+              <span className="mt-1 line-clamp-2 text-sm font-bold leading-snug xl:px-1.5">
+                {nextLive.title}
+              </span>
+              <span className="mt-0.5 block text-xs font-semibold opacity-75 first-letter:uppercase xl:px-1.5 xl:pb-1">
+                {lisbon(nextLive.starts_at, {
+                  weekday: "short",
+                  day: "numeric",
+                  month: "short",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </span>
+            </Link>
           )}
         </div>
       }
