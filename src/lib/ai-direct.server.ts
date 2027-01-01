@@ -3,14 +3,14 @@
  *
  * Calls written for the Lovable AI gateway (OpenAI-compatible) are answered by:
  *   - OpenAI (OPENAI_API_KEY) for chat, embeddings, images and transcription;
- *   - Gemini (GEMINI_API_KEY) for chat when OpenAI is unavailable (see ai-chat-fallback.server.ts);
+ *   - Gemini (GEMINI_API_KEY) for chat and images when OpenAI is unavailable (see ai-chat-fallback.server.ts);
  *   - Gemini (GEMINI_API_KEY) for video generation (/v1/videos, Gemini Omni via the Interactions API).
  *
  * Model overrides: OPENAI_CHAT_MODEL, OPENAI_CHAT_MODEL_LITE, OPENAI_IMAGE_MODEL,
  * OPENAI_IMAGE_FALLBACK_MODEL, GEMINI_VIDEO_MODEL.
  */
 
-import { chatWithGeminiFallback } from "./ai-chat-fallback.server";
+import { chatWithGeminiFallback, imageWithGeminiFallback, type FallbackWatch } from "./ai-chat-fallback.server";
 
 const OPENAI_BASE = "https://api.openai.com/v1";
 const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta";
@@ -51,9 +51,8 @@ function dataUrlToBlob(url: string): Blob | null {
 }
 
 type Fetch = typeof fetch;
-type ChatWatch = Parameters<typeof chatWithGeminiFallback>[4];
 
-async function openai(original: Fetch, request: Request, path: string, search: string, watch?: ChatWatch): Promise<Response> {
+async function openai(original: Fetch, request: Request, path: string, search: string, watch?: FallbackWatch): Promise<Response> {
   const key = env("OPENAI_API_KEY");
   if (!key) throw new Error("OPENAI_API_KEY is not configured");
   const target = `${OPENAI_BASE}${path}${search}`;
@@ -67,7 +66,10 @@ async function openai(original: Fetch, request: Request, path: string, search: s
     const form = await request.formData();
     const model = form.get("model");
     if (typeof model === "string") form.set("model", mapModel(model));
-    return original(target, { method: request.method, headers: auth, body: form, signal: request.signal });
+    const send = () => original(target, { method: request.method, headers: auth, body: form, signal: request.signal });
+    if (path !== "/images/edits" || form.has("mask")) return send();
+    const images = [...form.getAll("image[]"), ...form.getAll("image")].filter((f): f is File => typeof f !== "string");
+    return imageWithGeminiFallback(original, { prompt: String(form.get("prompt") ?? ""), size: form.get("size"), images }, request.signal, send, watch);
   }
 
   const body = JSON.parse((await request.text()) || "{}") as Record<string, any>;
@@ -82,6 +84,9 @@ async function openai(original: Fetch, request: Request, path: string, search: s
       .filter((p: any) => p?.type === "image_url")
       .map((p: any) => dataUrlToBlob(String(p.image_url?.url ?? "")))
       .filter((b: Blob | null): b is Blob => !!b);
+    // The code asks for this engine when OpenAI refused the prompt: any refusal goes on to Gemini.
+    const orGemini = (send: () => Promise<Response>) =>
+      imageWithGeminiFallback(original, { prompt, size: body.size, images }, request.signal, send, watch, true);
     if (images.length > 0) {
       const form = new FormData();
       form.append("model", body.model);
@@ -89,14 +94,16 @@ async function openai(original: Fetch, request: Request, path: string, search: s
       form.append("n", "1");
       if (typeof body.size === "string") form.append("size", body.size);
       images.slice(0, 4).forEach((blob: Blob, i: number) => form.append("image[]", blob, `ref-${i}.${blob.type.includes("jpeg") ? "jpg" : "png"}`));
-      return original(`${OPENAI_BASE}/images/edits`, { method: "POST", headers: auth, body: form, signal: request.signal });
+      return orGemini(() => original(`${OPENAI_BASE}/images/edits`, { method: "POST", headers: auth, body: form, signal: request.signal }));
     }
-    return original(target, {
-      method: "POST",
-      headers: { ...auth, "content-type": "application/json" },
-      body: JSON.stringify({ model: body.model, prompt, n: 1, ...(typeof body.size === "string" ? { size: body.size } : {}) }),
-      signal: request.signal,
-    });
+    return orGemini(() =>
+      original(target, {
+        method: "POST",
+        headers: { ...auth, "content-type": "application/json" },
+        body: JSON.stringify({ model: body.model, prompt, n: 1, ...(typeof body.size === "string" ? { size: body.size } : {}) }),
+        signal: request.signal,
+      }),
+    );
   }
 
   const send = () =>
@@ -106,6 +113,9 @@ async function openai(original: Fetch, request: Request, path: string, search: s
       body: JSON.stringify(body),
       signal: request.signal,
     });
+  if (path === "/images/generations") {
+    return imageWithGeminiFallback(original, { prompt: String(body.prompt ?? ""), size: body.size, images: [] }, request.signal, send, watch);
+  }
   return path === "/chat/completions" ? chatWithGeminiFallback(original, body, request.signal, send, watch) : send();
 }
 
@@ -215,7 +225,7 @@ async function geminiVideo(original: Fetch, request: Request, path: string): Pro
 }
 
 /** Answers a Lovable AI gateway request with OpenAI (or Gemini for video). */
-export async function handleDirectAi(original: Fetch, request: Request, url: URL, watch?: ChatWatch): Promise<Response> {
+export async function handleDirectAi(original: Fetch, request: Request, url: URL, watch?: FallbackWatch): Promise<Response> {
   const path = url.pathname.replace(/^\/v1/, "");
   if (path === "/videos" || path.startsWith("/videos/")) return geminiVideo(original, request, path);
   return openai(original, request, path, url.search, watch);

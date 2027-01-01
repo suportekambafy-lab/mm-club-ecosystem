@@ -33,7 +33,7 @@ start with `VITE_`.
 | `LOVABLE_API_KEY` | server | any placeholder |
 | `AI_GATEWAY_API_KEY`, `AI_GATEWAY_BASE_URL` | server | default base `https://ai-gateway.vercel.sh/v1` |
 | `OPENAI_API_KEY` | server | when set without `AI_GATEWAY_API_KEY` (or with `AI_PROVIDER=openai`), chat, embeddings, images and transcription go straight to OpenAI. Optional model overrides: `OPENAI_CHAT_MODEL` (default `gpt-4.1-mini`), `OPENAI_CHAT_MODEL_LITE` (`gpt-4.1-nano`), `OPENAI_IMAGE_MODEL`, `OPENAI_IMAGE_FALLBACK_MODEL` (`gpt-image-1`) |
-| `GEMINI_API_KEY` | server | backup for chat when OpenAI has no balance or is down (optional `GEMINI_CHAT_MODEL`, default `gemini-3.8-flash`, and `GEMINI_CHAT_MODEL_LITE`, `gemini-3.5-flash-lite`), and MM Studio video generation (Veo) in direct mode. Optional `GEMINI_VIDEO_MODEL` (default `veo-3.1-fast-generate-preview`) |
+| `GEMINI_API_KEY` | server | backup for chat and images when OpenAI has no balance or is down (optional `GEMINI_CHAT_MODEL`, default `gemini-3.8-flash`, `GEMINI_CHAT_MODEL_LITE`, `gemini-3.5-flash-lite`, `GEMINI_IMAGE_MODEL`, `gemini-nano-banana-2.1`, `GEMINI_IMAGE_SIZE`, `1K`), and MM Studio video generation (Veo) in direct mode. Optional `GEMINI_VIDEO_MODEL` (default `veo-3.1-fast-generate-preview`) |
 | `RESEND_API_KEY` | server | |
 | `VIVA_MERCHANT_ID`, `VIVA_API_KEY`, `VIVA_SOURCE_CODE`, `VIVA_ENV` | server | demo credentials on test |
 | `PADDLE_SANDBOX_API_KEY`, `PADDLE_LIVE_API_KEY`, `VITE_PAYMENTS_CLIENT_TOKEN` | server / build | `test_` token selects sandbox |

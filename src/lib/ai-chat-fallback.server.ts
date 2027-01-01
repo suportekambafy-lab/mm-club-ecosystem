@@ -1,10 +1,11 @@
 /**
- * Backup for text AI: when OpenAI can't answer a chat request (no balance, key refused, model
+ * Backup for chat and images: when OpenAI can't answer a request (no balance, key refused, model
  * retired, too many requests, outage), the same request goes to Gemini through its OpenAI-compatible API, so the
  * member gets an answer instead of an error. OpenAI is always tried first, so everything goes
  * back to normal by itself once it has balance again.
  *
- * Needs GEMINI_API_KEY. Overrides: GEMINI_CHAT_MODEL, GEMINI_CHAT_MODEL_LITE.
+ * Needs GEMINI_API_KEY. Overrides: GEMINI_CHAT_MODEL, GEMINI_CHAT_MODEL_LITE, GEMINI_IMAGE_MODEL,
+ * GEMINI_IMAGE_SIZE (1K, 2K, 4K).
  * Server-only. Used by the outbound shim.
  */
 import { classifyOpenAiOutage } from "./ai-failure";
@@ -61,23 +62,31 @@ async function shouldFallBack(res: Response): Promise<boolean> {
   return classifyOpenAiOutage(res.status, await res.clone().text().catch(() => "")) !== null;
 }
 
+type Watch = {
+  /** Gets the OpenAI error when Gemini took over. */
+  onSwitch?: (openai: Response) => void;
+  /** Gets Gemini's own error when it failed too. */
+  onGeminiError?: (gemini: Response) => void;
+};
+export type FallbackWatch = Watch;
+
 /**
- * Runs `send` (the OpenAI call) and, if OpenAI is unavailable, answers with Gemini instead.
- * `onSwitch` gets the OpenAI error when Gemini took over, `onGeminiError` Gemini's own error.
+ * Runs `send` (the OpenAI call) and, if OpenAI is unavailable, answers with `gemini` instead.
+ * `anyError` also switches when OpenAI refused the request itself.
  * If Gemini fails too, the caller sees the original OpenAI result.
  */
-export async function chatWithGeminiFallback(
-  original: Fetch,
-  body: Json,
+async function withGemini(
   signal: AbortSignal | undefined,
   send: () => Promise<Response>,
-  watch: { onSwitch?: (openai: Response) => void; onGeminiError?: (gemini: Response) => void } = {},
+  gemini: (key: string) => Promise<Response>,
+  watch: Watch,
+  anyError = false,
 ): Promise<Response> {
   let first: Response | null = null;
   let thrown: unknown;
   try {
     first = await send();
-    if (!(await shouldFallBack(first))) return first;
+    if (first.ok || !(anyError || (await shouldFallBack(first)))) return first;
   } catch (e) {
     if (signal?.aborted) throw e;
     thrown = e;
@@ -91,12 +100,7 @@ export async function chatWithGeminiFallback(
   if (!key) return giveUp();
 
   try {
-    const res = await original(GEMINI_CHAT_URL, {
-      method: "POST",
-      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-      body: JSON.stringify(toGeminiChatBody(body)),
-      signal,
-    });
+    const res = await gemini(key);
     if (res.ok) {
       console.warn(`[ai-fallback] OpenAI unavailable (${first?.status ?? "network"}), answered by Gemini`);
       if (first) watch.onSwitch?.(first);
@@ -109,4 +113,104 @@ export async function chatWithGeminiFallback(
     console.error("[ai-fallback] Gemini not reachable");
   }
   return giveUp();
+}
+
+/** A chat request: OpenAI first, Gemini if it is unavailable. */
+export function chatWithGeminiFallback(
+  original: Fetch,
+  body: Json,
+  signal: AbortSignal | undefined,
+  send: () => Promise<Response>,
+  watch: Watch = {},
+): Promise<Response> {
+  return withGemini(
+    signal,
+    send,
+    (key) =>
+      original(GEMINI_CHAT_URL, {
+        method: "POST",
+        headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+        body: JSON.stringify(toGeminiChatBody(body)),
+        signal,
+      }),
+    watch,
+  );
+}
+
+// ---- Images ----
+
+const GEMINI_INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
+const RATIOS = ["1:1", "3:2", "2:3", "4:3", "3:4", "5:4", "4:5", "16:9", "9:16", "21:9"];
+
+/** "1024x1536" -> the closest shape Gemini can make ("2:3"); undefined when no size was asked. */
+export function aspectFor(size: unknown): string | undefined {
+  const m = /^(\d+)x(\d+)$/.exec(String(size ?? ""));
+  if (!m) return undefined;
+  const want = Math.log(Number(m[1]) / Number(m[2]));
+  const off = (r: string) => {
+    const [w, h] = r.split(":").map(Number);
+    return Math.abs(Math.log(w / h) - want);
+  };
+  return RATIOS.reduce((best, r) => (off(r) < off(best) ? r : best));
+}
+
+function imageOf(interaction: any): string | null {
+  let found: string | null = typeof interaction?.output_image?.data === "string" ? interaction.output_image.data : null;
+  for (const step of interaction?.steps ?? []) {
+    if (step?.type !== "model_output") continue;
+    for (const c of step.content ?? []) if (c?.type === "image" && typeof c.data === "string" && c.data) found = c.data;
+  }
+  return found;
+}
+
+export type ImageRequest = { prompt: string; size?: unknown; images: Blob[] };
+
+/**
+ * An image request: OpenAI first, Gemini if it is unavailable. The answer always has OpenAI's
+ * shape ({ data: [{ b64_json }] }, PNG). `anyError` is for callers asking for the second engine
+ * after OpenAI already refused: Gemini then applies its own content rules.
+ */
+export function imageWithGeminiFallback(
+  original: Fetch,
+  image: ImageRequest,
+  signal: AbortSignal | undefined,
+  send: () => Promise<Response>,
+  watch: Watch = {},
+  anyError = false,
+): Promise<Response> {
+  return withGemini(
+    signal,
+    send,
+    async (key) => {
+      const aspect = aspectFor(image.size);
+      const refs = await Promise.all(
+        image.images.map(async (b) => ({
+          type: "image",
+          mime_type: b.type || "image/png",
+          data: Buffer.from(await b.arrayBuffer()).toString("base64"),
+        })),
+      );
+      const res = await original(GEMINI_INTERACTIONS_URL, {
+        method: "POST",
+        headers: { "x-goog-api-key": key, "content-type": "application/json" },
+        body: JSON.stringify({
+          model: env("GEMINI_IMAGE_MODEL") ?? "gemini-nano-banana-2.1",
+          input: [{ type: "text", text: image.prompt }, ...refs],
+          response_format: {
+            type: "image",
+            mime_type: "image/png",
+            image_size: env("GEMINI_IMAGE_SIZE") ?? "1K",
+            ...(aspect ? { aspect_ratio: aspect } : {}),
+          },
+        }),
+        signal,
+      });
+      if (!res.ok) return res;
+      const b64 = imageOf(await res.json().catch(() => null));
+      if (!b64) return Response.json({ error: { message: "Gemini returned no image" } }, { status: 502 });
+      return Response.json({ data: [{ b64_json: b64 }] });
+    },
+    watch,
+    anyError,
+  );
 }

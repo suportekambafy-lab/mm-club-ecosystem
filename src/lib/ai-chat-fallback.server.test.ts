@@ -29,7 +29,8 @@ async function setup(openai: () => Response, gemini: () => Response) {
   const seen: Seen[] = [];
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const r = new Request(input, init);
-    seen.push({ url: r.url, auth: r.headers.get("authorization"), body: JSON.parse((await r.text()) || "{}") });
+    const text = await r.text();
+    seen.push({ url: r.url, auth: r.headers.get("authorization"), body: text.startsWith("{") ? JSON.parse(text) : text });
     return r.url.includes("api.openai.com") ? openai() : gemini();
   }) as typeof fetch;
   (await import("./outbound-shim.server")).installOutboundShim();
@@ -90,5 +91,57 @@ describe("chat fallback to Gemini", () => {
     const { mm } = await setup(NO_CREDIT, () => new Response("depleted", { status: 429 }));
     await expect(generateText({ model: mm, prompt: "Olá", maxRetries: 0 })).rejects.toMatchObject({ statusCode: 429 });
     await vi.waitFor(() => expect(reported()).toEqual(["gemini no_balance", "openai no_balance"]));
+  });
+});
+
+describe("image fallback to Gemini", () => {
+  beforeEach(() => vi.unstubAllEnvs());
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+    vi.unstubAllEnvs();
+  });
+  const IMAGES = "https://ai.gateway.lovable.dev/v1/images";
+  const PICTURE = () => Response.json({ status: "completed", steps: [{ type: "model_output", content: [{ type: "image", mime_type: "image/png", data: "UE5H" }] }] });
+  const REFUSED = () => Response.json({ error: { code: "moderation_blocked" } }, { status: 400 });
+
+  it("makes the image with Gemini in the same shape, keeping the product photos", async () => {
+    const { seen } = await setup(NO_CREDIT, PICTURE);
+    const form = new FormData();
+    form.append("model", "openai/gpt-image-2");
+    form.append("prompt", "Ténis na praia");
+    form.append("size", "1024x1536");
+    form.append("image[]", new Blob(["abc"], { type: "image/jpeg" }), "ref-0.jpg");
+    const res = await fetch(`${IMAGES}/edits`, { method: "POST", body: form });
+    expect(await res.json()).toEqual({ data: [{ b64_json: "UE5H" }] });
+    expect(seen[1].body.input).toEqual([
+      { type: "text", text: "Ténis na praia" },
+      { type: "image", mime_type: "image/jpeg", data: "YWJj" },
+    ]);
+    expect(seen[1].body.response_format).toMatchObject({ type: "image", aspect_ratio: "2:3" });
+  });
+
+  it("covers images without photos, and reports the missing balance", async () => {
+    await setup(NO_CREDIT, PICTURE);
+    const res = await fetch(`${IMAGES}/generations`, { method: "POST", body: JSON.stringify({ model: "openai/gpt-image-2", prompt: "x", size: "1024x1024" }) });
+    expect(res.status).toBe(200);
+    await vi.waitFor(() => expect(reported()).toEqual(["openai no_balance"]));
+  });
+
+  it("a prompt OpenAI refused only reaches Gemini through the second-engine request", async () => {
+    const { seen } = await setup(REFUSED, PICTURE);
+    const first = await fetch(`${IMAGES}/generations`, { method: "POST", body: JSON.stringify({ model: "openai/gpt-image-2", prompt: "x" }) });
+    expect(first.status).toBe(400);
+    expect(seen).toHaveLength(1);
+    const second = await fetch(`${IMAGES}/generations`, {
+      method: "POST",
+      body: JSON.stringify({ model: "google/gemini-3.1-flash-image", messages: [{ role: "user", content: [{ type: "text", text: "x" }] }] }),
+    });
+    expect(second.status).toBe(200);
+  });
+
+  it("keeps the OpenAI error when Gemini returns no image", async () => {
+    await setup(NO_CREDIT, () => Response.json({ status: "completed", steps: [] }));
+    const res = await fetch(`${IMAGES}/generations`, { method: "POST", body: JSON.stringify({ model: "openai/gpt-image-2", prompt: "x" }) });
+    expect(res.status).toBe(429);
   });
 });

@@ -13,7 +13,7 @@
  *   - connector-gateway.lovable.dev/firecrawl/* -> api.firecrawl.dev/*
  *   The code still checks that LOVABLE_API_KEY is set; any placeholder works, it is never sent.
  *
- *   Chat requests to OpenAI (direct or through the gateway name) fall back to Gemini when OpenAI
+ *   Chat and image requests to OpenAI fall back to Gemini when OpenAI
  *   has no balance or is down (see ai-chat-fallback.server.ts).
  *
  * SAFE_MODE=1 (test deployments)

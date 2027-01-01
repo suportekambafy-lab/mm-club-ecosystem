@@ -131,7 +131,7 @@ export function reportAiProblem(provider: AiProvider, problem: AiProblem, status
       ? [
           `O fornecedor <b>${label}</b> recusou um pedido por falta de saldo ou de limite de gasto (código ${status}).`,
           provider === "openai"
-            ? "As conversas (MM Inteligence, suporte) passam sozinhas para o Gemini. As imagens e a chamada de voz continuam a dar erro até carregar saldo; os créditos dos alunos são devolvidos."
+            ? "As conversas (MM Inteligence, suporte) e as imagens passam sozinhas para o Gemini. A chamada de voz e a transcrição das aulas continuam paradas até carregar saldo."
             : "Enquanto não carregar saldo, os alunos veem um erro nesta ferramenta. Os créditos deles são devolvidos quando a ferramenta falha.",
           `Carregar saldo: <a href="${PROVIDER_BILLING_URL[provider]}" style="color:#c9a961;">${PROVIDER_BILLING_URL[provider]}</a>`,
         ]
