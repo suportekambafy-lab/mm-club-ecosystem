@@ -144,6 +144,7 @@ import { Route as AdminFinanceiroRecoveryRouteImport } from './routes/admin.fina
 import { Route as AdminFinanceiroSubscricoesRouteImport } from './routes/admin.financeiro.subscricoes'
 import { Route as AdminLivesIndexRouteImport } from './routes/admin.lives.index'
 import { Route as ApiKnowledgeSearchRouteImport } from './routes/api.knowledge.search'
+import { Route as ApiPublicFallbackCheckRouteImport } from './routes/api/public/fallback-check'
 import { Route as ApiPublicOfficeVersionRouteImport } from './routes/api/public/office-version'
 import { Route as ApiPublicStudioThumbRouteImport } from './routes/api/public/studio-thumb'
 import { Route as ApiRealtimeSessionRouteImport } from './routes/api.realtime.session'
@@ -931,6 +932,11 @@ const ApiKnowledgeSearchRoute = ApiKnowledgeSearchRouteImport.update({
   path: '/api/knowledge/search',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicFallbackCheckRoute = ApiPublicFallbackCheckRouteImport.update({
+  id: '/api/public/fallback-check',
+  path: '/api/public/fallback-check',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicOfficeVersionRoute = ApiPublicOfficeVersionRouteImport.update({
   id: '/api/public/office-version',
   path: '/api/public/office-version',
@@ -1507,6 +1513,7 @@ export interface FileRoutesByFullPath {
   '/admin/financeiro/recovery': typeof AdminFinanceiroRecoveryRoute
   '/admin/financeiro/subscricoes': typeof AdminFinanceiroSubscricoesRoute
   '/api/knowledge/search': typeof ApiKnowledgeSearchRoute
+  '/api/public/fallback-check': typeof ApiPublicFallbackCheckRoute
   '/api/public/office-version': typeof ApiPublicOfficeVersionRoute
   '/api/public/studio-thumb': typeof ApiPublicStudioThumbRoute
   '/api/realtime/session': typeof ApiRealtimeSessionRoute
@@ -1709,6 +1716,7 @@ export interface FileRoutesByTo {
   '/admin/financeiro/recovery': typeof AdminFinanceiroRecoveryRoute
   '/admin/financeiro/subscricoes': typeof AdminFinanceiroSubscricoesRoute
   '/api/knowledge/search': typeof ApiKnowledgeSearchRoute
+  '/api/public/fallback-check': typeof ApiPublicFallbackCheckRoute
   '/api/public/office-version': typeof ApiPublicOfficeVersionRoute
   '/api/public/studio-thumb': typeof ApiPublicStudioThumbRoute
   '/api/realtime/session': typeof ApiRealtimeSessionRoute
@@ -1924,6 +1932,7 @@ export interface FileRoutesById {
   '/admin/financeiro/recovery': typeof AdminFinanceiroRecoveryRoute
   '/admin/financeiro/subscricoes': typeof AdminFinanceiroSubscricoesRoute
   '/api/knowledge/search': typeof ApiKnowledgeSearchRoute
+  '/api/public/fallback-check': typeof ApiPublicFallbackCheckRoute
   '/api/public/office-version': typeof ApiPublicOfficeVersionRoute
   '/api/public/studio-thumb': typeof ApiPublicStudioThumbRoute
   '/api/realtime/session': typeof ApiRealtimeSessionRoute
@@ -2138,6 +2147,7 @@ export interface FileRouteTypes {
     | '/admin/financeiro/recovery'
     | '/admin/financeiro/subscricoes'
     | '/api/knowledge/search'
+    | '/api/public/fallback-check'
     | '/api/public/office-version'
     | '/api/public/studio-thumb'
     | '/api/realtime/session'
@@ -2340,6 +2350,7 @@ export interface FileRouteTypes {
     | '/admin/financeiro/recovery'
     | '/admin/financeiro/subscricoes'
     | '/api/knowledge/search'
+    | '/api/public/fallback-check'
     | '/api/public/office-version'
     | '/api/public/studio-thumb'
     | '/api/realtime/session'
@@ -2554,6 +2565,7 @@ export interface FileRouteTypes {
     | '/admin/financeiro/recovery'
     | '/admin/financeiro/subscricoes'
     | '/api/knowledge/search'
+    | '/api/public/fallback-check'
     | '/api/public/office-version'
     | '/api/public/studio-thumb'
     | '/api/realtime/session'
@@ -2679,6 +2691,7 @@ export interface RootRouteChildren {
   CheckoutIndexRoute: typeof CheckoutIndexRoute
   WorkshopIndexRoute: typeof WorkshopIndexRoute
   ApiKnowledgeSearchRoute: typeof ApiKnowledgeSearchRoute
+  ApiPublicFallbackCheckRoute: typeof ApiPublicFallbackCheckRoute
   ApiPublicOfficeVersionRoute: typeof ApiPublicOfficeVersionRoute
   ApiPublicStudioThumbRoute: typeof ApiPublicStudioThumbRoute
   ApiRealtimeSessionRoute: typeof ApiRealtimeSessionRoute
@@ -3683,6 +3696,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiKnowledgeSearchRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/fallback-check': {
+      id: '/api/public/fallback-check'
+      path: '/api/public/fallback-check'
+      fullPath: '/api/public/fallback-check'
+      preLoaderRoute: typeof ApiPublicFallbackCheckRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/office-version': {
       id: '/api/public/office-version'
       path: '/api/public/office-version'
@@ -4640,6 +4660,7 @@ const rootRouteChildren: RootRouteChildren = {
   CheckoutIndexRoute: CheckoutIndexRoute,
   WorkshopIndexRoute: WorkshopIndexRoute,
   ApiKnowledgeSearchRoute: ApiKnowledgeSearchRoute,
+  ApiPublicFallbackCheckRoute: ApiPublicFallbackCheckRoute,
   ApiPublicOfficeVersionRoute: ApiPublicOfficeVersionRoute,
   ApiPublicStudioThumbRoute: ApiPublicStudioThumbRoute,
   ApiRealtimeSessionRoute: ApiRealtimeSessionRoute,
