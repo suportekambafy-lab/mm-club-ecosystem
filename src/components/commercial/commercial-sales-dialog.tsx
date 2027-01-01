@@ -48,7 +48,7 @@ export function CommercialSalesList({ range, enabled = true, intro, className }:
     } finally { setBusy(null); }
   }
 
-  const outside = t ? [["Diretas (links e lives)", t.direta], ["Suporte", t.suporte], ["Prestações", t.prestacao]] as const : [];
+  const outside = t ? [["Diretas (links e lives)", t.direta], ["Suporte", t.suporte]] as const : [];
   const inside = t ? [["Já recebido", { cents: t.cashCents }], ["A receber", { cents: t.commercialCents - t.cashCents }], ["Fechos à mão", t.manual]] as const : [];
 
   return <div className={cn("flex min-h-0 flex-col", className)}>
@@ -69,7 +69,7 @@ export function CommercialSalesList({ range, enabled = true, intro, className }:
           <span className="block truncate font-medium">{s.buyer || s.email || "Cliente"}</span>
           <span className="block truncate text-xs text-muted-foreground">{[s.product, payLabel(s), `${ORIGIN_LABEL[s.origin]}${s.seller ? ` · ${s.seller}` : ""}`, s.contacted ? `contactado por ${s.contacted} antes de pagar` : ""].filter(Boolean).join(" · ")}</span>
         </span>
-        <span className="w-28 shrink-0 text-right font-semibold tabular-nums">{formatSaleAmount(s.counts ? s.grossCents : s.cents)}{s.counts && s.cents < s.grossCents && <span className="block text-[11px] font-normal text-muted-foreground">entrou {formatSaleAmount(s.cents)}</span>}</span>
+        <span className="w-28 shrink-0 text-right font-semibold tabular-nums">{formatSaleAmount(s.kind === "charge" ? s.cents : s.grossCents)}{s.kind !== "charge" && s.receivedCents < s.grossCents && <span className="block text-[11px] font-normal text-muted-foreground">entrou {formatSaleAmount(s.receivedCents)}</span>}</span>
         <span className="flex w-full shrink-0 items-center justify-end gap-2 sm:w-[250px]">
           
           {s.kind === "mmpay" && (s.origin === "direta" || s.origin === "suporte") && <>

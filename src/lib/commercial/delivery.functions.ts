@@ -93,7 +93,7 @@ export const listDeliveries = createServerFn({ method: "GET" })
     const manual = await loadManualSaleDetails(bought.filter((r) => r.kind === "lead" && !r.product).map((r) => r.id));
     const sales = bought.map((r): DeliverySale => ({
       key: `${r.kind}:${r.id}`, at: r.at, buyer: r.buyer, email: r.email, phone: r.phone ?? null,
-      product: r.product ?? manual.get(r.id)?.product ?? null, cents: r.cents, grossCents: r.grossCents,
+      product: r.product ?? manual.get(r.id)?.product ?? null, cents: r.receivedCents, grossCents: r.grossCents,
       plan: r.plan ? { paid: r.plan.paid, cycles: r.plan.cycles } : null,
     })).sort((a, b) => b.at.localeCompare(a.at));
     return { deliveries: mergeDeliveries(saved, sales), sales };

@@ -36,7 +36,7 @@ export function YearTab({
   onYear: (year: number) => void;
 }) {
   const s = y ? summarizeYear(y.months, nowKey) : null;
-  const ticks = y ? axis(Math.max(...y.months.flatMap((m) => [m.grossCents, m.netCents]))) : [];
+  const ticks = y ? axis(Math.max(...y.months.flatMap((m) => [m.grossCents, m.netCents + m.recurringCents]))) : [];
   const top = ticks[ticks.length - 1] ?? 1;
   return (
     <div className="space-y-5">
@@ -66,7 +66,7 @@ export function YearTab({
               label="Bruto do ano"
               value={cash(s.grossCents, "EUR", true)}
               tone="text-primary"
-              hint="Valor das vendas fechadas. As parcelas somam no mês, sem repetir no total"
+              hint="Valor total das vendas fechadas"
             />
             <Tile
               label="Líquido do ano"
@@ -120,7 +120,7 @@ export function YearTab({
                 {y.months.map((m) => (
                   <div
                     key={m.monthKey}
-                    title={`${monthOnly(m.monthKey)}: bruto ${cash(m.grossCents)}, líquido ${cash(m.netCents)}`}
+                    title={`${monthOnly(m.monthKey)}: bruto ${cash(m.grossCents)}, líquido ${cash(m.netCents + m.recurringCents)}`}
                     className={cn(
                       "relative flex h-full flex-1 items-end justify-center gap-0.5 sm:gap-1",
                       m.monthKey === nowKey && "opacity-55",
@@ -129,7 +129,7 @@ export function YearTab({
                     {(
                       [
                         [m.grossCents, "bg-primary"],
-                        [m.netCents, "bg-[oklch(0.62_0.14_150)]"],
+                        [m.netCents + m.recurringCents, "bg-[oklch(0.62_0.14_150)]"],
                       ] as const
                     ).map(([v, c]) => (
                       <span
@@ -156,7 +156,7 @@ export function YearTab({
               <thead>
                 <tr className="border-b border-border">
                   <th className={cn(TH, "text-left")}>Mês</th>
-                  {["Vendas", "Bruto", "Líquido", "Recorrentes"].map((h) => (
+                  {["Vendas", "Bruto", "Líquido", "Dos quais parcelas"].map((h) => (
                     <th key={h} className={cn(TH, "text-right")}>
                       {h}
                     </th>
@@ -174,7 +174,7 @@ export function YearTab({
                   >
                     <td className={cn(TD, "font-medium")}>{monthOnly(m.monthKey)}</td>
                     <td className={cn(TD, "text-right tabular-nums")}>{m.sales}</td>
-                    {[m.grossCents, m.netCents, m.recurringCents].map((v, i) => (
+                    {[m.grossCents, m.netCents + m.recurringCents, m.recurringCents].map((v, i) => (
                       <td key={i} className={cn(TD, "whitespace-nowrap text-right tabular-nums")}>
                         {cash(v)}
                       </td>

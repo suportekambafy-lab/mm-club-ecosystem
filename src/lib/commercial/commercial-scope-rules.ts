@@ -2,7 +2,7 @@
  * O que conta como venda do Comercial (pedido do Victor, 10/12/2026).
  * Conta: lead fechado no CRM (com o pagamento MMpay do cliente ligado, ou fechado à mão) e
  * pagamento de closer sem lead fechado (link gerado no lead, ou marcado pelo super admin em "Ver vendas").
- * O faturamento bruto é o valor contratado; o cash collect é o que já entrou.
+ * O faturamento bruto é o valor contratado; o líquido é o que já entrou.
  * Não conta: venda direta (link MMpay genérico, ex.: lives), venda do chat de suporte
  * e prestações seguintes de assinaturas.
  * Nada entra sozinho por ter havido um contacto de recuperação: esse contacto só aparece
@@ -92,14 +92,14 @@ export function contractCents(plan: {
 export type OriginTotals = Record<SaleOrigin, { count: number; cents: number }> & {
   /** Faturamento bruto do Comercial: valor contratado das vendas que contam. */
   commercialCents: number;
-  /** Cash collect: o que já entrou dessas vendas. */
+  /** O que já entrou dessas vendas. */
   cashCents: number;
   commercialCount: number; outsideCents: number; outsideCount: number;
 };
 
 /**
  * Soma vendas por origem e separa o que conta do que fica de fora.
- * Nas vendas do Comercial soma-se o valor contratado (`grossCents`); nas outras, o que foi pago.
+ * Soma-se o valor total de cada venda (`grossCents`), no Comercial e fora dele. As prestações não contam como vendas.
  */
 export function totalsByOrigin(rows: { origin: SaleOrigin; cents: number; grossCents?: number }[]): OriginTotals {
   const zero = () => ({ count: 0, cents: 0 });
@@ -109,24 +109,23 @@ export function totalsByOrigin(rows: { origin: SaleOrigin; cents: number; grossC
   };
   for (const r of rows) {
     const commercial = isCommercial(r.origin);
-    const value = commercial ? r.grossCents ?? r.cents : r.cents;
+    const value = r.grossCents ?? r.cents;
     out[r.origin].count += 1;
     out[r.origin].cents += value;
     if (commercial) { out.commercialCents += value; out.cashCents += r.cents; out.commercialCount += 1; }
-    else { out.outsideCents += value; out.outsideCount += 1; }
+    else { out.outsideCents += value; if (r.origin !== "prestacao") out.outsideCount += 1; }
   }
   return out;
 }
 
 /**
- * Prestação paga num mês posterior ao da venda (pedido do Victor, 24/12/2026: "tudo que for de prestação paga
- * também entra" no bruto). Soma no faturamento bruto do mês em que foi paga. A prestação paga no próprio mês da
- * venda não soma: o valor contratado dessa venda já conta inteiro nesse mês. Sem data da venda, conta como posterior.
+ * O plano tem um total conhecido à partida (ex.: 997 € em 3 vezes)? Regra do Victor, 01/01/2027, no Comercial e no
+ * Webinar: o valor total conta no faturamento bruto do mês da venda, e cada prestação seguinte soma só no líquido
+ * do mês em que é paga, nunca outra vez no bruto (substitui a regra de 24/12/2026).
+ * Só uma assinatura sem fim definido soma cada cobrança também no bruto: o valor dela não está em mais lado nenhum.
  */
-export function isLaterMonthInstallment(paidAt: string, saleAt: string | null | undefined, timeZone = "Europe/Lisbon"): boolean {
-  if (!saleAt) return true;
-  const month = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone }).slice(0, 7);
-  return month(paidAt) > month(saleAt);
+export function hasFixedTotal(plan: Pick<Parameters<typeof contractCents>[0], "total_amount_cents" | "total_cycles" | "installment_schedule_cents"> | null | undefined): boolean {
+  return Boolean((plan?.total_amount_cents ?? 0) > 0 || plan?.installment_schedule_cents?.length || (plan?.total_cycles ?? 0) > 0);
 }
 
 /**

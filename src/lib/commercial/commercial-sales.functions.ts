@@ -34,8 +34,10 @@ export const listCommercialSales = createServerFn({ method: "GET" })
     sw.done();
     return {
       totals: totalsByOrigin(rows),
-      /** Prestações pagas no período de vendas de meses anteriores: somam no faturamento bruto. */
-      laterInstallmentsCents: charges.reduce((t, c) => t + (c.laterMonth ? c.cents : 0), 0),
+      /** Cobranças de assinaturas sem fim definido: as únicas que somam também no bruto. */
+      renewalsCents: charges.reduce((t, c) => t + (c.renewal ? c.cents : 0), 0),
+      /** Todas as prestações do Comercial pagas no período, de qualquer venda: somam no líquido. */
+      installmentsCents: charges.reduce((t, c) => t + c.cents, 0),
       sales: rows.map(r => ({ ...r, counts: isCommercial(r.origin), seller: nameOf(r.sellerId), sdr: nameOf(r.sdrId ?? null), contacted: nameOf(r.contactedBy) })).sort((a, b) => b.at.localeCompare(a.at)),
       staff: staffIds.map(id => ({ id, name: nameOf(id) ?? "Membro", kind: staffKind((roles.data ?? []) as { user_id: string; role: string }[], id) })).sort((a, b) => a.name.localeCompare(b.name, "pt")),
     };

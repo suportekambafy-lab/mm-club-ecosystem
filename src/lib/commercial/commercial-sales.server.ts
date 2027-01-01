@@ -2,7 +2,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { soldProduct } from "@/lib/mmpay/order-bump";
 import { stopwatch } from "@/lib/perf.server";
 import { leadOfManualCode, manualLeadCode, SALES_LOG_SINCE } from "./register-sale-rules";
-import { isCommercial, contractCents, normalizeEmail, paymentOrigin, recoveryFor, saleCountsAt, type RecoveryContact, type SaleOrigin } from "./commercial-scope-rules";
+import { isCommercial, contractCents, hasFixedTotal, normalizeEmail, paymentOrigin, recoveryFor, saleCountsAt, type RecoveryContact, type SaleOrigin } from "./commercial-scope-rules";
 
 /** Uma venda, com a origem que decide se conta para o Comercial. */
 export type SaleRow = {
@@ -12,9 +12,11 @@ export type SaleRow = {
   at: string;
   /** Vendas pagas pelo MMpay: quando o pagamento entrou (pode ser de um mês anterior a `at`). */
   paidAt?: string | null;
-  /** O que já entrou desta venda (cash collect). */
+  /** O que já entrou desta venda. Fora do Comercial é só o primeiro pagamento: as prestações vêm em linhas próprias. */
   cents: number;
-  /** Valor contratado (faturamento bruto): o total do plano quando é parcelado, senão o valor pago. */
+  /** Tudo o que já entrou desta venda, com as prestações pagas até hoje, seja qual for a origem. */
+  receivedCents: number;
+  /** Faturamento bruto: o total do plano quando é parcelado, senão o valor pago. Numa prestação é 0 (o total já contou na venda). */
   grossCents: number;
   /** O que entrou no momento da venda (primeiro pagamento, ou o valor do fecho à mão), sem prestações seguintes. */
   firstCents?: number;
@@ -125,7 +127,7 @@ export async function loadSales(from: string, to: string, opts: { detail?: Sales
       .select("id, nome, email, whatsapp, sale_amount_cents, sale_closed_at, sale_closed_by, sale_payment_id, call_scheduled_by").eq("status", "fechou")
       .gte("sale_closed_at", from).lt("sale_closed_at", to).order("id").range(o, o + l - 1))),
     sw.time("charges", collect<any>((o, l) => db.from("mmpay_subscription_charges")
-      .select("id, amount_cents, finished_at, cycle_number, subscription_id, mmpay_subscriptions(customer_name, customer_email, customer_phone, product_title, viva_initial_order_code)").eq("status", "paid").gt("cycle_number", 1)
+      .select("id, amount_cents, finished_at, cycle_number, subscription_id, mmpay_subscriptions(customer_name, customer_email, customer_phone, product_title, viva_initial_order_code, total_cycles, total_amount_cents, installment_schedule_cents)").eq("status", "paid").gt("cycle_number", 1)
       .gte("finished_at", from).lt("finished_at", to).order("id").range(o, o + l - 1))),
   ]);
 
@@ -189,10 +191,11 @@ export async function loadSales(from: string, to: string, opts: { detail?: Sales
     const commercial = origin === "closer";
     return {
       id: p.id, kind: "mmpay", at, origin, paidAt: p.paid_at ?? null,
-      // Fora do Comercial mostra-se só o pagamento; no Comercial, o contratado e o que já entrou.
+      // Fora do Comercial as prestações seguintes são linhas próprias ("charge"); no Comercial já vão somadas aqui.
       cents: commercial ? p.amount_cents + extra.cents : p.amount_cents,
+      receivedCents: p.amount_cents + extra.cents,
       firstCents: p.amount_cents,
-      grossCents: commercial && sub ? contractCents({ paidCents: p.amount_cents, ...sub }) : p.amount_cents,
+      grossCents: sub ? contractCents({ paidCents: p.amount_cents, ...sub }) : p.amount_cents,
       buyer: p.name ?? null, email: p.email ?? null, phone: p.phone ?? null, product: soldProduct(p.mmpay_links?.title, p.bump_title),
       method: p.payment_method ?? null,
       plan: sub ? { paid: 1 + extra.count, cycles: sub.total_cycles ?? null, nextAt: sub.next_charge_at ?? null, status: sub.status ?? null } : null,
@@ -213,7 +216,7 @@ export async function loadSales(from: string, to: string, opts: { detail?: Sales
     const info = manualDetails.get(l.id) ?? null;
     return {
       id: l.id, kind: "lead", at: l.sale_closed_at, origin: "manual",
-      cents: first + extra.cents, firstCents: first, grossCents: sub ? contractCents({ paidCents: first, ...sub }) : first,
+      cents: first + extra.cents, receivedCents: first + extra.cents, firstCents: first, grossCents: sub ? contractCents({ paidCents: first, ...sub }) : first,
       buyer: l.nome ?? null, email: l.email ?? null, phone: l.whatsapp ?? null, product: sub?.product_title ?? info?.product ?? null, method: info?.method ?? null,
       plan: sub ? { paid: 1 + extra.count, cycles: sub.total_cycles ?? null, nextAt: sub.next_charge_at ?? null, status: sub.status ?? null } : null,
       sellerId: l.sale_closed_by ?? null, sdrId: l.call_scheduled_by ?? null, contactedBy: null, leadId: l.id, byLead: true,
@@ -226,7 +229,7 @@ export async function loadSales(from: string, to: string, opts: { detail?: Sales
       : fromManualLead(l)),
     ...loosePayments.map(p => fromPayment(p, paymentOrigin(p), p.paid_at, p.seller_id ?? null, p.lead_id ?? null)),
     ...charges.filter(c => !commercialCodes.has(c.mmpay_subscriptions?.viva_initial_order_code ?? "")).map((c): SaleRow => ({
-      id: c.id, kind: "charge", at: c.finished_at, cents: c.amount_cents, grossCents: c.amount_cents, origin: "prestacao",
+      id: c.id, kind: "charge", at: c.finished_at, cents: c.amount_cents, receivedCents: c.amount_cents, grossCents: hasFixedTotal(c.mmpay_subscriptions) ? 0 : c.amount_cents, origin: "prestacao",
       buyer: c.mmpay_subscriptions?.customer_name ?? null, email: c.mmpay_subscriptions?.customer_email ?? null, phone: c.mmpay_subscriptions?.customer_phone ?? null,
       product: `${c.mmpay_subscriptions?.product_title ?? "Assinatura"} · prestação ${c.cycle_number}`, method: null, plan: null, sellerId: null, contactedBy: null, leadId: null, byLead: false,
     })),

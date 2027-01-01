@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { stopwatch } from "@/lib/perf.server";
 import { isManualSubscription } from "@/lib/mmpay/subscription-rules";
 import type { CommissionRule } from "./commission-rules";
-import { isLaterMonthInstallment, normalizeEmail, saleCountsAt } from "./commercial-scope-rules";
+import { hasFixedTotal, normalizeEmail, saleCountsAt } from "./commercial-scope-rules";
 import { subscriptionOwners, type InstallmentCharge } from "./installment-commission-rules";
 
 type SubRef = { id: string; viva_initial_order_code: string | null; customer_email: string | null };
@@ -88,7 +88,7 @@ export async function loadInstallmentCharges(from: string, to: string, opts: { w
   const rows: any[] = [];
   for (let offset = 0; ; offset += 500) {
     const { data, error } = await db.from("mmpay_subscription_charges")
-      .select("id, amount_cents, finished_at, cycle_number, subscription_id, mmpay_subscriptions(id, customer_name, customer_email, product_title, viva_initial_order_code, started_at)")
+      .select("id, amount_cents, finished_at, cycle_number, subscription_id, mmpay_subscriptions(id, customer_name, customer_email, product_title, viva_initial_order_code, started_at, total_cycles, total_amount_cents, installment_schedule_cents)")
       .eq("status", "paid").gt("cycle_number", 1).gte("finished_at", from).lt("finished_at", to).order("id").range(offset, offset + 499);
     if (error) throw new Error("Não foi possível consultar as prestações pagas.");
     rows.push(...(data ?? []));
@@ -100,7 +100,7 @@ export async function loadInstallmentCharges(from: string, to: string, opts: { w
   return rows.flatMap((r): InstallmentCharge[] => {
     const who = owners.get(r.subscription_id);
     if (!who?.commercial) return [];
-    return [{ id: r.id, subscriptionId: r.subscription_id, at: r.finished_at, soldAt: r.mmpay_subscriptions?.started_at ?? null, laterMonth: isLaterMonthInstallment(r.finished_at, who.countsAt ?? r.mmpay_subscriptions?.started_at), cents: r.amount_cents, cycle: r.cycle_number, buyer: r.mmpay_subscriptions?.customer_name ?? null, product: r.mmpay_subscriptions?.product_title ?? null, closerId: who.closerId, sdrId: who.sdrId }];
+    return [{ id: r.id, subscriptionId: r.subscription_id, at: r.finished_at, soldAt: r.mmpay_subscriptions?.started_at ?? null, renewal: !hasFixedTotal(r.mmpay_subscriptions), cents: r.amount_cents, cycle: r.cycle_number, buyer: r.mmpay_subscriptions?.customer_name ?? null, product: r.mmpay_subscriptions?.product_title ?? null, closerId: who.closerId, sdrId: who.sdrId }];
   });
 }
 

@@ -107,7 +107,7 @@ export function servicesOf(product: string | null | undefined): DeliveryService[
 export function isDeposit(sale: DeliverySale): boolean {
   if (foldName(sale.product).split(" ").includes("sinal")) return true;
   if (sale.plan && !sale.plan.cycles) return false;
-  return Math.max(sale.grossCents, sale.cents * (sale.plan?.cycles ?? 1)) < MIN_ACCESS_SALE_CENTS;
+  return Math.max(sale.grossCents, (sale.cents / Math.max(1, sale.plan?.paid ?? 1)) * (sale.plan?.cycles ?? 1)) < MIN_ACCESS_SALE_CENTS;
 }
 
 /** O id de uma entrega que nasce de uma venda é sempre o mesmo, para não se gravar duas vezes. */

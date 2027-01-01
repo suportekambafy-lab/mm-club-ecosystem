@@ -120,7 +120,7 @@ export function TeamOverview() {
       ...v.closers.map(r => [nameOf(r.id, "Sem closer"), r.booked, r.held, n1(r.perDay), p1(r.showRate), r.noShow, r.rescheduled, r.pending, r.upcoming, r.sales, p1(r.closeRate), eur(r.grossCents), eur(r.cashCents)]), [],
       ["SDRS"], ["SDR", "Conversas", "Taxa resp.", "Ligações", "Calls marcadas", "Taxa call", "Calls/ligação", "Realizadas", "No-show", "Taxa no-show", "Vendas", "Conversão", "Bruto", "Líquido"],
       ...v.sdrs.map(r => [nameOf(r.id, "Sem SDR"), r.talks, p1(r.answerRate), r.phoneCalls, r.booked, p1(r.bookRate), p1(r.perPhoneCall), r.held, r.noShow, p1(r.noShowRate), r.sales, p1(r.conversion), eur(r.grossCents), eur(r.cashCents)]), [],
-      ["DIA A DIA"], ["Dia", "Calls marcadas", "Realizadas", "No-show", "Remarcações", "Vendas", "Caixa (líquido)", "Faturamento (bruto)"],
+      ["DIA A DIA"], ["Dia", "Calls marcadas", "Realizadas", "No-show", "Remarcações", "Vendas", "Faturamento líquido", "Faturamento bruto"],
       ...v.weeks.flatMap(w => w.days.map(r => [r.label, r.booked, r.held, r.noShow, r.rescheduled, r.sales, eur(r.cashCents), eur(r.grossCents)])), [],
       ["ORIGEM DOS LEADS"], ["Origem", "Leads", "Com call", "Vendas", "Conversão"], ...q.data.campaigns.map(c => [c.campaign, c.leads, c.calls, c.sales, p1(c.saleRate)]), [],
       ["MOTIVOS DE PERDA"], ["Motivo", "Leads"], ...q.data.lostReasons.map(r => [r.reason, r.count])];
@@ -170,8 +170,8 @@ export function TeamOverview() {
       {showClosers && <section className="space-y-3">
         <p className={SECTION}>Fecho (closers)</p>
         <Tiles items={[
-          { label: "Faturamento bruto", value: eur(v.m.grossCents), hint: "Vendas fechadas e prestações de meses anteriores", tone: "soft" },
-          { label: "Cash collect (líquido)", value: eur(v.m.cashCents), hint: `O que já entrou no caixa · ${p1(ratio(v.m.cashCents, v.m.grossCents))} do bruto`, tone: "solid" },
+          { label: "Faturamento bruto", value: eur(v.m.grossCents), hint: "Valor total das vendas fechadas", tone: "soft" },
+          { label: "Faturamento líquido", value: eur(v.m.cashCents), hint: `O que já entrou, com as prestações · ${p1(ratio(v.m.cashCents, v.m.grossCents))} do bruto`, tone: "solid" },
           { label: "Valor em oportunidade", value: eur(v.open.total), hint: `Recorrentes por receber ${eur(v.open.recurring)} · Pago em parte ${eur(v.open.total - v.open.recurring)} · em aberto hoje`, tone: "accent" },
           { label: "Vendas fechadas", value: String(v.m.sales), hint: "Só vendas do Comercial" },
           { label: "Ticket médio", value: v.m.ticketCents === null ? "–" : eur(v.m.ticketCents), hint: "Valor contratado ÷ vendas" },
@@ -252,7 +252,7 @@ export function TeamOverview() {
 
       <Card title="Dia a dia" aside={<span className="text-xs text-muted-foreground">Por semana do mês, com o total de cada semana</span>}>
         <div className="overflow-x-auto"><table className="w-full text-sm">
-          <thead className="bg-muted/40"><tr><TH left>Dia</TH><TH>Calls marcadas</TH><TH>Realizadas</TH><TH>No-show</TH><TH>Remarcações</TH><TH>Vendas</TH><TH>Caixa (líquido)</TH><TH>Faturamento (bruto)</TH></tr></thead>
+          <thead className="bg-muted/40"><tr><TH left>Dia</TH><TH>Calls marcadas</TH><TH>Realizadas</TH><TH>No-show</TH><TH>Remarcações</TH><TH>Vendas</TH><TH>Faturamento líquido</TH><TH>Faturamento bruto</TH></tr></thead>
           {v.weeks.map(w => <tbody key={w.key} className="divide-y divide-border border-t border-border">
             <tr className="bg-muted/20"><td colSpan={8} className="px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-primary">{w.label}</td></tr>
             {w.days.map(r => <tr key={r.day}><TD left>{r.label}</TD><TD>{r.booked}</TD><TD>{r.held}</TD><TD>{r.noShow}</TD><TD>{r.rescheduled}</TD><TD strong={r.sales > 0}>{r.sales}</TD><TD>{eur(r.cashCents)}</TD><TD>{eur(r.grossCents)}</TD></tr>)}
@@ -280,7 +280,7 @@ export function TeamOverview() {
           <Card title="Gráficos · dia a dia" aside={<div className="flex items-center gap-0.5 rounded-xl border border-border p-1"><button type="button" onClick={() => setChart("calls")} className={tab(chart === "calls")}>Calls</button><button type="button" onClick={() => setChart("sales")} className={tab(chart === "sales")}>Vendas</button></div>}>
             {chart === "calls"
               ? <Bars items={daysAsc.map(r => ({ label: r.label.split(", ")[1], a: r.booked, b: r.held }))} a="Calls marcadas" b="Calls realizadas" format={String} />
-              : <Bars items={daysAsc.filter(r => r.grossCents || r.cashCents).map(r => ({ label: r.label.split(", ")[1], a: r.grossCents, b: r.cashCents }))} a="Faturamento (bruto)" b="Caixa (líquido)" format={eur} />}
+              : <Bars items={daysAsc.filter(r => r.grossCents || r.cashCents).map(r => ({ label: r.label.split(", ")[1], a: r.grossCents, b: r.cashCents }))} a="Faturamento bruto" b="Faturamento líquido" format={eur} />}
           </Card>
           {showSdrs && allDays.length > 0 && sdrIds.length > 0 && <Card title="SDRs por dia" aside={<div className="flex items-center gap-0.5 rounded-xl border border-border p-1"><button type="button" onClick={() => setGrid("booked")} className={tab(grid === "booked")}>Calls marcadas</button><button type="button" onClick={() => setGrid("talks")} className={tab(grid === "talks")}>Leads chamados</button></div>}>
             <div className="overflow-x-auto border-t border-border"><table className="w-full text-xs">

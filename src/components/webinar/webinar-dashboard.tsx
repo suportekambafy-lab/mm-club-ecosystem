@@ -9,17 +9,19 @@ import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
 import { DayBars } from "@/components/commercial/day-bars";
 import { cn } from "@/lib/utils";
 import { WebinarMetaHero } from "./webinar-month";
+import { SaleNet } from "./sale-net";
 
 /**
  * Início do /webinar (pedido do victor, 10/12/2026): o mesmo formato do Início do Comercial, mas com
- * todas as vendas, e a divisão entre Comercial e Webinar (vendas diretas: links, lives, suporte, prestações).
+ * todas as vendas, e a divisão entre Comercial e Webinar (vendas diretas: links, lives, suporte).
+ * Bruto = valor total das vendas do período; líquido = o que entrou nele, com as prestações (Victor, 01/01/2027).
  */
 export function WebinarDashboard() {
   const [period, setPeriod] = useState<Period>("month");
   const [from, setFrom] = useState(""); const [to, setTo] = useState("");
   const range = useMemo(() => periodRange(period, from, to), [period, from, to]);
   const label = periodLabel(period, from, to);
-  const q = useQuery({ queryKey: ["webinar-sales", "v2", range?.fromIso, range?.toIso], queryFn: () => webinarSales({ data: range! }), enabled: Boolean(range), refetchInterval: 60_000, retry: 2 });
+  const q = useQuery({ queryKey: ["webinar-sales", "v3", range?.fromIso, range?.toIso], queryFn: () => webinarSales({ data: range! }), enabled: Boolean(range), refetchInterval: 60_000, retry: 2 });
   const d = q.data;
   const money = (c?: number | null) => q.isError ? "Erro" : c == null ? "…" : formatSaleAmount(c);
   const num = (n?: number | null) => q.isError ? "Erro" : n == null ? "…" : String(n);
@@ -27,20 +29,20 @@ export function WebinarDashboard() {
   const delta = d ? deltaPercent(d.totalCents, d.previous.totalCents) : null;
 
   const tiles: { label: string; value: string; hint: string; tone?: "soft" | "solid" }[] = [
-    { label: "Faturamento total", value: money(d?.totalCents), hint: delta == null ? "Comercial + Webinar" : `${delta >= 0 ? "+" : ""}${delta}% face ao período anterior`, tone: "soft" },
+    { label: "Faturamento bruto", value: money(d?.totalCents), hint: delta == null ? "Valor total das vendas" : `${delta >= 0 ? "+" : ""}${delta}% face ao período anterior`, tone: "soft" },
     { label: "Comercial", value: money(d?.commercial.grossCents), hint: `${pct(d?.commercial.grossCents, d?.totalCents)} do total · ${num(d?.commercial.sales)} vendas`, tone: "solid" },
     { label: "Webinar", value: money(d?.direct.cents), hint: `${pct(d?.direct.cents, d?.totalCents)} do total · ${num(d?.direct.sales)} vendas` },
-    { label: "Cash collect", value: money(d?.cashCents), hint: "O que já entrou" },
+    { label: "Faturamento líquido", value: money(d?.cashCents), hint: "O que já entrou, com as prestações", tone: "soft" },
     { label: "Vendas", value: num(d?.sales), hint: d ? `${d.previous.sales} no período anterior` : "Todas as vendas pagas" },
-    { label: "Ticket médio", value: d ? (d.sales ? formatSaleAmount(Math.round(d.totalCents / d.sales)) : "—") : num(null), hint: "Faturamento ÷ vendas" },
-    { label: "Links diretos e lives", value: money(d?.direct.direta.cents), hint: `${num(d?.direct.direta.count)} vendas` },
-    { label: "Suporte e prestações", value: money(d ? d.direct.suporte.cents + d.direct.prestacao.cents : null), hint: d ? `${d.direct.suporte.count} suporte · ${d.direct.prestacao.count} prestações` : "" },
+    { label: "Ticket médio", value: d ? (d.ticketCents != null ? formatSaleAmount(d.ticketCents) : "—") : num(null), hint: "Valor total ÷ vendas" },
+    { label: "Links, lives e suporte", value: money(d ? d.direct.direta.cents + d.direct.suporte.cents : null), hint: d ? `${d.direct.direta.count} links e lives · ${d.direct.suporte.count} suporte` : "" },
+    { label: "Prestações pagas", value: money(d?.installments.cents), hint: d ? `${d.installments.count} ${d.installments.count === 1 ? "prestação" : "prestações"} · já no líquido` : "" },
   ];
   const maxDay = Math.max(1, ...(d?.days.map(x => x.cents) ?? [1]));
   const latest = (d?.list ?? []).slice(0, 6);
   const split = [
-    { name: "Comercial", cents: d?.commercial.grossCents ?? 0, rows: [["Vendas de closer", d?.commercial.closer], ["Fechos à mão", d?.commercial.manual]] as const },
-    { name: "Webinar", cents: d?.direct.cents ?? 0, rows: [["Links diretos e lives", d?.direct.direta], ["Suporte", d?.direct.suporte], ["Prestações", d?.direct.prestacao]] as const },
+    { name: "Comercial", cents: d?.commercial.grossCents ?? 0, rows: [["Vendas de closer", d?.commercial.closer], ["Fechos à mão", d?.commercial.manual], ...(d?.renewals.commercialCents ? [["Assinaturas sem fim", { cents: d.renewals.commercialCents }] as const] : [])] as const },
+    { name: "Webinar", cents: d?.direct.cents ?? 0, rows: [["Links diretos e lives", d?.direct.direta], ["Suporte", d?.direct.suporte], ...(d?.renewals.directCents ? [["Assinaturas sem fim", { cents: d.renewals.directCents }] as const] : [])] as const },
   ];
   const topProduct = Math.max(1, ...(d?.products.map(p => p.cents) ?? [1]));
 
@@ -73,8 +75,8 @@ export function WebinarDashboard() {
 
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-4">
-        <section className="crm-card p-4 sm:p-5" aria-label="Faturamento por dia">
-          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-[15px] font-semibold">Faturamento por dia · {label}</h2><span className="text-xs text-muted-foreground">{d ? `${formatSaleAmount(d.totalCents)} · ${d.sales} ${d.sales === 1 ? "venda" : "vendas"}` : ""}</span></div>
+        <section className="crm-card p-4 sm:p-5" aria-label="Faturamento bruto por dia">
+          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-[15px] font-semibold">Faturamento bruto por dia · {label}</h2><span className="text-xs text-muted-foreground">{d ? `${formatSaleAmount(d.totalCents)} · ${d.sales} ${d.sales === 1 ? "venda" : "vendas"}` : ""}</span></div>
           <DayBars className="mt-4 h-40 border-b border-border" days={d?.days ?? []} max={maxDay} format={formatSaleAmount} barClass={(_, i, on) => on || i === (d?.days.length ?? 0) - 1 ? "bg-primary" : "bg-primary/35"}>
             {!d && <p className="m-auto text-xs text-muted-foreground">{q.isError ? "Não foi possível carregar." : range ? "A carregar…" : "Escolhe as datas."}</p>}
           </DayBars>
@@ -87,7 +89,7 @@ export function WebinarDashboard() {
             {latest.map(x => <li key={`${x.kind}:${x.id}`} className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] items-center gap-3 border-b border-border/60 py-2.5 text-sm last:border-0">
               <span className="min-w-0"><span className="block truncate font-medium">{x.buyer || x.email || "Cliente"}</span><span className="block truncate text-xs text-muted-foreground">{shortDay(lisbonDay(new Date(x.at)))} · {x.commercial ? "Comercial" : `Webinar · ${ORIGIN_LABEL[x.origin]}`}</span></span>
               <span className="truncate text-xs text-muted-foreground">{x.product ?? "Fecho à mão"}</span>
-              <span className="text-right font-semibold tabular-nums">{formatSaleAmount(x.cents)}</span>
+              <span className="text-right font-semibold tabular-nums">{formatSaleAmount(x.cents)}<SaleNet sale={x} /></span>
             </li>)}
             {d && !latest.length && <li className="py-6 text-center text-sm text-muted-foreground">Ainda sem vendas neste período.</li>}
             {!d && range && <li className="py-6 text-center text-sm text-muted-foreground">{q.isError ? "Não foi possível carregar." : "A carregar…"}</li>}
@@ -103,7 +105,7 @@ export function WebinarDashboard() {
             {split.map((g, i) => <div key={g.name}>
               <div className="flex items-baseline justify-between gap-3 pt-2"><span className="flex items-center gap-2 text-sm font-semibold"><span className={cn("h-2.5 w-2.5 rounded-full", i === 0 ? "bg-primary" : "bg-primary/35")} />{g.name}</span><span className="font-semibold tabular-nums">{range ? money(d ? g.cents : null) : "—"}</span></div>
               <ul className="mt-1">
-                {g.rows.map(([name, t]) => <li key={name} className="flex items-center justify-between gap-3 py-1 text-xs text-muted-foreground"><span className="truncate">{name} · {t?.count ?? 0}</span><span className="tabular-nums">{formatSaleAmount(t?.cents ?? 0)}</span></li>)}
+                {g.rows.map(([name, t]) => <li key={name} className="flex items-center justify-between gap-3 py-1 text-xs text-muted-foreground"><span className="truncate">{name}{t && !("count" in t) ? "" : ` · ${t?.count ?? 0}`}</span><span className="tabular-nums">{formatSaleAmount(t?.cents ?? 0)}</span></li>)}
               </ul>
             </div>)}
           </div>

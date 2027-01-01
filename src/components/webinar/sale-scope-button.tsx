@@ -62,7 +62,7 @@ function ScopeDialog({ sale, onClose }: { sale: Sale; onClose: () => void }) {
       else await scopeFn({ data: { paymentId: sale.id, commercial: false } });
       toast.success(change === "direct" ? "A venda saiu do Comercial e fica só no Webinar." : change === "people" ? "Alterações guardadas." : "A venda já conta no Comercial.");
       // Mostra logo o lado certo; os totais vêm na leitura seguinte.
-      qc.setQueriesData<WebinarData>({ queryKey: ["webinar-sales", "v2"] }, d => d && Array.isArray(d.list)
+      qc.setQueriesData<WebinarData>({ queryKey: ["webinar-sales", "v3"] }, d => d && Array.isArray(d.list)
         ? { ...d, list: d.list.map(x => (x.kind === "mmpay" && x.id === sale.id ? { ...x, commercial, origin: commercial ? "closer" as const : "direta" as const } : x)) } : d);
       void qc.invalidateQueries({ predicate: k => typeof k.queryKey[0] === "string" && (k.queryKey[0].startsWith("commercial-") || k.queryKey[0] === "aplicacao-leads" || k.queryKey[0] === "mmpay-subs") });
       setTimeout(() => void qc.invalidateQueries({ predicate: k => typeof k.queryKey[0] === "string" && k.queryKey[0].startsWith("webinar-") }), SERVER_CACHE_MS);

@@ -8,6 +8,7 @@ import { formatSaleAmount } from "@/lib/aplicacao/sale-rules";
 import { TransactionsView } from "@/components/commercial/transactions-view";
 import { RemoveDepositAccessButton } from "@/components/commercial/remove-deposit-access-button";
 import { ResendAccessButton } from "@/components/commercial/resend-access-button";
+import { SaleNet } from "@/components/webinar/sale-net";
 import { SaleScopeButton } from "@/components/webinar/sale-scope-button";
 import { ChangeEmailButton } from "@/components/commercial/change-email-button";
 import { cn } from "@/lib/utils";
@@ -30,10 +31,12 @@ function WebinarSalesPage() {
   const [origin, setOrigin] = useState<"all" | "comercial" | "webinar">("all");
   const [needle, setNeedle] = useState("");
   const range = useMemo(() => periodRange(period, from, to), [period, from, to]);
-  const q = useQuery({ queryKey: ["webinar-sales", "v2", range?.fromIso, range?.toIso], queryFn: () => webinarSales({ data: range! }), enabled: tab === "vendas" && Boolean(range), refetchInterval: 60_000, retry: 2 });
+  const q = useQuery({ queryKey: ["webinar-sales", "v3", range?.fromIso, range?.toIso], queryFn: () => webinarSales({ data: range! }), enabled: tab === "vendas" && Boolean(range), refetchInterval: 60_000, retry: 2 });
   const list = (q.data?.list ?? []).filter(x => (origin === "all" || (origin === "comercial" ? x.commercial : !x.commercial)) && matchesSaleSearch(x, needle));
   const shown = list.slice(0, 300);
-  const total = list.reduce((t, x) => t + x.cents, 0);
+  const total = list.reduce((t, x) => t + x.grossCents, 0);
+  const count = list.filter(x => x.kind !== "charge").length;
+  const charges = list.length - count;
   return <div className="commercial-enter space-y-5">
     <section className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Vendas</h1>
@@ -53,13 +56,13 @@ function WebinarSalesPage() {
       <label className="relative mb-3 block sm:max-w-sm"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <input type="search" aria-label="Procurar venda" value={needle} onChange={e => setNeedle(e.target.value)} placeholder="Procurar por nome, email ou telefone" className="h-9 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-sm" /></label>
       {period === "custom" && <div className="mb-3 flex items-center gap-2 text-xs"><input type="date" aria-label="Desde" value={from} onChange={e => setFrom(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2" />até<input type="date" aria-label="Até" value={to} onChange={e => setTo(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2" /></div>}
-      <p className="mb-2 text-xs text-muted-foreground">{q.data ? `${list.length} ${list.length === 1 ? "venda" : "vendas"} · ${formatSaleAmount(total)} · ${periodLabel(period, from, to)}` : q.isError ? "Não foi possível carregar." : range ? "A carregar…" : "Escolhe as datas."}</p>
+      <p className="mb-2 text-xs text-muted-foreground">{q.data ? `${count} ${count === 1 ? "venda" : "vendas"}${charges ? ` e ${charges} ${charges === 1 ? "prestação" : "prestações"}` : ""} · bruto ${formatSaleAmount(total)} · ${periodLabel(period, from, to)}` : q.isError ? "Não foi possível carregar." : range ? "A carregar…" : "Escolhe as datas."}</p>
       <ul>
         {shown.map(x => <li key={`${x.kind}:${x.id}`} className="grid grid-cols-[minmax(0,1.4fr)_auto_auto] sm:grid-cols-[minmax(0,1.4fr)_auto_minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-border/60 py-2.5 text-sm last:border-0">
           <span className="min-w-0"><span className="block truncate font-medium">{x.buyer || x.email || "Cliente"}</span><span className="block truncate text-xs text-muted-foreground">{shortDay(lisbonDay(new Date(x.at)))} · {x.commercial ? "Comercial" : `Webinar · ${ORIGIN_LABEL[x.origin]}`}</span></span>
           <PhoneCell phone={x.phone} className="text-xs" />
           <span className="hidden truncate text-xs text-muted-foreground sm:block">{x.product ?? "Fecho à mão"}</span>
-          <span className="text-right font-semibold tabular-nums">{formatSaleAmount(x.cents)}</span>
+          <span className="text-right font-semibold tabular-nums">{formatSaleAmount(x.cents)}<SaleNet sale={x} /></span>
           <span className="col-span-full flex flex-wrap items-center justify-end gap-1.5 sm:col-span-1"><SaleScopeButton sale={x} />{x.email && <ChangeEmailButton target={x} />}<ResendAccessButton sale={x} /><RemoveDepositAccessButton sale={x} /></span>
         </li>)}
         {q.data && !list.length && <li className="py-6 text-center text-sm text-muted-foreground">{needle.trim() ? "Nenhuma venda encontrada neste período." : "Sem vendas neste período."}</li>}

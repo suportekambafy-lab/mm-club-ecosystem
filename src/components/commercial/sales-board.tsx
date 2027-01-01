@@ -167,7 +167,7 @@ export function SalesBoard({ tab, readOnly = false, canOpenLead = !readOnly }: {
   const [open, setOpen] = useState<Sale | null>(null);
   const t = summarizeSales(filtered);
   const outside = q.data?.totals;
-  const laterCents = filtered.length === commercial.length ? q.data?.laterInstallmentsCents ?? 0 : 0;
+  const renewalCents = filtered.length === commercial.length ? q.data?.renewalsCents ?? 0 : 0;
   // Caixa do período: o que entrou de facto nestas datas, separando as vendas do período das prestações de meses anteriores.
   const flowFn = useServerFn(recurringCashflowReport);
   const flow = useQuery({ queryKey: ["commercial-recurring-cashflow", range?.fromIso, range?.toIso], queryFn: () => flowFn({ data: range! }), enabled: Boolean(range) && tab === "geral", refetchInterval: 60_000 });
@@ -179,11 +179,11 @@ export function SalesBoard({ tab, readOnly = false, canOpenLead = !readOnly }: {
   const paidItems = f ? f.items.filter(i => i.kind === "recebida").length : 0;
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const tiles: TileItem[] = [
-    // Prestações de vendas de meses anteriores também somam no bruto (Victor, 24/12/2026); com um filtro ligado, só as vendas filtradas.
-    ["Faturamento bruto", q.data ? formatSaleAmount(t.grossCents + laterCents) : "…", laterCents > 0 ? `inclui ${formatSaleAmount(laterCents)} de prestações` : "valor contratado", "Valor contratado das vendas e prestações pagas neste período de vendas de meses anteriores"],
-    // Igual ao "Recebido (líquido)" do Início (Victor, 17/12/2026): o que entrou no período = entradas das vendas
+    // Valor total das vendas, sem prestações de vendas anteriores (Victor, 01/01/2027); com um filtro ligado, só as vendas filtradas.
+    ["Faturamento bruto", q.data ? formatSaleAmount(t.grossCents + renewalCents) : "…", renewalCents > 0 ? `inclui ${formatSaleAmount(renewalCents)} de assinaturas sem fim` : "valor total das vendas", "Valor total das vendas deste período. As prestações seguintes só contam no líquido"],
+    // Igual ao "Faturamento líquido" do Início (Victor, 17/12/2026): o que entrou no período = entradas das vendas
     // do período + prestações pagas no período (também as de vendas de meses anteriores).
-    ["Líquido (já recebido)", q.data && f ? formatSaleAmount(entryCents + f.receivedSameCents + f.receivedOlderCents) : flow.isError ? "Erro" : "…", t.pendingCents > 0 ? `faltam ${formatSaleAmount(t.pendingCents)} destas vendas` : "tudo recebido", "Entradas das vendas deste período e prestações pagas nele, como no Início"],
+    ["Faturamento líquido", q.data && f ? formatSaleAmount(entryCents + f.receivedSameCents + f.receivedOlderCents) : flow.isError ? "Erro" : "…", t.pendingCents > 0 ? `faltam ${formatSaleAmount(t.pendingCents)} destas vendas` : "tudo recebido", "Entradas das vendas deste período e prestações pagas nele, como no Início"],
     ["Recorrentes pagos", f ? formatSaleAmount(f.receivedSameCents + f.receivedOlderCents) : flow.isError ? "Erro" : "…", f ? plural(paidItems, "prestação paga", "prestações pagas") : "", f ? `${formatSaleAmount(f.receivedSameCents)} de vendas deste período · ${formatSaleAmount(f.receivedOlderCents)} de meses anteriores` : undefined],
     ["Recorrentes a receber", f ? formatSaleAmount(toCome) : flow.isError ? "Erro" : "…", f ? (f.overdueOlderCents > 0 ? `${formatSaleAmount(f.overdueOlderCents)} em atraso` : due ? `${due} por cobrar` : "nada por cobrar") : "", "Prestações com data neste período"],
     ["Vendas", q.data ? String(t.count) : "…", q.data ? `${t.avista} à vista · ${plural(t.recorrente, "recorrente", "recorrentes")}` : "", t.manual ? `${t.manual} fechada(s) à mão no Kanban, sem pagamento MMpay` : undefined],
@@ -261,7 +261,7 @@ export function SalesBoard({ tab, readOnly = false, canOpenLead = !readOnly }: {
       </section>; })}
       {!groups.length && <div className="rounded-2xl border border-border bg-card"><Empty loading={q.isLoading} error={q.isError} text={commercial.length ? "Nenhuma venda com estes filtros." : "Ainda sem vendas do Comercial neste período."} /></div>}
     </>}
-    {tab === "geral" && outside && outside.outsideCount > 0 && <p className="text-xs text-muted-foreground">Fora do Comercial neste período: {outside.outsideCount} {outside.outsideCount === 1 ? "venda" : "vendas"}, {formatSaleAmount(outside.outsideCents)} (lives, links diretos, suporte e prestações soltas).{readOnly ? "" : ' Se alguma for do Comercial, usa "Registar venda".'}</p>}
+    {tab === "geral" && outside && outside.outsideCount > 0 && <p className="text-xs text-muted-foreground">Fora do Comercial neste período: {outside.outsideCount} {outside.outsideCount === 1 ? "venda" : "vendas"}, {formatSaleAmount(outside.outsideCents)} (lives, links diretos e suporte).{readOnly ? "" : ' Se alguma for do Comercial, usa "Registar venda".'}</p>}
     <SaleDetail readOnly={readOnly} canOpenLead={canOpenLead} sale={open} staff={q.data?.staff ?? []} onClose={() => setOpen(null)} />
   </div>;
 }

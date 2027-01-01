@@ -120,10 +120,12 @@ export const listLiveSales = createServerFn({ method: "GET" }).middleware([requi
   await assertWebinarAccess(context);
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const { monthlyWindow } = await import("./goal-rules");
-  const { loadSales } = await import("./commercial-sales.server");
+  const { loadAllSales } = await import("./commercial-month.server");
   const { isCommercial } = await import("./commercial-scope-rules");
   const w = monthlyWindow(new Date());
-  const rows = (await loadSales(w.startIso, w.endIso)).filter(r => scope === "all" || isCommercial(r.origin));
+  const month = await loadAllSales(w.startIso, w.endIso, "full");
+  // As prestações de um plano com total definido não são vendas novas: o valor total já contou no dia da venda.
+  const rows = month.rows.filter(r => r.grossCents > 0 && (scope === "all" || isCommercial(r.origin)));
   // Cidade de quem pagou (para o globo), quando a base já tem essas colunas.
   const ids = rows.filter(r => r.kind === "mmpay").map(r => r.id);
   const geo = new Map<string, any>();
@@ -136,6 +138,7 @@ export const listLiveSales = createServerFn({ method: "GET" }).middleware([requi
     const g = r.kind === "mmpay" ? geo.get(r.id) : null;
     return { id: `${r.kind}:${r.id}`, amountCents: r.grossCents, currency: g?.currency ?? "eur", at: r.at, product: r.product ?? "Fecho à mão", buyer: r.buyer, city: g?.buyer_city ?? null, country: g?.buyer_country ?? null, lat: g?.buyer_lat ?? null, lng: g?.buyer_lng ?? null };
   });
+  if (scope === "all") for (const c of month.renewals) sales.push({ id: `charge:${c.id}`, amountCents: c.cents, currency: "eur", at: c.at, product: c.product ?? "Assinatura", buyer: c.buyer, city: null, country: null, lat: null, lng: null });
   // "A pagar" agora: só checkouts abertos por um link do Comercial (pagamento já com lead ou canal closer).
   const since = new Date(Date.now() - 5 * 60_000).toISOString();
   const payBase = "id, status, created_at, amount_cents, currency, sale_channel, lead_id, bump_title, mmpay_links(title)";

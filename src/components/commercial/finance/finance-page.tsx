@@ -185,20 +185,20 @@ function Summary({ d }: { d: FinanceMonth }) {
         <h2 className={LABEL}>O que entrou · {month}</h2>
         <div className="grid gap-3 sm:gap-4 lg:grid-cols-3">
           <Tile
-            label="Bruto do mês"
+            label="Faturamento bruto"
             value={cash(inflow.grossCents, "EUR", inflow.grossCents % 100 === 0)}
-            hint={`${inflow.sales} ${inflow.sales === 1 ? "venda fechada" : "vendas fechadas"} no mês (valor contratado) e parcelas de meses anteriores`}
+            hint={`${inflow.sales} ${inflow.sales === 1 ? "venda fechada" : "vendas fechadas"} no mês, pelo valor total`}
           />
           <Tile
-            label="Líquido do mês"
+            label="Faturamento líquido"
             tone={GREEN}
-            value={cash(inflow.netCents)}
-            hint="Dinheiro das vendas que entrou no mês (sem Recorrentes)"
+            value={cash(cashIn)}
+            hint="O que entrou no mês: vendas e parcelas"
           />
           <Tile
             label="Recorrentes do mês"
             value={cash(inflow.recurringCents)}
-            hint="Parcelas pagas em Recorrentes. Não entram no líquido"
+            hint="Parcelas pagas no mês. Já estão no líquido"
           />
         </div>
         <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
@@ -284,7 +284,7 @@ function Summary({ d }: { d: FinanceMonth }) {
           <Tile
             label="Resultado"
             value={cash(cashIn - total - costs.total)}
-            hint="Líquido + Recorrentes − time − custos fixos"
+            hint="Faturamento líquido − time − custos fixos"
           />
         </div>
       </section>

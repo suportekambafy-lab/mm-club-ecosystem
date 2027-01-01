@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contractCents, isCommercial, isCommercialPayment, isLaterMonthInstallment, paidEntries, paidTotals, paymentOrigin, recoveryFor, saleCountsAt, totalsByOrigin, type RecoveryContact } from "./commercial-scope-rules";
+import { contractCents, isCommercial, isCommercialPayment, hasFixedTotal, paidEntries, paidTotals, paymentOrigin, recoveryFor, saleCountsAt, totalsByOrigin, type RecoveryContact } from "./commercial-scope-rules";
 
 const contacts = new Map<string, RecoveryContact>([
   ["ana@x.pt", { outcome: "vai_comprar", contacted_at: "2026-12-02T10:00:00.000Z", contacted_by: "daniel" }],
@@ -104,13 +104,18 @@ describe("filtro Comercial/Webinar das transações", () => {
   });
 });
 
-describe("isLaterMonthInstallment", () => {
-  it("soma no bruto só a prestação paga num mês depois do da venda (hora de Lisboa)", () => {
-    expect(isLaterMonthInstallment("2026-12-16T16:09:00Z", "2026-11-23T18:15:00Z")).toBe(true);
-    // Vendida e paga em dezembro: o valor contratado já conta inteiro em dezembro.
-    expect(isLaterMonthInstallment("2026-12-11T17:04:00Z", "2026-12-07T16:40:00Z")).toBe(false);
-    expect(isLaterMonthInstallment("2027-01-07T10:00:00Z", "2026-12-07T10:00:00Z")).toBe(true);
-    expect(isLaterMonthInstallment("2026-07-31T23:30:00Z", "2026-07-02T10:00:00Z")).toBe(true);
-    expect(isLaterMonthInstallment("2026-12-16T16:09:00Z", null)).toBe(true);
+describe("hasFixedTotal", () => {
+  it("só uma assinatura sem fim definido volta a somar no bruto", () => {
+    expect(hasFixedTotal({ total_amount_cents: 99700, total_cycles: 3 })).toBe(true);
+    expect(hasFixedTotal({ installment_schedule_cents: [33234, 33233, 33233] })).toBe(true);
+    expect(hasFixedTotal({ total_cycles: 3 })).toBe(true);
+    expect(hasFixedTotal({ total_cycles: null, total_amount_cents: null, installment_schedule_cents: null })).toBe(false);
+    expect(hasFixedTotal(null)).toBe(false);
+  });
+  it("997 € em 3 vezes fora do Comercial: bruto inteiro na venda, zero na prestação", () => {
+    const sale = totalsByOrigin([{ origin: "direta", cents: 33234, grossCents: 99700 }]);
+    expect(sale).toMatchObject({ outsideCents: 99700, outsideCount: 1 });
+    const nextMonth = totalsByOrigin([{ origin: "prestacao", cents: 33233, grossCents: 0 }]);
+    expect(nextMonth).toMatchObject({ outsideCents: 0, outsideCount: 0 });
   });
 });

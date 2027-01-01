@@ -1,7 +1,8 @@
 /**
  * Regras do Financeiro do Comercial (pedido do Victor, 22/12/2026). Módulo puro.
- * - Bruto: valor contratado das vendas fechadas no mês. Líquido: o que entrou no momento dessas vendas.
- *   Recorrentes: prestações (da 2.ª em diante) pagas no mês; não entram no líquido.
+ * - Bruto: valor contratado das vendas fechadas no mês. Líquido: o que entrou no mês, das vendas e das prestações
+ *   (Victor, 01/01/2027). Nos dados, `netCents` são só as entradas das vendas e `recurringCents` as prestações
+ *   (da 2.ª em diante); o líquido mostrado é a soma dos dois.
  * - Total a pagar a cada pessoa = fixo + comissões + escala + bónus, em euros. O que é em reais converte-se
  *   à cotação do dia; ao marcar como pago, os valores e a cotação ficam gravados.
  * - Escala: prémio do gestor comercial sobre o caixa do time (vendas e prestações do mês), sem as vendas do
@@ -179,17 +180,16 @@ export function installmentsDue(
 export type YearMonth = {
   monthKey: string;
   sales: number;
-  /** Vendas do mês (valor contratado) e prestações pagas no mês de vendas de meses anteriores. */
+  /** Valor contratado das vendas do mês. */
   grossCents: number;
-  /** Parte do bruto que são prestações de vendas do mesmo ano: já conta no mês da venda. */
-  laterCents?: number;
   netCents: number;
   recurringCents: number;
   goalCents: number;
 };
 export function summarizeYear(months: YearMonth[], nowKey: string) {
-  const grossCents = months.reduce((t, m) => t + m.grossCents - (m.laterCents ?? 0), 0);
-  const netCents = months.reduce((t, m) => t + m.netCents, 0);
+  const grossCents = months.reduce((t, m) => t + m.grossCents, 0);
+  // Líquido: tudo o que entrou, com as prestações (Victor, 01/01/2027).
+  const netCents = months.reduce((t, m) => t + m.netCents + m.recurringCents, 0);
   // A média conta os meses já fechados, a partir do primeiro com vendas.
   const first = months.findIndex((m) => m.sales > 0);
   const closed = first < 0 ? [] : months.slice(first).filter((m) => m.monthKey < nowKey);

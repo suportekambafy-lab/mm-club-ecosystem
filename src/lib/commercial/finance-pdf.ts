@@ -370,11 +370,11 @@ export async function financePdf(
       ],
       [
         [
-          cell("Bruto do mês (vendas e parcelas de meses anteriores)"),
+          cell("Faturamento bruto (valor total das vendas do mês)"),
           cell(cash(d.inflow.grossCents)),
         ],
-        [cell("Líquido do mês (sem parcelas)"), cell(cash(d.inflow.netCents))],
-        [cell("Parcelas pagas (Recorrentes)"), cell(cash(d.inflow.recurringCents))],
+        [cell("Faturamento líquido (o que entrou no mês)"), cell(cash(cashIn))],
+        [cell("Destes, parcelas pagas (Recorrentes)"), cell(cash(d.inflow.recurringCents))],
         [
           cell(
             scale ? "Fixos, comissões, escala e bónus" : "Fixos, comissões e bónus",

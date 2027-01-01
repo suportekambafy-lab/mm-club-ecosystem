@@ -148,8 +148,8 @@ export const goalsAndRecords = createServerFn({ method: "GET" })
     const base = Number(goal.data?.revenue_goal_cents ?? monthlyGoalEurCents(monthKey));
     return {
       monthKey,
-      // Como na meta do Início: vendas do mês e prestações pagas no mês de vendas de meses anteriores.
-      month: { grossCents: monthSales.reduce((t, r) => t + r.grossCents, 0) + charges.reduce((t, c) => t + (c.laterMonth ? c.cents : 0), 0), sales: monthSales.length, tiers: goalTiers(base) },
+      // Como na meta do Início: valor total das vendas do mês; as prestações seguintes só contam no líquido.
+      month: { grossCents: monthSales.reduce((t, r) => t + r.grossCents, 0) + charges.reduce((t, c) => t + (c.renewal ? c.cents : 0), 0), sales: monthSales.length, tiers: goalTiers(base) },
       closers: closers.map(r => ({ id: r.who, name: name(r.who)!, cents: r.value, sales: r.count })),
       sdrs: sdrs.map(r => ({ id: r.who, name: name(r.who)!, calls: r.calls, sales: r.sales, cents: r.cents })),
       records: Object.fromEntries(Object.entries(records).map(([group, list]) => [group, list.map(r => ({ title: r.title, kind: r.kind as "money" | "count", detail: ("detail" in r ? r.detail : null) ?? null, best: r.best ? { ...r.best, name: name(r.best.who) } : null }))])) as Record<"company" | "closers" | "sdrs", { title: string; kind: "money" | "count"; detail: string | null; best: { who: string | null; name: string | null; period: string; value: number; count: number } | null }[]>,
