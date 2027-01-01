@@ -72,6 +72,11 @@ describe("chat fallback to Gemini", () => {
     expect(seen).toHaveLength(2);
   });
 
+  it("also covers a model that OpenAI retired", async () => {
+    const { gateway } = await setup(() => Response.json({ error: { code: "model_not_found" } }, { status: 404 }), ANSWER);
+    expect((await generateText({ model: gateway, prompt: "Olá", maxRetries: 0 })).text).toBe("Olá do Gemini");
+  });
+
   it("does not touch Gemini when OpenAI answers or the request itself is invalid", async () => {
     const ok = await setup(ANSWER, NO_CREDIT);
     await generateText({ model: ok.mm, prompt: "Olá", maxRetries: 0 });

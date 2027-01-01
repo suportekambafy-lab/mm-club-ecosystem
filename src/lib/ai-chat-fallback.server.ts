@@ -1,6 +1,6 @@
 /**
- * Backup for text AI: when OpenAI can't answer a chat request (no balance, key refused, too many
- * requests, outage), the same request goes to Gemini through its OpenAI-compatible API, so the
+ * Backup for text AI: when OpenAI can't answer a chat request (no balance, key refused, model
+ * retired, too many requests, outage), the same request goes to Gemini through its OpenAI-compatible API, so the
  * member gets an answer instead of an error. OpenAI is always tried first, so everything goes
  * back to normal by itself once it has balance again.
  *
@@ -55,7 +55,8 @@ export function toGeminiChatBody(body: Json): Json {
 /** True when trying another provider makes sense (not for a request that is itself invalid). */
 async function shouldFallBack(res: Response): Promise<boolean> {
   if (res.ok) return false;
-  if ([401, 402, 403, 408, 429].includes(res.status) || res.status >= 500) return true;
+  // 404 = OpenAI retired the model (e.g. gpt-4.1-nano).
+  if ([401, 402, 403, 404, 408, 429].includes(res.status) || res.status >= 500) return true;
   if (res.status !== 400) return false;
   return classifyOpenAiOutage(res.status, await res.clone().text().catch(() => "")) !== null;
 }
