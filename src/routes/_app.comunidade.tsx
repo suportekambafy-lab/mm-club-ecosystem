@@ -41,6 +41,7 @@ import { cn } from "@/lib/utils";
 import communityCover from "@/assets/dashboard-hero.jpg";
 import { toast } from "sonner";
 import { VerifiedBadge } from "@/components/mm/verified-badge";
+import { MMIcon } from "@/components/mm/logo";
 import { RankBadge } from "@/components/mm/rank-badge";
 import { memberTenureLabel } from "@/lib/club/member-tenure";
 import { CommunityLeaderboard } from "@/components/mm/community-leaderboard";
@@ -369,8 +370,8 @@ function CommunityPageInner() {
           <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-background via-background/30 to-background/5" />
         </div>
         <div className="relative -mt-14 flex items-end gap-3 px-4 md:-mt-[72px] md:gap-5 md:px-8">
-          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary font-display text-lg font-extrabold text-primary-foreground shadow-[0_0_0_4px_var(--color-background)] md:h-[104px] md:w-[104px] md:rounded-[28px] md:text-[32px] md:shadow-[0_0_0_6px_var(--color-background)]">
-            MM
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#072135] shadow-[0_0_0_4px_var(--color-background)] md:h-[104px] md:w-[104px] md:rounded-[28px] md:shadow-[0_0_0_6px_var(--color-background)]">
+            <MMIcon gold size={76} className="h-10 w-10 md:h-[76px] md:w-[76px]" />
           </span>
           <div className="min-w-0 flex-1 pb-1 md:pb-2">
             <h1 className="truncate font-display text-[19px] font-bold leading-tight tracking-tight text-foreground md:text-[34px]">
