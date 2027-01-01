@@ -32,6 +32,14 @@ export function SceneCarousel({
     el.scrollTo({ left: i * el.clientWidth, behavior: reduce ? "auto" : "smooth" });
   }, []);
 
+  // Um destaque que chega depois (a live agendada) entra em primeiro: mostra-o, a não
+  // ser que a pessoa já tenha mexido nos slides.
+  const firstKey = slides[0]?.key;
+  const touched = useRef(false);
+  useEffect(() => {
+    if (!touched.current) track.current?.scrollTo({ left: 0, behavior: "auto" });
+  }, [firstKey]);
+
   useEffect(() => {
     if (paused || hover || count < 2) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -48,6 +56,12 @@ export function SceneCarousel({
       aria-roledescription="carrossel"
       data-paused={paused}
       className="relative overflow-hidden rounded-[28px] shadow-[0_30px_60px_-35px_rgb(7_33_53/0.6)]"
+      onPointerDownCapture={() => {
+        touched.current = true;
+      }}
+      onKeyDownCapture={() => {
+        touched.current = true;
+      }}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       onFocusCapture={() => setHover(true)}

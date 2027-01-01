@@ -7,6 +7,7 @@ import creative2 from "@/assets/home-criativo-2.webp";
 import creative5 from "@/assets/home-criativo-5.webp";
 import creative6 from "@/assets/home-criativo-6.webp";
 import { formatSeconds } from "@/components/mm/lesson-notes";
+import { useLiveCountdown } from "@/hooks/use-live-countdown";
 import { greetingFor, isNewReplay } from "@/lib/club/home-banners";
 import { resolveLiveCoverUrl } from "@/lib/live-cover-url";
 import type { MmcastEpisode } from "@/lib/mmcast.functions";
@@ -108,7 +109,6 @@ export function WelcomeScene({
   isNew,
   step,
   resumeSeconds = null,
-  nextLive,
   className,
 }: SceneBase & {
   name: string | null;
@@ -116,10 +116,8 @@ export function WelcomeScene({
   step: NextStep | null;
   /** Minuto exato em que a aula ficou, quando já foi aberta. */
   resumeSeconds?: number | null;
-  nextLive: SceneLive | null;
 }) {
   const resumeAt = resumeSeconds && resumeSeconds > 0 ? Math.floor(resumeSeconds) : null;
-  const liveCover = resolveLiveCoverUrl(nextLive?.cover_url);
   const first = name?.trim().split(/\s+/)[0];
   const chip =
     "absolute rounded-2xl bg-white px-4 py-3 text-[#072135] shadow-[0_18px_40px_-14px_rgb(7_33_53/0.55)]";
@@ -142,13 +140,12 @@ export function WelcomeScene({
         </div>
       }
       art={
-        <div className="absolute inset-0">
+        <div aria-hidden className="absolute inset-0">
           {step && (
             <div
-              aria-hidden
               className={cn(
                 chip,
-                "hs-float bottom-3 right-3 w-[145px] sm:bottom-[4%] sm:right-[6%] sm:w-[190px]",
+                "hs-float bottom-8 right-3 w-[145px] sm:bottom-[24%] sm:right-[6%] sm:w-[190px]",
               )}
             >
               <p className="text-xs font-semibold opacity-75">
@@ -162,43 +159,6 @@ export function WelcomeScene({
               </div>
               <p className="mt-1.5 text-sm font-bold">{step.coursePercent}% do curso</p>
             </div>
-          )}
-          {nextLive && (
-            <Link
-              to="/lives/$liveId"
-              params={{ liveId: nextLive.id }}
-              className={cn(
-                chip,
-                "hs-float-late right-3 top-4 block w-[165px] transition-shadow hover:shadow-[0_22px_48px_-12px_rgb(7_33_53/0.75)] sm:right-[6%] sm:top-[8%] xl:w-[240px] xl:p-2.5",
-              )}
-            >
-              {liveCover && (
-                <img
-                  src={liveCover}
-                  alt=""
-                  className="mb-2.5 hidden aspect-[2/1] w-full rounded-xl object-cover xl:block"
-                />
-              )}
-              <span className="flex items-center gap-2 text-xs font-semibold xl:px-1.5">
-                <span aria-hidden className="relative flex h-2.5 w-2.5 shrink-0">
-                  <span className="hs-ping absolute inset-0 rounded-full bg-[#d62f3a]" />
-                  <span className="relative h-2.5 w-2.5 rounded-full bg-[#d62f3a]" />
-                </span>
-                Próxima live
-              </span>
-              <span className="mt-1 line-clamp-2 text-sm font-bold leading-snug xl:px-1.5">
-                {nextLive.title}
-              </span>
-              <span className="mt-0.5 block text-xs font-semibold opacity-75 first-letter:uppercase xl:px-1.5 xl:pb-1">
-                {lisbon(nextLive.starts_at, {
-                  weekday: "short",
-                  day: "numeric",
-                  month: "short",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
-              </span>
-            </Link>
           )}
         </div>
       }
@@ -257,15 +217,82 @@ export function WelcomeScene({
   );
 }
 
-/** Live (gravada ou próxima): a própria capa enche o fundo e aparece inclinada à frente. */
-export function LiveScene({
-  live,
-  kind,
-  className,
-  stacked,
-}: SceneBase & { live: SceneLive; kind: "gravada" | "proxima" }) {
+/**
+ * Banner inteiro da próxima live: a capa enche o lado direito e funde-se no preto,
+ * como nas capas do MM Club (fundo preto, pessoa à direita).
+ */
+export function NextLiveScene({ live, className }: SceneBase & { live: SceneLive }) {
   const cover = resolveLiveCoverUrl(live.cover_url);
-  const recorded = kind === "gravada";
+  const countdown = useLiveCountdown(live.starts_at, true);
+  const started = new Date(live.starts_at).getTime() <= Date.now();
+  // A capa de reserva (SVG) já traz o título escrito: por baixo do texto ficava repetido.
+  const photo = cover && !cover.includes("/cover/svg") ? cover : mentorPhoto;
+  return (
+    <Scene
+      className={cn("bg-[#080605] text-white", className)}
+      background={
+        <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
+          <div className="absolute inset-x-0 top-0 h-[290px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_60%,transparent)] sm:inset-y-0 sm:left-[28%] sm:h-auto sm:[mask-image:linear-gradient(to_right,transparent,black_38%)]">
+            <img
+              src={photo}
+              alt=""
+              className="hs-zoom h-full w-full object-cover object-[70%_20%] sm:object-[60%_20%]"
+            />
+          </div>
+        </div>
+      }
+      art={null}
+      artClass="h-[220px]"
+    >
+      <p className="flex w-fit items-center gap-2.5 rounded-full bg-[#d62f3a] px-4 py-2 text-sm font-bold">
+        <span aria-hidden className="relative flex h-2.5 w-2.5">
+          <span className="hs-ping absolute inset-0 rounded-full bg-white" />
+          <span className="relative h-2.5 w-2.5 rounded-full bg-white" />
+        </span>
+        Próxima live
+      </p>
+      <div className="mt-4">
+        <Title long={live.title.length > 32}>{live.title}</Title>
+      </div>
+      <p className="mt-3 text-base font-semibold text-[#f0d9ae] first-letter:uppercase md:text-lg">
+        {lisbon(live.starts_at, { weekday: "long", day: "numeric", month: "long" })}, às{" "}
+        {lisbon(live.starts_at, { hour: "2-digit", minute: "2-digit" })}
+      </p>
+      {started ? (
+        <p className="mt-4 text-sm font-medium">Está quase a começar.</p>
+      ) : (
+        countdown && (
+          <div className="mt-5 flex gap-2.5">
+            {[
+              { value: countdown.d, label: countdown.d === 1 ? "dia" : "dias" },
+              { value: countdown.h, label: countdown.h === 1 ? "hora" : "horas" },
+              { value: countdown.m, label: "min" },
+            ].map((u) => (
+              <div
+                key={u.label}
+                className="w-[74px] rounded-2xl bg-black/55 py-2.5 text-center ring-1 ring-white/20"
+              >
+                <div className="font-display text-2xl leading-none tabular-nums">{u.value}</div>
+                <div className="mt-1.5 text-xs text-white/85">{u.label}</div>
+              </div>
+            ))}
+          </div>
+        )
+      )}
+      <Link
+        to="/lives/$liveId"
+        params={{ liveId: live.id }}
+        className={cn(button, "mt-6 bg-[#dcb577] text-[#072135]")}
+      >
+        <Calendar className="h-4 w-4" /> Ver a live
+      </Link>
+    </Scene>
+  );
+}
+
+/** Última live gravada: a própria capa enche o fundo e aparece inclinada à frente. */
+export function LiveScene({ live, className, stacked }: SceneBase & { live: SceneLive }) {
+  const cover = resolveLiveCoverUrl(live.cover_url);
   return (
     <Scene
       stacked={stacked}
@@ -307,11 +334,7 @@ export function LiveScene({
             <span className="absolute bottom-4 left-4 flex h-16 w-16 items-center justify-center">
               <span className="hs-ping absolute inset-0 rounded-full bg-[#dcb577]" />
               <span className="relative flex h-16 w-16 items-center justify-center rounded-full bg-[#dcb577] text-[#072135]">
-                {recorded ? (
-                  <Play className="ml-1 h-7 w-7 fill-current" />
-                ) : (
-                  <Calendar className="h-7 w-7" />
-                )}
+                <Play className="ml-1 h-7 w-7 fill-current" />
               </span>
             </span>
           </div>
@@ -328,11 +351,7 @@ export function LiveScene({
             />
           ))}
         </span>
-        {recorded
-          ? isNewReplay(live.starts_at)
-            ? "Nova live gravada"
-            : "Última live gravada"
-          : "Próxima live"}
+        {isNewReplay(live.starts_at) ? "Nova live gravada" : "Última live gravada"}
       </p>
       <div className="mt-3">
         <Title stacked={stacked} long={live.title.length > 32}>
@@ -340,30 +359,14 @@ export function LiveScene({
         </Title>
       </div>
       <p className="mt-3 text-sm font-medium text-white/85 first-letter:uppercase md:text-base">
-        {recorded
-          ? lisbon(live.starts_at, { day: "numeric", month: "long" })
-          : lisbon(live.starts_at, {
-              weekday: "long",
-              day: "numeric",
-              month: "long",
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
+        {lisbon(live.starts_at, { day: "numeric", month: "long" })}
       </p>
       <Link
         to="/lives/$liveId"
         params={{ liveId: live.id }}
         className={cn(button, "mt-6 bg-white text-[#072135]")}
       >
-        {recorded ? (
-          <>
-            <Play className="h-4 w-4 fill-current" /> Ver gravação
-          </>
-        ) : (
-          <>
-            <Calendar className="h-4 w-4" /> Ver detalhes
-          </>
-        )}
+        <Play className="h-4 w-4 fill-current" /> Ver gravação
       </Link>
     </Scene>
   );

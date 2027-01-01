@@ -1,5 +1,6 @@
 import {
   LiveScene,
+  NextLiveScene,
   StudioScene,
   SupportScene,
   WelcomeScene,
@@ -8,7 +9,7 @@ import {
 import { SceneCarousel, type CarouselSlide } from "@/components/mm/scene-carousel";
 import type { NextStep } from "@/lib/next-step";
 
-/** O primeiro fica mais tempo: é lá que está o botão para continuar a aula. */
+/** O primeiro fica mais tempo: a live agendada ou, sem live, o botão para continuar a aula. */
 const FIRST_SLIDE_MS = 12000;
 
 /** Banners em slides no topo do Início: passam sozinhos, com o dedo, setas ou pontos. */
@@ -29,6 +30,16 @@ export function HomeSlides({
 }) {
   const cls = "h-full pb-16 sm:min-h-[460px]";
   const slides: CarouselSlide[] = [
+    // A live agendada tem banner próprio e abre os slides.
+    ...(nextLive
+      ? [
+          {
+            key: "proxima",
+            label: "Próxima live",
+            node: <NextLiveScene live={nextLive} className={cls} />,
+          },
+        ]
+      : []),
     {
       key: "boas-vindas",
       label: "Boas-vindas",
@@ -38,26 +49,16 @@ export function HomeSlides({
           isNew={isNew}
           step={step}
           resumeSeconds={resumeSeconds}
-          nextLive={nextLive}
           className={cls}
         />
       ),
     },
-    ...(nextLive
-      ? [
-          {
-            key: "proxima",
-            label: "Próxima live",
-            node: <LiveScene kind="proxima" live={nextLive} className={cls} />,
-          },
-        ]
-      : []),
     ...(lastReplay
       ? [
           {
             key: "gravada",
             label: "Última live gravada",
-            node: <LiveScene kind="gravada" live={lastReplay} className={cls} />,
+            node: <LiveScene live={lastReplay} className={cls} />,
           },
         ]
       : []),
