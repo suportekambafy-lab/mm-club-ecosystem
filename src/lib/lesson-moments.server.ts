@@ -47,7 +47,11 @@ export async function searchLessonMoments(
       headers: { "Content-Type": "application/json", "Lovable-API-Key": apiKey },
       body: JSON.stringify({ model: EMBEDDING_MODEL, input: q.slice(0, 4000) }),
     });
-    if (!res.ok) return [];
+    if (!res.ok) {
+      // Sem a OpenAI, procura pelas palavras da pergunta.
+      const { searchLessonsByKeyword } = await import("./lesson-keyword-search.server");
+      return (await searchLessonsByKeyword(q, matchCount)).map((c) => ({ ...c, similarity: 0 }));
+    }
     const json = (await res.json()) as { data?: Array<{ embedding: number[] }> };
     const emb = json.data?.[0]?.embedding;
     if (!emb) return [];

@@ -100,29 +100,38 @@ type CatalogCourse = Awaited<
   ReturnType<typeof import("@/lib/jade-catalog.server").loadEffectiveCourses>
 >[number];
 
+/** Excertos das aulas por semelhança; sem a OpenAI, pelas palavras da pergunta. */
+async function findLessonChunks(query: string, apiKey: string): Promise<any[]> {
+  const embRes = await fetch(`${OPENAI_BASE_URL}/embeddings`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({ model: MM_EMBEDDING_MODEL, input: query }),
+  }).catch(() => null);
+  const embJson = embRes?.ok
+    ? ((await embRes.json()) as { data: Array<{ embedding: number[] }> })
+    : null;
+  const emb = embJson?.data[0]?.embedding;
+  if (!emb) {
+    const { searchLessonsByKeyword } = await import("@/lib/lesson-keyword-search.server");
+    return searchLessonsByKeyword(query, 8);
+  }
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin.rpc("match_lesson_chunks", {
+    query_embedding: emb as unknown as string,
+    match_count: 8,
+    min_similarity: 0.3,
+  });
+  return Array.isArray(data) ? data : [];
+}
+
 async function buildKnowledgeContext(
   query: string,
   apiKey: string,
   catalog: CatalogCourse[],
 ): Promise<string> {
   try {
-    const embRes = await fetch(`${OPENAI_BASE_URL}/embeddings`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({ model: MM_EMBEDDING_MODEL, input: query }),
-    });
-    if (!embRes.ok) return "";
-    const embJson = (await embRes.json()) as { data: Array<{ embedding: number[] }> };
-    const emb = embJson.data[0]?.embedding;
-    if (!emb) return "";
-
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: matches } = await supabaseAdmin.rpc("match_lesson_chunks", {
-      query_embedding: emb as unknown as string,
-      match_count: 8,
-      min_similarity: 0.3,
-    });
-    if (!Array.isArray(matches) || matches.length === 0) return "";
+    const matches = await findLessonChunks(query, apiKey);
+    if (matches.length === 0) return "";
 
     // As transcrições guardam muitas vezes só o id do curso (course_title
     // vazio). Sem o nome do curso, o modelo não sabe que o excerto é, por
@@ -264,7 +273,7 @@ export const Route = createFileRoute("/api/chat")({
           // A conversa fica guardada inteira; ao modelo vão só as mensagens mais recentes.
           messages: await convertToModelMessages(trimForModel(messages as UIMessage[])),
           maxRetries: 0,
-          onError: () => { console.error("[api.chat] OpenAI request failed"); },
+          onError: () => { console.error("[api.chat] AI request failed"); },
         });
 
         return result.toUIMessageStreamResponse({

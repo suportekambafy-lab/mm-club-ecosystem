@@ -13,6 +13,9 @@
  *   - connector-gateway.lovable.dev/firecrawl/* -> api.firecrawl.dev/*
  *   The code still checks that LOVABLE_API_KEY is set; any placeholder works, it is never sent.
  *
+ *   Chat requests to OpenAI (direct or through the gateway name) fall back to Gemini when OpenAI
+ *   has no balance or is down (see ai-chat-fallback.server.ts).
+ *
  * SAFE_MODE=1 (test deployments)
  *   Only allowlisted hosts are reachable. Emails and web push are swallowed with a fake
  *   success, Stripe/Mollie need test keys, Viva must be the demo environment, and
@@ -22,6 +25,7 @@
  *   for one-to-one access emails, e.g. the welcome email with the password) is delivered.
  */
 
+import { chatFallbackEnabled, chatWithGeminiFallback } from "./ai-chat-fallback.server";
 import { directAiEnabled, handleDirectAi } from "./ai-direct.server";
 import { STAFF_PUSH_HEADER } from "./staff-push-header";
 
@@ -227,6 +231,12 @@ function watchAiResponse(provider: AiProvider | null, res: Response): Response {
   return res;
 }
 
+/** When Gemini covers for OpenAI the caller sees no error, so the team alerts are raised here. */
+const chatWatch = {
+  onSwitch: (res: Response) => void watchAiResponse("openai", res),
+  onGeminiError: (res: Response) => void watchAiResponse("gemini", res),
+};
+
 let installed = false;
 
 export function installOutboundShim(): void {
@@ -241,7 +251,19 @@ export function installOutboundShim(): void {
     let headers = new Headers(request.headers);
 
     // AI straight from OpenAI/Gemini instead of a gateway (AI_PROVIDER=openai, or no gateway key).
-    if (url.host === LOVABLE_AI && directAiEnabled()) return handleDirectAi(original, request, url);
+    if (url.host === LOVABLE_AI && directAiEnabled()) return handleDirectAi(original, request, url, chatWatch);
+
+    if (url.host === "api.openai.com" && url.pathname === "/v1/chat/completions" && request.method === "POST" && chatFallbackEnabled()) {
+      const text = await request.text();
+      const send = () => original(request.url, { method: "POST", headers, body: text, signal: request.signal });
+      let body: Record<string, unknown>;
+      try {
+        body = JSON.parse(text);
+      } catch {
+        return send();
+      }
+      return chatWithGeminiFallback(original, body, request.signal, send, chatWatch);
+    }
 
     const rewritten = rewriteLovable(url, headers);
     if (rewritten) {

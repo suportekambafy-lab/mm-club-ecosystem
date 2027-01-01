@@ -3,11 +3,14 @@
  *
  * Calls written for the Lovable AI gateway (OpenAI-compatible) are answered by:
  *   - OpenAI (OPENAI_API_KEY) for chat, embeddings, images and transcription;
+ *   - Gemini (GEMINI_API_KEY) for chat when OpenAI is unavailable (see ai-chat-fallback.server.ts);
  *   - Gemini (GEMINI_API_KEY) for video generation (/v1/videos, Gemini Omni via the Interactions API).
  *
  * Model overrides: OPENAI_CHAT_MODEL, OPENAI_CHAT_MODEL_LITE, OPENAI_IMAGE_MODEL,
  * OPENAI_IMAGE_FALLBACK_MODEL, GEMINI_VIDEO_MODEL.
  */
+
+import { chatWithGeminiFallback } from "./ai-chat-fallback.server";
 
 const OPENAI_BASE = "https://api.openai.com/v1";
 const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta";
@@ -48,8 +51,9 @@ function dataUrlToBlob(url: string): Blob | null {
 }
 
 type Fetch = typeof fetch;
+type ChatWatch = Parameters<typeof chatWithGeminiFallback>[4];
 
-async function openai(original: Fetch, request: Request, path: string, search: string): Promise<Response> {
+async function openai(original: Fetch, request: Request, path: string, search: string, watch?: ChatWatch): Promise<Response> {
   const key = env("OPENAI_API_KEY");
   if (!key) throw new Error("OPENAI_API_KEY is not configured");
   const target = `${OPENAI_BASE}${path}${search}`;
@@ -95,12 +99,14 @@ async function openai(original: Fetch, request: Request, path: string, search: s
     });
   }
 
-  return original(target, {
-    method: request.method,
-    headers: { ...auth, "content-type": "application/json" },
-    body: JSON.stringify(body),
-    signal: request.signal,
-  });
+  const send = () =>
+    original(target, {
+      method: request.method,
+      headers: { ...auth, "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal: request.signal,
+    });
+  return path === "/chat/completions" ? chatWithGeminiFallback(original, body, request.signal, send, watch) : send();
 }
 
 // ---- Video: emulate the gateway's /v1/videos API on top of Gemini ----
@@ -209,8 +215,8 @@ async function geminiVideo(original: Fetch, request: Request, path: string): Pro
 }
 
 /** Answers a Lovable AI gateway request with OpenAI (or Gemini for video). */
-export async function handleDirectAi(original: Fetch, request: Request, url: URL): Promise<Response> {
+export async function handleDirectAi(original: Fetch, request: Request, url: URL, watch?: ChatWatch): Promise<Response> {
   const path = url.pathname.replace(/^\/v1/, "");
   if (path === "/videos" || path.startsWith("/videos/")) return geminiVideo(original, request, path);
-  return openai(original, request, path, url.search);
+  return openai(original, request, path, url.search, watch);
 }

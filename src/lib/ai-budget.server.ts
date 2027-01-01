@@ -13,6 +13,7 @@
  * Server-only.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { classifyOpenAiOutage } from "./ai-failure";
 
 const ALERT_KIND = "ai_alert" as const;
 const DEFAULT_EUR_PER_CREDIT = 0.004;
@@ -113,11 +114,7 @@ export function classifyAiFailure(provider: AiProvider, status: number, body: st
     if (status === 403) return "no_balance";
     return null;
   }
-  if (provider === "openai") {
-    if (/insufficient_quota|billing_hard_limit|exceeded your current quota|billing_not_active/.test(text)) return "no_balance";
-    if (status === 401 || /invalid_api_key|incorrect api key/.test(text)) return "bad_key";
-    return null;
-  }
+  if (provider === "openai") return classifyOpenAiOutage(status, body);
   // gemini
   if (/billing|prepay|credits? (are )?depleted|insufficient (balance|credits)/.test(text)) return "no_balance";
   if (/api_key_invalid|api key not valid|api key expired/.test(text)) return "bad_key";
@@ -133,7 +130,9 @@ export function reportAiProblem(provider: AiProvider, problem: AiProblem, status
     problem === "no_balance"
       ? [
           `O fornecedor <b>${label}</b> recusou um pedido por falta de saldo ou de limite de gasto (código ${status}).`,
-          "Enquanto não carregar saldo, os alunos veem um erro nesta ferramenta. Os créditos deles são devolvidos quando a ferramenta falha.",
+          provider === "openai"
+            ? "As conversas (MM Inteligence, suporte) passam sozinhas para o Gemini. As imagens e a chamada de voz continuam a dar erro até carregar saldo; os créditos dos alunos são devolvidos."
+            : "Enquanto não carregar saldo, os alunos veem um erro nesta ferramenta. Os créditos deles são devolvidos quando a ferramenta falha.",
           `Carregar saldo: <a href="${PROVIDER_BILLING_URL[provider]}" style="color:#c9a961;">${PROVIDER_BILLING_URL[provider]}</a>`,
         ]
       : [
