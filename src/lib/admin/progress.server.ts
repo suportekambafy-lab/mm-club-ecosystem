@@ -158,8 +158,10 @@ export async function collectProgressOverview(): Promise<ProgressOverview> {
   for (const a of activity) {
     const s = studyByUser.get(a.user_id) ?? { minutes: 0, days: 0 };
     studyByUser.set(a.user_id, s);
-    if (a.minutes > 0) {
-      s.minutes += a.minutes;
+    // Entrar na app já regista 1 minuto por dia (markDailyVisit), mesmo sem ver
+    // vídeos: descontamos esse minuto para não parecer que assistiu a aulas.
+    if (a.minutes > 1) {
+      s.minutes += a.minutes - 1;
       s.days += 1;
     }
   }

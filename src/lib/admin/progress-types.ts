@@ -33,7 +33,7 @@ export interface StudentProgressRow {
   purchasedAt: string | null;
   /** Primeira vez que abriu uma aula. */
   firstActivityAt: string | null;
-  /** Minutos de vídeo registados e em quantos dias diferentes. */
+  /** Minutos de vídeo (sem o minuto da visita diária) e em quantos dias diferentes. */
   studyMinutes: number;
   studyDays: number;
   totalCompleted: number;

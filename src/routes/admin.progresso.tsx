@@ -79,7 +79,7 @@ function History({ student }: { student: StudentProgressRow }) {
     ["Última aula aberta", dateTime(student.lastActivityAt)],
     ["Aulas abertas / concluídas", `${student.totalStarted} / ${student.totalCompleted}`],
     [
-      "Tempo de vídeo registado",
+      "Tempo de vídeo (aproximado)",
       student.studyMinutes > 0
         ? `${hours(student.studyMinutes * 60)} em ${student.studyDays} ${student.studyDays === 1 ? "dia" : "dias"}`
         : "—",

@@ -84,7 +84,10 @@ describe("progresso dos alunos", () => {
     );
     tables.profiles = [{ id: "ana", display_name: "", avatar_url: null }];
     tables.lesson_progress = [row("ana", "a1", true, 0), row("ana", "antiga", true, 0)];
-    tables.learning_activity = [{ user_id: "ana", day: "2026-12-10", minutes: 12 }];
+    tables.learning_activity = [
+      { user_id: "ana", day: "2026-12-10", minutes: 13 },
+      { user_id: "x1", day: "2026-12-10", minutes: 1 },
+    ];
     tables.mmpay_payments = [
       pay(" Ana@X.pt", 49700),
       pay("rui@x.pt", 49700),
@@ -106,6 +109,8 @@ describe("progresso dos alunos", () => {
       firstActivityAt: "2026-12-10T10:00:00Z",
     });
     expect(find("rui@x.pt")).toMatchObject({ hasAccount: true, totalStarted: 0, courses: [] });
+    // Só entrou na app: o minuto da visita não é tempo de vídeo.
+    expect(find("x1@x.pt")).toMatchObject({ studyMinutes: 0, studyDays: 0 });
     expect(find("semconta@x.pt")).toMatchObject({ hasAccount: false });
     expect(find("sinal@x.pt")).toMatchObject({ hasAccount: false });
     expect(find("falhou@x.pt")).toBeUndefined();
