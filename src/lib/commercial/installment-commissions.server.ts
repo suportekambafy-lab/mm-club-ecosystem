@@ -31,7 +31,7 @@ export async function resolveSubscriptionOwners(subs: SubRef[], opts: { withSdr?
   const payments = await sw.time("payments", byChunks<any>(codes.map(c => `vvo_${c}`), chunk => db.from("mmpay_payments").select("id, sale_channel, seller_id, stripe_session_id, paid_at").in("stripe_session_id", chunk)));
   const paymentByCode = new Map<string, any>(payments.map(p => [String(p.stripe_session_id).slice(4), p]));
   const { loadSdrOverrides } = await import("./commercial-sales.server");
-  const { leadOfManualCode } = await import("./register-sale-rules");
+  const { isWebinarSaleCode, leadOfManualCode } = await import("./register-sale-rules");
   // Lead com o mesmo email: fechado primeiro, senão o mais recente.
   const emails = [...new Set(subs.map(s => normalizeEmail(s.customer_email).replace(/[,()%*]/g, "")).filter(Boolean))];
   const emailBatches: string[][] = [];
@@ -62,6 +62,8 @@ export async function resolveSubscriptionOwners(subs: SubRef[], opts: { withSdr?
   const saleLeads = new Map<string, any>(saleLeadRows.map(l => [l.id, l]));
   for (const s of subs) {
     const code = codeOf(s);
+    // Registada no /webinar: nunca é do Comercial, mesmo que haja um lead com o mesmo email.
+    if (isWebinarSaleCode(s.viva_initial_order_code)) { out.set(s.id, { commercial: false, closerId: null, sdrId: null, byLead: false, hasPayment: false }); continue; }
     const saleLead = saleLeads.get(leadOfManualCode(s.viva_initial_order_code) ?? "") ?? null;
     if (saleLead) {
       const owners = subscriptionOwners({ payment: null, closedLead: null, emailLead: saleLead });

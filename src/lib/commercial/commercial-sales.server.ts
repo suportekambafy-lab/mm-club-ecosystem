@@ -1,13 +1,14 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { soldProduct } from "@/lib/mmpay/order-bump";
 import { stopwatch } from "@/lib/perf.server";
-import { leadOfManualCode, manualLeadCode, SALES_LOG_SINCE } from "./register-sale-rules";
+import { leadOfManualCode, manualLeadCode, SALES_LOG_SINCE, WEBINAR_SALE_PREFIX } from "./register-sale-rules";
 import { isCommercial, contractCents, hasFixedTotal, normalizeEmail, paymentOrigin, recoveryFor, saleCountsAt, type RecoveryContact, type SaleOrigin } from "./commercial-scope-rules";
 
 /** Uma venda, com a origem que decide se conta para o Comercial. */
 export type SaleRow = {
   id: string;
-  kind: "mmpay" | "lead" | "charge";
+  /** "transfer": venda paga por fora registada no /webinar; o id é o da primeira prestação. */
+  kind: "mmpay" | "lead" | "charge" | "transfer";
   /** Data em que a venda conta: o fecho do lead no CRM, ou o pagamento quando não há lead fechado. */
   at: string;
   /** Vendas pagas pelo MMpay: quando o pagamento entrou (pode ser de um mês anterior a `at`). */
@@ -120,7 +121,7 @@ export async function loadSales(from: string, to: string, opts: { detail?: Sales
   const detail = opts.detail ?? "full";
   const db = supabaseAdmin as any;
   const sw = stopwatch(`loadSales:${detail}`);
-  const [paidInRange, closedLeads, charges] = await Promise.all([
+  const [paidInRange, closedLeads, charges, webinarSales] = await Promise.all([
     sw.time("payments", collect<any>((o, l) => db.from("mmpay_payments").select(PAYMENT_COLS).eq("status", "paid")
       .gte("paid_at", from).lt("paid_at", to).order("id").range(o, o + l - 1))),
     sw.time("closedLeads", collect<any>((o, l) => db.from("leads")
@@ -128,6 +129,10 @@ export async function loadSales(from: string, to: string, opts: { detail?: Sales
       .gte("sale_closed_at", from).lt("sale_closed_at", to).order("id").range(o, o + l - 1))),
     sw.time("charges", collect<any>((o, l) => db.from("mmpay_subscription_charges")
       .select("id, amount_cents, finished_at, cycle_number, subscription_id, mmpay_subscriptions(customer_name, customer_email, customer_phone, product_title, viva_initial_order_code, total_cycles, total_amount_cents, installment_schedule_cents)").eq("status", "paid").gt("cycle_number", 1)
+      .gte("finished_at", from).lt("finished_at", to).order("id").range(o, o + l - 1))),
+    sw.time("webinarSales", collect<any>((o, l) => db.from("mmpay_subscription_charges")
+      .select("id, amount_cents, finished_at, subscription_id, mmpay_subscriptions!inner(customer_name, customer_email, customer_phone, product_title, viva_initial_order_code, amount_cents, total_cycles, total_amount_cents, installment_schedule_cents, next_charge_at, status)").eq("status", "paid").eq("cycle_number", 1)
+      .like("mmpay_subscriptions.viva_initial_order_code", `${WEBINAR_SALE_PREFIX}%`)
       .gte("finished_at", from).lt("finished_at", to).order("id").range(o, o + l - 1))),
   ]);
 
@@ -164,7 +169,7 @@ export async function loadSales(from: string, to: string, opts: { detail?: Sales
   const salePayments = [...leadSales.map(s => s.payment).filter(Boolean), ...loosePayments];
   // Vendas registadas à mão (lead fechado sem pagamento MMpay): se forem parceladas, a assinatura tem o código do lead.
   const manualLeadIds = leadSales.filter(s => !s.payment).map(s => s.lead.id as string);
-  const codes = [...new Set([...salePayments.map(orderCode), ...manualLeadIds.map(manualLeadCode), ...charges.map(c => c.mmpay_subscriptions?.viva_initial_order_code ?? null)].filter((v): v is string => Boolean(v)))];
+  const codes = [...new Set([...salePayments.map(orderCode), ...manualLeadIds.map(manualLeadCode), ...[...charges, ...webinarSales].map(c => c.mmpay_subscriptions?.viva_initial_order_code ?? null)].filter((v): v is string => Boolean(v)))];
   const manualDetailsP = detail === "full" && manualLeadIds.length ? sw.time("manualDetails", loadManualSaleDetails(manualLeadIds)) : Promise.resolve(new Map<string, { product: string | null; method: string | null }>());
   // Contactos de recuperação: só como pista ao lado de cada pagamento (não é preciso nos totais).
   const emails = detail === "full" ? [...new Set(salePayments.map(p => normalizeEmail(p.email)).filter(Boolean))] : [];
@@ -228,6 +233,18 @@ export async function loadSales(from: string, to: string, opts: { detail?: Sales
       ? { ...fromPayment(p, "closer", saleCountsAt(p.paid_at, l.sale_closed_at), l.sale_closed_by ?? p.seller_id ?? null, l.id, true, l.call_scheduled_by ?? null), phone: p.phone ?? l.whatsapp ?? null }
       : fromManualLead(l)),
     ...loosePayments.map(p => fromPayment(p, paymentOrigin(p), p.paid_at, p.seller_id ?? null, p.lead_id ?? null)),
+    // Venda por transferência registada no /webinar: sempre fora do Comercial; as prestações seguintes são linhas próprias.
+    ...webinarSales.map((c): SaleRow => {
+      const sub = c.mmpay_subscriptions;
+      const extra = later.get(c.subscription_id) ?? { count: 0, cents: 0 };
+      return {
+        id: c.id, kind: "transfer", at: c.finished_at, origin: "direta", cents: c.amount_cents, receivedCents: c.amount_cents + extra.cents, firstCents: c.amount_cents,
+        grossCents: contractCents({ paidCents: c.amount_cents, ...sub }),
+        buyer: sub.customer_name ?? null, email: sub.customer_email || null, phone: sub.customer_phone ?? null, product: sub.product_title ?? null, method: "Transferência",
+        plan: sub.total_cycles > 1 ? { paid: 1 + extra.count, cycles: sub.total_cycles, nextAt: sub.next_charge_at ?? null, status: sub.status ?? null } : null,
+        sellerId: null, contactedBy: null, leadId: null, byLead: false,
+      };
+    }),
     ...charges.filter(c => !commercialCodes.has(c.mmpay_subscriptions?.viva_initial_order_code ?? "")).map((c): SaleRow => ({
       id: c.id, kind: "charge", at: c.finished_at, cents: c.amount_cents, receivedCents: c.amount_cents, grossCents: hasFixedTotal(c.mmpay_subscriptions) ? 0 : c.amount_cents, origin: "prestacao",
       buyer: c.mmpay_subscriptions?.customer_name ?? null, email: c.mmpay_subscriptions?.customer_email ?? null, phone: c.mmpay_subscriptions?.customer_phone ?? null,
