@@ -179,7 +179,7 @@ function Glow() {
   );
 }
 
-export function Phone({ children, className }: { children: React.ReactNode; className?: string }) {
+function Phone({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <div
       className={cn(
@@ -243,7 +243,7 @@ function ProductScreen() {
   );
 }
 
-export function StoreScreen() {
+function StoreScreen() {
   return (
     <div className="flex h-full flex-col bg-white">
       <div className="flex items-center justify-between px-4 pb-3 pt-11">
@@ -280,19 +280,11 @@ export function StoreScreen() {
   );
 }
 
-export function AdScreen({
-  image = serum,
-  brand = "luxeclat",
-  line = "A tua pele, antes da maquilhagem.",
-}: {
-  image?: string;
-  brand?: string;
-  line?: string;
-}) {
+function AdScreen() {
   return (
     <div className="relative h-full">
       <img
-        src={image}
+        src={serum}
         alt=""
         loading="lazy"
         className="h-full w-full object-cover object-[42%_50%]"
@@ -303,10 +295,10 @@ export function AdScreen({
           className="grid h-7 w-7 place-items-center rounded-full bg-white text-[11px] text-[#0c2438]"
           style={{ fontFamily: "Georgia, serif" }}
         >
-          {brand[0].toUpperCase()}
+          L
         </span>
         <div className="text-[11.5px] leading-tight">
-          <p className="font-semibold">{brand}</p>
+          <p className="font-semibold">luxeclat</p>
           <p className="text-white/80">Patrocinado</p>
         </div>
       </div>
@@ -314,7 +306,7 @@ export function AdScreen({
         <Play className="ml-0.5 h-5 w-5 fill-current" />
       </span>
       <div className="absolute inset-x-4 bottom-5 text-white">
-        <p className="text-[22px] font-bold leading-[1.1]">{line}</p>
+        <p className="text-[22px] font-bold leading-[1.1]">A tua pele, antes da maquilhagem.</p>
         <div className="mt-4 flex items-center justify-between rounded-xl bg-white px-3.5 py-2.5 text-[12.5px] font-semibold text-[#0c2438]">
           Comprar agora <span aria-hidden>›</span>
         </div>

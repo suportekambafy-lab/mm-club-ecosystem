@@ -21,7 +21,7 @@ import { ClubPanels } from "./club-panels";
 import { Reveal } from "./reveal";
 import victorSecretaria from "@/assets/landing/victor-secretaria.webp";
 import victorCozinha from "@/assets/landing/victor-cozinha.webp";
-import victorNoite from "@/assets/landing/victor-noite.webp";
+import victorSofa from "@/assets/home-mentor-aula.jpg";
 import criativoIa from "@/assets/home-criativo-5.webp";
 import { MobileTabBar } from "./mobile-tab-bar";
 import mentorVictor from "@/assets/mentores/victor.jpg";
@@ -569,7 +569,7 @@ function FinalCta() {
   return (
     <section style={NAVY} className="relative isolate overflow-hidden bg-[#03111c] text-foreground">
       <div className="relative h-[280px] overflow-hidden sm:absolute sm:inset-y-0 sm:right-0 sm:-z-10 sm:h-full sm:w-[68%]">
-        <img src={victorNoite} alt="" loading="lazy" className="h-full w-full object-cover object-[50%_35%]" />
+        <img src={victorSofa} alt="" loading="lazy" className="h-full w-full object-cover object-[50%_35%]" />
         <div aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,transparent_40%,#03111c_100%)] sm:bg-[linear-gradient(90deg,#03111c_0%,transparent_55%)]" />
       </div>
       <div className="mx-auto max-w-7xl px-5 pb-16 sm:px-6 sm:py-40">
