@@ -29,7 +29,8 @@ export function useClubAccessExpiry(userId: string) {
   document.addEventListener("visibilitychange",tick);
   return () => {window.clearInterval(interval);window.removeEventListener("focus",tick);document.removeEventListener("visibilitychange",tick);};
  },[snapshot]);
- return snapshot?.isAdmin ? {hasAccess:true,manual:false,expired:false,expiresAt:null} : state;
+ if (snapshot?.isAdmin) return {hasAccess:true,manual:false,expired:false,expiresAt:null,overdue:null};
+ return state ? {...state,overdue:snapshot?.overdue ?? null} : null;
 }
 
 export function AccessExpiryBanner({expired,expiresAt}:{expired:boolean;expiresAt:string|null}) {

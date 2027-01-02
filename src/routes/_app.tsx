@@ -52,6 +52,7 @@ import { NotificationsPrompt } from "@/components/mm/notifications-prompt";
 import { isLockedPath } from "@/lib/member-access";
 import { DebtBanner } from "@/components/mm/debt-banner";
 import { CancelBanner } from "@/components/mm/cancel-banner";
+import { OverdueGate } from "@/components/mm/overdue-gate";
 import { AccessExpiryBanner, useClubAccessExpiry } from "@/components/mm/access-expiry";
 import { PaymentMigrationBanner } from "@/components/mm/payment-migration-banner";
 import { ViewAsBar } from "@/components/admin/view-as-bar";
@@ -504,6 +505,9 @@ function AppLayout() {
     setAuthUser(null);
   };
 
+
+  // Prestação em atraso há 7 ou mais dias: só vê o ecrã para atualizar o cartão e pagar.
+  if (accessState?.overdue) return <OverdueGate overdue={accessState.overdue} onSignOut={() => void handleSignOut()} />;
 
   const displayName =
     (authUser?.user_metadata?.display_name as string | undefined) ??
