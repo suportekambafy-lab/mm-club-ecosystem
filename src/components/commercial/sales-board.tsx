@@ -480,7 +480,7 @@ function SaleDetail({ sale, staff, onClose, readOnly = false, canOpenLead = !rea
           </div>
         </section>}
         {(!readOnly || (sale.leadId && canOpenLead)) && <div className="flex flex-wrap items-center gap-2">
-          {!readOnly && sale.kind === "mmpay" && <><ResendAccessButton sale={sale} variant="full" /><RemoveDepositAccessButton sale={sale} className="h-10" />{sale.email && <ChangeEmailButton target={sale} className="h-10 w-10" onChanged={onClose} />}</>}
+          {!readOnly && sale.kind === "mmpay" && <><ResendAccessButton sale={{ ...sale, kind: sale.kind }} variant="full" /><RemoveDepositAccessButton sale={{ ...sale, kind: sale.kind }} className="h-10" />{sale.email && <ChangeEmailButton target={{ ...sale, kind: sale.kind }} className="h-10 w-10" onChanged={onClose} />}</>}
           {sale.leadId && canOpenLead && <Button asChild variant="outline" className="ml-auto"><Link to="/comercial/aplicacoes" search={{ lead: sale.leadId }}>Abrir lead no Kanban</Link></Button>}
         </div>}
       </div>}

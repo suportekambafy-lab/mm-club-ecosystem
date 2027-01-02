@@ -10,6 +10,7 @@ import { RemoveDepositAccessButton } from "@/components/commercial/remove-deposi
 import { ResendAccessButton } from "@/components/commercial/resend-access-button";
 import { SaleNet } from "@/components/webinar/sale-net";
 import { SaleScopeButton } from "@/components/webinar/sale-scope-button";
+import { RegisterWebinarSaleButton } from "@/components/webinar/register-webinar-sale";
 import { ChangeEmailButton } from "@/components/commercial/change-email-button";
 import { cn } from "@/lib/utils";
 import { matchesSaleSearch } from "@/lib/commercial/sale-search";
@@ -22,6 +23,12 @@ export const Route = createFileRoute("/_authenticated/webinar/vendas")({
 });
 
 const chip = (on: boolean) => cn("whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-colors", on ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground");
+
+type ActionSale = Parameters<typeof ChangeEmailButton>[0]["target"] & Parameters<typeof RemoveDepositAccessButton>[0]["sale"];
+/** Uma transferência usa a ligação das prestações (o id dela é o da primeira prestação). */
+function SaleActions({ sale }: { sale: ActionSale }) {
+  return <>{sale.email && <ChangeEmailButton target={sale} />}<ResendAccessButton sale={sale} /><RemoveDepositAccessButton sale={sale} /></>;
+}
 
 /** Todas as vendas (Comercial + Webinar) e todas as transações. */
 function WebinarSalesPage() {
@@ -40,9 +47,10 @@ function WebinarSalesPage() {
   return <div className="commercial-enter space-y-5">
     <section className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Vendas</h1>
+      <div className="flex flex-wrap items-center gap-2"><RegisterWebinarSaleButton />
       <div role="tablist" aria-label="Vendas" className="flex w-fit items-center gap-0.5 rounded-xl border border-border bg-card p-1">
         {([["vendas", "Vendas"], ["transacoes", "Transações"]] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={chip(tab === k)}>{l}</button>)}
-      </div>
+      </div></div>
     </section>
     {tab === "vendas" && <section className="crm-card p-4 sm:p-5" aria-label="Todas as vendas">
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -59,11 +67,11 @@ function WebinarSalesPage() {
       <p className="mb-2 text-xs text-muted-foreground">{q.data ? `${count} ${count === 1 ? "venda" : "vendas"}${charges ? ` e ${charges} ${charges === 1 ? "prestação" : "prestações"}` : ""} · bruto ${formatSaleAmount(total)} · ${periodLabel(period, from, to)}` : q.isError ? "Não foi possível carregar." : range ? "A carregar…" : "Escolhe as datas."}</p>
       <ul>
         {shown.map(x => <li key={`${x.kind}:${x.id}`} className="grid grid-cols-[minmax(0,1.4fr)_auto_auto] sm:grid-cols-[minmax(0,1.4fr)_auto_minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-border/60 py-2.5 text-sm last:border-0">
-          <span className="min-w-0"><span className="block truncate font-medium">{x.buyer || x.email || "Cliente"}</span><span className="block truncate text-xs text-muted-foreground">{shortDay(lisbonDay(new Date(x.at)))} · {x.commercial ? "Comercial" : `Webinar · ${ORIGIN_LABEL[x.origin]}`}</span></span>
+          <span className="min-w-0"><span className="block truncate font-medium">{x.buyer || x.email || "Cliente"}</span><span className="block truncate text-xs text-muted-foreground">{shortDay(lisbonDay(new Date(x.at)))} · {x.commercial ? "Comercial" : `Webinar · ${x.kind === "transfer" ? "Transferência" : ORIGIN_LABEL[x.origin]}`}</span></span>
           <PhoneCell phone={x.phone} className="text-xs" />
           <span className="hidden truncate text-xs text-muted-foreground sm:block">{x.product ?? "Fecho à mão"}</span>
           <span className="text-right font-semibold tabular-nums">{formatSaleAmount(x.cents)}<SaleNet sale={x} /></span>
-          <span className="col-span-full flex flex-wrap items-center justify-end gap-1.5 sm:col-span-1"><SaleScopeButton sale={x} />{x.email && <ChangeEmailButton target={x} />}<ResendAccessButton sale={x} /><RemoveDepositAccessButton sale={x} /></span>
+          <span className="col-span-full flex flex-wrap items-center justify-end gap-1.5 sm:col-span-1"><SaleScopeButton sale={x} /><SaleActions sale={x.kind === "transfer" ? { ...x, kind: "charge" } : { ...x, kind: x.kind }} /></span>
         </li>)}
         {q.data && !list.length && <li className="py-6 text-center text-sm text-muted-foreground">{needle.trim() ? "Nenhuma venda encontrada neste período." : "Sem vendas neste período."}</li>}
       </ul>

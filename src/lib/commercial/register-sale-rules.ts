@@ -83,6 +83,12 @@ export function installmentPlan(totalCents: number, cycles: number): { perCents:
  */
 export const MANUAL_LEAD_PREFIX = "manual-lead-";
 export const manualLeadCode = (leadId: string) => `${MANUAL_LEAD_PREFIX}${leadId}`;
+/**
+ * Venda paga por fora do MMpay registada no /webinar (Victor, 02/01/2027): fica só numa assinatura manual com este
+ * código, sem lead, por isso conta no Webinar como venda direta e nunca no Comercial. À vista é um plano de 1 prestação.
+ */
+export const WEBINAR_SALE_PREFIX = "manual-webinar-";
+export const isWebinarSaleCode = (code: string | null | undefined) => Boolean(code?.startsWith(WEBINAR_SALE_PREFIX));
 export const leadOfManualCode = (code: string | null | undefined) => (code?.startsWith(MANUAL_LEAD_PREFIX) ? code.slice(MANUAL_LEAD_PREFIX.length) : null);
 
 /**

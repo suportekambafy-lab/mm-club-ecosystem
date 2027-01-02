@@ -79,3 +79,47 @@ export const webinarMonthTotals = createServerFn({ method: "GET" })
     const all = await cachedSales(range.fromIso, range.toIso, "totals");
     return { totalCents: sum(all.gross), cashCents: sum(all.net), sales: all.rows.filter(r => r.kind !== "charge").length };
   });
+
+/**
+ * Registar no /webinar uma venda paga por transferência (Victor, 02/01/2027: Prazeres da Graça, 297 € em 2 vezes).
+ * O "Registar venda" do Comercial põe sempre a venda no Comercial; esta fica só no Webinar. Não cria pagamento MMpay,
+ * não mexe em leads, não dá acesso e não envia nada. As prestações seguintes marcam-se como pagas em MMpay.
+ */
+export const registerWebinarSale = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({
+    name: z.string().trim().min(3, "Escreve o nome do cliente.").max(120),
+    email: z.string().trim().toLowerCase().email("Email inválido.").max(200),
+    phone: z.string().trim().min(6, "Telefone inválido.").max(30).regex(/^[+\d][\d\s().-]+$/, "Telefone inválido.").nullable(),
+    product: z.string().trim().min(2, "Escreve o produto.").max(120),
+    amountCents: z.number().int().min(100, "Valor inválido.").max(10_000_000),
+    saleDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida."),
+    cycles: z.number().int().min(1).max(36),
+  }).strict().parse(d))
+  .handler(async ({ context, data }) => {
+    const { assertWebinarAccess } = await import("./super-admin");
+    await assertWebinarAccess(context, "Sem permissão para registar vendas.");
+    const { installmentPlan, saleDateIso, WEBINAR_SALE_PREFIX } = await import("./register-sale-rules");
+    const soldAt = saleDateIso(data.saleDate);
+    if (!soldAt) throw new Error("A data da venda tem de ser entre 2024 e hoje.");
+    const plan = installmentPlan(data.amountCents, data.cycles);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as any;
+    const since = new Date(Date.now() - 60 * 86400_000).toISOString();
+    const email = data.email.replace(/[%_*\\]/g, "\\$&");
+    const [subs, paid] = await Promise.all([
+      db.from("mmpay_subscriptions").select("id").like("viva_initial_order_code", `${WEBINAR_SALE_PREFIX}%`).ilike("customer_email", email).eq("amount_cents", plan.perCents).gte("created_at", since).limit(1),
+      db.from("mmpay_payments").select("id").eq("status", "paid").ilike("email", email).in("amount_cents", [plan.perCents, data.amountCents]).gte("created_at", since).limit(1),
+    ]);
+    if (subs.error || paid.error) throw new Error("Não foi possível confirmar se a venda já existe. Tenta outra vez.");
+    if (subs.data?.length) throw new Error("Esta venda já foi registada com este email e este valor.");
+    if (paid.data?.length) throw new Error("Este cliente já tem um pagamento MMpay deste valor. Não registei, para a venda não contar duas vezes.");
+    const { createManualSubscription } = await import("@/lib/billing/mmpay-subscriptions.server");
+    const { id } = await createManualSubscription({
+      name: data.name, email: data.email, phone: data.phone, productTitle: data.product, amountCents: plan.perCents, interval: "month",
+      totalCycles: data.cycles, paidCycles: 1, startedAt: new Date(soldAt), code: `${WEBINAR_SALE_PREFIX}${crypto.randomUUID()}`,
+    });
+    salesCache.clear();
+    await db.from("admin_action_log").insert({ actor_id: context.userId, action: "webinar.register_sale", entity_type: "mmpay_subscription", entity_id: id, after: { product: data.product, amount_cents: plan.perCents, total_cents: plan.totalCents, cycles: data.cycles, sale_date: data.saleDate } } as never).then(() => null, () => null);
+    return { ok: true };
+  });

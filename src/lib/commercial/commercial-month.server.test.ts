@@ -16,6 +16,7 @@ function query(table: string) {
     gt: (k: string, v: any) => ((rows = rows.filter((r) => r[k] > v)), q),
     gte: (k: string, v: any) => ((rows = rows.filter((r) => r[k] >= v)), q),
     lt: (k: string, v: any) => ((rows = rows.filter((r) => r[k] < v)), q),
+    like: (k: string, v: string) => ((rows = rows.filter((r) => String(k.split(".").reduce((o: any, p) => o?.[p], r) ?? "").startsWith(v.replace("%", "")))), q),
     in: (k: string, v: unknown[]) => ((rows = rows.filter((r) => v.includes(r[k]))), q),
     range: (a: number, b: number) => ((rows = rows.slice(a, b + 1)), q),
     then: (ok: any, no: any) => Promise.resolve({ data: rows, error: null }).then(ok, no),
@@ -62,6 +63,21 @@ describe("bruto e líquido de uma venda em prestações (Victor, 01/01/2027)", (
     seed("closer");
     expect(await commercialRevenue(...JAN)).toEqual({ revenueCents: 99700, sales: 1 });
     expect(await commercialRevenue(...FEB)).toEqual({ revenueCents: 0, sales: 0 });
+  });
+
+  it("transferência registada no /webinar: conta no Webinar e nunca no Comercial", async () => {
+    const sub = { id: "s2", viva_initial_order_code: "manual-webinar-x", customer_email: "bia@x.pt", customer_name: "Bia", product_title: "MM Club", started_at: "2027-01-02T12:00:00.000Z", amount_cents: 14850, total_amount_cents: 29700, total_cycles: 2, installment_schedule_cents: null, status: "active" };
+    const charge = (n: number, at: string) => ({ id: `w${n}`, status: "paid", cycle_number: n, amount_cents: 14850, finished_at: at, subscription_id: "s2", mmpay_subscriptions: sub });
+    tables.mmpay_subscriptions = [sub];
+    tables.mmpay_subscription_charges = [charge(1, "2027-01-02T12:00:00.000Z"), charge(2, "2027-02-02T12:00:00.000Z")];
+    tables.leads = [];
+    const jan = await loadAllSales(...JAN);
+    expect(jan.rows).toHaveLength(1);
+    expect(jan.rows[0]).toMatchObject({ kind: "transfer", origin: "direta", buyer: "Bia", plan: { paid: 2, cycles: 2 } });
+    expect([total(jan.gross), total(jan.net)]).toEqual([29700, 14850]);
+    const feb = await loadAllSales(...FEB);
+    expect([total(feb.gross), total(feb.net)]).toEqual([0, 14850]);
+    expect(await commercialRevenue(...JAN)).toEqual({ revenueCents: 0, sales: 0 });
   });
 
   it("assinatura sem fim definido: cada cobrança conta no bruto e no líquido do seu mês", async () => {
