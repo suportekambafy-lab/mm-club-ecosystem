@@ -26,7 +26,7 @@ async function ensureBucket(db: Admin) {
   bucketReady = true;
 }
 
-async function readGoals(db: Admin): Promise<Goals> {
+export async function readGoals(db: Admin): Promise<Goals> {
   await ensureBucket(db);
   const { data, error } = await db.storage.from(BUCKET).download(FILE);
   if (error || !data) return {};

@@ -29,6 +29,7 @@ import { Route as SuporteRouteImport } from './routes/suporte'
 import { Route as TermosRouteImport } from './routes/termos'
 import { Route as Trial14RouteImport } from './routes/trial14'
 import { Route as VipRouteImport } from './routes/vip'
+import { Route as DotwellKnownOauthAuthorizationServerRouteImport } from './routes/[.]well-known.oauth-authorization-server'
 import { Route as AppAcademiaRouteImport } from './routes/_app.academia'
 import { Route as AppBemVindoRouteImport } from './routes/_app.bem-vindo'
 import { Route as AppCertificadosRouteImport } from './routes/_app.certificados'
@@ -82,12 +83,14 @@ import { Route as CheckoutReturnRouteImport } from './routes/checkout.return'
 import { Route as ContratoTokenRouteImport } from './routes/contrato.$token'
 import { Route as ConvidadoLiveIdRouteImport } from './routes/convidado.$liveId'
 import { Route as EgressCompositeRouteImport } from './routes/egress.composite'
+import { Route as LigarClaudePedidoRouteImport } from './routes/ligar-claude.$pedido'
 import { Route as PagarCodeRouteImport } from './routes/pagar.$code'
 import { Route as PagarRetornoRouteImport } from './routes/pagar.retorno'
 import { Route as ProgramasProgramaRouteImport } from './routes/programas_.$programa'
 import { Route as UpsellTrial14RouteImport } from './routes/upsell.trial14'
 import { Route as WorkshopIndexRouteImport } from './routes/workshop.index'
 import { Route as WorkshopConfirmadoRouteImport } from './routes/workshop.confirmado'
+import { Route as DotwellKnownOauthProtectedResourceSplatRouteImport } from './routes/[.]well-known.oauth-protected-resource.$'
 import { Route as AppAcademiaIndexRouteImport } from './routes/_app.academia.index'
 import { Route as AppAcademiaCourseIdRouteImport } from './routes/_app.academia.$courseId'
 import { Route as AppAcademiaPesquisaRouteImport } from './routes/_app.academia.pesquisa'
@@ -170,6 +173,10 @@ import { Route as AuthenticatedWebinarDisparosWhatsappRouteImport } from './rout
 import { Route as AdminFinanceiroClienteUserIdRouteImport } from './routes/admin.financeiro.cliente.$userId'
 import { Route as AdminLivesLiveIdEditorRouteImport } from './routes/admin.lives.$liveId.editor'
 import { Route as AdminLivesLiveIdStudioRouteImport } from './routes/admin.lives.$liveId.studio'
+import { Route as ApiPublicClaudeAuthorizeRouteImport } from './routes/api/public/claude/authorize'
+import { Route as ApiPublicClaudeMcpRouteImport } from './routes/api/public/claude/mcp'
+import { Route as ApiPublicClaudeRegisterRouteImport } from './routes/api/public/claude/register'
+import { Route as ApiPublicClaudeTokenRouteImport } from './routes/api/public/claude/token'
 import { Route as ApiPublicCloudflareStreamWebhookRouteImport } from './routes/api/public/cloudflare-stream/webhook'
 import { Route as ApiPublicCronCallRemindersRouteImport } from './routes/api/public/cron/call-reminders'
 import { Route as ApiPublicGTagRouteImport } from './routes/api/public/g/$tag'
@@ -321,6 +328,12 @@ const VipRoute = VipRouteImport.update({
   path: '/vip',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotwellKnownOauthAuthorizationServerRoute =
+  DotwellKnownOauthAuthorizationServerRouteImport.update({
+    id: '/.well-known/oauth-authorization-server',
+    path: '/.well-known/oauth-authorization-server',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AppAcademiaRoute = AppAcademiaRouteImport.update({
   id: '/academia',
   path: '/academia',
@@ -587,6 +600,11 @@ const EgressCompositeRoute = EgressCompositeRouteImport.update({
   path: '/egress/composite',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LigarClaudePedidoRoute = LigarClaudePedidoRouteImport.update({
+  id: '/ligar-claude/$pedido',
+  path: '/ligar-claude/$pedido',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PagarCodeRoute = PagarCodeRouteImport.update({
   id: '/pagar/$code',
   path: '/pagar/$code',
@@ -617,6 +635,12 @@ const WorkshopConfirmadoRoute = WorkshopConfirmadoRouteImport.update({
   path: '/workshop/confirmado',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotwellKnownOauthProtectedResourceSplatRoute =
+  DotwellKnownOauthProtectedResourceSplatRouteImport.update({
+    id: '/.well-known/oauth-protected-resource/$',
+    path: '/.well-known/oauth-protected-resource/$',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AppAcademiaIndexRoute = AppAcademiaIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -1080,6 +1104,27 @@ const AdminLivesLiveIdStudioRoute = AdminLivesLiveIdStudioRouteImport.update({
   path: '/$liveId/studio',
   getParentRoute: () => AdminLivesRoute,
 } as any)
+const ApiPublicClaudeAuthorizeRoute =
+  ApiPublicClaudeAuthorizeRouteImport.update({
+    id: '/api/public/claude/authorize',
+    path: '/api/public/claude/authorize',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicClaudeMcpRoute = ApiPublicClaudeMcpRouteImport.update({
+  id: '/api/public/claude/mcp',
+  path: '/api/public/claude/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicClaudeRegisterRoute = ApiPublicClaudeRegisterRouteImport.update({
+  id: '/api/public/claude/register',
+  path: '/api/public/claude/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicClaudeTokenRoute = ApiPublicClaudeTokenRouteImport.update({
+  id: '/api/public/claude/token',
+  path: '/api/public/claude/token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCloudflareStreamWebhookRoute =
   ApiPublicCloudflareStreamWebhookRouteImport.update({
     id: '/api/public/cloudflare-stream/webhook',
@@ -1407,6 +1452,7 @@ export interface FileRoutesByFullPath {
   '/termos': typeof TermosRoute
   '/trial14': typeof Trial14Route
   '/vip': typeof VipRoute
+  '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRoute
   '/academia': typeof AppAcademiaRouteWithChildren
   '/bem-vindo': typeof AppBemVindoRoute
   '/certificados': typeof AppCertificadosRoute
@@ -1458,6 +1504,7 @@ export interface FileRoutesByFullPath {
   '/contrato/$token': typeof ContratoTokenRoute
   '/convidado/$liveId': typeof ConvidadoLiveIdRoute
   '/egress/composite': typeof EgressCompositeRoute
+  '/ligar-claude/$pedido': typeof LigarClaudePedidoRoute
   '/pagar/$code': typeof PagarCodeRoute
   '/pagar/retorno': typeof PagarRetornoRoute
   '/programas/$programa': typeof ProgramasProgramaRoute
@@ -1466,6 +1513,7 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AdminIndexRoute
   '/checkout/': typeof CheckoutIndexRoute
   '/workshop/': typeof WorkshopIndexRoute
+  '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/academia/$courseId': typeof AppAcademiaCourseIdRouteWithChildren
   '/academia/pesquisa': typeof AppAcademiaPesquisaRoute
   '/ajuda/$slug': typeof AppAjudaSlugRoute
@@ -1544,6 +1592,10 @@ export interface FileRoutesByFullPath {
   '/admin/financeiro/cliente/$userId': typeof AdminFinanceiroClienteUserIdRoute
   '/admin/lives/$liveId/editor': typeof AdminLivesLiveIdEditorRoute
   '/admin/lives/$liveId/studio': typeof AdminLivesLiveIdStudioRoute
+  '/api/public/claude/authorize': typeof ApiPublicClaudeAuthorizeRoute
+  '/api/public/claude/mcp': typeof ApiPublicClaudeMcpRoute
+  '/api/public/claude/register': typeof ApiPublicClaudeRegisterRoute
+  '/api/public/claude/token': typeof ApiPublicClaudeTokenRoute
   '/api/public/cloudflare-stream/webhook': typeof ApiPublicCloudflareStreamWebhookRoute
   '/api/public/cron/call-reminders': typeof ApiPublicCronCallRemindersRoute
   '/api/public/g/$tag': typeof ApiPublicGTagRoute
@@ -1619,6 +1671,7 @@ export interface FileRoutesByTo {
   '/termos': typeof TermosRoute
   '/trial14': typeof Trial14Route
   '/vip': typeof VipRoute
+  '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRoute
   '/bem-vindo': typeof AppBemVindoRoute
   '/certificados': typeof AppCertificadosRoute
   '/codigo': typeof AppCodigoRoute
@@ -1663,6 +1716,7 @@ export interface FileRoutesByTo {
   '/contrato/$token': typeof ContratoTokenRoute
   '/convidado/$liveId': typeof ConvidadoLiveIdRoute
   '/egress/composite': typeof EgressCompositeRoute
+  '/ligar-claude/$pedido': typeof LigarClaudePedidoRoute
   '/pagar/$code': typeof PagarCodeRoute
   '/pagar/retorno': typeof PagarRetornoRoute
   '/programas/$programa': typeof ProgramasProgramaRoute
@@ -1671,6 +1725,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/checkout': typeof CheckoutIndexRoute
   '/workshop': typeof WorkshopIndexRoute
+  '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/academia/pesquisa': typeof AppAcademiaPesquisaRoute
   '/ajuda/$slug': typeof AppAjudaSlugRoute
   '/especialistas/$expertId': typeof AppEspecialistasExpertIdRoute
@@ -1747,6 +1802,10 @@ export interface FileRoutesByTo {
   '/admin/financeiro/cliente/$userId': typeof AdminFinanceiroClienteUserIdRoute
   '/admin/lives/$liveId/editor': typeof AdminLivesLiveIdEditorRoute
   '/admin/lives/$liveId/studio': typeof AdminLivesLiveIdStudioRoute
+  '/api/public/claude/authorize': typeof ApiPublicClaudeAuthorizeRoute
+  '/api/public/claude/mcp': typeof ApiPublicClaudeMcpRoute
+  '/api/public/claude/register': typeof ApiPublicClaudeRegisterRoute
+  '/api/public/claude/token': typeof ApiPublicClaudeTokenRoute
   '/api/public/cloudflare-stream/webhook': typeof ApiPublicCloudflareStreamWebhookRoute
   '/api/public/cron/call-reminders': typeof ApiPublicCronCallRemindersRoute
   '/api/public/g/$tag': typeof ApiPublicGTagRoute
@@ -1826,6 +1885,7 @@ export interface FileRoutesById {
   '/termos': typeof TermosRoute
   '/trial14': typeof Trial14Route
   '/vip': typeof VipRoute
+  '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRoute
   '/_app/academia': typeof AppAcademiaRouteWithChildren
   '/_app/bem-vindo': typeof AppBemVindoRoute
   '/_app/certificados': typeof AppCertificadosRoute
@@ -1877,6 +1937,7 @@ export interface FileRoutesById {
   '/contrato/$token': typeof ContratoTokenRoute
   '/convidado/$liveId': typeof ConvidadoLiveIdRoute
   '/egress/composite': typeof EgressCompositeRoute
+  '/ligar-claude/$pedido': typeof LigarClaudePedidoRoute
   '/pagar/$code': typeof PagarCodeRoute
   '/pagar/retorno': typeof PagarRetornoRoute
   '/programas_/$programa': typeof ProgramasProgramaRoute
@@ -1885,6 +1946,7 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/checkout/': typeof CheckoutIndexRoute
   '/workshop/': typeof WorkshopIndexRoute
+  '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/_app/academia/$courseId': typeof AppAcademiaCourseIdRouteWithChildren
   '/_app/academia/pesquisa': typeof AppAcademiaPesquisaRoute
   '/_app/ajuda/$slug': typeof AppAjudaSlugRoute
@@ -1963,6 +2025,10 @@ export interface FileRoutesById {
   '/admin/financeiro/cliente/$userId': typeof AdminFinanceiroClienteUserIdRoute
   '/admin/lives/$liveId/editor': typeof AdminLivesLiveIdEditorRoute
   '/admin/lives/$liveId/studio': typeof AdminLivesLiveIdStudioRoute
+  '/api/public/claude/authorize': typeof ApiPublicClaudeAuthorizeRoute
+  '/api/public/claude/mcp': typeof ApiPublicClaudeMcpRoute
+  '/api/public/claude/register': typeof ApiPublicClaudeRegisterRoute
+  '/api/public/claude/token': typeof ApiPublicClaudeTokenRoute
   '/api/public/cloudflare-stream/webhook': typeof ApiPublicCloudflareStreamWebhookRoute
   '/api/public/cron/call-reminders': typeof ApiPublicCronCallRemindersRoute
   '/api/public/g/$tag': typeof ApiPublicGTagRoute
@@ -2041,6 +2107,7 @@ export interface FileRouteTypes {
     | '/termos'
     | '/trial14'
     | '/vip'
+    | '/.well-known/oauth-authorization-server'
     | '/academia'
     | '/bem-vindo'
     | '/certificados'
@@ -2092,6 +2159,7 @@ export interface FileRouteTypes {
     | '/contrato/$token'
     | '/convidado/$liveId'
     | '/egress/composite'
+    | '/ligar-claude/$pedido'
     | '/pagar/$code'
     | '/pagar/retorno'
     | '/programas/$programa'
@@ -2100,6 +2168,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/checkout/'
     | '/workshop/'
+    | '/.well-known/oauth-protected-resource/$'
     | '/academia/$courseId'
     | '/academia/pesquisa'
     | '/ajuda/$slug'
@@ -2178,6 +2247,10 @@ export interface FileRouteTypes {
     | '/admin/financeiro/cliente/$userId'
     | '/admin/lives/$liveId/editor'
     | '/admin/lives/$liveId/studio'
+    | '/api/public/claude/authorize'
+    | '/api/public/claude/mcp'
+    | '/api/public/claude/register'
+    | '/api/public/claude/token'
     | '/api/public/cloudflare-stream/webhook'
     | '/api/public/cron/call-reminders'
     | '/api/public/g/$tag'
@@ -2253,6 +2326,7 @@ export interface FileRouteTypes {
     | '/termos'
     | '/trial14'
     | '/vip'
+    | '/.well-known/oauth-authorization-server'
     | '/bem-vindo'
     | '/certificados'
     | '/codigo'
@@ -2297,6 +2371,7 @@ export interface FileRouteTypes {
     | '/contrato/$token'
     | '/convidado/$liveId'
     | '/egress/composite'
+    | '/ligar-claude/$pedido'
     | '/pagar/$code'
     | '/pagar/retorno'
     | '/programas/$programa'
@@ -2305,6 +2380,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/checkout'
     | '/workshop'
+    | '/.well-known/oauth-protected-resource/$'
     | '/academia/pesquisa'
     | '/ajuda/$slug'
     | '/especialistas/$expertId'
@@ -2381,6 +2457,10 @@ export interface FileRouteTypes {
     | '/admin/financeiro/cliente/$userId'
     | '/admin/lives/$liveId/editor'
     | '/admin/lives/$liveId/studio'
+    | '/api/public/claude/authorize'
+    | '/api/public/claude/mcp'
+    | '/api/public/claude/register'
+    | '/api/public/claude/token'
     | '/api/public/cloudflare-stream/webhook'
     | '/api/public/cron/call-reminders'
     | '/api/public/g/$tag'
@@ -2459,6 +2539,7 @@ export interface FileRouteTypes {
     | '/termos'
     | '/trial14'
     | '/vip'
+    | '/.well-known/oauth-authorization-server'
     | '/_app/academia'
     | '/_app/bem-vindo'
     | '/_app/certificados'
@@ -2510,6 +2591,7 @@ export interface FileRouteTypes {
     | '/contrato/$token'
     | '/convidado/$liveId'
     | '/egress/composite'
+    | '/ligar-claude/$pedido'
     | '/pagar/$code'
     | '/pagar/retorno'
     | '/programas_/$programa'
@@ -2518,6 +2600,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/checkout/'
     | '/workshop/'
+    | '/.well-known/oauth-protected-resource/$'
     | '/_app/academia/$courseId'
     | '/_app/academia/pesquisa'
     | '/_app/ajuda/$slug'
@@ -2596,6 +2679,10 @@ export interface FileRouteTypes {
     | '/admin/financeiro/cliente/$userId'
     | '/admin/lives/$liveId/editor'
     | '/admin/lives/$liveId/studio'
+    | '/api/public/claude/authorize'
+    | '/api/public/claude/mcp'
+    | '/api/public/claude/register'
+    | '/api/public/claude/token'
     | '/api/public/cloudflare-stream/webhook'
     | '/api/public/cron/call-reminders'
     | '/api/public/g/$tag'
@@ -2675,6 +2762,7 @@ export interface RootRouteChildren {
   TermosRoute: typeof TermosRoute
   Trial14Route: typeof Trial14Route
   VipRoute: typeof VipRoute
+  DotwellKnownOauthAuthorizationServerRoute: typeof DotwellKnownOauthAuthorizationServerRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiSupportRoute: typeof ApiSupportRoute
   ApiTranscribeRoute: typeof ApiTranscribeRoute
@@ -2684,6 +2772,7 @@ export interface RootRouteChildren {
   ContratoTokenRoute: typeof ContratoTokenRoute
   ConvidadoLiveIdRoute: typeof ConvidadoLiveIdRoute
   EgressCompositeRoute: typeof EgressCompositeRoute
+  LigarClaudePedidoRoute: typeof LigarClaudePedidoRoute
   PagarCodeRoute: typeof PagarCodeRoute
   PagarRetornoRoute: typeof PagarRetornoRoute
   ProgramasProgramaRoute: typeof ProgramasProgramaRoute
@@ -2691,12 +2780,17 @@ export interface RootRouteChildren {
   WorkshopConfirmadoRoute: typeof WorkshopConfirmadoRoute
   CheckoutIndexRoute: typeof CheckoutIndexRoute
   WorkshopIndexRoute: typeof WorkshopIndexRoute
+  DotwellKnownOauthProtectedResourceSplatRoute: typeof DotwellKnownOauthProtectedResourceSplatRoute
   ApiKnowledgeSearchRoute: typeof ApiKnowledgeSearchRoute
   ApiPublicOfficeVersionRoute: typeof ApiPublicOfficeVersionRoute
   ApiPublicStudioThumbRoute: typeof ApiPublicStudioThumbRoute
   ApiRealtimeSessionRoute: typeof ApiRealtimeSessionRoute
   ApiVoiceEnviarReplayRoute: typeof ApiVoiceEnviarReplayRoute
   ApiVoiceReenviarAcessoRoute: typeof ApiVoiceReenviarAcessoRoute
+  ApiPublicClaudeAuthorizeRoute: typeof ApiPublicClaudeAuthorizeRoute
+  ApiPublicClaudeMcpRoute: typeof ApiPublicClaudeMcpRoute
+  ApiPublicClaudeRegisterRoute: typeof ApiPublicClaudeRegisterRoute
+  ApiPublicClaudeTokenRoute: typeof ApiPublicClaudeTokenRoute
   ApiPublicCloudflareStreamWebhookRoute: typeof ApiPublicCloudflareStreamWebhookRoute
   ApiPublicCronCallRemindersRoute: typeof ApiPublicCronCallRemindersRoute
   ApiPublicGTagRoute: typeof ApiPublicGTagRoute
@@ -2890,6 +2984,13 @@ declare module '@tanstack/react-router' {
       path: '/vip'
       fullPath: '/vip'
       preLoaderRoute: typeof VipRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/oauth-authorization-server': {
+      id: '/.well-known/oauth-authorization-server'
+      path: '/.well-known/oauth-authorization-server'
+      fullPath: '/.well-known/oauth-authorization-server'
+      preLoaderRoute: typeof DotwellKnownOauthAuthorizationServerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/academia': {
@@ -3263,6 +3364,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EgressCompositeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/ligar-claude/$pedido': {
+      id: '/ligar-claude/$pedido'
+      path: '/ligar-claude/$pedido'
+      fullPath: '/ligar-claude/$pedido'
+      preLoaderRoute: typeof LigarClaudePedidoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pagar/$code': {
       id: '/pagar/$code'
       path: '/pagar/$code'
@@ -3303,6 +3411,13 @@ declare module '@tanstack/react-router' {
       path: '/workshop/confirmado'
       fullPath: '/workshop/confirmado'
       preLoaderRoute: typeof WorkshopConfirmadoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/oauth-protected-resource/$': {
+      id: '/.well-known/oauth-protected-resource/$'
+      path: '/.well-known/oauth-protected-resource/$'
+      fullPath: '/.well-known/oauth-protected-resource/$'
+      preLoaderRoute: typeof DotwellKnownOauthProtectedResourceSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/academia/': {
@@ -3878,6 +3993,34 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/lives/$liveId/studio'
       preLoaderRoute: typeof AdminLivesLiveIdStudioRouteImport
       parentRoute: typeof AdminLivesRoute
+    }
+    '/api/public/claude/authorize': {
+      id: '/api/public/claude/authorize'
+      path: '/api/public/claude/authorize'
+      fullPath: '/api/public/claude/authorize'
+      preLoaderRoute: typeof ApiPublicClaudeAuthorizeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/claude/mcp': {
+      id: '/api/public/claude/mcp'
+      path: '/api/public/claude/mcp'
+      fullPath: '/api/public/claude/mcp'
+      preLoaderRoute: typeof ApiPublicClaudeMcpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/claude/register': {
+      id: '/api/public/claude/register'
+      path: '/api/public/claude/register'
+      fullPath: '/api/public/claude/register'
+      preLoaderRoute: typeof ApiPublicClaudeRegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/claude/token': {
+      id: '/api/public/claude/token'
+      path: '/api/public/claude/token'
+      fullPath: '/api/public/claude/token'
+      preLoaderRoute: typeof ApiPublicClaudeTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/public/cloudflare-stream/webhook': {
       id: '/api/public/cloudflare-stream/webhook'
@@ -4644,6 +4787,8 @@ const rootRouteChildren: RootRouteChildren = {
   TermosRoute: TermosRoute,
   Trial14Route: Trial14Route,
   VipRoute: VipRoute,
+  DotwellKnownOauthAuthorizationServerRoute:
+    DotwellKnownOauthAuthorizationServerRoute,
   ApiChatRoute: ApiChatRoute,
   ApiSupportRoute: ApiSupportRoute,
   ApiTranscribeRoute: ApiTranscribeRoute,
@@ -4653,6 +4798,7 @@ const rootRouteChildren: RootRouteChildren = {
   ContratoTokenRoute: ContratoTokenRoute,
   ConvidadoLiveIdRoute: ConvidadoLiveIdRoute,
   EgressCompositeRoute: EgressCompositeRoute,
+  LigarClaudePedidoRoute: LigarClaudePedidoRoute,
   PagarCodeRoute: PagarCodeRoute,
   PagarRetornoRoute: PagarRetornoRoute,
   ProgramasProgramaRoute: ProgramasProgramaRoute,
@@ -4660,12 +4806,18 @@ const rootRouteChildren: RootRouteChildren = {
   WorkshopConfirmadoRoute: WorkshopConfirmadoRoute,
   CheckoutIndexRoute: CheckoutIndexRoute,
   WorkshopIndexRoute: WorkshopIndexRoute,
+  DotwellKnownOauthProtectedResourceSplatRoute:
+    DotwellKnownOauthProtectedResourceSplatRoute,
   ApiKnowledgeSearchRoute: ApiKnowledgeSearchRoute,
   ApiPublicOfficeVersionRoute: ApiPublicOfficeVersionRoute,
   ApiPublicStudioThumbRoute: ApiPublicStudioThumbRoute,
   ApiRealtimeSessionRoute: ApiRealtimeSessionRoute,
   ApiVoiceEnviarReplayRoute: ApiVoiceEnviarReplayRoute,
   ApiVoiceReenviarAcessoRoute: ApiVoiceReenviarAcessoRoute,
+  ApiPublicClaudeAuthorizeRoute: ApiPublicClaudeAuthorizeRoute,
+  ApiPublicClaudeMcpRoute: ApiPublicClaudeMcpRoute,
+  ApiPublicClaudeRegisterRoute: ApiPublicClaudeRegisterRoute,
+  ApiPublicClaudeTokenRoute: ApiPublicClaudeTokenRoute,
   ApiPublicCloudflareStreamWebhookRoute: ApiPublicCloudflareStreamWebhookRoute,
   ApiPublicCronCallRemindersRoute: ApiPublicCronCallRemindersRoute,
   ApiPublicGTagRoute: ApiPublicGTagRoute,
