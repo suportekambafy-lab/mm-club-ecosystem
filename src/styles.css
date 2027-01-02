@@ -1207,4 +1207,4 @@ html.brand-navy.dark[data-dark="preto"] {
   .lp-hero-photo { animation: lp-photo 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 }
 @keyframes lp-rise { from { opacity: 0; transform: translateY(24px); } }
-@keyframes lp-photo { from { opacity: 0; transform: scale(1.06); } }
+@keyframes lp-photo { from { transform: scale(1.07); } }
