@@ -1204,7 +1204,13 @@ html.brand-navy.dark[data-dark="preto"] {
 /* Landing: entrada do topo */
 @media (prefers-reduced-motion: no-preference) {
   .lp-rise { animation: lp-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-  .lp-hero-photo { animation: lp-photo 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .lp-victor { animation: lp-victor 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s both; }
+  .lp-glow { animation: lp-glow 1.8s ease-out both; }
+  .lp-phone-left { animation: lp-phone-left 1.3s cubic-bezier(0.2, 0.8, 0.2, 1) 0.45s both; }
+  .lp-phone-right { animation: lp-phone-right 1.3s cubic-bezier(0.2, 0.8, 0.2, 1) 0.45s both; }
 }
 @keyframes lp-rise { from { opacity: 0; transform: translateY(24px); } }
-@keyframes lp-photo { from { transform: scale(1.07); } }
+@keyframes lp-victor { from { opacity: 0; translate: 0 60px; } }
+@keyframes lp-glow { from { opacity: 0; scale: 0.6; } }
+@keyframes lp-phone-left { from { opacity: 0; translate: 220px 60px; } }
+@keyframes lp-phone-right { from { opacity: 0; translate: -220px 60px; } }

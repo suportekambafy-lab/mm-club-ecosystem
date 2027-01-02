@@ -15,7 +15,7 @@ import {
 import { MMLogo } from "@/components/mm/logo";
 import { cn } from "@/lib/utils";
 import { VideoTestimonialsGrid } from "./video-testimonials";
-import heroImg from "@/assets/home-mentor-aula.jpg";
+import { Hero } from "./hero";
 import { StoreJourney } from "./store-journey";
 import { ClubPanels } from "./club-panels";
 import { Reveal } from "./reveal";
@@ -216,59 +216,6 @@ export function Nav({ scrolled }: { scrolled: boolean }) {
         </nav>
       )}
     </header>
-  );
-}
-
-/* ---------- HERO: escolhe o objetivo, vê o programa ---------- */
-
-
-function Hero() {
-  const facts: [string, string][] = [
-    ["4", "programas"],
-    ["+70", "aulas gravadas"],
-    ["5", "mentores"],
-    ["24 h", "IA para tirar dúvidas"],
-  ];
-  return (
-    <section style={NAVY} className="relative isolate overflow-hidden bg-background pt-16 text-foreground sm:pt-0">
-      {/* Telemóvel: foto em cima. A partir do tablet, a foto ocupa o lado direito. */}
-      <div className="relative h-[270px] overflow-hidden sm:absolute sm:inset-y-0 sm:right-0 sm:-z-10 sm:h-full sm:w-[72%]">
-        <img src={heroImg} alt="Victor Muabi, fundador do MM Club" fetchPriority="high" className="lp-hero-photo h-full w-full object-cover object-[62%_25%] sm:object-[56%_30%] lg:object-[48%_30%] sm:[mask-image:linear-gradient(90deg,transparent_1%,#000_14%)]" />
-        <div aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,transparent_45%,var(--background)_100%)] sm:bg-[linear-gradient(90deg,var(--background)_0%,color-mix(in_oklab,var(--background)_45%,transparent)_34%,transparent_60%)]" />
-        <div aria-hidden className="absolute inset-x-0 bottom-0 hidden h-64 bg-gradient-to-t from-background via-background/70 to-transparent sm:block" />
-      </div>
-
-      <div className="mx-auto flex max-w-7xl flex-col px-5 sm:min-h-[min(100svh,860px)] sm:px-6 sm:pt-32">
-        <div className="-mt-10 max-w-[720px] sm:my-auto">
-          <h1 className="lp-rise font-display text-[38px] leading-[1.02] tracking-tight sm:max-w-[420px] sm:text-[52px] lg:max-w-none lg:text-[80px]">
-            Tira a ideia da cabeça. <span className="block"><Accent>Põe o negócio no ar.</Accent></span>
-          </h1>
-          <p className="lp-rise mt-4 max-w-[520px] text-[15.5px] sm:max-w-[380px] lg:max-w-[520px] leading-relaxed text-muted-foreground [animation-delay:120ms] sm:mt-6 sm:text-lg">
-            Aulas passo a passo, lives com mentores, comunidade e ferramentas de IA para criares o teu negócio online, mesmo a começar do zero.
-          </p>
-          <div className="lp-rise mt-7 flex flex-col gap-3 [animation-delay:220ms] sm:mt-9 sm:flex-row sm:items-center">
-            <Link
-              to="/aplicacao"
-              className="group inline-flex items-center justify-center gap-2 rounded-full bg-primary px-7 py-4 text-[15px] font-semibold text-primary-foreground transition-colors hover:bg-gold-soft sm:text-base"
-            >
-              Falar com um especialista <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-            </Link>
-            <a href="#programas" className="inline-flex items-center justify-center rounded-full px-5 py-3 text-[15px] font-medium text-foreground/90 underline decoration-primary decoration-1 underline-offset-[6px] transition-colors hover:text-foreground">
-              Ver os programas
-            </a>
-          </div>
-        </div>
-
-        <dl className="mt-10 grid grid-cols-2 gap-x-6 gap-y-5 border-t border-border py-7 sm:mt-14 sm:flex sm:justify-between sm:py-8">
-          {facts.map(([n, l]) => (
-            <div key={l} className="flex flex-col-reverse gap-0.5 sm:flex-row-reverse sm:items-baseline sm:gap-2.5">
-              <dt className="text-[13px] text-muted-foreground sm:text-sm">{l}</dt>
-              <dd className="font-display text-[22px] sm:text-[26px]">{n}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-    </section>
   );
 }
 
