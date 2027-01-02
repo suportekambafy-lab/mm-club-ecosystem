@@ -95,7 +95,7 @@ export function ProgressCharts({
   const buckets = useMemo(() => {
     const students: StudentProgressRow[] =
       courseId === "all"
-        ? data.students
+        ? data.students.filter((s) => s.totalStarted > 0)
         : data.students.filter((s) => s.courses.some((c) => c.courseId === courseId));
     const ranges = [
       { name: "0–20%", min: 0, max: 20 },

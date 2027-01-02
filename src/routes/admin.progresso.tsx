@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ChevronDown, GraduationCap, Search } from "lucide-react";
 import { getProgressOverview, getStudentCourseLessons } from "@/lib/admin-progress.functions";
 import type { StudentProgressRow } from "@/lib/admin/progress-types";
+import { STUDY_STATE_LABEL, matchesStudent, studyState } from "@/lib/admin/progress-search";
 import { ProgressCharts, type BucketRange } from "@/components/admin/progress-charts";
 import { MemberAvatar } from "@/components/mm/member-avatar";
 import { cn } from "@/lib/utils";
@@ -58,6 +59,47 @@ function when(iso: string | null): string {
   return d.toLocaleDateString("pt-PT", { day: "2-digit", month: "short", year: "numeric" });
 }
 
+function dateTime(iso: string | null): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleString("pt-PT", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+/** Resumo para decidir um pedido de reembolso. */
+function History({ student }: { student: StudentProgressRow }) {
+  const facts: [string, string][] = [
+    ["Comprou em", dateTime(student.purchasedAt)],
+    ["Última entrada na conta", dateTime(student.lastSignInAt)],
+    ["Primeira aula aberta", dateTime(student.firstActivityAt)],
+    ["Última aula aberta", dateTime(student.lastActivityAt)],
+    ["Aulas abertas / concluídas", `${student.totalStarted} / ${student.totalCompleted}`],
+    [
+      "Tempo de vídeo registado",
+      student.studyMinutes > 0
+        ? `${hours(student.studyMinutes * 60)} em ${student.studyDays} ${student.studyDays === 1 ? "dia" : "dias"}`
+        : "—",
+    ],
+  ];
+  return (
+    <div className="rounded-lg bg-admin-panel-2 p-3">
+      <p className="text-[13px] text-admin-fg">{STUDY_STATE_LABEL[studyState(student)]}</p>
+      <dl className="mt-2 grid gap-x-6 gap-y-1 text-[12px] sm:grid-cols-2">
+        {facts.map(([label, value]) => (
+          <div key={label} className="flex justify-between gap-2">
+            <dt className="text-admin-faint">{label}</dt>
+            <dd className="text-right text-admin-fg">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
 function Bar({ percent }: { percent: number }) {
   return (
     <div className="h-1.5 w-full overflow-hidden rounded-full bg-admin-panel-2">
@@ -103,15 +145,22 @@ function LessonDetail({ userId, courseId }: { userId: string; courseId: string }
   return (
     <ul className="mt-2 space-y-1">
       {data.map((l) => (
-        <li key={l.lessonId} className="flex items-center gap-2 rounded-lg bg-admin-panel px-2 py-1.5">
+        <li
+          key={l.lessonId}
+          className="flex items-center gap-2 rounded-lg bg-admin-panel px-2 py-1.5"
+        >
           <span className="w-6 shrink-0 text-right text-[11px] text-admin-faint">{l.index}</span>
           <span className="min-w-0 flex-1 truncate text-[12px] text-admin-fg">{l.title}</span>
           <span className="hidden w-28 shrink-0 sm:block">
             <Bar percent={l.percent} />
           </span>
           <span className="w-24 shrink-0 text-right text-[11px] text-admin-muted">
-            {clock(l.watchedSeconds)}
-            {l.durationSeconds > 0 ? ` / ${clock(l.durationSeconds)}` : ""}
+            {/* Ao concluir, a posição volta a 0: mostramos só a duração da aula. */}
+            {l.completed
+              ? l.durationSeconds > 0
+                ? clock(l.durationSeconds)
+                : "—"
+              : `${clock(l.watchedSeconds)}${l.durationSeconds > 0 ? ` / ${clock(l.durationSeconds)}` : ""}`}
           </span>
           <span
             className={cn(
@@ -125,8 +174,15 @@ function LessonDetail({ userId, courseId }: { userId: string; courseId: string }
           >
             {l.completed ? "Concluída" : l.percent > 0 ? `${l.percent}%` : "Não vista"}
           </span>
-          <span className="hidden w-20 shrink-0 text-right text-[11px] text-admin-faint md:block">
-            {when(l.lastWatchedAt)}
+          <span
+            title={
+              l.firstWatchedAt
+                ? `Aberta pela primeira vez em ${dateTime(l.firstWatchedAt)}`
+                : undefined
+            }
+            className="hidden w-28 shrink-0 text-right text-[11px] text-admin-faint md:block"
+          >
+            {dateTime(l.lastWatchedAt)}
           </span>
         </li>
       ))}
@@ -156,8 +212,11 @@ function StudentCard({
 
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13px] font-medium text-admin-fg">{student.name}</p>
+          {student.email ? (
+            <p className="truncate text-[12px] text-admin-faint">{student.email}</p>
+          ) : null}
           <p className="truncate text-[12px] text-admin-muted">
-            {student.activeCourseTitle ?? "—"}
+            {student.activeCourseTitle ?? STUDY_STATE_LABEL[studyState(student)]}
             {student.activeLessonTitle ? ` · ${student.activeLessonTitle}` : ""}
           </p>
         </div>
@@ -185,6 +244,7 @@ function StudentCard({
 
       {open ? (
         <div className="space-y-2 border-t border-admin-border p-3">
+          <History student={student} />
           {student.courses.map((c) => (
             <div key={c.courseId} className="rounded-lg bg-admin-panel-2 p-3">
               <div className="flex items-center gap-2">
@@ -241,10 +301,6 @@ function StudentCard({
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-admin-faint">Tempo visto</dt>
-                  <dd className="text-admin-fg">{hours(c.watchedSeconds)}</dd>
-                </div>
-                <div className="flex justify-between gap-2">
                   <dt className="text-admin-faint">Última atividade</dt>
                   <dd className="text-admin-fg">{when(c.lastWatchedAt)}</dd>
                 </div>
@@ -262,6 +318,7 @@ function ProgressPage() {
   const [term, setTerm] = useState("");
   const [courseId, setCourseId] = useState("all");
   const [sort, setSort] = useState<SortKey>("recent");
+  const [activity, setActivity] = useState<"all" | "with" | "without">("all");
   const [bucket, setBucket] = useState<BucketRange | null>(null);
 
   const { data, isLoading, error } = useQuery({
@@ -271,21 +328,18 @@ function ProgressPage() {
   });
 
   const students = useMemo(() => {
-    const q = term.trim().toLowerCase();
     let list = (data?.students ?? []).filter((s) => {
       if (courseId !== "all" && !s.courses.some((c) => c.courseId === courseId)) return false;
+      if (activity !== "all" && (activity === "with") !== s.totalStarted > 0) return false;
       if (bucket) {
+        if (s.totalStarted === 0) return false;
         const value =
           courseId === "all"
             ? s.overallPercent
             : (s.courses.find((c) => c.courseId === courseId)?.percent ?? 0);
         if (value < bucket.min || value > bucket.max) return false;
       }
-      if (!q) return true;
-      return (
-        s.name.toLowerCase().includes(q) ||
-        s.courses.some((c) => c.courseTitle.toLowerCase().includes(q))
-      );
+      return matchesStudent(s, term);
     });
     list = [...list].sort((a, b) => {
       switch (sort) {
@@ -302,7 +356,7 @@ function ProgressPage() {
       }
     });
     return list;
-  }, [data, term, courseId, sort, bucket]);
+  }, [data, term, courseId, sort, bucket, activity]);
 
   return (
     <div className="space-y-5">
@@ -341,6 +395,78 @@ function ProgressPage() {
           label="Tempo total visto"
           value={isLoading ? "…" : hours(data?.totalWatchedSeconds ?? 0)}
         />
+      </div>
+
+      {/* Filtros */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-admin-faint" />
+          <input
+            value={term}
+            onChange={(e) => setTerm(e.target.value)}
+            placeholder="Procurar por email, nome ou telefone…"
+            aria-label="Procurar aluno por email, nome ou telefone"
+            className="h-9 w-72 max-w-full rounded-xl bg-admin-panel pl-9 pr-3 text-[13px] text-admin-fg outline-none ring-primary/40 placeholder:text-admin-faint focus:ring-2"
+          />
+        </div>
+        <select
+          value={courseId}
+          onChange={(e) => setCourseId(e.target.value)}
+          className="h-9 rounded-xl bg-admin-panel px-3 text-[13px] text-admin-fg outline-none"
+        >
+          <option value="all">Todos os cursos</option>
+          {(data?.courses ?? []).map((c) => (
+            <option key={c.courseId} value={c.courseId}>
+              {c.courseTitle}
+            </option>
+          ))}
+        </select>
+        <select
+          value={activity}
+          onChange={(e) => setActivity(e.target.value as typeof activity)}
+          aria-label="Filtrar por aulas vistas"
+          className="h-9 rounded-xl bg-admin-panel px-3 text-[13px] text-admin-fg outline-none"
+        >
+          <option value="all">Com e sem aulas vistas</option>
+          <option value="with">Já abriram aulas</option>
+          <option value="without">Sem aulas vistas</option>
+        </select>
+        <select
+          value={sort}
+          onChange={(e) => setSort(e.target.value as SortKey)}
+          className="h-9 rounded-xl bg-admin-panel px-3 text-[13px] text-admin-fg outline-none"
+        >
+          <option value="recent">Atividade recente</option>
+          <option value="progress">Maior progresso</option>
+          <option value="lessons">Mais aulas concluídas</option>
+          <option value="time">Mais tempo visto</option>
+          <option value="name">Nome</option>
+        </select>
+        <span className="ml-auto text-[12px] text-admin-faint">
+          {students.length} {students.length === 1 ? "aluno" : "alunos"}
+        </span>
+      </div>
+
+      {/* Alunos */}
+      <div id="mm-alunos" className="space-y-2">
+        {isLoading ? (
+          <div className="rounded-xl bg-admin-panel p-6 text-center text-[13px] text-admin-faint">
+            A carregar progresso…
+          </div>
+        ) : students.length === 0 ? (
+          <div className="rounded-xl bg-admin-panel p-6 text-center text-[13px] text-admin-faint">
+            Nenhum aluno encontrado.
+          </div>
+        ) : (
+          students.map((s) => (
+            <StudentCard
+              key={s.userId}
+              student={s}
+              defaultOpen={courseId !== "all" || Boolean(bucket)}
+              {...(courseId !== "all" ? { focusCourseId: courseId } : {})}
+            />
+          ))
+        )}
       </div>
 
       {/* Gráficos */}
@@ -437,67 +563,6 @@ function ProgressPage() {
             </tbody>
           </table>
         </div>
-      </div>
-
-      {/* Filtros */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-admin-faint" />
-          <input
-            value={term}
-            onChange={(e) => setTerm(e.target.value)}
-            placeholder="Procurar aluno ou curso…"
-            className="h-9 w-60 rounded-xl bg-admin-panel pl-9 pr-3 text-[13px] text-admin-fg outline-none ring-primary/40 placeholder:text-admin-faint focus:ring-2"
-          />
-        </div>
-        <select
-          value={courseId}
-          onChange={(e) => setCourseId(e.target.value)}
-          className="h-9 rounded-xl bg-admin-panel px-3 text-[13px] text-admin-fg outline-none"
-        >
-          <option value="all">Todos os cursos</option>
-          {(data?.courses ?? []).map((c) => (
-            <option key={c.courseId} value={c.courseId}>
-              {c.courseTitle}
-            </option>
-          ))}
-        </select>
-        <select
-          value={sort}
-          onChange={(e) => setSort(e.target.value as SortKey)}
-          className="h-9 rounded-xl bg-admin-panel px-3 text-[13px] text-admin-fg outline-none"
-        >
-          <option value="recent">Atividade recente</option>
-          <option value="progress">Maior progresso</option>
-          <option value="lessons">Mais aulas concluídas</option>
-          <option value="time">Mais tempo visto</option>
-          <option value="name">Nome</option>
-        </select>
-        <span className="ml-auto text-[12px] text-admin-faint">
-          {students.length} {students.length === 1 ? "aluno" : "alunos"}
-        </span>
-      </div>
-
-      {/* Alunos */}
-      <div id="mm-alunos" className="space-y-2">
-        {isLoading ? (
-          <div className="rounded-xl bg-admin-panel p-6 text-center text-[13px] text-admin-faint">
-            A carregar progresso…
-          </div>
-        ) : students.length === 0 ? (
-          <div className="rounded-xl bg-admin-panel p-6 text-center text-[13px] text-admin-faint">
-            Nenhum aluno encontrado.
-          </div>
-        ) : (
-          students.map((s) => (
-            <StudentCard
-              key={s.userId}
-              student={s}
-              defaultOpen={courseId !== "all" || Boolean(bucket)}
-              {...(courseId !== "all" ? { focusCourseId: courseId } : {})}
-            />
-          ))
-        )}
       </div>
     </div>
   );

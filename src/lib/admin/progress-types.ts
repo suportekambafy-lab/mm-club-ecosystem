@@ -24,6 +24,18 @@ export interface StudentProgressRow {
   userId: string;
   name: string;
   avatarUrl: string | null;
+  /** Email da conta (ou da compra, se ainda não houver conta). */
+  email: string | null;
+  phones: string[];
+  hasAccount: boolean;
+  lastSignInAt: string | null;
+  /** Compra MMpay mais recente com este email. */
+  purchasedAt: string | null;
+  /** Primeira vez que abriu uma aula. */
+  firstActivityAt: string | null;
+  /** Minutos de vídeo registados e em quantos dias diferentes. */
+  studyMinutes: number;
+  studyDays: number;
   totalCompleted: number;
   totalStarted: number;
   watchedSeconds: number;
@@ -69,6 +81,7 @@ export interface ProgressOverview {
   totalCompletions: number;
   totalWatchedSeconds: number;
   catalogLessons: number;
+  /** Todos: com aulas vistas, sem aulas vistas e compradores ainda sem conta. */
   students: StudentProgressRow[];
   courses: CourseAggregate[];
   /** Últimos 30 dias, agregado global. */
@@ -86,5 +99,6 @@ export interface LessonDetailRow {
   watchedSeconds: number;
   completed: boolean;
   percent: number;
+  firstWatchedAt: string | null;
   lastWatchedAt: string | null;
 }
