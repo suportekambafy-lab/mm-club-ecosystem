@@ -289,6 +289,19 @@ export const startMmpayCardUpdate = createServerFn({ method: "POST" })
     return startCardUpdate(data.token, { mode: data.mode, amountCents: data.amountCents });
   });
 
+/** O aluno com o acesso suspenso paga a prestação em atraso com um cartão novo. */
+export const startMyOverduePayment = createServerFn({ method: "POST" })
+  .middleware([
+    ...secured({ name: "mmpay.startOverduePayment", write: true, emergency: "block", limit: { bucket: "mmpay-overdue-pay", max: 20, windowSeconds: 3600 } }),
+  ])
+  .inputValidator((input: unknown) => z.object({ amountCents: z.number().int().positive() }).strict().parse(input))
+  .handler(async ({ context, data }) => {
+    const email = (context as unknown as { claims?: { email?: string } }).claims?.email;
+    if (!email) throw new Error("Sessão sem email.");
+    const { startOverduePayment } = await import("@/lib/billing/mmpay-overdue.server");
+    return startOverduePayment(email, data.amountCents);
+  });
+
 export const listMmpaySubscriptions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {

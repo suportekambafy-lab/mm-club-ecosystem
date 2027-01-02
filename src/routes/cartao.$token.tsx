@@ -38,7 +38,7 @@ function Notice({ icon, title, children }: { icon?: ReactNode; title: string; ch
 
 function CardPage() {
   const { token } = Route.useParams();
-  if (token === "concluido") return <Notice icon={<CheckCircle2 className="mx-auto h-12 w-12 text-primary" />} title="Cartão atualizado">As próximas prestações da tua assinatura passam a ser cobradas no cartão novo. Já podes fechar esta página.</Notice>;
+  if (token === "concluido") return <Notice icon={<CheckCircle2 className="mx-auto h-12 w-12 text-primary" />} title="Cartão atualizado">As próximas prestações da tua assinatura passam a ser cobradas no cartão novo. <a href="/dashboard" className="mt-5 block font-semibold text-primary underline underline-offset-4">Entrar no MM Club</a></Notice>;
   if (token === "por-confirmar") return <Notice icon={<Clock className="mx-auto h-12 w-12 text-muted-foreground" />} title="Ainda não está confirmado">A Viva ainda não confirmou o cartão novo, por isso o anterior continua ativo. Se desististe a meio, abre outra vez o link que recebeste. Se já concluíste, espera uns minutos antes de tentares de novo.</Notice>;
   return <CardForm token={token} />;
 }
