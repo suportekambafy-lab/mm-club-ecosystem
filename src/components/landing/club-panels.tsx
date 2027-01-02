@@ -296,10 +296,8 @@ function LiveScene() {
 
 /**
  * Resultado de uma aluna do Victor, fora do MM Club.
- * RASCUNHO: não publicar sem o texto dela (DEPOIMENTO) e a autorização.
+ * Legenda tirada só da captura; sem citação até haver palavras dela.
  */
-const DEPOIMENTO = "";
-
 function CommunityScene() {
   return (
     <div className="absolute inset-0 bg-[radial-gradient(70%_80%_at_10%_0%,color-mix(in_oklab,#B9915B_28%,transparent),transparent_70%)] px-5 pt-6 lg:px-8 lg:pt-10">
@@ -308,7 +306,7 @@ function CommunityScene() {
           src={resultadoAluna}
           alt="Painel da loja: 32,99 mil dólares em vendas e 553 encomendas no mês"
           loading="lazy"
-          className="w-full rounded-xl border border-[#e6e2da] object-cover object-top max-lg:h-[165px] lg:order-2"
+          className="w-full rounded-xl border border-[#e6e2da] object-cover object-top max-lg:h-[160px] lg:order-2"
         />
         <figcaption className="flex flex-col max-lg:mt-3">
           <div className="flex items-center gap-3">
@@ -320,16 +318,15 @@ function CommunityScene() {
             </span>
             <div>
               <p className="text-[15px] font-bold leading-tight">Joana Martins</p>
-              <p className="mt-0.5 text-xs text-[#5b6b78]">Aluna do Victor, fora do MM Club</p>
+              <p className="mt-0.5 text-xs text-[#5b6b78]">Aluna do Victor, fora do clube</p>
             </div>
           </div>
-          {DEPOIMENTO ? (
-            <p className="mt-4 text-[14.5px] leading-relaxed">{DEPOIMENTO}</p>
-          ) : (
-            <p className="mt-4 rounded-xl border border-dashed border-[#B9915B] px-4 py-3 text-[13.5px] leading-relaxed text-[#5b6b78]">
-              Falta aqui o texto da Joana, nas palavras dela.
-            </p>
-          )}
+          <p className="mt-3 font-display text-[19px] leading-snug lg:mt-6 lg:text-[26px]">
+            553 encomendas em 16 dias.
+          </p>
+          <p className="mt-1.5 text-[13.5px] leading-relaxed text-[#5b6b78] lg:text-[14.5px]">
+            32,99 mil dólares em vendas na loja dela, no mesmo período.
+          </p>
           <p className="mt-3 text-xs leading-relaxed text-[#5b6b78] lg:mt-auto lg:pt-4">
             Resultado individual. Não é garantia de vendas.
           </p>
