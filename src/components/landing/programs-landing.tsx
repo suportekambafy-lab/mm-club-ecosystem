@@ -233,7 +233,7 @@ function Hero() {
     <section style={NAVY} className="relative isolate overflow-hidden bg-background pt-16 text-foreground sm:pt-0">
       {/* Telemóvel: foto em cima. A partir do tablet, a foto ocupa o lado direito. */}
       <div className="relative h-[270px] overflow-hidden sm:absolute sm:inset-y-0 sm:right-0 sm:-z-10 sm:h-full sm:w-[72%]">
-        <img src={heroImg} alt="Victor Muabi, fundador do MM Club" fetchPriority="high" className="lp-hero-photo h-full w-full object-cover object-[62%_25%] sm:object-[56%_30%] lg:object-[48%_30%]" />
+        <img src={heroImg} alt="Victor Muabi, fundador do MM Club" fetchPriority="high" className="lp-hero-photo h-full w-full object-cover object-[62%_25%] sm:object-[56%_30%] lg:object-[48%_30%] sm:[mask-image:linear-gradient(90deg,transparent_1%,#000_14%)]" />
         <div aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,transparent_45%,var(--background)_100%)] sm:bg-[linear-gradient(90deg,var(--background)_0%,color-mix(in_oklab,var(--background)_45%,transparent)_34%,transparent_60%)]" />
         <div aria-hidden className="absolute inset-x-0 bottom-0 hidden h-64 bg-gradient-to-t from-background via-background/70 to-transparent sm:block" />
       </div>
