@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { MMLogo } from "@/components/mm/logo";
 import { formatMoney } from "@/lib/billing/types";
 import { installmentsLabel } from "@/lib/mmpay/subscription-rules";
+import { alsoOverdueText } from "@/lib/mmpay/card-link";
 import { getMmpayCardLink, startMmpayCardUpdate } from "@/lib/mmpay.functions";
 
 export const Route = createFileRoute("/cartao/$token")({
@@ -69,6 +70,7 @@ function CardForm({ token }: { token: string }) {
             ? `É a prestação ${d.cycle}${d.totalCycles ? ` de ${d.totalCycles}` : ""}, que está por pagar.${d.totalCycles ? later : " As seguintes são cobradas neste cartão."}`
             : `O cartão novo é só verificado.${d.nextChargeAt ? ` A próxima prestação, de ${amount}, é cobrada nele a ${day(d.nextChargeAt)}.${later}` : ""}`}
         </p>
+        {d.alsoOverdue.length ? <p className="mt-2 text-sm text-foreground">{alsoOverdueText(d.alsoOverdue, (c) => formatMoney(c, d.currency))}</p> : null}
       </div>
       {start.isError ? <p role="alert" className="mt-4 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{(start.error as Error).message}</p> : null}
       <button type="button" disabled={busy} onClick={() => start.mutate()} className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">

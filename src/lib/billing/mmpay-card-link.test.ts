@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type Row = Record<string, any>;
-const db = vi.hoisted(() => ({ tables: {} as Record<string, Record<string, any>[]>, order: vi.fn(), verify: vi.fn(), status: vi.fn(), ready: true }));
+const db = vi.hoisted(() => ({ tables: {} as Record<string, Record<string, any>[]>, order: vi.fn(), verify: vi.fn(), status: vi.fn(), charge: vi.fn(), ready: true }));
+vi.mock("./mmpay-subscriptions.server", () => ({ chargeSubscriptionNow: db.charge, activateSubscriptionFromFirstPayment: vi.fn() }));
 vi.mock("./viva.server", () => ({ createVivaOrder: db.order, createVivaCardVerification: db.verify, getVivaOrderStatus: db.status, vivaCardVerificationReady: () => db.ready }));
 vi.mock("./catalog.server", () => ({ getPriceById: async () => null }));
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -54,6 +55,7 @@ beforeEach(() => {
   db.order.mockReset().mockResolvedValue({ orderCode: ORDER, checkoutUrl: "https://viva.test/pagar" });
   db.verify.mockReset().mockResolvedValue({ orderCode: ORDER, checkoutUrl: "https://viva.test/verificar" });
   db.status.mockReset();
+  db.charge.mockReset();
 });
 
 describe("código do link", () => {
@@ -146,5 +148,34 @@ describe("confirmação da Viva", () => {
   });
   it("uma ordem desconhecida não é uma troca de cartão", async () => {
     expect(await resolveVivaReturn("12345678")).toEqual({ code: null });
+  });
+});
+
+describe("várias prestações em atraso", () => {
+  const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+  const late = (days: number) => Object.assign(sub(), { total_cycles: 4, total_amount_cents: 40000, next_charge_at: daysAgo(days) });
+  const payCharge = () => db.charge.mockImplementation(async () => { const s = sub(); s.charges_count++; const d = new Date(s.next_charge_at); d.setUTCMonth(d.getUTCMonth() + 1); s.next_charge_at = d.toISOString(); });
+  const pay = async () => { await startCardUpdate(createCardToken(ID), { mode: "pay", amountCents: 10000 }); paid(10000); await settleVivaOrder(ORDER); };
+
+  it("mostra e cobra logo as outras vencidas no cartão novo", async () => {
+    late(70); payCharge();
+    expect(await getCardLink(createCardToken(ID))).toMatchObject({ amountCents: 10000, alsoOverdue: [10000, 10000] });
+    await pay();
+    expect(db.charge).toHaveBeenCalledTimes(2);
+    expect(sub()).toMatchObject({ charges_count: 4, viva_initial_transaction_id: "tx-novo" });
+    await settleVivaOrder(ORDER);
+    expect(db.charge).toHaveBeenCalledTimes(2);
+  });
+  it("com uma só em atraso não cobra mais nada", async () => {
+    late(8); payCharge();
+    await pay();
+    expect(db.charge).not.toHaveBeenCalled();
+  });
+  it("se a seguinte for recusada, para e o pagamento feito fica", async () => {
+    late(70);
+    db.charge.mockRejectedValue(new Error("O banco recusou a cobrança."));
+    await pay();
+    expect(db.charge).toHaveBeenCalledOnce();
+    expect(sub()).toMatchObject({ charges_count: 2, viva_initial_transaction_id: "tx-novo" });
   });
 });

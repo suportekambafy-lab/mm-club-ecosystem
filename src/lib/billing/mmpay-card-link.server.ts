@@ -6,7 +6,7 @@
  */
 import { createHmac, timingSafeEqual } from "crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { CARD_LINK_DAYS, cardLinkMessage, cardLinkMode, cardOrderReference, cardTokenSchema, subscriptionOfCardOrder } from "@/lib/mmpay/card-link";
+import { CARD_LINK_DAYS, cardLinkMessage, cardLinkMode, cardOrderReference, cardTokenSchema, otherOverdueCount, subscriptionOfCardOrder } from "@/lib/mmpay/card-link";
 import { afterPaidCharge, installmentAmounts, isManualSubscription, type BillingInterval } from "@/lib/mmpay/subscription-rules";
 import { formatMoney } from "./types";
 
@@ -60,6 +60,12 @@ function laterCents(sub: Sub): number[] {
   return installmentAmounts(sub.total_amount_cents ?? sub.amount_cents * sub.total_cycles, sub.total_cycles, sub.installment_schedule_cents).slice(sub.charges_count + 1);
 }
 
+/** Valores das outras prestações já vencidas, cobradas no cartão novo logo a seguir. */
+function otherOverdueCents(sub: Sub): number[] {
+  const count = otherOverdueCount(sub);
+  return sub.total_cycles ? laterCents(sub).slice(0, count) : Array.from({ length: count }, () => sub.amount_cents);
+}
+
 const modeOf = (sub: Sub) => (isManualSubscription(sub.viva_initial_order_code) ? null : cardLinkMode(sub));
 
 /** Para a equipa: cria o link e a mensagem pronta a enviar. */
@@ -86,7 +92,7 @@ export async function getCardLink(token: string) {
   if (!sub || !mode) return { found: false as const };
   return {
     found: true as const, mode, product: sub.product_title, firstName: sub.customer_name?.trim().split(/\s+/)[0] ?? null,
-    cycle: sub.charges_count + 1, totalCycles: sub.total_cycles, amountCents: dueCents(sub), currency: sub.currency, nextChargeAt: sub.next_charge_at, later: laterCents(sub),
+    cycle: sub.charges_count + 1, totalCycles: sub.total_cycles, amountCents: dueCents(sub), currency: sub.currency, nextChargeAt: sub.next_charge_at, later: laterCents(sub), alsoOverdue: otherOverdueCents(sub),
   };
 }
 
@@ -116,7 +122,7 @@ export async function startCardUpdate(token: string, expected: { mode: "pay" | "
     : await createVivaCardVerification({ ...customer, title: `${sub.product_title} — trocar cartão` });
   await supabaseAdmin.from("admin_action_log").insert({
     actor_id: null, action: ORDER_ACTION, entity_type: "viva_order", entity_id: order.orderCode,
-    after: { subscription_id: sub.id, mode, amount_cents: mode === "pay" ? cents : 0 },
+    after: { subscription_id: sub.id, mode, amount_cents: mode === "pay" ? cents : 0, also_overdue: otherOverdueCount(sub) },
   } as never);
   return { checkoutUrl: order.checkoutUrl };
 }
@@ -189,4 +195,25 @@ export async function settleCardOrder(input: { subscriptionId: string; orderCode
     actor_id: null, action: UPDATED_ACTION, entity_type: "mmpay_subscription", entity_id: subscriptionId, after: { order_code: orderCode, amount_cents: amountCents },
   } as never);
   if (logErr) throw new Error(logErr.message);
+  if (amountCents > 0) await chargeOtherOverdue(subscriptionId, orderCode);
+}
+
+/**
+ * Cobra já no cartão novo as outras prestações vencidas, só as que o cliente viu ao pagar. Se uma for recusada, para:
+ * o pagamento já feito fica registado e a recusa aparece no histórico.
+ */
+async function chargeOtherOverdue(subscriptionId: string, orderCode: string): Promise<void> {
+  try {
+    const { data, error } = await supabaseAdmin.from("admin_action_log").select("after").eq("action", ORDER_ACTION).eq("entity_id", orderCode).limit(1);
+    if (error) throw new Error(error.message);
+    const agreed = (data?.[0]?.after as { also_overdue?: number } | null)?.also_overdue ?? 0;
+    const { chargeSubscriptionNow } = await import("./mmpay-subscriptions.server");
+    for (let i = 0; i < agreed; i++) {
+      const sub = await loadSub(subscriptionId);
+      if (!sub || modeOf(sub) !== "pay") return;
+      await chargeSubscriptionNow(subscriptionId);
+    }
+  } catch (e) {
+    console.error("[mmpay card link] outras prestações em atraso", subscriptionId, e);
+  }
 }

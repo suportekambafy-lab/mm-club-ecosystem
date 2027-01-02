@@ -3,6 +3,7 @@ import { Lock } from "lucide-react";
 import { MMLogo } from "@/components/mm/logo";
 import { formatMoney } from "@/lib/billing/types";
 import type { OverdueBlock } from "@/lib/billing/mmpay-overdue.server";
+import { alsoOverdueText } from "@/lib/mmpay/card-link";
 import { startMyOverduePayment } from "@/lib/mmpay.functions";
 
 /** Ecrã que substitui toda a área dos alunos enquanto houver uma prestação em atraso há 7 ou mais dias. */
@@ -24,6 +25,7 @@ export function OverdueGate({ overdue: o, onSignOut }: { overdue: OverdueBlock; 
           <div className="mt-5 rounded-2xl bg-background px-4 py-4 ring-1 ring-border">
             <p className="text-sm text-muted-foreground">{o.product}, prestação {o.cycle}{o.totalCycles ? ` de ${o.totalCycles}` : ""}</p>
             <p className="mt-2 font-display text-4xl leading-none tracking-tight">{amount}</p>
+            {o.alsoOverdue.length ? <p className="mt-3 text-sm">{alsoOverdueText(o.alsoOverdue, (c) => formatMoney(c, o.currency))}</p> : null}
           </div>
           {start.isError ? <p role="alert" className="mt-4 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{(start.error as Error).message}</p> : null}
           <button type="button" disabled={busy} onClick={() => start.mutate()} className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">

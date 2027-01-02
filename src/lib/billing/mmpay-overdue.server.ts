@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { overdueBlockSince, type OverdueCandidate } from "@/lib/mmpay/overdue";
 import { createCardToken, getCardLink, startCardUpdate } from "./mmpay-card-link.server";
 
-export type OverdueBlock = { product: string; firstName: string | null; cycle: number; totalCycles: number | null; amountCents: number; currency: string; dueSince: string };
+export type OverdueBlock = { product: string; firstName: string | null; cycle: number; totalCycles: number | null; amountCents: number; currency: string; dueSince: string; alsoOverdue: number[] };
 
 async function findOverdue(email: string): Promise<{ id: string; since: string } | null> {
   const pattern = email.trim().replace(/[\\%_]/g, "\\$&");
@@ -28,8 +28,8 @@ export async function getOverdueBlock(email: string): Promise<OverdueBlock | nul
   if (!found) return null;
   const link = await getCardLink(createCardToken(found.id));
   if (!link.found || link.mode !== "pay") return null;
-  const { product, firstName, cycle, totalCycles, amountCents, currency } = link;
-  return { product, firstName, cycle, totalCycles, amountCents, currency, dueSince: found.since };
+  const { product, firstName, cycle, totalCycles, amountCents, currency, alsoOverdue } = link;
+  return { product, firstName, cycle, totalCycles, amountCents, currency, alsoOverdue, dueSince: found.since };
 }
 
 /** Abre a Viva para pagar a prestação em atraso; o cartão usado fica guardado para as seguintes. */
