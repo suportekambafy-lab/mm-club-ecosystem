@@ -4,9 +4,7 @@ import {
   Bot,
   Clapperboard,
   GraduationCap,
-  Heart,
   type LucideIcon,
-  MessageCircle,
   MessagesSquare,
   Play,
   Radio,
@@ -17,7 +15,7 @@ import { Accent, NAVY } from "./programs-landing";
 import { Reveal } from "./reveal";
 import aulaImg from "@/assets/landing/victor-secretaria.webp";
 import liveImg from "@/assets/home-live.jpg";
-import postVendas from "@/assets/landing/comunidade-post-vendas.webp";
+import resultadoAluna from "@/assets/landing/resultado-aluna.webp";
 import serum from "@/assets/home-criativo-1.webp";
 import cafe from "@/assets/home-criativo-6.webp";
 import auscultadores from "@/assets/home-criativo-5.webp";
@@ -296,56 +294,47 @@ function LiveScene() {
   );
 }
 
-/** Publicação real da comunidade (17/11/2026), com o texto tal como foi escrito. */
+/**
+ * Resultado de uma aluna do Victor, fora do MM Club.
+ * RASCUNHO: não publicar sem o texto dela (DEPOIMENTO) e a autorização.
+ */
+const DEPOIMENTO = "";
+
 function CommunityScene() {
   return (
     <div className="absolute inset-0 bg-[radial-gradient(70%_80%_at_10%_0%,color-mix(in_oklab,#B9915B_28%,transparent),transparent_70%)] px-5 pt-6 lg:px-8 lg:pt-10">
-      <article className="mx-auto max-w-[620px] rounded-2xl bg-white p-4 text-[#0c2438] lg:grid lg:grid-cols-[1fr_1.1fr] lg:gap-6 lg:p-6">
-        <div>
-          <header className="flex items-center gap-3">
+      <figure className="mx-auto max-w-[640px] rounded-2xl bg-white p-4 text-[#0c2438] lg:grid lg:grid-cols-[1fr_1.15fr] lg:gap-6 lg:p-6">
+        <img
+          src={resultadoAluna}
+          alt="Painel da loja: 32,99 mil dólares em vendas e 553 encomendas no mês"
+          loading="lazy"
+          className="w-full rounded-xl border border-[#e6e2da] object-cover object-top max-lg:h-[165px] lg:order-2"
+        />
+        <figcaption className="flex flex-col max-lg:mt-3">
+          <div className="flex items-center gap-3">
             <span
               aria-hidden
               className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#072135] text-sm font-semibold text-white"
             >
-              M
+              JM
             </span>
             <div>
-              <p className="text-[15px] font-bold leading-tight">Mads</p>
-              <p className="mt-0.5 text-xs text-[#5b6b78]">17 de novembro de 2026</p>
+              <p className="text-[15px] font-bold leading-tight">Joana Martins</p>
+              <p className="mt-0.5 text-xs text-[#5b6b78]">Aluna do Victor, fora do MM Club</p>
             </div>
-          </header>
-          <p className="mt-3 whitespace-pre-line text-[13.5px] leading-snug max-lg:line-clamp-6 lg:text-[14.5px] lg:leading-relaxed">
-            {POST}
-          </p>
-        </div>
-        <div className="max-lg:mt-3">
-          <img
-            src={postVendas}
-            alt="Painel da loja do Mads: 358,78 € em vendas, 11 encomendas e 5,6% de taxa de conversão entre 10 e 16 de novembro"
-            loading="lazy"
-            className="w-full rounded-xl object-cover object-top max-lg:h-[120px]"
-          />
-          <div className="mt-3 flex items-center gap-5 text-sm font-semibold text-[#5b6b78]">
-            <span className="flex items-center gap-1.5">
-              <Heart aria-hidden className="h-[18px] w-[18px] fill-[#B9915B] text-[#B9915B]" />9
-              <span className="sr-only">reações</span>
-            </span>
-            <span className="flex items-center gap-1.5">
-              <MessageCircle aria-hidden className="h-[18px] w-[18px]" />2
-              <span className="sr-only">comentários</span>
-            </span>
           </div>
-        </div>
-        <p className="mt-5 hidden rounded-xl bg-[#f6f3ee] px-4 py-3 text-[13.5px] leading-relaxed xl:col-span-2 xl:block">
-          <span className="font-bold">MM Suporte</span> Parabéns pelos resultados, Mads! Uma loja
-          bem estruturada e profissional faz toda a diferença na conversão. Continua com esse ritmo!
-          🔥
-        </p>
-      </article>
+          {DEPOIMENTO ? (
+            <p className="mt-4 text-[14.5px] leading-relaxed">{DEPOIMENTO}</p>
+          ) : (
+            <p className="mt-4 rounded-xl border border-dashed border-[#B9915B] px-4 py-3 text-[13.5px] leading-relaxed text-[#5b6b78]">
+              Falta aqui o texto da Joana, nas palavras dela.
+            </p>
+          )}
+          <p className="mt-3 text-xs leading-relaxed text-[#5b6b78] lg:mt-auto lg:pt-4">
+            Resultado individual. Não é garantia de vendas.
+          </p>
+        </figcaption>
+      </figure>
     </div>
   );
 }
-
-const POST = `11 vendas nos últimos 6 dias⬆️⬆️⬆️
-Taxa de conversão de 5,6% 💪👌
-O primeiro passo é mesmo ter a loja bem feita , quando temos a loja bem feita fica tudo muito mas fácil … Mas a loja precisa estar bem feita mesmo 👨🏽‍💻🔥🔥🔥`;
