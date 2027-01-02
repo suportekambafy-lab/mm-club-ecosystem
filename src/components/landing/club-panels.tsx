@@ -4,7 +4,9 @@ import {
   Bot,
   Clapperboard,
   GraduationCap,
+  Heart,
   type LucideIcon,
+  MessageCircle,
   MessagesSquare,
   Play,
   Radio,
@@ -296,7 +298,7 @@ function LiveScene() {
 
 /**
  * Resultado de uma aluna do Victor, fora do MM Club.
- * Legenda tirada só da captura; sem citação até haver palavras dela.
+ * Mensagem dela ao Victor, só com a ortografia corrigida. Sem contagens: não as temos.
  */
 function CommunityScene() {
   return (
@@ -306,7 +308,7 @@ function CommunityScene() {
           src={resultadoAluna}
           alt="Painel da loja: 32,99 mil dólares em vendas e 553 encomendas no mês"
           loading="lazy"
-          className="w-full rounded-xl border border-[#e6e2da] object-cover object-top max-lg:h-[160px] lg:order-2"
+          className="w-full rounded-xl border border-[#e6e2da] object-cover max-lg:h-[92px] max-lg:object-[50%_20%] lg:order-2"
         />
         <figcaption className="flex flex-col max-lg:mt-3">
           <div className="flex items-center gap-3">
@@ -321,15 +323,16 @@ function CommunityScene() {
               <p className="mt-0.5 text-xs text-[#5b6b78]">Aluna do Victor, fora do clube</p>
             </div>
           </div>
-          <p className="mt-3 font-display text-[19px] leading-snug lg:mt-6 lg:text-[26px]">
-            553 encomendas em 16 dias.
-          </p>
-          <p className="mt-1.5 text-[13.5px] leading-relaxed text-[#5b6b78] lg:text-[14.5px]">
-            32,99 mil dólares em vendas na loja dela, no mesmo período.
-          </p>
-          <p className="mt-3 text-xs leading-relaxed text-[#5b6b78] lg:mt-auto lg:pt-4">
-            Resultado individual. Não é garantia de vendas.
-          </p>
+          <blockquote className="mt-3 text-[13px] leading-snug lg:mt-4 lg:text-[15px] lg:leading-relaxed">
+            Muito obrigada pelo conhecimento. Quando comecei, entrei mesmo desacreditada. Trabalhava
+            num restaurante até ao mês passado. Hoje, a minha loja fez mais de 30.000 em 1 mês.
+            Obrigada por tudo.
+          </blockquote>
+          <div className="mt-3 flex items-center gap-4 text-[#5b6b78] lg:mt-auto lg:pt-4">
+            <Heart aria-hidden className="h-[18px] w-[18px] fill-[#B9915B] text-[#B9915B]" />
+            <MessageCircle aria-hidden className="h-[18px] w-[18px]" />
+            <p className="ml-auto text-[11px] leading-tight">Resultado individual</p>
+          </div>
         </figcaption>
       </figure>
     </div>
