@@ -1,30 +1,28 @@
 import { Link } from "@tanstack/react-router";
 import { useNavyChrome } from "./mobile-tab-bar";
-import mmIconGold from "@/assets/mm-icon-gold.png";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
-  Bot,
   ChevronLeft,
   ChevronRight,
-  Clapperboard,
-  GraduationCap,
   Mail,
   Menu,
-  MessagesSquare,
   Minus,
   Plus,
-  Radio,
-  Sparkles,
   X,
 } from "lucide-react";
 import { MMLogo } from "@/components/mm/logo";
-import mmIcon from "@/assets/mm-icon.png.asset.json";
 import { cn } from "@/lib/utils";
 import { VideoTestimonialsGrid } from "./video-testimonials";
 import heroImg from "@/assets/home-mentor-aula.jpg";
-import { EcoPanel } from "./eco-illustrations";
+import { StoreJourney } from "./store-journey";
+import { ClubPanels } from "./club-panels";
+import { Reveal } from "./reveal";
+import victorSecretaria from "@/assets/landing/victor-secretaria.webp";
+import victorCozinha from "@/assets/landing/victor-cozinha.webp";
+import victorNoite from "@/assets/landing/victor-noite.webp";
+import criativoIa from "@/assets/home-criativo-5.webp";
 import { MobileTabBar } from "./mobile-tab-bar";
 import mentorVictor from "@/assets/mentores/victor.jpg";
 import mentorLeandro from "@/assets/mentores/leandro.jpg";
@@ -128,15 +126,16 @@ export function ProgramsLanding() {
   }, []);
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-background text-foreground" style={LIGHT}>
+    <div className="min-h-screen overflow-x-clip bg-background text-foreground" style={LIGHT}>
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap" />
       <Nav scrolled={scrolled} />
       <Hero />
-      <ProgramsGrid />
-      <Journey />
-      <Ecosystem />
+      <StoreJourney />
+      <ClubPanels />
+      <ProgramsList />
       <Mentors />
       <Results />
+      <HowToJoin />
       <Faq />
       <FinalCta />
       <Footer />
@@ -149,7 +148,7 @@ export function ProgramsLanding() {
 
 const NAV_LINKS: [string, string][] = [
   ["Programas", "programas"],
-  ["Ecossistema", "ecossistema"],
+  ["O clube", "ecossistema"],
   ["Mentores", "mentores"],
   ["Depoimentos", "resultados"],
   ["Perguntas", "perguntas"],
@@ -166,12 +165,12 @@ export function Nav({ scrolled }: { scrolled: boolean }) {
       )}
     >
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3.5 sm:px-6">
-        <Link to="/programas" aria-label="MM Club">
+        <Link to="/" aria-label="MM Club">
           <MMLogo size={32} gold />
         </Link>
         <nav className="hidden items-center gap-7 lg:flex">
           {NAV_LINKS.map(([label, id]) => (
-            <a key={id} href={`/programas#${id}`} className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+            <a key={id} href={`/#${id}`} className="text-sm text-muted-foreground transition-colors hover:text-foreground">
               {label}
             </a>
           ))}
@@ -204,7 +203,7 @@ export function Nav({ scrolled }: { scrolled: boolean }) {
           {NAV_LINKS.map(([label, id]) => (
             <a
               key={id}
-              href={`/programas#${id}`}
+              href={`/#${id}`}
               onClick={() => setOpen(false)}
               className="block border-b border-border py-3.5 text-base text-foreground/90"
             >
@@ -224,42 +223,50 @@ export function Nav({ scrolled }: { scrolled: boolean }) {
 
 
 function Hero() {
+  const facts: [string, string][] = [
+    ["4", "programas"],
+    ["+70", "aulas gravadas"],
+    ["5", "mentores"],
+    ["24 h", "IA para tirar dúvidas"],
+  ];
   return (
-    <section style={NAVY} className="relative isolate overflow-hidden bg-background pb-12 pt-16 text-foreground sm:pb-32 sm:pt-44 lg:min-h-[640px]">
-      <img
-        src={heroImg}
-        alt=""
-        aria-hidden
-        className="absolute inset-y-0 right-0 -z-20 hidden h-full w-full object-cover sm:block sm:object-[60%_25%] sm:opacity-50 lg:w-[62%] lg:object-[45%_30%] lg:opacity-90"
-      />
-      <div
-        aria-hidden
-        className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,var(--background)_0%,var(--background)_40%,color-mix(in_oklab,var(--background)_55%,transparent)_62%,color-mix(in_oklab,var(--background)_10%,transparent)_100%)] max-lg:bg-[linear-gradient(180deg,color-mix(in_oklab,var(--background)_55%,transparent)_0%,color-mix(in_oklab,var(--background)_95%,transparent)_55%)]"
-      />
-      <div aria-hidden className="absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-t from-background to-transparent" />
-
-      {/* Telemóvel: foto em cima, como na referência */}
-      <div className="relative h-[250px] sm:hidden">
-        <img src={heroImg} alt="" aria-hidden className="h-full w-full object-cover object-[70%_25%]" />
-        <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-background/30 via-transparent to-background" />
+    <section style={NAVY} className="relative isolate overflow-hidden bg-background pt-16 text-foreground sm:pt-0">
+      {/* Telemóvel: foto em cima. A partir do tablet, a foto ocupa o lado direito. */}
+      <div className="relative h-[270px] overflow-hidden sm:absolute sm:inset-y-0 sm:right-0 sm:-z-10 sm:h-full sm:w-[72%]">
+        <img src={heroImg} alt="Victor Muabi, fundador do MM Club" fetchPriority="high" className="lp-hero-photo h-full w-full object-cover object-[62%_25%] sm:object-[56%_30%] lg:object-[48%_30%] sm:[mask-image:linear-gradient(90deg,transparent_1%,#000_14%)]" />
+        <div aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,transparent_45%,var(--background)_100%)] sm:bg-[linear-gradient(90deg,var(--background)_0%,color-mix(in_oklab,var(--background)_45%,transparent)_34%,transparent_60%)]" />
+        <div aria-hidden className="absolute inset-x-0 bottom-0 hidden h-64 bg-gradient-to-t from-background via-background/70 to-transparent sm:block" />
       </div>
-      <div className="mx-auto max-w-7xl px-5 sm:px-6">
-        <div className="-mt-10 max-w-2xl sm:mt-0">
-          <h1 className="font-display text-[34px] leading-[1.02] tracking-tight sm:text-6xl lg:text-[72px]">
-            Encontra o MM Club certo para <Accent>a fase do teu negócio.</Accent>
-          </h1>
-          <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted-foreground sm:mt-6 sm:text-lg">
-            Programas online com aulas, comunidade, lives e ferramentas de IA. Fala com um especialista
-            e mostramos-te por onde começar.
-          </p>
 
-          <Link
-            to="/aplicacao"
-            className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-7 py-3.5 text-[15px] font-semibold text-primary-foreground shadow-[0_10px_30px_-10px] shadow-primary/60 transition-colors hover:bg-gold-soft sm:mt-10 sm:w-auto sm:py-4 sm:text-base"
-          >
-            Falar com um especialista <ArrowRight className="h-4 w-4" />
-          </Link>
+      <div className="mx-auto flex max-w-7xl flex-col px-5 sm:min-h-[min(100svh,860px)] sm:px-6 sm:pt-32">
+        <div className="-mt-10 max-w-[720px] sm:my-auto">
+          <h1 className="lp-rise font-display text-[38px] leading-[1.02] tracking-tight sm:max-w-[420px] sm:text-[52px] lg:max-w-none lg:text-[80px]">
+            Tira a ideia da cabeça. <span className="block"><Accent>Põe o negócio no ar.</Accent></span>
+          </h1>
+          <p className="lp-rise mt-4 max-w-[520px] text-[15.5px] sm:max-w-[380px] lg:max-w-[520px] leading-relaxed text-muted-foreground [animation-delay:120ms] sm:mt-6 sm:text-lg">
+            Aulas passo a passo, lives com mentores, comunidade e ferramentas de IA para criares o teu negócio online, mesmo a começar do zero.
+          </p>
+          <div className="lp-rise mt-7 flex flex-col gap-3 [animation-delay:220ms] sm:mt-9 sm:flex-row sm:items-center">
+            <Link
+              to="/aplicacao"
+              className="group inline-flex items-center justify-center gap-2 rounded-full bg-primary px-7 py-4 text-[15px] font-semibold text-primary-foreground transition-colors hover:bg-gold-soft sm:text-base"
+            >
+              Falar com um especialista <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            </Link>
+            <a href="#programas" className="inline-flex items-center justify-center rounded-full px-5 py-3 text-[15px] font-medium text-foreground/90 underline decoration-primary decoration-1 underline-offset-[6px] transition-colors hover:text-foreground">
+              Ver os programas
+            </a>
+          </div>
         </div>
+
+        <dl className="mt-10 grid grid-cols-2 gap-x-6 gap-y-5 border-t border-border py-7 sm:mt-14 sm:flex sm:justify-between sm:py-8">
+          {facts.map(([n, l]) => (
+            <div key={l} className="flex flex-col-reverse gap-0.5 sm:flex-row-reverse sm:items-baseline sm:gap-2.5">
+              <dt className="text-[13px] text-muted-foreground sm:text-sm">{l}</dt>
+              <dd className="font-display text-[22px] sm:text-[26px]">{n}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
     </section>
   );
@@ -267,40 +274,10 @@ function Hero() {
 
 /* ---------- PROGRAMAS ---------- */
 
-function ProgramCard({ p }: { p: Program }) {
-  return (
-    <Link to="/programas/$programa" params={{ programa: p.slug }} className="group flex h-full flex-col max-sm:rounded-2xl max-sm:border max-sm:border-border max-sm:bg-background max-sm:p-5">
-      <div className="flex items-start gap-2.5">
-        <img src={mmIconGold} alt="" width={36} height={36} className="h-9 w-9 shrink-0" />
-        <p className="pt-1 font-display text-[18px] leading-tight tracking-tight sm:text-[21px]">
-          <span className="whitespace-nowrap font-bold">MM Club</span>{" "}
-          <span className="whitespace-nowrap font-normal uppercase tracking-[0.02em] text-foreground/85">{p.short}</span>
-        </p>
-      </div>
-      <p className="mt-3 text-[14px] leading-relaxed text-foreground/80 sm:mt-4 sm:text-[15px]">{p.description}</p>
-      <span className="mt-auto inline-flex items-center gap-1.5 pt-4 text-[15px] font-bold sm:pt-6">
-        Explorar
-        <ArrowRight className="h-4 w-4 text-primary transition-transform group-hover:translate-x-1" />
-      </span>
-    </Link>
-  );
-}
-
-export function SectionHead({
-  eyebrow,
-  title,
-  accent,
-  text,
-}: {
-  eyebrow: string;
-  title: string;
-  accent?: string;
-  text?: string;
-}) {
+export function SectionHead({ title, accent, text }: { title: string; accent?: string; text?: string }) {
   return (
     <div className="max-w-2xl">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.26em] text-primary">{eyebrow}</p>
-      <h2 className="mt-3 font-display text-[28px] leading-[1.06] tracking-tight sm:mt-4 sm:text-5xl">
+      <h2 className="text-balance font-display text-[30px] leading-[1.06] tracking-tight sm:text-5xl">
         {title}
         {accent && (
           <>
@@ -309,24 +286,33 @@ export function SectionHead({
           </>
         )}
       </h2>
-      {text && <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground sm:mt-4 sm:text-base">{text}</p>}
+      {text && <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground sm:mt-4 sm:text-lg">{text}</p>}
     </div>
   );
 }
 
-function ProgramsGrid() {
+const PROGRAM_EXTRA: Record<ProgramId, { img: string; pos: string; facts: string }> = {
+  ecommerce: { img: victorSecretaria, pos: "50% 25%", facts: "5 módulos · 24 aulas gravadas" },
+  cod: { img: victorCozinha, pos: "55% 30%", facts: "5 módulos · 26 aulas gravadas" },
+  infoprodutos: { img: "", pos: "", facts: "3 cursos · 22 aulas gravadas" },
+  ia: { img: criativoIa, pos: "50% 30%", facts: "MM Studio e MM Inteligence" },
+};
+
+function ProgramsList() {
   return (
-    <section id="programas" className="scroll-mt-20 bg-surface-1 py-14 sm:py-24">
+    <section id="programas" className="scroll-mt-16 py-16 sm:py-28">
       <div className="mx-auto max-w-7xl px-5 sm:px-6">
-        <SectionHead
-          eyebrow="Programas"
-          title="Um clube,"
-          accent="quatro caminhos."
-          text="Cada programa tem as suas aulas, a sua comunidade e as suas lives. Escolhe o que faz sentido para o teu negócio."
-        />
-        <div className="mt-8 grid gap-3 sm:mt-12 sm:grid-cols-2 sm:gap-x-10 sm:gap-y-12 xl:grid-cols-4">
+        <Reveal className="max-w-3xl">
+          <h2 className="text-balance font-display text-[30px] leading-[1.06] tracking-tight sm:text-5xl lg:text-[56px]">
+            Um clube, <Accent>quatro caminhos.</Accent>
+          </h2>
+          <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-muted-foreground sm:text-lg">
+            Escolhe pelo negócio que queres ter. Se não tens a certeza, a equipa ajuda-te a decidir.
+          </p>
+        </Reveal>
+        <div className="mt-8 border-b border-border sm:mt-14">
           {PROGRAMS.map((p) => (
-            <ProgramCard key={p.id} p={p} />
+            <ProgramRow key={p.id} p={p} />
           ))}
         </div>
       </div>
@@ -334,137 +320,71 @@ function ProgramsGrid() {
   );
 }
 
-/* ---------- PERCURSO ---------- */
+function ProgramRow({ p }: { p: Program }) {
+  const x = PROGRAM_EXTRA[p.id];
+  return (
+    <Link
+      to="/programas/$programa"
+      params={{ programa: p.slug }}
+      className="group grid gap-5 border-t border-border py-7 sm:grid-cols-[1fr_240px] sm:items-center sm:gap-8 sm:py-9 lg:grid-cols-[1fr_1.05fr_300px_48px] lg:gap-10"
+    >
+      <h3 className="font-display text-[26px] leading-[1.05] tracking-tight transition-transform duration-500 sm:text-[34px] lg:text-[40px] lg:group-hover:translate-x-2">
+        {p.short}
+      </h3>
+      <div className="sm:col-start-1 lg:col-start-auto">
+        <p className="max-w-lg text-[15px] leading-relaxed text-foreground/80">{p.description}</p>
+        <p className="mt-3 text-sm font-semibold">{x.facts}</p>
+      </div>
+      <div className="relative aspect-[2/1] overflow-hidden sm:aspect-[16/10] rounded-2xl bg-[#072135] max-sm:-order-1 sm:col-start-2 sm:row-span-2 sm:row-start-1 lg:col-start-auto lg:row-span-1 lg:row-start-auto">
+        {x.img ? (
+          <img
+            src={x.img}
+            alt=""
+            loading="lazy"
+            style={{ objectPosition: x.pos }}
+            className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full transition-transform duration-700 group-hover:scale-105">
+            {[mentorPablo, mentorGaby, mentorLeandro].map((src) => (
+              <img key={src} src={src} alt="" loading="lazy" className="h-full w-1/3 object-cover object-top" />
+            ))}
+          </div>
+        )}
+      </div>
+      <span
+        aria-hidden
+        className="hidden h-12 w-12 items-center justify-center rounded-full border border-foreground/20 transition-colors group-hover:border-primary group-hover:bg-primary lg:flex"
+      >
+        <ArrowUpRight className="h-5 w-5" />
+      </span>
+    </Link>
+  );
+}
 
-function Journey() {
+/* ---------- COMO ENTRAR ---------- */
+
+function HowToJoin() {
   const steps = [
-    {
-      n: "01",
-      title: "Envias a aplicação",
-      text: "Respondes a umas perguntas rápidas e a nossa equipa fala contigo no WhatsApp.",
-    },
-    {
-      n: "02",
-      title: "Escolhes o teu programa",
-      text: "Ajudamos-te a escolher o programa certo para o teu objetivo e a fase do teu negócio.",
-    },
-    {
-      n: "03",
-      title: "Começas a aplicar",
-      text: "Tens acesso às aulas, à comunidade, às lives e às ferramentas de IA do clube.",
-    },
+    { title: "Envias a aplicação", text: "São 13 perguntas rápidas. Leva cerca de 2 minutos." },
+    { title: "Falamos no WhatsApp", text: "Percebemos o teu objetivo e dizemos-te que programa faz sentido, ou se não faz." },
+    { title: "Começas a aplicar", text: "O acesso fica ativo assim que o pagamento é confirmado." },
   ];
   return (
-    <section className="py-14 sm:py-20">
+    <section className="pt-16 sm:pt-28">
       <div className="mx-auto max-w-7xl px-5 sm:px-6">
-        <SectionHead eyebrow="Como funciona" title="Um percurso claro,"
-          accent="passo a passo." />
-        <ol className="mt-8 grid gap-3 md:mt-10 md:grid-cols-3 md:gap-4">
-          {steps.map((s) => (
-            <li key={s.n} className="flex gap-4 rounded-2xl border border-border bg-surface-1 p-5 md:block md:p-6">
-              <span className="font-display text-2xl leading-none text-primary md:text-4xl">{s.n}</span>
-              <div>
-                <p className="font-display text-lg md:mt-4 md:text-xl">{s.title}</p>
-                <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground md:mt-2">{s.text}</p>
-              </div>
+        <h2 className="text-balance font-display text-[30px] leading-[1.06] tracking-tight sm:text-5xl">
+          Entrar começa <Accent>com uma conversa.</Accent>
+        </h2>
+        <ol className="mt-8 grid md:mt-14 md:grid-cols-3">
+          {steps.map((s, i) => (
+            <li key={s.title} className="relative border-l border-primary/60 pb-8 pl-6 last:pb-0 md:border-l-0 md:border-t md:pb-0 md:pl-0 md:pr-10 md:pt-8">
+              <span aria-hidden className="absolute -left-[7px] top-1 h-[13px] w-[13px] rounded-full bg-primary ring-4 ring-background md:-top-[7px] md:left-0" />
+              <p className="font-display text-lg leading-tight sm:text-xl">{i + 1}. {s.title}</p>
+              <p className="mt-2 max-w-xs text-[15px] leading-relaxed text-muted-foreground">{s.text}</p>
             </li>
           ))}
         </ol>
-      </div>
-    </section>
-  );
-}
-
-/* ---------- ECOSSISTEMA ---------- */
-
-function Ecosystem() {
-  const scroller = useRef<HTMLDivElement>(null);
-  const scrollBy = (dir: 1 | -1) => {
-    const el = scroller.current;
-    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: "smooth" });
-  };
-  const pillars = [
-    {
-      icon: GraduationCap,
-      name: "Academia",
-      text: "Aulas gravadas por módulos, com progresso guardado e certificado no fim.",
-    },
-    {
-      icon: Bot,
-      name: "MM Inteligence",
-      text: "A IA do clube conhece as aulas e responde às tuas dúvidas a qualquer hora.",
-    },
-    {
-      icon: MessagesSquare,
-      name: "Comunidade",
-      text: "Partilha resultados, tira dúvidas e cresce com quem está no mesmo caminho.",
-    },
-    {
-      icon: Radio,
-      name: "Lives e MMCast",
-      text: "Lives com a equipa e convidados, e o podcast do clube para ouvires onde quiseres.",
-    },
-    {
-      icon: Clapperboard,
-      name: "MM Studio",
-      text: "Cria fotos de produto, vídeos e criativos para anúncios com IA, dentro da plataforma.",
-    },
-    {
-      icon: Sparkles,
-      name: "Serviços individuais",
-      text: "Loja pronta, consultoria e mentoria individual para quem quer acelerar.",
-    },
-  ];
-  return (
-    <section id="ecossistema" className="scroll-mt-20 bg-surface-1 py-14 sm:py-24">
-      <div className="mx-auto max-w-7xl px-5 sm:px-6">
-        <div className="flex flex-wrap items-end justify-between gap-6">
-          <SectionHead
-            eyebrow="Ecossistema"
-            title="Tudo o que precisas"
-            accent="num só lugar."
-            text="Em qualquer programa tens acesso às mesmas ferramentas do clube."
-          />
-          <div className="hidden gap-2 sm:flex">
-            <button
-              type="button"
-              aria-label="Anterior"
-              onClick={() => scrollBy(-1)}
-              className="flex h-11 w-11 items-center justify-center rounded-full border border-foreground/20 text-foreground transition hover:border-primary hover:bg-primary hover:text-primary-foreground"
-            >
-              <ChevronLeft className="h-5 w-5" />
-            </button>
-            <button
-              type="button"
-              aria-label="Seguinte"
-              onClick={() => scrollBy(1)}
-              className="flex h-11 w-11 items-center justify-center rounded-full border border-foreground/20 text-foreground transition hover:border-primary hover:bg-primary hover:text-primary-foreground"
-            >
-              <ChevronRight className="h-5 w-5" />
-            </button>
-          </div>
-        </div>
-        <div
-          ref={scroller}
-          className="-mx-5 mt-10 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-5 px-5 pb-2 [scrollbar-width:none] sm:mx-0 sm:scroll-px-0 sm:px-0 [&::-webkit-scrollbar]:hidden"
-        >
-          {pillars.map(({ icon: Icon, name, text }, i) => (
-            <div
-              key={name}
-              className="group relative w-[82%] shrink-0 snap-start overflow-hidden rounded-2xl border border-border bg-background sm:w-[46%] lg:w-[calc((100%-2rem)/3.3)]"
-            >
-              <div className="relative h-44 overflow-hidden">
-                <EcoPanel icon={Icon} index={i} />
-              </div>
-              <div className="relative p-6">
-                <span className="block h-px w-10 bg-primary" />
-                <p className="mt-4 font-display text-xl">{name}</p>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{text}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-        <p className="mt-4 text-center text-xs text-muted-foreground sm:hidden">Desliza para o lado para ver mais</p>
       </div>
     </section>
   );
@@ -523,9 +443,8 @@ function Mentors() {
     <section id="mentores" style={NAVY} className="scroll-mt-20 bg-background py-16 text-foreground sm:py-24">
       <div className="mx-auto max-w-7xl px-5 sm:px-6">
         <div className="mx-auto max-w-2xl text-center">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.26em] text-primary">Mentores</p>
-          <h2 className="mt-4 font-display text-3xl leading-[1.04] tracking-tight sm:text-5xl">
-            No MM Club, aprendes <Accent>com quem faz.</Accent>
+          <h2 className="text-balance font-display text-3xl leading-[1.04] tracking-tight sm:text-5xl">
+            No MM Club, aprendes <span className="whitespace-nowrap"><Accent>com quem faz.</Accent></span>
           </h2>
           <p className="mt-4 text-base text-muted-foreground">
             Empreendedores que vivem o digital todos os dias e ensinam o que aplicam nos seus negócios.
@@ -602,7 +521,6 @@ function Results() {
     <section id="resultados" className="scroll-mt-20 bg-surface-1 py-14 sm:py-24">
       <div className="mx-auto max-w-7xl px-5 sm:px-6">
         <SectionHead
-          eyebrow="Depoimentos"
           title="Ouve quem"
           accent="já está dentro."
           text="Alunos do MM Club contam a sua experiência. Os resultados dependem do trabalho de cada um."
@@ -669,7 +587,7 @@ function Faq() {
   return (
     <section id="perguntas" className="scroll-mt-20 py-14 sm:py-24">
       <div className="mx-auto grid max-w-7xl gap-10 px-5 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
-        <SectionHead eyebrow="Perguntas frequentes" title="Ainda tens" accent="dúvidas?" />
+        <SectionHead title="Ainda tens" accent="dúvidas?" />
         <div className="divide-y divide-border border-y border-border">
           {FAQ.map((f, i) => {
             const isOpen = open === i;
@@ -702,31 +620,31 @@ function Faq() {
 
 function FinalCta() {
   return (
-    <section className="px-5 pb-16 sm:px-6 sm:pb-24">
-      <div style={NAVY} className="relative mx-auto max-w-7xl overflow-hidden rounded-[28px] bg-background px-6 py-14 text-center text-foreground sm:px-12 sm:py-20">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_80%_at_50%_0%,color-mix(in_oklab,var(--primary)_22%,transparent),transparent_70%)]"
-        />
-        <h2 className="relative mx-auto max-w-3xl font-display text-3xl leading-[1.04] tracking-tight sm:text-5xl">
-          O teu próximo passo <Accent>começa com uma aplicação.</Accent>
-        </h2>
-        <p className="relative mx-auto mt-4 max-w-xl text-muted-foreground">
-          Leva cerca de 2 minutos. A nossa equipa fala contigo no WhatsApp.
-        </p>
-        <div className="relative mt-8 flex flex-wrap justify-center gap-3">
-          <Link
-            to="/aplicacao"
-            className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-gold-soft"
-          >
-            Enviar aplicação <ArrowRight className="h-4 w-4" />
-          </Link>
-          <Link
-            to="/auth"
-            className="inline-flex items-center rounded-full border border-border px-6 py-3.5 text-sm font-medium transition-colors hover:border-primary"
-          >
-            Já sou aluno
-          </Link>
+    <section style={NAVY} className="relative isolate overflow-hidden bg-[#03111c] text-foreground">
+      <div className="relative h-[280px] overflow-hidden sm:absolute sm:inset-y-0 sm:right-0 sm:-z-10 sm:h-full sm:w-[68%]">
+        <img src={victorNoite} alt="" loading="lazy" className="h-full w-full object-cover object-[50%_35%]" />
+        <div aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,transparent_40%,#03111c_100%)] sm:bg-[linear-gradient(90deg,#03111c_0%,transparent_55%)]" />
+      </div>
+      <div className="mx-auto max-w-7xl px-5 pb-16 sm:px-6 sm:py-40">
+        <div className="max-w-xl">
+          <h2 className="text-balance font-display text-[34px] leading-[1.04] tracking-tight sm:text-6xl">
+            Conta-nos a tua ideia. <Accent><span className="whitespace-nowrap">Dizemos-te</span> por onde começar.</Accent>
+          </h2>
+          <p className="mt-4 text-[15.5px] text-muted-foreground sm:text-lg">Leva cerca de 2 minutos. A nossa equipa fala contigo no WhatsApp.</p>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <Link
+              to="/aplicacao"
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-7 py-4 text-[15px] font-semibold text-primary-foreground transition-colors hover:bg-gold-soft"
+            >
+              Falar com um especialista <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link
+              to="/auth"
+              className="inline-flex items-center justify-center rounded-full border border-white/30 px-7 py-4 text-[15px] font-medium transition-colors hover:border-primary"
+            >
+              Já sou aluno
+            </Link>
+          </div>
         </div>
       </div>
     </section>

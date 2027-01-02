@@ -1200,3 +1200,11 @@ html.brand-navy.dark[data-dark="preto"] {
   [data-slide="off"] :is([class*="hs-"], .hs-text > *) { animation: none; }
   [data-paused="true"] [class*="hs-"] { animation-play-state: paused; }
 }
+
+/* Landing: entrada do topo */
+@media (prefers-reduced-motion: no-preference) {
+  .lp-rise { animation: lp-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .lp-hero-photo { animation: lp-photo 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+}
+@keyframes lp-rise { from { opacity: 0; transform: translateY(24px); } }
+@keyframes lp-photo { from { transform: scale(1.07); } }
