@@ -178,7 +178,7 @@ function LessonScene() {
         loading="lazy"
         className="h-full w-full object-cover object-[50%_0%] max-lg:h-[62%] lg:w-[68%] lg:object-[50%_20%]"
       />
-      <div className="absolute inset-0 max-lg:bg-[linear-gradient(0deg,#072135_44%,transparent_68%)] lg:bg-[linear-gradient(90deg,transparent_35%,#072135_67%)]" />
+      <div className="absolute inset-0 max-lg:bg-[linear-gradient(0deg,#072135_44%,transparent_68%)] lg:bg-[linear-gradient(90deg,transparent_30%,#072135_56%)]" />
       <span
         aria-hidden
         className="absolute left-5 top-5 grid h-12 w-12 place-items-center rounded-full bg-primary text-primary-foreground lg:bottom-5 lg:left-8 lg:top-auto lg:h-14 lg:w-14"
