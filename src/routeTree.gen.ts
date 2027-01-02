@@ -191,6 +191,7 @@ import { Route as ApiPublicHooksMmpaySubscriptionsRouteImport } from './routes/a
 import { Route as ApiPublicHooksModerationSweepRouteImport } from './routes/api/public/hooks/moderation-sweep'
 import { Route as ApiPublicHooksNovawebinarPresencasRouteImport } from './routes/api/public/hooks/novawebinar-presencas'
 import { Route as ApiPublicHooksNovidadesEmailRouteImport } from './routes/api/public/hooks/novidades-email'
+import { Route as ApiPublicHooksOverdueEmailsTickRouteImport } from './routes/api/public/hooks/overdue-emails-tick'
 import { Route as ApiPublicHooksPushNotificationsRouteImport } from './routes/api/public/hooks/push-notifications'
 import { Route as ApiPublicHooksRecordingSelftestRouteImport } from './routes/api/public/hooks/recording-selftest'
 import { Route as ApiPublicHooksRecoveryChargeAllRouteImport } from './routes/api/public/hooks/recovery-charge-all'
@@ -1204,6 +1205,12 @@ const ApiPublicHooksNovidadesEmailRoute =
     path: '/api/public/hooks/novidades-email',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksOverdueEmailsTickRoute =
+  ApiPublicHooksOverdueEmailsTickRouteImport.update({
+    id: '/api/public/hooks/overdue-emails-tick',
+    path: '/api/public/hooks/overdue-emails-tick',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksPushNotificationsRoute =
   ApiPublicHooksPushNotificationsRouteImport.update({
     id: '/api/public/hooks/push-notifications',
@@ -1558,6 +1565,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/moderation-sweep': typeof ApiPublicHooksModerationSweepRoute
   '/api/public/hooks/novawebinar-presencas': typeof ApiPublicHooksNovawebinarPresencasRoute
   '/api/public/hooks/novidades-email': typeof ApiPublicHooksNovidadesEmailRoute
+  '/api/public/hooks/overdue-emails-tick': typeof ApiPublicHooksOverdueEmailsTickRoute
   '/api/public/hooks/push-notifications': typeof ApiPublicHooksPushNotificationsRoute
   '/api/public/hooks/recording-selftest': typeof ApiPublicHooksRecordingSelftestRoute
   '/api/public/hooks/recovery-charge-all': typeof ApiPublicHooksRecoveryChargeAllRoute
@@ -1760,6 +1768,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/moderation-sweep': typeof ApiPublicHooksModerationSweepRoute
   '/api/public/hooks/novawebinar-presencas': typeof ApiPublicHooksNovawebinarPresencasRoute
   '/api/public/hooks/novidades-email': typeof ApiPublicHooksNovidadesEmailRoute
+  '/api/public/hooks/overdue-emails-tick': typeof ApiPublicHooksOverdueEmailsTickRoute
   '/api/public/hooks/push-notifications': typeof ApiPublicHooksPushNotificationsRoute
   '/api/public/hooks/recording-selftest': typeof ApiPublicHooksRecordingSelftestRoute
   '/api/public/hooks/recovery-charge-all': typeof ApiPublicHooksRecoveryChargeAllRoute
@@ -1975,6 +1984,7 @@ export interface FileRoutesById {
   '/api/public/hooks/moderation-sweep': typeof ApiPublicHooksModerationSweepRoute
   '/api/public/hooks/novawebinar-presencas': typeof ApiPublicHooksNovawebinarPresencasRoute
   '/api/public/hooks/novidades-email': typeof ApiPublicHooksNovidadesEmailRoute
+  '/api/public/hooks/overdue-emails-tick': typeof ApiPublicHooksOverdueEmailsTickRoute
   '/api/public/hooks/push-notifications': typeof ApiPublicHooksPushNotificationsRoute
   '/api/public/hooks/recording-selftest': typeof ApiPublicHooksRecordingSelftestRoute
   '/api/public/hooks/recovery-charge-all': typeof ApiPublicHooksRecoveryChargeAllRoute
@@ -2189,6 +2199,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/moderation-sweep'
     | '/api/public/hooks/novawebinar-presencas'
     | '/api/public/hooks/novidades-email'
+    | '/api/public/hooks/overdue-emails-tick'
     | '/api/public/hooks/push-notifications'
     | '/api/public/hooks/recording-selftest'
     | '/api/public/hooks/recovery-charge-all'
@@ -2391,6 +2402,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/moderation-sweep'
     | '/api/public/hooks/novawebinar-presencas'
     | '/api/public/hooks/novidades-email'
+    | '/api/public/hooks/overdue-emails-tick'
     | '/api/public/hooks/push-notifications'
     | '/api/public/hooks/recording-selftest'
     | '/api/public/hooks/recovery-charge-all'
@@ -2605,6 +2617,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/moderation-sweep'
     | '/api/public/hooks/novawebinar-presencas'
     | '/api/public/hooks/novidades-email'
+    | '/api/public/hooks/overdue-emails-tick'
     | '/api/public/hooks/push-notifications'
     | '/api/public/hooks/recording-selftest'
     | '/api/public/hooks/recovery-charge-all'
@@ -2705,6 +2718,7 @@ export interface RootRouteChildren {
   ApiPublicHooksModerationSweepRoute: typeof ApiPublicHooksModerationSweepRoute
   ApiPublicHooksNovawebinarPresencasRoute: typeof ApiPublicHooksNovawebinarPresencasRoute
   ApiPublicHooksNovidadesEmailRoute: typeof ApiPublicHooksNovidadesEmailRoute
+  ApiPublicHooksOverdueEmailsTickRoute: typeof ApiPublicHooksOverdueEmailsTickRoute
   ApiPublicHooksPushNotificationsRoute: typeof ApiPublicHooksPushNotificationsRoute
   ApiPublicHooksRecordingSelftestRoute: typeof ApiPublicHooksRecordingSelftestRoute
   ApiPublicHooksRecoveryChargeAllRoute: typeof ApiPublicHooksRecoveryChargeAllRoute
@@ -4012,6 +4026,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksNovidadesEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/overdue-emails-tick': {
+      id: '/api/public/hooks/overdue-emails-tick'
+      path: '/api/public/hooks/overdue-emails-tick'
+      fullPath: '/api/public/hooks/overdue-emails-tick'
+      preLoaderRoute: typeof ApiPublicHooksOverdueEmailsTickRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/push-notifications': {
       id: '/api/public/hooks/push-notifications'
       path: '/api/public/hooks/push-notifications'
@@ -4669,6 +4690,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksNovawebinarPresencasRoute:
     ApiPublicHooksNovawebinarPresencasRoute,
   ApiPublicHooksNovidadesEmailRoute: ApiPublicHooksNovidadesEmailRoute,
+  ApiPublicHooksOverdueEmailsTickRoute: ApiPublicHooksOverdueEmailsTickRoute,
   ApiPublicHooksPushNotificationsRoute: ApiPublicHooksPushNotificationsRoute,
   ApiPublicHooksRecordingSelftestRoute: ApiPublicHooksRecordingSelftestRoute,
   ApiPublicHooksRecoveryChargeAllRoute: ApiPublicHooksRecoveryChargeAllRoute,

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const db = vi.hoisted(() => ({ tables: {} as Record<string, Record<string, any>[]>, order: vi.fn() }));
+const db = vi.hoisted(() => ({ tables: {} as Record<string, Record<string, any>[]>, order: vi.fn(), mail: vi.fn() }));
+vi.mock("@/lib/email.server", () => ({ sendEmail: db.mail }));
 vi.mock("./viva.server", () => ({ createVivaOrder: db.order, createVivaCardVerification: vi.fn(), vivaCardVerificationReady: () => true }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
@@ -17,6 +18,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         eq: (k: string, v: unknown) => { filters.push((r) => r[k] === v); return q; },
         in: (k: string, v: unknown[]) => { filters.push((r) => v.includes(r[k])); return q; },
         ilike: (k: string, v: string) => { filters.push((r) => r[k].toLowerCase() === v.replace(/\\(.)/g, "$1").toLowerCase()); return q; },
+        like: (k: string, v: string) => { filters.push((r) => String(r[k]).startsWith(v.slice(0, -1))); return q; },
+        order: () => q, range: () => q,
         update: (p: Record<string, any>) => { patch = p; return q; },
         maybeSingle: async () => ({ data: run().data[0] ?? null, error: null }),
         insert: async (row: Record<string, any>) => { (db.tables[table] ??= []).push(row); return { error: null }; },
@@ -27,6 +30,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 
+import { sendOverdueEmails } from "./mmpay-overdue-emails.server";
 import { getOverdueBlock, startOverduePayment } from "./mmpay-overdue.server";
 
 const ID = "3f2b8c1e-7a4d-4c55-9b1e-0a1b2c3d4e5f";
@@ -54,4 +58,29 @@ describe("aluno com prestação em atraso", () => {
     expect(db.order).not.toHaveBeenCalled();
   });
   it("não bloqueia outro aluno", async () => expect(await getOverdueBlock("anaXs@exemplo.com")).toBeNull());
+});
+
+describe("emails de atraso", () => {
+  const noon = new Date(`${new Date().toISOString().slice(0, 10)}T12:00:00Z`);
+  const logged = () => db.mail.mock.calls.map(([m]) => m);
+  beforeEach(() => {
+    db.mail.mockReset().mockImplementation(async (m) => { (db.tables.email_log ??= []).push({ kind: m.kind, ref: m.ref, status: "sent", sent_at: noon.toISOString() }); return { sent: true }; });
+    db.tables.mmpay_subscriptions[0].next_charge_at = new Date(noon.getTime() - 8 * 86_400_000).toISOString();
+  });
+  it("avisa do bloqueio uma só vez, com o link de pagamento", async () => {
+    expect(await sendOverdueEmails({ now: noon })).toMatchObject({ sent: 1 });
+    expect(await sendOverdueEmails({ now: noon })).toMatchObject({ due: 0 });
+    expect(logged()).toHaveLength(1);
+    expect(logged()[0]).toMatchObject({ to: "Ana_S@exemplo.com", subject: "O teu acesso ao MM Club foi bloqueado", deliverInSafeMode: true });
+    expect(logged()[0].text).toContain("https://mmclub.pt/cartao/");
+  });
+  it("não envia a quem está a pagar, a quem está em dia, de noite, nem em ensaio", async () => {
+    expect(await sendOverdueEmails({ now: new Date(noon.getTime() + 11 * 3_600_000) })).toMatchObject({ sent: 0 });
+    expect(await sendOverdueEmails({ now: noon, dry: true })).toMatchObject({ due: 1, sent: 0 });
+    db.tables.mmpay_subscriptions[0].locked_until = ago(-1);
+    expect(await sendOverdueEmails({ now: noon })).toMatchObject({ due: 0 });
+    Object.assign(db.tables.mmpay_subscriptions[0], { locked_until: null, charges_count: 2, next_charge_at: ago(-20) });
+    expect(await sendOverdueEmails({ now: noon })).toMatchObject({ due: 0 });
+    expect(logged()).toHaveLength(0);
+  });
 });

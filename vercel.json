@@ -12,6 +12,10 @@
       "schedule": "5 * * * *"
     },
     {
+      "path": "/api/public/hooks/overdue-emails-tick",
+      "schedule": "15 * * * *"
+    },
+    {
       "path": "/api/public/hooks/ai-spend-check",
       "schedule": "0 8 * * *"
     },

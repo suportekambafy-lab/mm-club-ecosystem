@@ -41,6 +41,7 @@ export type EmailKind =
   | "voice_replay"
   | "team_payment"
   | "member_contract"
+  | "installment_overdue"
   | "mmcast_episode";
 
 type SendOpts = {
