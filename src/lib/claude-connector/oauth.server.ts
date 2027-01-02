@@ -14,6 +14,9 @@ const REDIRECTS = [
   "https://claude.com/api/mcp/auth_callback",
 ];
 const CLIENT_ID = "claude";
+/** O Claude identifica-se com o registo automático ou com a sua ficha pública (CIMD); em ambos só vale o endereço de volta acima. */
+const isClaude = (id: string | null) =>
+  id === CLIENT_ID || /^https:\/\/claude\.(ai|com)\//.test(id ?? "");
 const LIFETIME = { request: 15 * 60, code: 2 * 60, access: 60 * 60, refresh: 90 * 86_400 } as const;
 type Kind = keyof typeof LIFETIME;
 type Claims = { k: Kind; exp: number; sub?: string; cb?: string; cc?: string; st?: string };
@@ -84,6 +87,7 @@ export function serverMetadata(request: Request): Response {
     grant_types_supported: ["authorization_code", "refresh_token"],
     code_challenge_methods_supported: ["S256"],
     token_endpoint_auth_methods_supported: ["none"],
+    client_id_metadata_document_supported: true,
     scopes_supported: [SCOPE],
   });
 }
@@ -114,7 +118,7 @@ export function authorize(request: Request): Response {
     cc = q.get("code_challenge") ?? "",
     st = q.get("state") ?? "",
     resource = q.get("resource");
-  if (q.get("client_id") !== CLIENT_ID || !REDIRECTS.includes(cb)) return fail("invalid_request");
+  if (!isClaude(q.get("client_id")) || !REDIRECTS.includes(cb)) return fail("invalid_request");
   if (
     q.get("response_type") !== "code" ||
     q.get("code_challenge_method") !== "S256" ||

@@ -27,6 +27,8 @@ beforeEach(() => {
 describe("ligação ao Claude", () => {
   it("só aceita o endereço do Claude", async () => {
     expect(ask({ redirect_uri: "https://mau.pt/cb" }).status).toBe(400);
+    expect(ask({ client_id: "https://claude.ai/oauth/ficha" }).status).toBe(302);
+    expect(ask({ client_id: "https://claude.ai.mau.pt/x" }).status).toBe(400);
     expect(ask({ resource: "https://outro.pt/mcp" }).status).toBe(400);
     expect(ask({ code_challenge_method: "plain" }).status).toBe(400);
     const reg = (u: string) =>
